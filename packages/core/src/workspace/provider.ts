@@ -26,6 +26,15 @@ export interface Interface {
    */
   readonly options?: EnvironmentDriver.DriverOptions
   /**
+   * Resolves the workspace's home directory from its binding without connecting. Providers whose
+   * home differs per workspace (for example a sandbox at /home/<zone>) supply this so callers get
+   * the right home before a connection is open.
+   */
+  readonly home?: (input: {
+    readonly workspaceID: Workspace.ID
+    readonly binding: Binding
+  }) => Effect.Effect<string | undefined>
+  /**
    * Get-or-create the provider resource backing this logical workspace.
    *
    * MUST be idempotent per `workspaceID`: core retries the same ID after

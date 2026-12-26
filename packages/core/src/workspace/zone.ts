@@ -40,7 +40,9 @@ const zoneDriver = (zone: string, socket: string): Driver => {
     spawner,
     overrides,
     spawnToFile: (input) =>
-      Effect.map(Zone.spawnToFile(zone, { ...input, env: { ...input.env } }, socket), (spawned) => ({
+      Zone.spawnToFile(zone, { ...input, env: { ...input.env } }, socket).pipe(
+        Effect.tapError((error) => Effect.sync(() => console.error("zone spawnToFile failed:", JSON.stringify(error)))),
+        Effect.map((spawned) => ({
         pid: spawned.pid,
         exit: spawned.exit.pipe(
           Effect.map((exit) => ({
@@ -51,6 +53,7 @@ const zoneDriver = (zone: string, socket: string): Driver => {
         ),
         kill: spawned.kill,
       })),
+      ),
     options: {
       shell: "sh",
       home: Effect.succeed(`/home/${zone}`),
@@ -69,6 +72,11 @@ export const make = (providerOptions: ZoneProviderOptions = {}): WorkspaceProvid
   const socket = socketOf(providerOptions)
   return WorkspaceDriver.toProvider({
     options,
+    home: ({ workspaceID, binding }) =>
+      Effect.sync(() => {
+        const zone = typeof binding.zone === "string" && binding.zone.length > 0 ? binding.zone : Zone.zoneOfWorkspace(workspaceID)
+        return zone ? `/home/${zone}` : undefined
+      }),
     create: ({ workspaceID }) =>
       Effect.gen(function* () {
         const zone = Zone.zoneOfWorkspace(workspaceID)
@@ -88,6 +96,7 @@ export const make = (providerOptions: ZoneProviderOptions = {}): WorkspaceProvid
           return yield* Effect.fail(new WorkspaceDriver.Error({ message: `workspace ${workspaceID} has no zone binding` }))
         yield* Zone.info(zone, socket).pipe(
           Effect.mapError((error) => new WorkspaceDriver.Error({ message: `zone ${zone}: ${error.message}` })),
+          Effect.tapError((error) => Effect.sync(() => console.error("zone connect failed:", error.message))),
         )
         return zoneDriver(zone, socket)
       }),

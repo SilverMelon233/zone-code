@@ -11,6 +11,14 @@ export { Binding, Error, ProviderNotFound }
 
 export interface Interface {
   /**
+   * Resolves the workspace's home directory from its binding without connecting (optional; for
+   * providers whose home differs per workspace, such as /home/<zone> sandboxes).
+   */
+  readonly home?: (input: {
+    readonly workspaceID: Workspace.ID
+    readonly binding: Binding
+  }) => Effect.Effect<string | undefined>
+  /**
    * Static environment defaults (`path`, `shell`, `rg`, `home`) known before connecting, so callers
    * (such as shell permission scanning and path resolution) can read them without waking a cold workspace.
    */
@@ -63,6 +71,7 @@ const restrictedIdentity = (hostIdentity: WorkspaceProvider.HostIdentity) =>
 /** Adapts a legacy `WorkspaceDriver.Interface` (reading `Identity.Service` from context) to a `WorkspaceProvider.Interface`. */
 export const toProvider = (driver: Interface): WorkspaceProvider.Interface => ({
   ...(driver.options ? { options: driver.options } : {}),
+  ...(driver.home ? { home: driver.home } : {}),
   create: ({ workspaceID, hostIdentity }) =>
     driver.create({ workspaceID }).pipe(Effect.provideService(Identity.Service, restrictedIdentity(hostIdentity))),
   connect: ({ workspaceID, binding, saveBinding, hostIdentity }) =>

@@ -124,6 +124,15 @@ const wsReexportPlugin: BunPlugin = {
 }
 
 for (const item of targets) {
+  const opencodePtyStub: BunPlugin = {
+    name: "opencode-pty-stub",
+    setup(build) {
+      build.onLoad({ filter: /persistent-pty[/\\]pty-binding\.ts$/ }, () => ({
+        loader: "js",
+        contents: "export default undefined",
+      }))
+    },
+  }
   const ripgrep = skipRipgrep ? undefined : await resolveRipgrep(item)
   const ripgrepPlugin: BunPlugin = {
     name: "ripgrep-binary",
@@ -174,6 +183,7 @@ export default { path: file, sha256: ${JSON.stringify(ripgrep.sha256)} }`
       parcelWatcherPlugin,
       irohBindingPlugin,
       ripgrepPlugin,
+      opencodePtyStub,
       pluginRuntimePlugin,
       wsReexportPlugin,
       modelsSnapshot,

@@ -161,8 +161,11 @@ export const files = (zone: string, socket = defaultSocket): FilesImpl => {
       )
       return yield* Effect.gen(function* () {
         const buffer = { data: "" }
+        const op = String(payload.op ?? "")
+        const { op: _op, ...rest } = payload
+        const request = { op: "fs", fs_op: op, zone, path, ...rest }
         yield* Effect.callback<void, Failed>((resume) => {
-          conn.write(JSON.stringify({ op: "fs", zone, path, ...payload }) + "\n", (error) =>
+          conn.write(JSON.stringify(request) + "\n", (error) =>
             error ? resume(Effect.fail(new Failed({ path, cause: error }))) : resume(Effect.void),
           )
         })

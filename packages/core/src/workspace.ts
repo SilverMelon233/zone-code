@@ -701,12 +701,13 @@ const layer = (options: Options) =>
         provision,
         connect: Effect.fn("Workspace.connect")(function* (workspaceID) {
           const row = yield* find(workspaceID)
-          const providerOptions = row
+          const provider = row
             ? yield* registry.get(row.provider).pipe(
-                Effect.map((provider) => provider.options),
+                Effect.map((provider) => provider),
                 Effect.catchTag("WorkspaceDriver.ProviderNotFound", () => Effect.undefined),
               )
             : undefined
+          const providerOptions = provider?.options
           const home =
             providerOptions !== undefined && "home" in providerOptions
               ? providerOptions.home
@@ -722,7 +723,19 @@ const layer = (options: Options) =>
                     )
                   }
                   const cached = homes.get(workspaceID)
-                  return cached !== undefined ? Effect.succeed(cached) : Effect.undefined
+                  if (cached !== undefined) return Effect.succeed(cached)
+                  // Providers whose home is per workspace (for example a sandbox at /home/<zone>)
+                  // resolve it from the binding without waking the workspace.
+                  if (provider?.home && row?.binding) {
+                    return provider.home({ workspaceID, binding: row.binding }).pipe(
+                      Effect.tap((value) =>
+                        Effect.sync(() => {
+                          if (value !== undefined) homes.set(workspaceID, value)
+                        }),
+                      ),
+                    )
+                  }
+                  return Effect.undefined
                 })
           const acquire = Effect.acquireRelease(
             Effect.gen(function* () {

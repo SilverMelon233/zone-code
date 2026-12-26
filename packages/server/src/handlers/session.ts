@@ -2,6 +2,7 @@ import { FileSystem } from "@opencode/core/filesystem"
 import { Instance } from "@opencode/core/instance/service"
 import { Session } from "@opencode/core/session"
 import { Workspace } from "@opencode/core/workspace"
+import { Zone } from "@opencode/core/zone/client"
 import { SessionAsset } from "@opencode/core/session/asset"
 import { Flag } from "@opencode/core/flag"
 import { Location } from "@opencode/core/location"
@@ -133,8 +134,21 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
             field: "zone",
           }),
         )
+      if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(name) || name.includes("--"))
+        return yield* Effect.fail(
+          new InvalidRequestError({ message: `Invalid zone name: ${JSON.stringify(name)}`, field: "zone" }),
+        )
       const workspaceID = `wrk_zone_${name}`
       const home = `/home/${name}`
+      yield* Zone.info(name).pipe(
+        Effect.mapError(
+          (error) =>
+            new InvalidRequestError({
+              message: `Zone ${JSON.stringify(name)} is not available: ${error.message}`,
+              field: "zone",
+            }),
+        ),
+      )
       const directory = location?.directory ?? AbsolutePath.make(home)
       const ref = validateZoneLocation(
         Location.Ref.make({ directory, workspaceID: workspaceID as Location.Ref["workspaceID"] }),
