@@ -2,9 +2,6 @@
 resolver = "3"
 members = [
     "apps/desktop",
-    "apps/desktop-library",
-    "apps/desktop-thin",
-    "apps/installer",
     "apps/web",
     "features/annotations",
     "features/automations",
@@ -74,11 +71,10 @@ members = [
     "crates/session-view",
     "crates/tar-zst",
     "crates/terminal",
-    "crates/update-delta",
     "crates/ureq-web",
     "crates/win-install",
 ]
-exclude = ["apps/browser-engine", "apps/office-engine", "crates/office-preview", "tools/terminal-wasm"]
+exclude = ["crates/office-preview", "apps/browser-engine", "apps/office-engine", "tools/terminal-wasm"]
 
 [workspace.package]
 edition = "2024"
