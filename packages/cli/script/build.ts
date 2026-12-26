@@ -9,7 +9,7 @@ import { embed } from "@opencode/script/highlights"
 import type { BunPlugin } from "bun"
 import { discoverPluginRuntimeSpecifiers, pluginRuntimeLoaderCode } from "@opencode/plugin/runtime-modules"
 import { buildAppArchive } from "./app-assets"
-import { verifyArtifact, verifySimulationGraph } from "./verify-artifact"
+import { verifyArtifact } from "./verify-artifact"
 import { resolveRipgrep } from "./ripgrep"
 import { NativeArch } from "../../../script/native-arch"
 import { bundledModelsSnapshot, modelsSnapshotPlugin } from "../../core/script/models-snapshot"
@@ -137,16 +137,6 @@ export default { path: file, sha256: ${JSON.stringify(ripgrep.sha256)} }`
       }))
     },
   }
-  const simulationInputs = new Set<string>()
-  const simulationGraphPlugin: BunPlugin = {
-    name: "opencode-simulation-graph",
-    setup(build) {
-      build.onLoad(
-        { filter: /packages[/\\]simulation[/\\]src[/\\](frontend[/\\](simulation|server)|control-server)\.ts$/ },
-        (args) => void simulationInputs.add(args.path),
-      )
-    },
-  }
   const parcelWatcherPackage = `@parcel/watcher-${item.os}-${item.arch}${item.os === "linux" ? `-${item.abi ?? "glibc"}` : ""}`
   const parcelWatcherPlugin: BunPlugin = {
     name: "parcel-watcher-binding",
@@ -186,7 +176,6 @@ export default { path: file, sha256: ${JSON.stringify(ripgrep.sha256)} }`
       ripgrepPlugin,
       pluginRuntimePlugin,
       wsReexportPlugin,
-      simulationGraphPlugin,
       modelsSnapshot,
     ],
     external: ["node-gyp"],
@@ -229,7 +218,6 @@ export default { path: file, sha256: ${JSON.stringify(ripgrep.sha256)} }`
     for (const log of result.logs) console.error(log)
     process.exit(1)
   }
-  verifySimulationGraph(simulationInputs)
   const executableName = item.os === "win32" ? `${binary}.exe` : binary
   const binDir = path.join(outdir, name, "bin")
   // Bun writes external chunk *.map files alongside the compiled binary when splitting + sourcemap are enabled on dev.
