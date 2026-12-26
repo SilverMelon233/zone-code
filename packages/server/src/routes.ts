@@ -49,6 +49,8 @@ import { PushList } from "@opencode/core/push/list"
 import { PushSender } from "@opencode/core/push/sender"
 import { PushWatcher } from "@opencode/core/push/watcher"
 import { Workspace } from "@opencode/core/workspace"
+import { WorkspaceProvider } from "@opencode/core/workspace/provider"
+import { ZoneWorkspace } from "@opencode/core/workspace/zone"
 import { Environments } from "@opencode/core/environments"
 import { WorkspaceConnector } from "@opencode/core/environment/workspace-connector"
 import { Watcher } from "@opencode/core/filesystem/watcher"
@@ -204,6 +206,8 @@ function makeRoutes(
     ),
     Database.node.replace(Database.configured(options.database)),
     WorkspaceConnector.node.replace(Workspace.connectorNode),
+    // Every session runs in a zone: the only workspace provider is the zone provider.
+    WorkspaceProvider.node.replace(WorkspaceProvider.registryNode({ [ZoneWorkspace.providerName]: ZoneWorkspace.provider })),
     PersistentPty.node.replace(PersistentPty.configured(options.pty)),
     Bus.node.replace(Bus.configured({ persist: options.events?.persist })),
     App.node.replace(App.configured(options.app)),

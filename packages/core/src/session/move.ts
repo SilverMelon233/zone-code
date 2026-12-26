@@ -78,10 +78,19 @@ const layer = Layer.effect(
       session: Session.Info,
       input: Parameters<Interface["move"]>[0],
     ) {
+      // A move stays in the session's zone: the workspace cannot change and the destination
+      // directory must remain inside /home/<zone>.
+      if (input.workspaceID !== undefined && input.workspaceID !== session.location.workspaceID)
+        return yield* new DestinationUnavailableError({ directory: input.directory })
+      const workspaceID = session.location.workspaceID
+      const zone = workspaceID?.startsWith("wrk_zone_") ? workspaceID.slice("wrk_zone_".length) : undefined
+      const home = zone ? `/home/${zone}` : undefined
       // Resolved like a tool's path: `~`, `~/` and, on Windows, `~\` expand to the home directory.
       const requested = AbsolutePath.make(
         FileAccess.resolvePath(session.location.directory, input.directory.trim(), global.home),
       )
+      if (home && requested !== home && !requested.startsWith(`${home}/`))
+        return yield* new DestinationUnavailableError({ directory: requested })
       const info = yield* fs.stat(requested).pipe(Effect.orElseSucceed(() => undefined))
       if (!info) return yield* new DestinationNotFoundError({ directory: requested })
       if (info.type !== "Directory") return yield* new DestinationNotDirectoryError({ directory: requested })
@@ -89,7 +98,7 @@ const layer = Layer.effect(
       const directory = AbsolutePath.make(yield* fs.resolve(requested))
       const project = yield* projects.resolve(directory)
       const destination: SessionInbox.MovePayload = {
-        location: Location.Ref.make({ directory, workspaceID: input.workspaceID }),
+        location: Location.Ref.make({ directory, workspaceID }),
         projectID: project.id,
         subpath: RelativePath.make(path.relative(project.directory, directory).replaceAll("\\", "/")),
       }
@@ -178,7 +187,7 @@ const layer = Layer.effect(
               .move({
                 sessionID: child.id,
                 directory: destination.location.directory,
-                workspaceID: input.workspaceID,
+                workspaceID: session.location.workspaceID,
                 delivery: input.delivery,
               })
               .pipe(

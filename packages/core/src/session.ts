@@ -38,6 +38,7 @@ import {
   ForkEmptyError,
   InboxConflictError,
   InvalidListCursorError,
+  InvalidLocationError,
   MessageDecodeError,
   MessageNotFoundError,
   NotFoundError,
@@ -144,7 +145,9 @@ export interface Interface {
     },
     InvalidListCursorError
   >
-  readonly create: (input: CreateInput) => Effect.Effect<SessionSchema.Info, NotFoundError | FolderNotFoundError>
+  readonly create: (
+    input: CreateInput,
+  ) => Effect.Effect<SessionSchema.Info, NotFoundError | FolderNotFoundError | InvalidLocationError>
   readonly fork: (
     input: ForkInput,
   ) => Effect.Effect<SessionSchema.Info, NotFoundError | MessageNotFoundError | ForkEmptyError>
@@ -331,6 +334,19 @@ const layer = Layer.effect(
         const location = parent?.location ?? (input.location && LocationServiceMap.canonical(input.location))
         if (location === undefined)
           return yield* Effect.die(new Error("Session.create requires either location or an existing parentID"))
+        // Every session runs in a zone: location.workspaceID must be wrk_zone_<zone> and the
+        // directory must stay inside that zone's home. Host sessions are not supported.
+        const zoneID = location.workspaceID?.startsWith("wrk_zone_") ? location.workspaceID : undefined
+        if (!zoneID)
+          return yield* new InvalidLocationError({
+            message: `Session location must be a zone workspace (wrk_zone_<zone>), got ${location.workspaceID ?? "host"}`,
+          })
+        const zone = zoneID.slice("wrk_zone_".length)
+        const home = `/home/${zone}`
+        if (location.directory !== home && !location.directory.startsWith(`${home}/`))
+          return yield* new InvalidLocationError({
+            message: `Session directory ${location.directory} is outside zone ${zone} (${home})`,
+          })
         const project = yield* projects.resolve(location.directory, {
           local: location.workspaceID === undefined,
           workspaceID: location.workspaceID,

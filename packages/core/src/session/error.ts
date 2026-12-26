@@ -19,6 +19,10 @@ export class FolderNotFoundError extends Schema.TaggedError<FolderNotFoundError>
   }
 }
 
+export class InvalidLocationError extends Schema.TaggedError<InvalidLocationError>()("Session.InvalidLocationError", {
+  message: Schema.String,
+}) {}
+
 export class InvalidListCursorError extends Schema.TaggedError<InvalidListCursorError>()(
   "Session.InvalidListCursorError",
   {},

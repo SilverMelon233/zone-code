@@ -175,7 +175,7 @@ function isCatalogEvent(type: string): type is CatalogEvent {
 }
 
 function locationQuery(ref: LocationRef) {
-  return { directory: ref.directory }
+  return { directory: ref.directory, ...(ref.workspaceID ? { workspaceID: ref.workspaceID } : {}) }
 }
 
 function optimisticFiles(files: SessionPromptInput["files"]) {

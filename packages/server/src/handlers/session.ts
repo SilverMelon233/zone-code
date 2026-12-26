@@ -1,6 +1,7 @@
 import { FileSystem } from "@opencode/core/filesystem"
 import { Instance } from "@opencode/core/instance/service"
 import { Session } from "@opencode/core/session"
+import { Workspace } from "@opencode/core/workspace"
 import { SessionAsset } from "@opencode/core/session/asset"
 import { Flag } from "@opencode/core/flag"
 import { Location } from "@opencode/core/location"
@@ -34,7 +35,7 @@ import {
   SkillNotFoundError,
 } from "@opencode/protocol/errors"
 import { AbsolutePath } from "@opencode/core/schema"
-import { locationErrors } from "../location"
+import { locationErrors, validateZoneLocation, ZoneLocationError } from "../location"
 import { failedMessageDecode, failedSnapshot, missingMessage, missingSession, skillLoadFailed } from "./session-error"
 
 const promptErrors = {
@@ -52,6 +53,7 @@ function missingForm(id: Form.ID) {
 export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handlers) =>
   Effect.gen(function* () {
     const session = yield* Session.Service
+    const workspaces = yield* Workspace.Service
     const transfer = yield* SessionTransfer.Service
     const instructions = yield* InstructionEntry.Service
     const instances = yield* Instance.Service
@@ -109,6 +111,56 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
         Effect.as(HttpApiSchema.NoContent.make()),
       )
 
+    /**
+     * Resolve the zone of a new session: `zone` wins, otherwise `location.workspaceID`
+     * must name a zone workspace. The directory defaults to /home/<zone> and must stay
+     * inside it. Host locations are rejected.
+     */
+    const resolveZoneLocation = (
+      zone: string | undefined,
+      location: { readonly directory?: AbsolutePath; readonly workspaceID?: string } | undefined,
+    ): Effect.Effect<Location.Ref, InvalidRequestError> =>
+      Effect.gen(function* () {
+      const workspaceZone = location?.workspaceID?.startsWith("wrk_zone_")
+        ? location.workspaceID.slice("wrk_zone_".length)
+        : undefined
+      const name = (zone ?? workspaceZone)?.trim()
+      if (!name)
+        return yield* Effect.fail(
+          new InvalidRequestError({
+            message:
+              "A zone is required: pass zone (for example zone001) or location.workspaceID=wrk_zone_<zone>. Host sessions are not supported.",
+            field: "zone",
+          }),
+        )
+      const workspaceID = `wrk_zone_${name}`
+      const home = `/home/${name}`
+      const directory = location?.directory ?? AbsolutePath.make(home)
+      const ref = validateZoneLocation(
+        Location.Ref.make({ directory, workspaceID: workspaceID as Location.Ref["workspaceID"] }),
+      )
+      if (ref instanceof ZoneLocationError) return yield* Effect.fail(new InvalidRequestError({ message: ref.message, field: "location" }))
+      yield* workspaces.attach({ id: workspaceID as never, provider: "zone", binding: { zone: name } }).pipe(
+        Effect.catchTag("WorkspaceDriver.ProviderNotFound", () =>
+          Effect.fail(
+            new InvalidRequestError({
+              message: "The zone workspace provider is not available on this server",
+              field: "zone",
+            }),
+          ),
+        ),
+        Effect.catchTag("Workspace.CreateConflict", () =>
+          Effect.fail(
+            new InvalidRequestError({
+              message: `Workspace ${workspaceID} exists with a different provider`,
+              field: "zone",
+            }),
+          ),
+        ),
+      )
+      return ref
+    })
+
     return handlers
       .handle(
         "session.list",
@@ -147,6 +199,7 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
       .handle(
         "session.create",
         Effect.fnUntraced(function* (ctx) {
+          const location = yield* resolveZoneLocation(ctx.payload.zone, ctx.payload.location)
           return {
             data: yield* session
               .create({
@@ -157,13 +210,17 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
                 metadata: ctx.payload.metadata,
                 permissions: ctx.payload.permissions,
                 ...(ctx.payload.parentID === undefined
-                  ? { location: ctx.payload.location ?? { directory: AbsolutePath.make(process.cwd()) } }
+                  ? { location: location! }
                   : { parentID: ctx.payload.parentID }),
               })
               .pipe(
                 Effect.catchTag("Session.NotFoundError", missingSession),
                 Effect.catchTag(
                   "Session.FolderNotFoundError",
+                  (error) => new InvalidRequestError({ message: error.message }),
+                ),
+                Effect.catchTag(
+                  "Session.InvalidLocationError",
                   (error) => new InvalidRequestError({ message: error.message }),
                 ),
               ),
@@ -173,12 +230,19 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
       .handle(
         "session.import",
         Effect.fnUntraced(function* (ctx) {
+          const location = yield* resolveZoneLocation(undefined, ctx.payload.location)
           return {
             data: yield* transfer
               .import({
                 data: { info: ctx.payload.info, messages: ctx.payload.messages },
-                location: ctx.payload.location ?? { directory: AbsolutePath.make(process.cwd()) },
+                location,
               })
+              .pipe(
+                Effect.catchTag(
+                  "Session.InvalidLocationError",
+                  (error) => new InvalidRequestError({ message: error.message, field: "location" }),
+                ),
+              )
               .pipe(
                 Effect.catchTag("Session.NotFoundError", missingSession),
                 Effect.catchTag(
@@ -326,10 +390,23 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
       .handle(
         "session.move",
         Effect.fnUntraced(function* (ctx) {
+          const current = yield* requireSession(ctx.params.sessionID)
+          const pinned = current.location.workspaceID
+          if (ctx.payload.workspaceID !== undefined && ctx.payload.workspaceID !== pinned)
+            return yield* Effect.fail(
+              new InvalidRequestError({
+                message: `Cannot move a session to another zone: session is bound to ${pinned ?? "no workspace"}`,
+                field: "workspaceID",
+              }),
+            )
+          const validated = validateZoneLocation({ directory: ctx.payload.directory, workspaceID: pinned })
+          if (validated instanceof Error)
+            return yield* Effect.fail(new InvalidRequestError({ message: validated.message, field: "directory" }))
           yield* session
             .move({
               sessionID: ctx.params.sessionID,
               directory: ctx.payload.directory,
+              workspaceID: pinned,
               delivery: ctx.payload.delivery,
             })
             .pipe(

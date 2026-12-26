@@ -18,6 +18,7 @@ import { Project } from "../project.js"
 import { upsertProject } from "../project/sql.js"
 import { AbsolutePath, RelativePath } from "../schema.js"
 import { Session } from "../session.js"
+import { InvalidLocationError } from "./error.js"
 import { Slug } from "../util/slug.js"
 import { SessionBlob } from "./blob.js"
 import { SessionEvent } from "./event.js"
@@ -47,7 +48,10 @@ export interface Interface {
   readonly import: (input: {
     data: Data
     location: Location.Ref
-  }) => Effect.Effect<Session.Info, ImportConflictError | MessageConflictError | Session.NotFoundError>
+  }) => Effect.Effect<
+    Session.Info,
+    ImportConflictError | MessageConflictError | Session.NotFoundError | InvalidLocationError
+  >
 }
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/SessionTransfer") {}
@@ -72,6 +76,17 @@ const layer = Layer.effect(
         return input.sanitize ? sanitize(data) : data
       }),
       import: Effect.fn("SessionTransfer.import")(function* (input) {
+        const zoneID = input.location.workspaceID?.startsWith("wrk_zone_") ? input.location.workspaceID : undefined
+        if (!zoneID)
+          return yield* new InvalidLocationError({
+            message: `Imported session location must be a zone workspace (wrk_zone_<zone>), got ${input.location.workspaceID ?? "host"}`,
+          })
+        const zone = zoneID.slice("wrk_zone_".length)
+        const home = `/home/${zone}`
+        if (input.location.directory !== home && !input.location.directory.startsWith(`${home}/`))
+          return yield* new InvalidLocationError({
+            message: `Imported session directory ${input.location.directory} is outside zone ${zone} (${home})`,
+          })
         const sessionID = input.data.info.id
         const recorded = yield* db
           .select({ id: SessionTable.id })
