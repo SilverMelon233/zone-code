@@ -14,7 +14,6 @@ import { FileSystemSearch } from "@opencode/core/filesystem/search"
 import { Credential } from "@opencode/core/credential"
 import { Config } from "@opencode/core/config"
 import { PermissionSaved } from "@opencode/core/permission/saved"
-import { BrowserTunnelGateway } from "@opencode/core/experimental/browser-tunnel"
 import { PtyTicket } from "@opencode/core/pty/ticket"
 import { PersistentPty } from "@opencode/core/persistent-pty"
 import { Project } from "@opencode/core/project"
@@ -108,7 +107,6 @@ const applicationServiceNodes = [
   PluginUpdate.node,
   PermissionSaved.node,
   PtyTicket.node,
-  BrowserTunnelGateway.node,
   Credential.node,
   WellKnown.node,
   ServerPairing.node,
@@ -243,15 +241,7 @@ function makeRoutes(
   ]
   const build = (overrides: LayerNode.Replacements) =>
     AppNodeBuilder.build(applicationServices, [...standard, ...overrides])
-  const serviceLayer = options.simulation
-    ? Layer.unwrap(
-        Effect.gen(function* () {
-          const { simulationReplacements } = yield* Effect.promise(() => import("@opencode/simulation/backend"))
-          const simulation = yield* simulationReplacements({ version: App.make(options.app).version })
-          return build([...overrides, ...simulation])
-        }),
-      )
-    : build(overrides)
+  const serviceLayer = build(overrides)
   return serviceLayer.pipe(
     Layer.flatMap((context) => {
       const services = Layer.succeedContext(context)

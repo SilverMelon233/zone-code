@@ -5500,8 +5500,6 @@ export type ExperimentalBlobRemoveInput = { readonly blobID: string }
 
 export type ExperimentalBlobRemoveOutput = void
 
-export type ExperimentalBrowserTunnelOutput = boolean
-
 export type ExperimentalAutomationCreateInput = {
   readonly sessionID?: string | undefined
   readonly directory?: string | undefined

@@ -2650,9 +2650,6 @@ export type ExperimentalBlobRemoveOperation<E = never> = (
   input: ExperimentalBlobRemoveInput,
 ) => Effect.Effect<ExperimentalBlobRemoveOutput, E>
 
-export type ExperimentalBrowserTunnelOutput = boolean
-export type ExperimentalBrowserTunnelOperation<E = never> = () => Effect.Effect<ExperimentalBrowserTunnelOutput, E>
-
 export type ExperimentalAutomationCreateInput = {
   readonly sessionID?: Session.ID | undefined
   readonly directory?: string | undefined
@@ -3044,7 +3041,6 @@ export interface ExperimentalApi<E = never> {
     readonly update: ExperimentalBlobUpdateOperation<E>
     readonly remove: ExperimentalBlobRemoveOperation<E>
   }
-  readonly browser: { readonly tunnel: ExperimentalBrowserTunnelOperation<E> }
   readonly automation: {
     readonly create: ExperimentalAutomationCreateOperation<E>
     readonly list: ExperimentalAutomationListOperation<E>

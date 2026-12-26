@@ -275,7 +275,6 @@ import type {
   ExperimentalBlobUpdateOutput,
   ExperimentalBlobRemoveInput,
   ExperimentalBlobRemoveOutput,
-  ExperimentalBrowserTunnelOutput,
   ExperimentalAutomationCreateInput,
   ExperimentalAutomationCreateOutput,
   ExperimentalAutomationListInput,
@@ -1829,19 +1828,6 @@ export function make(options: ClientOptions) {
               successStatus: 204,
               declaredStatuses: [400, 401, 404, 409],
               empty: true,
-            },
-            requestOptions,
-          ),
-      },
-      browser: {
-        tunnel: (requestOptions?: RequestOptions) =>
-          request<ExperimentalBrowserTunnelOutput>(
-            {
-              method: "GET",
-              path: `/api/experimental/browser/tunnel`,
-              successStatus: 200,
-              declaredStatuses: [400, 401, 403],
-              empty: false,
             },
             requestOptions,
           ),

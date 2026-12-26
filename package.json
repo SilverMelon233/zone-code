@@ -34,10 +34,7 @@
   },
   "workspaces": {
     "packages": [
-      "packages/*",
-      "packages/plugins/*",
-      "services/*",
-      "packages/data/*"
+      "packages/*"
     ],
     "catalog": {
       "@anomaly/tear": "0.3.1",
