@@ -2082,8 +2082,13 @@ export type ZoneListOutput = ReadonlyArray<{
 }>
 export type ZoneListOperation<E = never> = () => Effect.Effect<ZoneListOutput, E>
 
+export type ZoneCreateInput = { readonly name: string }
+export type ZoneCreateOutput = { readonly name: string; readonly home: string; readonly workspaceID: string }
+export type ZoneCreateOperation<E = never> = (input: ZoneCreateInput) => Effect.Effect<ZoneCreateOutput, E>
+
 export interface ZoneApi<E = never> {
   readonly list: ZoneListOperation<E>
+  readonly create: ZoneCreateOperation<E>
 }
 
 export type FormListInput = {

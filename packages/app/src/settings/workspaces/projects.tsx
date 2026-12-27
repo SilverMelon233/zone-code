@@ -7,9 +7,8 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { useServer } from "@/runtime/server/current"
 import { ServerConnection } from "@/runtime/server/registry"
 import { displayName } from "@zonecode/ui/project-avatar"
-import { homeProjectDirectories } from "@/shell/layout/helpers"
 import type { LocalProject } from "@/shell/state/layout"
-import { useDirectoryPicker } from "@/workspaces/selection/picker"
+import { useCreateZone } from "@/workspaces/zone-dialog"
 import { addProjects } from "@/home/projects/add"
 import { SettingsSearchEmpty } from "../search-empty"
 import { SettingsSearchField } from "../search-field"
@@ -27,7 +26,7 @@ export const SettingsProjects: Component<{
   const language = useLanguage()
   // The server provider mounts this page again for a new controller.
   const context = useServer().ctx
-  const pickDirectory = useDirectoryPicker()
+  const createZone = useCreateZone()
   const [store, setStore] = createStore({ filter: "", others: false })
 
   let focus: string | undefined
@@ -54,15 +53,12 @@ export const SettingsProjects: Component<{
   })
 
   const addProject = () =>
-    pickDirectory({
+    createZone({
       server: props.server,
-      title: language.t("command.project.open"),
-      multiple: true,
-      onSelect: (result) => {
-        const directories = homeProjectDirectories(result)
-
-        void addProjects(context, directories).then((project) => {
-          if (project && directories.length === 1) props.onOpenProject(project)
+      title: language.t("workspace.zone.create.title"),
+      onCreated: (zone) => {
+        void addProjects(context, [zone.home]).then((project) => {
+          if (project) props.onOpenProject(project)
         })
       },
     })

@@ -198,6 +198,8 @@ import type {
   ProjectUpdateInput,
   ProjectUpdateOutput,
   ZoneListOutput,
+  ZoneCreateInput,
+  ZoneCreateOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -1459,7 +1461,18 @@ const EndpointZoneList = (raw: RawClient["server.zone"]) => () =>
     ),
   )
 
-const adaptGroupZone = (raw: RawClient["server.zone"]) => ({ list: EndpointZoneList(raw) })
+const EndpointZoneCreate = (raw: RawClient["server.zone"]) => (input: ZoneCreateInput) =>
+  preserveEffect<ZoneCreateOutput>()(
+    raw["zone.create"]({ payload: { name: input["name"] } }).pipe(
+      Effect.mapError(mapClientError),
+      Effect.map((value) => value.data),
+    ),
+  )
+
+const adaptGroupZone = (raw: RawClient["server.zone"]) => ({
+  list: EndpointZoneList(raw),
+  create: EndpointZoneCreate(raw),
+})
 
 const EndpointFormList = (raw: RawClient["server.form"]) => (input?: FormListInput) =>
   preserveEffect<FormListOutput>()(

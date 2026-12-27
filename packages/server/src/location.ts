@@ -122,14 +122,44 @@ export function validateZoneLocation(ref: Location.Ref): Location.Ref | ZoneLoca
 }
 
 /** Resolves a location against zone-daemon: infers the zone from the directory, or picks the first zone. */
-export function resolveZoneLocation(ref: Location.Ref): Effect.Effect<Location.Ref, ZoneLocationError> {
-  if (ref.workspaceID) return Effect.succeed(ref)
+export function resolveZoneLocation(
+  ref: Location.Ref,
+  options?: { readonly requireKnownZone?: boolean },
+): Effect.Effect<Location.Ref, ZoneLocationError> {
+  const checkKnown = (zone: string, resolved: Location.Ref): Effect.Effect<Location.Ref, ZoneLocationError> =>
+    options?.requireKnownZone
+      ? ZoneDaemon.zones().pipe(
+          Effect.mapError(
+            () => new ZoneLocationError({ message: `Zone ${zone} is not available: zone-daemon is not reachable.` }),
+          ),
+          Effect.flatMap((list) =>
+            list.some((item) => item.name === zone)
+              ? Effect.succeed(resolved)
+              : Effect.fail(new ZoneLocationError({ message: `Zone ${zone} does not exist on this server.` })),
+          ),
+        )
+      : Effect.succeed(resolved)
+  if (ref.workspaceID) {
+    const zone = zoneOfWorkspaceID(ref.workspaceID)
+    return zone ? checkKnown(zone, ref) : options?.requireKnownZone
+      ? Effect.fail(new ZoneLocationError({ message: `Not a zone workspace: ${ref.workspaceID}` }))
+      : Effect.succeed(ref)
+  }
   const inferred = inferZoneFromDirectory(ref.directory)
   if (inferred)
-    return Effect.succeed(
+    return checkKnown(
+      inferred.zone,
       Location.Ref.make({
         directory: ref.directory,
         workspaceID: `wrk_zone_${inferred.zone}` as Location.Ref["workspaceID"],
+      }),
+    )
+  // `/` is the marker LocationMiddleware uses for "no location requested": resolve to the first zone.
+  // Any other directory outside /home/<zone> belongs to zonecode's own filesystem, which is never a project.
+  if (ref.directory && ref.directory !== "/")
+    return Effect.fail(
+      new ZoneLocationError({
+        message: `Not a zone location: ${ref.directory}. Only /home/<zone> workspaces are projects.`,
       }),
     )
   return ZoneDaemon.zones().pipe(
@@ -182,6 +212,18 @@ export function requestRef(
   });
 }
 
+function hasLocationTarget(request: HttpServerRequest.HttpServerRequest) {
+  const query = new URL(request.url, "http://localhost").searchParams;
+  return Boolean(
+    query.get("location[directory]") ||
+      query.get("location[workspaceID]") ||
+      query.get("location[zone]") ||
+      query.get("zone") ||
+      request.headers["x-zonecode-directory"] ||
+      request.headers["x-zonecode-workspace"],
+  );
+}
+
 function decode(input: string) {
   try {
     return decodeURIComponent(input);
@@ -198,7 +240,13 @@ export const layer = Layer.effect(
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest;
         const parsed = requestRef(request);
-        const ref = yield* resolveZoneLocation(parsed).pipe(
+        // Every location exposed to clients must belong to an existing zone: zonecode's own
+        // filesystem (the control plane's /root, /home/zonecode, the config dir) is never a project.
+        // A request without any location target gets the server's default zone.
+        const target = hasLocationTarget(request)
+          ? parsed
+          : Location.Ref.make({ directory: AbsolutePath.make("/") });
+        const ref = yield* resolveZoneLocation(target, { requireKnownZone: true }).pipe(
           Effect.catchTag("ZoneLocationError", (error) =>
             Effect.fail(
               new LocationNotFoundError({

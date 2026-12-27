@@ -332,6 +332,17 @@ function createServerController(
   // Resolving a directory registers its project on the server; the list then reloads to include it, and the
   // project becomes this client's last used one.
   function add(directory: string) {
+    // Every project must be a zone: zonecode's own filesystem is never a project.
+    const zone = /^\/home\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\/|$)/.exec(directory)?.[1]
+    if (!zone) {
+      showToast({
+        variant: "error",
+        title: language.t("common.requestFailed"),
+        description: language.t("workspace.zone.only"),
+      })
+
+      return Promise.resolve(undefined)
+    }
     return sdk.api.location
       .get({ location: { directory } })
       .then(async (location) => {

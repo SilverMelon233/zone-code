@@ -43,7 +43,7 @@ import { Persist, persisted, removePersisted } from "@/runtime/persistence/stora
 import { useGlobal, type ServerCtx } from "@/runtime/server/runtime"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { isServerIncompatible } from "@/runtime/server/health-machine"
-import { useDirectoryPicker } from "@/workspaces/selection/picker"
+import { useCreateZone } from "@/workspaces/zone-dialog"
 import { SessionRouteKey, SessionStateKey, type ServerScope } from "@/runtime/server/scope"
 import { findSessionTab, tabKey, useTabs, type Tab } from "@/shell/tabs/tabs"
 import { openNotificationSession } from "@/shell/notifications/notification"
@@ -984,7 +984,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   // An open-project request waits until its server is listed (e.g. an SSH server that just connected), for at most
   // `PROJECT_REQUEST_TTL_MS`; a newer request replaces it.
-  const picker = useDirectoryPicker()
+  const createZone = useCreateZone()
   const [projectState, setProjectState] = createSignal(createProjectRequestState())
   let projectTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -1006,16 +1006,13 @@ export function createPluginAttachment(apis: HostApis) {
 
       if (!server) return
       untrack(() =>
-        picker({
+        createZone({
           server,
           title: effect.title,
-          onSelect: (value) => {
-            const directory = Array.isArray(value) ? value[0] : value
-
-            if (!directory) return
+          onCreated: (zone) => {
             const key = ServerConnection.key(server)
-            void global.serverCtx(key)?.projects.add(directory)
-            void tabs.newDraft({ server: key, directory })
+            void global.serverCtx(key)?.projects.add(zone.home)
+            void tabs.newDraft({ server: key, directory: zone.home })
           },
         }),
       )

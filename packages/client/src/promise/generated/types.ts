@@ -4950,6 +4950,10 @@ export type ProjectUpdateOutput = Project
 
 export type ZoneListOutput = { data: Array<ZoneInfo> }["data"]
 
+export type ZoneCreateInput = { readonly name: string }
+
+export type ZoneCreateOutput = { data: ZoneInfo }["data"]
+
 export type FormListInput = {
   readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
 }

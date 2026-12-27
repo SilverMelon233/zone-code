@@ -1,11 +1,10 @@
-import { useDirectoryPicker } from "@/workspaces/selection/picker"
+import { useCreateZone } from "@/workspaces/zone-dialog"
 import { useServerActionsController } from "@/servers/registry/controller"
 import { useSettingsCommand } from "@/settings/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { ServerConnection } from "@/runtime/server/registry"
 import { isServerFailed } from "@/runtime/server/health-machine"
-import { homeProjectDirectories } from "@/shell/layout/helpers"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { createResource } from "solid-js"
 import { Schema } from "effect"
@@ -24,7 +23,7 @@ export const HomeServersSchema = Schema.Struct({
 export function createHomeProjectsController(home: HomeController, options?: { automations?: HomeAutomationsEntry }) {
   const platform = usePlatform()
 
-  const pickDirectory = useDirectoryPicker()
+  const createZone = useCreateZone()
 
   const language = useLanguage()
 
@@ -43,11 +42,11 @@ export function createHomeProjectsController(home: HomeController, options?: { a
   )
 
   function choose(conn: ServerConnection.Any) {
-    pickDirectory({
+    // A project is always a new zone created by zone-daemon; never a folder on zonecode's own filesystem.
+    createZone({
       server: conn,
-      title: language.t("command.project.open"),
-      multiple: true,
-      onSelect: (result) => home.project.add(conn, homeProjectDirectories(result)),
+      title: language.t("workspace.zone.create.title"),
+      onCreated: (zone) => home.project.add(conn, [zone.home]),
     })
   }
 

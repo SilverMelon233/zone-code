@@ -170,6 +170,20 @@ export interface ZoneSummary {
   readonly workspaceID: string
 }
 
+/** Create a new zone through zone-daemon (`POST /v1/zones`). Fails with ZoneError when the name is invalid or exists. */
+export const create = (name: string, conn: Connection = connectionFor()): Effect.Effect<ZoneSummary, ZoneError> =>
+  requestJson<any>(conn, "POST", "/v1/zones", { name }).pipe(
+    Effect.map((r) => {
+      const z = (r.zone ?? {}) as Record<string, unknown>
+      const created = String(z.name ?? name)
+      return {
+        name: created,
+        home: String(z.home ?? `/home/${created}`),
+        workspaceID: workspaceOfZone(created),
+      }
+    }),
+  )
+
 /** List the zones zone-daemon serves (used to pick the default workspace on a zone-only server). */
 export const zones = (conn: Connection = connectionFor()): Effect.Effect<ReadonlyArray<ZoneSummary>, ZoneError> =>
   requestJson<any>(conn, "GET", "/v1/zones").pipe(

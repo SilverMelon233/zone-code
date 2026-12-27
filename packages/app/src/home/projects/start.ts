@@ -8,7 +8,7 @@ import { useLayout } from "@/shell/state/layout"
 import { tabKey, useTabs } from "@/shell/tabs/tabs"
 import { tabProjectDirectory } from "@/shell/tabs/project-sessions"
 import { pathKey } from "@/workspaces/path-key"
-import { useDirectoryPicker } from "@/workspaces/selection/picker"
+import { useCreateZone } from "@/workspaces/zone-dialog"
 import { createProjectActions } from "./actions"
 
 type StartTarget =
@@ -29,7 +29,7 @@ export function useProjectStart() {
 
   const tabs = useTabs()
 
-  const picker = useDirectoryPicker()
+  const createZone = useCreateZone()
 
   const actions = createProjectActions()
 
@@ -97,13 +97,11 @@ export function useProjectStart() {
       return true
     }
 
-    picker({
+    createZone({
       server: conn,
-      title: language.t("session.new.project.add"),
-      onSelect(result) {
-        const directory = Array.isArray(result) ? result[0] : result
-
-        if (directory) void global.serverCtx(server)?.projects.add(directory)
+      title: language.t("workspace.zone.create.title"),
+      onCreated: (zone) => {
+        void global.serverCtx(server)?.projects.add(zone.home)
       },
     })
 
