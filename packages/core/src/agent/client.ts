@@ -30,7 +30,7 @@ export const agentIDPrefix = "wrk_zone_"
 export const defaultAgentDir = process.env.ZONECODE_AGENT_DIR || "/root/zones/agents"
 
 /** URL template for remote agents: `{zone}` is replaced by the agent name. */
-export const defaultAgentUrl = process.env.ZONECODE_AGENT_URL || undefined
+export const agentUrlTemplate = () => process.env.ZONECODE_AGENT_URL || undefined
 
 export class AgentError extends Error {
   constructor(message: string) {
@@ -70,7 +70,8 @@ const configuredAgents = (): Record<string, string> => {
 
 const readTokenFile = (agent: string): string | undefined => {
   try {
-    const file = `${process.env.ZONECODE_AGENT_TOKEN_DIR || defaultAgentDir}/${agent}.token`
+    const dir = process.env.ZONECODE_AGENT_TOKEN_DIR || process.env.ZONECODE_AGENT_DIR || "/root/zones/agents"
+    const file = `${dir}/${agent}.token`
     const token = require("node:fs").readFileSync(file, "utf8").trim()
     return token || undefined
   } catch {
@@ -81,7 +82,8 @@ const readTokenFile = (agent: string): string | undefined => {
 /** Resolve an agent name to its endpoint (Unix socket or WebSocket URL). */
 export const endpointFor = (agent: string): AgentEndpoint => {
   const configured = configuredAgents()
-  const raw = configured[agent] ?? (defaultAgentUrl ? defaultAgentUrl.replaceAll("{zone}", agent) : undefined)
+  const template = agentUrlTemplate()
+  const raw = configured[agent] ?? (template ? template.replaceAll("{zone}", agent) : undefined)
   if (!raw) return { url: `unix:${defaultAgentDir}/${agent}.sock` }
   const token = process.env.ZONECODE_AGENT_TOKEN || readTokenFile(agent)
   if (raw.startsWith("unix:")) return { url: raw, ...(token ? { token } : {}) }
