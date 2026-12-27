@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  IMAGE: ghcr.io/easydev-org/easy-agent-zones
+  IMAGE: ghcr.io/silvermelon233/zone-code
   ZONES_REPO: easydev-org/easy-agent-zones
   ZONES_REF: main
 
@@ -83,7 +83,6 @@ jobs:
           push: true
           tags: |
             ${{ env.IMAGE }}:latest
-            ${{ env.IMAGE }}:zonecode-latest
-            ${{ env.IMAGE }}:zonecode-${{ github.sha }}
+            ${{ env.IMAGE }}:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
