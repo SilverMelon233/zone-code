@@ -173,6 +173,12 @@ function init(container: () => HTMLElement | undefined) {
     const modal = () => selectLayerModal(machine(), attempt, !!container())
     let ref: HTMLDivElement | undefined
     let dispose = () => {}
+    // A tap that opens this dialog from a menu (or any control) dispatches its `click` to the node under the point
+    // after the menu item is gone. When the dialog mounted on that same touch, the click can land on this overlay and
+    // would dismiss the dialog at once. A click only dismisses after a press that started on the overlay itself, or
+    // once the layer has been open long enough that a leaked click from its opener is impossible.
+    let pressedBackdrop = false
+    const mountedAt = performance.now()
 
     // Kobalte's scroll lock stays on touch devices, where it also stops a touch from scrolling the page behind the
     // dialog. With a mouse or trackpad the shell's own lock is enough (its body does not scroll), and Kobalte's reads
@@ -204,7 +210,17 @@ function init(container: () => HTMLElement | undefined) {
                   data-component="dialog-overlay"
                   data-floating-overlay
                   data-dialog-backdrop={selectLayerIndex(machine(), attempt)}
-                  onClick={() => dispatch({ type: "backdrop.click", attempt })}
+                  onPointerDown={() => (pressedBackdrop = true)}
+                  onPointerCancel={() => (pressedBackdrop = false)}
+                  onClick={() => {
+                    if (pressedBackdrop) {
+                      pressedBackdrop = false
+                      dispatch({ type: "backdrop.click", attempt })
+                      return
+                    }
+                    if (performance.now() - mountedAt < 500) return
+                    dispatch({ type: "backdrop.click", attempt })
+                  }}
                 />
                 <div
                   ref={ref}
