@@ -274,13 +274,6 @@ function readArgs(input: ToolInput) {
   ]
 }
 
-function skillToolName(input: ToolInput, metadata: ToolMetadata) {
-  return metadata.name ?? input.id ?? input.name
-}
-
-export function currentSkillName(tool: SessionMessageAssistantTool) {
-  return skillToolName(toolInput(currentToolInput(tool)), toolMetadata(currentToolMetadata(tool)))
-}
 
 export function urls(text: string | undefined) {
   if (!text) return []
@@ -469,19 +462,6 @@ export function CurrentContextToolGroup(props: {
         return groups
       }
 
-      if (
-        tool.name === "skill" &&
-        tool.state.status !== "error" &&
-        currentSkillName(tool) &&
-        Array.isArray(previous) &&
-        previous?.[0]?.name === "skill" &&
-        previous[0].state.status !== "error" &&
-        currentSkillName(previous[0])
-      ) {
-        previous.push(tool)
-
-        return groups
-      }
 
       groups.push([tool])
 
@@ -1668,8 +1648,6 @@ export function toolErrorSubtitle(props: ToolProps, i18n: UiI18n) {
   if (props.tool === "webfetch") return input.url || undefined
 
   if (props.tool === "websearch") return input.query || undefined
-
-  if (props.tool === "skill") return skillToolName(input, metadata)
 
   if (props.tool === "patch") {
     const count = new Set((metadata.files ?? []).flatMap((file) => (changedFileDiff(file) ? [file.file] : []))).size
@@ -2945,38 +2923,6 @@ ToolRegistry.register({
   },
 })
 
-ToolRegistry.register({
-  name: "skill",
-  render(props) {
-    const i18n = useI18n()
-    const name = createMemo(() => skillToolName(toolInput(props.input), toolMetadata(props.metadata)))
-    const running = createMemo(() => props.status === "streaming" || props.status === "running")
-    const marker = "__ZONECODE_LOADED_SKILL__"
-    const parts = createMemo(() => i18n.t("ui.tool.loadedSkill", { name: marker }).split(marker))
-
-    return (
-      <Show when={name()} fallback={<TextShimmer text={i18n.t("ui.tool.skill")} active={running()} />}>
-        {(name) => (
-          <div data-component="tool-loaded-item" aria-label={i18n.t("ui.tool.loadedSkill", { name: name() })}>
-            <span data-slot="tool-loaded-label" aria-hidden="true">
-              {parts()[0].trim()}
-            </span>
-            <span data-slot="tool-loaded-value" aria-hidden="true">
-              <TextShimmer as="span" text={name()} active={running()} />
-            </span>
-            <Show when={parts()[1]?.trim()}>
-              {(suffix) => (
-                <span data-slot="tool-loaded-kind" aria-hidden="true">
-                  {suffix()}
-                </span>
-              )}
-            </Show>
-          </div>
-        )}
-      </Show>
-    )
-  },
-})
 
 ToolRegistry.register({
   name: "request_secret",
