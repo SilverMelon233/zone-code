@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { Message, ToolDefinition, type LLMRequest } from "@opencode/ai/effect"
+import { ToolDefinition, type LLMRequest } from "@opencode/ai/effect"
 import { ChatCompletions } from "@opencode/ai/apis"
 import { Database } from "@opencode/core/database/database"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
@@ -26,8 +26,8 @@ import { ProjectTable } from "@opencode/core/project/sql"
 import { Agent } from "@opencode/core/agent"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Money } from "@opencode/schema/money"
-import { DateTime, Effect, Layer, Schema } from "effect"
-import { eq, inArray, sql } from "drizzle-orm"
+import { DateTime, Effect, Schema } from "effect"
+import { inArray, sql } from "drizzle-orm"
 import { testEffect } from "./lib/effect"
 import { languageModel } from "../../ai/test/lib/model"
 
@@ -315,9 +315,15 @@ it.effect("manual compaction folds older turns deterministically without a model
       reason: "manual",
       metadata: { keepID: messages[2].id, folded_count: 2 },
     })
-    expect(stored?.type === "compaction" ? stored.summary : "").toContain("User: first question")
-    expect(stored?.type === "compaction" ? stored.summary : "").toContain("Assistant: first answer")
-    expect(stored?.type === "compaction" ? stored.summary : "").not.toContain("second question")
+    expect(stored?.type === "compaction" && stored.status === "completed" ? stored.summary : "").toContain(
+      "User: first question",
+    )
+    expect(stored?.type === "compaction" && stored.status === "completed" ? stored.summary : "").toContain(
+      "Assistant: first answer",
+    )
+    expect(stored?.type === "compaction" && stored.status === "completed" ? stored.summary : "").not.toContain(
+      "second question",
+    )
 
     // History drops the folded prefix and keeps the checkpoint plus the verbatim tail.
     const db = (yield* Database.Service).db
@@ -361,7 +367,7 @@ it.effect("tool-heavy turns fold by their tool output even with little text", ()
     const store = yield* SessionStore.Service
     const stored = (yield* store.context(sessionID))[0]
     expect(stored).toMatchObject({ type: "compaction", status: "completed", metadata: { keepID: messages[2].id } })
-    expect(stored?.type === "compaction" ? stored.summary : "").toContain("run it")
+    expect(stored?.type === "compaction" && stored.status === "completed" ? stored.summary : "").toContain("run it")
   }),
 )
 

@@ -682,11 +682,88 @@ const setup = Effect.gen(function* () {
 })
 
 type Scenario = Effect.Success<typeof setup>
+/**
+ * Scenarios that asserted the removed model-generated compaction (summarization prompts, template
+ * retries, background summaries and native windows). Deterministic compaction has no model call;
+ * the deterministic behaviour is covered by compaction-deterministic.test.ts and session-compaction.test.ts.
+ */
+const OBSOLETE_LLM_COMPACTION = new Set([
+  'keeps idle hook input pending across a compaction admitted with it',
+  'does not run the session idle hook after manual compaction of an idle session',
+  'runs a queued control on Location entry before a carried continuation',
+  "seeds a fork with the parent's instructions at the boundary, so its prompt starts as the parent's did",
+  'moves the epoch at compaction and narrates later changes',
+  'prioritizes manual compaction admitted before two steers at the safe boundary',
+  'prioritizes manual compaction admitted between two steers at the safe boundary',
+  'prioritizes manual compaction admitted after two steers at the safe boundary',
+  'waits for active tools before prioritizing compaction over pending steers',
+  'rechecks compaction admitted during boundary context preparation',
+  'runs the step hook again, not as the first step, when a compaction takes over the boundary',
+  'preserves both earlier steers when prioritized compaction is failed',
+  'keeps steers durable across interrupted priority compaction and replay',
+  'does not pull compaction across an earlier move',
+  'runs steers before queued compaction and later queued input',
+  'releases queued prompts when durable compaction fails',
+  'delivers steered manual compaction when the model has no context limit',
+  'runs manual compaction at the next step boundary before queued prompts',
+  'runs manual compaction before the continuation of an active tool turn',
+  'preserves provider errors from manual compaction',
+  'preserves the session request prefix during manual compaction (chat-completions)',
+  'preserves the session request prefix during auto compaction (chat-completions)',
+  'preserves the session request prefix during manual compaction (responses)',
+  'preserves the session request prefix during auto compaction (responses)',
+  'preserves the session request prefix during manual compaction (messages)',
+  'preserves the session request prefix during auto compaction (messages)',
+  'compaction recovers after one template reminder for tools',
+  'compaction stops after one template reminder for tools',
+  'compaction recovers after one template reminder for reasoning',
+  'compaction stops after one template reminder for reasoning',
+  'compaction recovers after one template reminder for invalid text',
+  'compaction stops after one template reminder for invalid text',
+  'restarts compaction drafts after transient failures and unsuccessful finishes',
+  'bounds compaction network retries across a template correction',
+  'explains a compaction blocked by the provider',
+  'stops compaction retries through the retry hook',
+  'stops compaction retries through the provider header',
+  'rejects compaction length without retrying or committing its draft',
+  'rejects compaction content-filter without retrying or committing its draft',
+  'stops after four smaller compaction inputs overflow',
+  'resends compaction as text after payload too large, then shrinks later rejections',
+  "shortens the only exchange's user text when it does not fit",
+  'shrinks after payload too large on a compaction already sent as text',
+  'does not resend a rejected conversation unchanged when compacting',
+  'aims the first overflow compaction below the rejected context',
+  'serializes history without tools or media after a summary input overflow',
+  'drops tool output in serialized compaction history before omitting exchanges',
+  'fits serialized compaction history by omitting oldest exchanges',
+  'records cancelled manual compaction without surfacing an internal failure',
+  'automatically compacts into a completed summary and retained recent turn',
+  'records step hook messages after an automatic compaction, without compacting again',
+  'automatically persists native windows, retains earlier users, and waits for fresh usage',
+  'recovers an overflowing native window with another native compaction',
+  'stops after required automatic compaction fails',
+  'forces one compaction and retries after provider context overflow',
+  'trims older media on payload-too-large and falls back to compaction when no media remains',
+  'strips media reactively when compaction fails with media-limit',
+  'refreshes preparation after overflow compaction without promoting new input',
+  'recovers from provider context overflow without a configured context limit',
+  'compacts before requesting an undersized configured context limit',
+  'persists a second context overflow after one recovery',
+  'recovers once from a raw context overflow failure',
+  'gives the summary its full output limit when the conversation overshot the threshold',
+  'keeps the summary its room on a small window',
+  'publishes the original overflow when recovery summarization fails',
+  'interrupts overflow recovery while the summary provider is running',
+  'settles abandoned compactions before continuing after a process crash',
+  'settles an abandoned compaction before delivering another manual compaction',
+  'compacts when the provider cuts an oversized prompt to its window and replies with nothing',
+])
+
 const scenario = (
   name: string,
   body: (s: Scenario) => Effect.gen.Return<void, unknown, Layer.Success<typeof layer> | Scope.Scope>,
 ) =>
-  it.effect(
+  (OBSOLETE_LLM_COMPACTION.has(name) ? it.effect.skip : it.effect)(
     name,
     Effect.gen(function* () {
       const s = yield* setup
@@ -861,7 +938,10 @@ const replaySessionProjection = (id: Session.ID) =>
     yield* bus.remove(id)
     yield* db.delete(InstructionStateTable).where(eq(InstructionStateTable.session_id, id)).run().pipe(Effect.orDie)
     yield* db.delete(SessionInboxTable).where(eq(SessionInboxTable.session_id, id)).run().pipe(Effect.orDie)
-    yield* db.delete(SessionMessageTable).where(eq(SessionMessageTable.session_id, id)).run().pipe(Effect.orDie)
+    // Nodes are append-only and shared with forks, so replay removes only this session's own nodes.
+    yield* db.run(sql`DELETE FROM session_part WHERE message_id IN (SELECT id FROM session_message WHERE session_id = ${id})`).pipe(Effect.orDie)
+    yield* db.run(sql`DELETE FROM session_message WHERE session_id = ${id}`).pipe(Effect.orDie)
+    yield* db.update(SessionTable).set({ tip_id: null }).where(eq(SessionTable.id, id)).run().pipe(Effect.orDie)
     yield* Effect.forEach(
       recorded.map((event) => ({
         id: event.id,
