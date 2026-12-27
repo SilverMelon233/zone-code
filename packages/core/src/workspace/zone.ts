@@ -10,12 +10,15 @@ import { WorkspaceProvider } from "./provider.js"
 export const providerName = "zone"
 
 export interface ZoneProviderOptions {
-  /** Override the socket resolver (defaults to `ZONECODE_AGENTS` / `ZONECODE_AGENT_DIR`). */
-  readonly socket?: (agent: string) => string
+  /** Override the endpoint resolver (defaults to `ZONECODE_AGENTS` / `ZONECODE_AGENT_URL` / `ZONECODE_AGENT_DIR`). */
+  readonly socket?: (agent: string) => string | Agent.AgentEndpoint
 }
 
-const socketOf = (options: ZoneProviderOptions, agent: string) =>
-  options.socket ? options.socket(agent) : Agent.socketFor(agent)
+const endpointOf = (options: ZoneProviderOptions, agent: string): Agent.AgentEndpoint => {
+  const resolved = options.socket ? options.socket(agent) : Agent.endpointFor(agent)
+  if (typeof resolved !== "string") return resolved
+  return { url: resolved.startsWith("/") ? `unix:${resolved}` : resolved }
+}
 
 /** Map a Workspace ID (`wrk_zone_<agent>`) to the agent name. */
 export const agentOf = (workspaceID: Workspace.ID): string => {
@@ -52,19 +55,22 @@ export const make = (providerOptions: ZoneProviderOptions = {}): WorkspaceProvid
           return yield* Effect.fail(
             new WorkspaceDriver.Error({ message: `workspace ${workspaceID} is not a zone workspace` }),
           )
-        const socket = socketOf(providerOptions, name)
-        const hello = yield* Agent.hello(socket).pipe(
+        const endpoint = endpointOf(providerOptions, name)
+        const hello = yield* Agent.hello(endpoint).pipe(
           Effect.mapError((error) => new WorkspaceDriver.Error({ message: `agent ${name}: ${error.message}` })),
         )
-        return { binding: { agent: name, socket, home: hello.home } }
+        return { binding: { agent: name, endpoint: endpoint.url, home: hello.home } }
       }),
     connect: ({ workspaceID, binding }) =>
       Effect.gen(function* () {
         const name = agentName(workspaceID, binding)
         if (!name)
           return yield* Effect.fail(new WorkspaceDriver.Error({ message: `workspace ${workspaceID} has no agent binding` }))
-        const socket = typeof binding.socket === "string" && binding.socket.length > 0 ? binding.socket : socketOf(providerOptions, name)
-        return yield* Agent.connect(workspaceID, socket).pipe(
+        const endpoint =
+          typeof binding.endpoint === "string" && binding.endpoint.length > 0
+            ? { url: binding.endpoint, ...(typeof binding.token === "string" ? { token: binding.token } : {}) }
+            : endpointOf(providerOptions, name)
+        return yield* Agent.connect(workspaceID, endpoint).pipe(
           Effect.mapError((error) => new WorkspaceDriver.Error({ message: `agent ${name}: ${error.message}`, cause: error })),
         )
       }),
