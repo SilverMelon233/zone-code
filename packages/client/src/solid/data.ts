@@ -485,7 +485,10 @@ export function createData(config: CreateDataInput) {
     jobTree: {},
   })
 
+  // The default location starts as an empty ref (no directory, no workspace). On a zone-only
+  // server the client asks /api/zone.list for the first zone and adopts its root as the default.
   const [defaultLocation, setDefaultLocation] = createSignal<LocationRef>({ directory: config.directory })
+  const [defaultResolved, setDefaultResolved] = createSignal(config.directory.length > 0)
   const sessions = createMemo(() =>
     Object.values(store.session.info).toSorted((a, b) => b.time.updated - a.time.updated),
   )
@@ -1002,14 +1005,20 @@ export function createData(config: CreateDataInput) {
               if (activeUpdates === updates) activeUpdates = undefined
             }),
         )
-        refresh(() =>
-          api()
-            .location.get({ location: locationQuery(defaultLocation()) })
-            .then((location) => {
-              const key = locationKey(location)
-              setStore("location", key, { info: location })
-            }),
-        )
+        refresh(async () => {
+          let current = defaultLocation()
+          if (!current.directory || !current.workspaceID) {
+            const resolved = await result.location.resolveDefault()
+            if (resolved) current = resolved
+          }
+          const location = await api().location.get({ location: locationQuery(current) })
+          const key = locationKey(location)
+          setStore("location", key, { info: location })
+          if (!current.workspaceID && location.workspaceID) {
+            setDefaultLocation({ directory: location.directory, workspaceID: location.workspaceID })
+          }
+          setDefaultResolved(true)
+        })
         refresh(() => result.location.vcs.sync())
         refresh(() => result.project.sync())
         Object.entries(store.location).forEach(([key, data]) => {
@@ -1904,7 +1913,10 @@ export function createData(config: CreateDataInput) {
       .experimental.flag.get({ location })
       .catch((error) => {
         if (!missingEndpoint(error)) throw error
-        return { location: { directory: location.directory }, data: {} }
+        return {
+          location: { directory: location.directory, ...(location.workspaceID ? { workspaceID: location.workspaceID } : {}) },
+          data: {},
+        }
       }),
   )
   const flags = {
@@ -1921,7 +1933,10 @@ export function createData(config: CreateDataInput) {
   }
   const shells = locationResource("shell", async (location) => {
     const response = await api().shell.list({ location })
-    const ref = { directory: response.location.directory }
+    const ref = {
+      directory: response.location.directory,
+      ...(response.location.workspaceID ? { workspaceID: response.location.workspaceID } : {}),
+    }
     return {
       location: response.location,
       data: Object.fromEntries(response.data.map((info) => [info.id, { ...info, location: ref }])),
@@ -2614,6 +2629,7 @@ export function createData(config: CreateDataInput) {
               })
               const location = {
                 directory: response.location.directory,
+                ...(response.location.workspaceID ? { workspaceID: response.location.workspaceID } : {}),
               }
               const locationID = locationKey(location)
               setStore("session", "form", sessionID, [
@@ -2752,16 +2768,43 @@ export function createData(config: CreateDataInput) {
       default() {
         return defaultLocation()
       },
+      /** Resolves the server's default location: a zone-backed workspace on zone-only servers. */
+      async resolveDefault(): Promise<LocationRef | undefined> {
+        if (defaultResolved()) return defaultLocation()
+        let resolved: LocationRef | undefined
+        await sync.run("location:default", async () => {
+          const zones = await api()
+            .zone.list()
+            .catch(() => undefined)
+          const first = zones?.[0]
+          if (!first) return
+          resolved = {
+            directory: first.home,
+            workspaceID: first.workspaceID as LocationRef["workspaceID"],
+          }
+          setDefaultLocation(resolved)
+          setDefaultResolved(true)
+        })
+        return resolved ?? defaultLocation()
+      },
       syncInfo(ref?: LocationRef) {
-        const current = ref ?? defaultLocation()
-        return sync.run(`location:${locationKey(current)}`, async () => {
+        return sync.run(`location:${locationKey(ref ?? defaultLocation())}`, async () => {
+          let current = ref ?? defaultLocation()
+          if (!ref && (!current.directory || !current.workspaceID)) {
+            const resolved = await result.location.resolveDefault()
+            if (resolved) current = resolved
+          }
           const location = await api().location.get({ location: locationQuery(current) })
           const key = locationKey(location)
           if (!store.location[key]) setStore("location", key, {})
           setStore("location", key, "info", location)
           if (location.directory !== current.directory) setCanonicalDirectory(current.directory, location.directory)
           if (!ref) {
-            setDefaultLocation({ directory: location.directory })
+            setDefaultLocation({
+              directory: location.directory,
+              ...(location.workspaceID ? { workspaceID: location.workspaceID } : {}),
+            })
+            setDefaultResolved(true)
           }
         })
       },
@@ -2811,7 +2854,10 @@ export function createData(config: CreateDataInput) {
       agent: locationResource("agent", (location) => api().agent.list({ location })),
       command: locationResource("command", (location) => api().command.list({ location })),
       config: locationResource("config", async (location) => ({
-        location: { directory: location.directory },
+        location: {
+          directory: location.directory,
+          ...(location.workspaceID ? { workspaceID: location.workspaceID } : {}),
+        },
         data: await api().config.get({ location }),
       })),
       integration: locationResource("integration", (location) => api().integration.list({ location })),

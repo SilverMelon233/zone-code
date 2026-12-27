@@ -197,6 +197,7 @@ import type {
   ProjectListOutput,
   ProjectUpdateInput,
   ProjectUpdateOutput,
+  ZoneListOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -1450,6 +1451,16 @@ const adaptGroupProject = (raw: RawClient["server.project"]) => ({
   update: EndpointProjectUpdate(raw),
 })
 
+const EndpointZoneList = (raw: RawClient["server.zone"]) => () =>
+  preserveEffect<ZoneListOutput>()(
+    raw["zone.list"]({}).pipe(
+      Effect.mapError(mapClientError),
+      Effect.map((value) => value.data),
+    ),
+  )
+
+const adaptGroupZone = (raw: RawClient["server.zone"]) => ({ list: EndpointZoneList(raw) })
+
 const EndpointFormList = (raw: RawClient["server.form"]) => (input?: FormListInput) =>
   preserveEffect<FormListOutput>()(
     raw["form.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
@@ -2372,6 +2383,7 @@ const adaptClient = (raw: RawClient) => {
     mcp: adaptGroupMcp(raw["server.mcp"]),
     credential: adaptGroupCredential(raw["server.credential"]),
     project: adaptGroupProject(raw["server.project"]),
+    zone: adaptGroupZone(raw["server.zone"]),
     form: adaptGroupForm(raw["server.form"]),
     permission: adaptGroupPermission(raw["server.permission"]),
     file: adaptGroupFile(raw["server.fs"]),

@@ -1,4 +1,5 @@
 import { FileSystem } from "@zonecode/core/filesystem";
+import { ZoneDaemon } from "@zonecode/core/zone/client";
 import { Location } from "@zonecode/core/location";
 import { LocationServiceMap } from "@zonecode/core/location-service-map";
 import { AbsolutePath } from "@zonecode/core/schema";
@@ -92,14 +93,66 @@ export function zoneOfWorkspaceID(workspaceID: string | undefined) {
  * zone agent) owns the root directory and confines operations to it; this only checks that a
  * workspace was named. Host (no workspace) locations are not supported by this server.
  */
+/**
+ * On a zone-only server a location without a workspace is resolved from its directory when
+ * the directory is a zone home (`/home/<zone>`), or to the first zone zone-daemon serves.
+ * The frontend only knows directories, so this is what makes it work without a workspace picker.
+ */
+export function inferZoneFromDirectory(directory: string | undefined): { zone: string; home: string } | undefined {
+  if (!directory) return undefined
+  const normalized = directory.replace(/\/+$/, "") || "/"
+  const match = /^\/home\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\/|$)/.exec(normalized)
+  if (match) return { zone: match[1]!, home: `/home/${match[1]!}` }
+  return undefined
+}
+
 export function validateZoneLocation(ref: Location.Ref): Location.Ref | ZoneLocationError {
-  if (!ref.workspaceID) {
-    return new ZoneLocationError({
-      message:
-        "A workspace is required: send location[workspaceID]=wrk_zone_<agent> (or location[zone]=<agent>). Host locations are not supported.",
-    });
+  if (ref.workspaceID) return ref
+  const inferred = inferZoneFromDirectory(ref.directory)
+  if (inferred) {
+    return Location.Ref.make({
+      directory: ref.directory,
+      workspaceID: `wrk_zone_${inferred.zone}` as Location.Ref["workspaceID"],
+    })
   }
-  return ref;
+  return new ZoneLocationError({
+    message:
+      "A workspace is required: send location[workspaceID]=wrk_zone_<zone> (or location[zone]=<zone>). Host locations are not supported.",
+  });
+}
+
+/** Resolves a location against zone-daemon: infers the zone from the directory, or picks the first zone. */
+export function resolveZoneLocation(ref: Location.Ref): Effect.Effect<Location.Ref, ZoneLocationError> {
+  if (ref.workspaceID) return Effect.succeed(ref)
+  const inferred = inferZoneFromDirectory(ref.directory)
+  if (inferred)
+    return Effect.succeed(
+      Location.Ref.make({
+        directory: ref.directory,
+        workspaceID: `wrk_zone_${inferred.zone}` as Location.Ref["workspaceID"],
+      }),
+    )
+  return ZoneDaemon.zones().pipe(
+    Effect.mapError(
+      () =>
+        new ZoneLocationError({
+          message: "No zone is available: zone-daemon is not reachable.",
+        }),
+    ),
+    Effect.flatMap((list) => {
+      const first = list[0]
+      if (!first)
+        return Effect.fail(
+          new ZoneLocationError({ message: "No zone is available on this server." }),
+        )
+      return Effect.succeed(
+        Location.Ref.make({
+          directory: AbsolutePath.make(first.home),
+          workspaceID: first.workspaceID as Location.Ref["workspaceID"],
+        }),
+      )
+    }),
+  )
 }
 
 export function requestRef(
@@ -145,14 +198,16 @@ export const layer = Layer.effect(
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest;
         const parsed = requestRef(request);
-        const ref = validateZoneLocation(parsed);
-        if (ref instanceof ZoneLocationError)
-          return yield* Effect.fail(
-            new LocationNotFoundError({
-              location: { directory: parsed.directory },
-              message: ref.message,
-            }),
-          );
+        const ref = yield* resolveZoneLocation(parsed).pipe(
+          Effect.catchTag("ZoneLocationError", (error) =>
+            Effect.fail(
+              new LocationNotFoundError({
+                location: { directory: parsed.directory },
+                message: error.message,
+              }),
+            ),
+          ),
+        );
         return yield* effect.pipe(
           Effect.provide(locations.get(ref)),
           locationErrors,

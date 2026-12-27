@@ -387,6 +387,8 @@ export type ProjectCommands = { start?: string }
 
 export type ProjectTime = { created: number; updated: number; active: number; archived?: number }
 
+export type ZoneInfo = { name: string; home: string; workspaceID: string }
+
 export type PermissionID = string
 
 export type PermissionSource = { type: "tool"; messageID: string; id: string }
@@ -3059,6 +3061,7 @@ export type ConfigEntry =
             effect: "allow" | "deny"
           }>
         }
+        zone_daemon?: { url?: string; token?: string }
       }
     }
   | { type: "directory"; path: AbsolutePath }
@@ -4944,6 +4947,8 @@ export type ProjectUpdateInput = {
 }
 
 export type ProjectUpdateOutput = Project
+
+export type ZoneListOutput = { data: Array<ZoneInfo> }["data"]
 
 export type FormListInput = {
   readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined

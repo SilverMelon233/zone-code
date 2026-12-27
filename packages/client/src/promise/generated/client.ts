@@ -191,6 +191,7 @@ import type {
   ProjectListOutput,
   ProjectUpdateInput,
   ProjectUpdateOutput,
+  ZoneListOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -2624,6 +2625,13 @@ export function make(options: ClientOptions) {
           },
           requestOptions,
         ),
+    },
+    zone: {
+      list: (requestOptions?: RequestOptions) =>
+        request<{ readonly data: ZoneListOutput }>(
+          { method: "GET", path: `/api/zone`, successStatus: 200, declaredStatuses: [400, 401], empty: false },
+          requestOptions,
+        ).then((value) => value.data),
     },
     form: {
       list: (input?: FormListInput, requestOptions?: RequestOptions) =>

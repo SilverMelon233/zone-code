@@ -19,6 +19,7 @@ import { DebugHandler } from "./handlers/debug"
 import { ShellHandler } from "./handlers/shell"
 import { ReferenceHandler } from "./handlers/reference"
 import { LocationHandler } from "./handlers/location"
+import { ZoneHandler } from "./handlers/zone"
 import { IntegrationHandler } from "./handlers/integration"
 import { WebSearchHandler } from "./handlers/websearch"
 import { UsageHandler } from "./handlers/usage"
@@ -39,6 +40,7 @@ export const handlers = Layer.mergeAll(
   DebugHandler,
   MigrationHandler,
   LocationHandler,
+  ZoneHandler,
   AgentHandler,
   PluginHandler,
   SessionHandler,

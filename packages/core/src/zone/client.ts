@@ -164,6 +164,27 @@ export const info = (zone: string, conn: Connection = connectionFor()): Effect.E
     ),
   )
 
+export interface ZoneSummary {
+  readonly name: string
+  readonly home: string
+  readonly workspaceID: string
+}
+
+/** List the zones zone-daemon serves (used to pick the default workspace on a zone-only server). */
+export const zones = (conn: Connection = connectionFor()): Effect.Effect<ReadonlyArray<ZoneSummary>, ZoneError> =>
+  requestJson<any>(conn, "GET", "/v1/zones").pipe(
+    Effect.map((r) =>
+      ((r.zones ?? []) as Array<Record<string, unknown>>).map((z) => {
+        const name = String(z.name ?? "")
+        return {
+          name,
+          home: String(z.home ?? `/home/${name}`),
+          workspaceID: workspaceOfZone(name),
+        }
+      }),
+    ),
+  )
+
 // ---------- fs ----------
 
 const asFsError = (path: string, r: any): NotFound | WrongKind | Failed => {

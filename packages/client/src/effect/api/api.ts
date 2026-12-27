@@ -2075,6 +2075,17 @@ export interface ProjectApi<E = never> {
   readonly update: ProjectUpdateOperation<E>
 }
 
+export type ZoneListOutput = ReadonlyArray<{
+  readonly name: string
+  readonly home: string
+  readonly workspaceID: string
+}>
+export type ZoneListOperation<E = never> = () => Effect.Effect<ZoneListOutput, E>
+
+export interface ZoneApi<E = never> {
+  readonly list: ZoneListOperation<E>
+}
+
 export type FormListInput = {
   readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
 }
@@ -3433,6 +3444,7 @@ export interface AppApi<E = never> {
   readonly mcp: McpApi<E>
   readonly credential: CredentialApi<E>
   readonly project: ProjectApi<E>
+  readonly zone: ZoneApi<E>
   readonly form: FormApi<E>
   readonly permission: PermissionApi<E>
   readonly file: FileApi<E>

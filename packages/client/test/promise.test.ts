@@ -18,6 +18,7 @@ test("exposes every standard HTTP API group", () => {
     "mcp",
     "credential",
     "project",
+    "zone",
     "form",
     "permission",
     "file",
