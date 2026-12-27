@@ -25,7 +25,6 @@
     "@kobalte/core": "catalog:",
     "@zonecode/client": "workspace:*",
     "@zonecode/plugin": "workspace:*",
-    "@zonecode/plugin-browser": "workspace:*",
     "@zonecode/schema": "workspace:*",
     "@zonecode/session-ui": "workspace:*",
     "@zonecode/ui": "workspace:*",

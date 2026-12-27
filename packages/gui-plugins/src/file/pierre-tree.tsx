@@ -3,7 +3,7 @@ import { FileTree, type FileTreeDirectoryHandle, type FileTreeItemHandle } from 
 import { getIcon } from "@zonecode/ui/icons/catalog"
 import { createMemo, createSignal, onCleanup, onMount, untrack } from "solid-js"
 import { builtinContext } from "@zonecode/plugin/gui/builtin"
-import type { ChangeKind } from "@zonecode/plugin/gui/review"
+import type { ChangeKind } from "@zonecode/plugin/gui/file"
 import { createKeyed, usePlugin, type FileNode, type MountedSession, type SessionScreen } from "@zonecode/plugin/gui"
 import { startFileDrag } from "./drag"
 import { OpenInAppContextMenuV2, useOpenInApp } from "./open-in-app"

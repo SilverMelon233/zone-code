@@ -4,7 +4,6 @@ import { sourcesExperiment } from "@zonecode/session-ui/sources/experiment"
 import { SourcesPanel } from "@zonecode/session-ui/sources/panel"
 import { usePlugin, type MountedSession } from "@zonecode/plugin/gui"
 import type Sources from "./index"
-import { Browser } from "@zonecode/plugin/gui/browser"
 
 export default function SourcesTab(props: { session: MountedSession; from: string }) {
   const ctx = usePlugin<typeof Sources>()
@@ -20,9 +19,6 @@ export default function SourcesTab(props: { session: MountedSession; from: strin
       return
     }
 
-    const pane = ctx.use(Browser)()
-
-    if (pane.status === "active" && pane.value.canOpen(props.session)) return pane.value.open(props.session, url)
     ctx.system.openExternal(url)
   }
 

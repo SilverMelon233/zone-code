@@ -173,25 +173,6 @@ describe("transitionLinkOpen", () => {
     ])
   })
 
-  test("several matches open the picker and loadable HTML opens in the browser pane", () => {
-    expect(
-      replay([click, { type: "link.resolved", attempt: 1, route: here, resolution: { kind: "picker", query: "a.ts" } }])
-        .effects,
-    ).toEqual([
-      { type: "abort", attempt: 1 },
-      { type: "open-picker", query: "a.ts", background: false },
-    ])
-    expect(
-      replay([
-        click,
-        { type: "link.resolved", attempt: 1, route: here, resolution: { kind: "browser", path: "a.html" } },
-      ]).effects,
-    ).toEqual([
-      { type: "abort", attempt: 1 },
-      { type: "open-browser", path: "a.html" },
-    ])
-  })
-
   test("a rejected import, search or reread reports its error only where the user still is", () => {
     const failed: LinkOpenEvent = { type: "link.failed", attempt: 1, route: here, error: "network" }
 

@@ -1,6 +1,7 @@
 import type { Component, JSX } from "solid-js"
 import type { ArtifactKind } from "@zonecode/util/artifact"
-import type { ChangeKind } from "./review.js"
+/** How a file or directory changed: added, deleted, or modified (or a directory mixing changes). */
+export type ChangeKind = "add" | "del" | "mix"
 import { Contract, Registry } from "./core.js"
 import type { MountedSession, SessionScreen } from "./host-apis.js"
 

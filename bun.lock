@@ -291,7 +291,6 @@
         "@tanstack/solid-virtual": "catalog:",
         "@zonecode/client": "workspace:*",
         "@zonecode/plugin": "workspace:*",
-        "@zonecode/plugin-browser": "workspace:*",
         "@zonecode/schema": "workspace:*",
         "@zonecode/session-ui": "workspace:*",
         "@zonecode/ui": "workspace:*",
@@ -373,22 +372,6 @@
       "optionalPeers": [
         "solid-js",
       ],
-    },
-    "packages/plugin-browser": {
-      "name": "@zonecode/plugin-browser",
-      "version": "2.5.1",
-      "dependencies": {
-        "@zonecode/plugin": "workspace:*",
-        "@zonecode/schema": "workspace:*",
-        "@zonecode/util": "workspace:*",
-        "effect": "catalog:",
-      },
-      "devDependencies": {
-        "@tsconfig/bun": "catalog:",
-        "@types/bun": "catalog:",
-        "@typescript/native": "catalog:",
-        "typescript": "catalog:",
-      },
     },
     "packages/protocol": {
       "name": "@zonecode/protocol",
@@ -1846,8 +1829,6 @@
     "@zonecode/patchmark": ["@zonecode/patchmark@workspace:packages/patchmark"],
 
     "@zonecode/plugin": ["@zonecode/plugin@workspace:packages/plugin"],
-
-    "@zonecode/plugin-browser": ["@zonecode/plugin-browser@workspace:packages/plugin-browser"],
 
     "@zonecode/protocol": ["@zonecode/protocol@workspace:packages/protocol"],
 

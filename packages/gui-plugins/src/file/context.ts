@@ -1,14 +1,10 @@
-import { createContext, useContext, type Accessor } from "solid-js"
-import type { Browser } from "@zonecode/plugin/gui/browser"
-import type { Changes } from "@zonecode/plugin/gui/review"
+import { createContext, useContext } from "solid-js"
 import type { LineRange, Live, MountedSession, OpenOptions } from "@zonecode/plugin/gui"
 import type { OpenApp } from "./apps"
 import type { PickerView } from "./picker-machine"
 
 /** Per-window file state that setup owns and its lazily loaded views share. */
 export interface FileShared {
-  readonly changes: Accessor<Live<Changes>>
-  readonly browser: Accessor<Live<Browser>>
   /** The file browser's per-session filter state and its filter input's focus request. */
   readonly filter: {
     get(session: string): string

@@ -17,7 +17,7 @@ import { SessionFilePanelV2, SessionFilePanelV2Empty } from "@zonecode/session-u
 import { SessionReviewV2Sidebar, SessionReviewV2SidebarToggle } from "@zonecode/session-ui/v2/session-review-v2"
 import { getFilename } from "@zonecode/util/path"
 import { artifactKind } from "@zonecode/util/artifact"
-import type { ChangeKind } from "@zonecode/plugin/gui/review"
+import type { ChangeKind } from "@zonecode/plugin/gui/file"
 import {
   createKeyed,
   usePlugin,
@@ -27,7 +27,7 @@ import {
   type PanelTab,
   type SessionScreen,
 } from "@zonecode/plugin/gui"
-import { current, useShared } from "./context"
+import { useShared } from "./context"
 import SessionFileList, { applyFileListKeyDown } from "./list"
 import OpenInAppButton, { useOpenInApp } from "./open-in-app"
 import { fileTabPath, isFileTab } from "./path"
@@ -445,13 +445,6 @@ export default function FileBrowser(props: {
   const id = () => props.tab().id
   const placeholder = () => !isFileTab(id())
   const empty = new Map<string, ChangeKind>()
-  const changes = () => current(shared.changes())
-
-  // Change markers in the tree load while a file tab or the file browser shows.
-  createKeyed(
-    () => (panel.visible() ? changes() : undefined),
-    (service) => onCleanup(service.watch(props.screen, "files")),
-  )
 
   // Keep each file tab's last selection for the moment before a session's file view state loads. The handoff
   // outlives this view: the session's next view reads it.
@@ -485,7 +478,7 @@ export default function FileBrowser(props: {
       id={placeholder() ? undefined : id()}
       placeholder={placeholder()}
       active={placeholder() ? undefined : fileTabPath(props.screen.file, id())}
-      kinds={changes()?.kinds(props.session) ?? empty}
+      kinds={empty}
       state={panel.sidebar}
       onSelect={(path) => shared.open(props.session, path, { tab: "preview" })}
       onSelectPermanent={(path) => shared.open(props.session, path)}

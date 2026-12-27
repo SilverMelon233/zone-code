@@ -8,7 +8,6 @@ import { showToast } from "@zonecode/ui/toast"
 import { artifactKind } from "@zonecode/util/artifact"
 import { getDirectory, getFilename } from "@zonecode/util/path"
 import { usePlugin, type MountedSession, type SessionScreen } from "@zonecode/plugin/gui"
-import { current, useShared } from "./context"
 import { OpenInAppMenuItemsV2, useOpenInApp } from "./open-in-app"
 import { resolveOpenInAppPath } from "./path"
 
@@ -23,7 +22,6 @@ export function ArtifactToolbar(props: {
   html: boolean
 }) {
   const ctx = usePlugin()
-  const shared = useShared()
   const [store, setStore] = createStore({ open: false })
   const path = () => resolveOpenInAppPath(props.screen.file.root, props.path)
   const kind = () => artifactKind(props.path)
@@ -41,13 +39,6 @@ export function ArtifactToolbar(props: {
     },
     path,
   })
-
-  const browser = () => {
-    if (!props.html) return
-    const pane = current(shared.browser())
-
-    return pane?.canOpen(props.session, props.path) ? pane : undefined
-  }
 
   const modeLabel = () => ctx.t(props.mode === "preview" ? "view.viewSource" : "view.viewPreview")
   const toggleMode = () => props.onModeChange?.(props.mode === "preview" ? "source" : "preview")
@@ -137,15 +128,6 @@ export function ArtifactToolbar(props: {
                 </Show>
                 <Show when={props.onModeChange}>
                   <Menu.Item onSelect={toggleMode}>{modeLabel()}</Menu.Item>
-                </Show>
-                <Show when={browser()}>
-                  {(pane) => (
-                    <Menu.Item
-                      onSelect={() => pane().openFile(props.session, props.path)}
-                    >
-                      {ctx.t("view.openInBrowser")}
-                    </Menu.Item>
-                  )}
                 </Show>
                 <Show when={apps.canOpen()}>
                   <Menu.Item onSelect={() => apps.openPath("finder", path(), true)} disabled={apps.opening()}>

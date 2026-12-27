@@ -26,8 +26,6 @@ export const pluginWindowModules = [
   "solid-js/web",
   "solid-js/store",
   "@zonecode/plugin/gui/file",
-  "@zonecode/plugin/gui/review",
-  "@zonecode/plugin/gui/browser",
   "@zonecode/client/solid",
 ] as const
 

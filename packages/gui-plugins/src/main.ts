@@ -3,11 +3,8 @@ import context from "./context"
 import btw from "./btw"
 import debug from "./debug"
 import file from "./file"
-import review from "./review"
 import details from "./details"
-import browser from "./browser"
 import updater from "./updater"
-import ssh from "./ssh"
 import microsoftOffice from "./microsoft-office"
 import sources from "./sources"
 import goal from "./goal"
@@ -19,11 +16,8 @@ export const builtins = compose({
   btw,
   debug: { ...debug, mainEntry: () => import("./debug/main") },
   file,
-  review,
   details,
-  browser: { ...browser, mainEntry: () => import("./browser/main") },
   updater: { ...updater, mainEntry: () => import("./updater/main") },
-  ssh: { ...ssh, mainEntry: () => import("./ssh/main") },
   "microsoft-office": microsoftOffice,
   sources,
   goal,

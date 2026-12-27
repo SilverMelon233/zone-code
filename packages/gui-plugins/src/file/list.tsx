@@ -2,7 +2,7 @@ import { createFileTreeIconResolver, getBuiltInSpriteSheet } from "@pierre/trees
 import { createMemo, createSignal, For, Show } from "solid-js"
 import { createVirtualizer, defaultRangeExtractor } from "@tanstack/solid-virtual"
 import { getDirectory, getFilename } from "@zonecode/util/path"
-import type { ChangeKind } from "@zonecode/plugin/gui/review"
+import type { ChangeKind } from "@zonecode/plugin/gui/file"
 import { createKeyed, usePlugin, type MountedSession, type SessionScreen } from "@zonecode/plugin/gui"
 import { OpenInAppContextMenuV2, useOpenInApp } from "./open-in-app"
 import { resolveOpenInAppPath } from "./path"

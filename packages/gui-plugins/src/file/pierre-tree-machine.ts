@@ -1,4 +1,4 @@
-import type { ChangeKind } from "@zonecode/plugin/gui/review"
+import type { ChangeKind } from "@zonecode/plugin/gui/file"
 import type { FileNode } from "@zonecode/plugin/gui"
 import {
   buildGitStatusMap,

@@ -85,8 +85,6 @@ import {
 } from "./picker-machine"
 import tabStyles from "./tabs.css?inline"
 import { onIdle, BuiltinPanel, BuiltinSlot, type BuiltinPanelTab } from "@zonecode/plugin/gui/builtin"
-import { Browser } from "@zonecode/plugin/gui/browser"
-import { Changes } from "@zonecode/plugin/gui/review"
 
 const OPEN = "open"
 
@@ -299,23 +297,7 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
   } })
 
   const open = (session: MountedSession, path: string, options?: OpenOptions) => {
-    if (!desktop || artifactKind(path) !== "html") return openSource(session, path, options)
-
-    if (ctx.screen.current()?.file.absolute(path)) {
-      ctx.toast.show({ variant: "error", title: ctx.t("preview.outside") })
-
-      return
-    }
-
-    const pane = shared.browser()
-
-    if (pane.status === "active" && pane.value.canOpen(session, path)) return pane.value.openFile(session, path)
-
-    ctx.toast.show({ variant: "error", title: ctx.t("preview.unavailable"), actions: [{
-      label: ctx.t("view.viewSource"), run: () => {
-        if (sessions.current()?.key === session.key) openSource(session, path)
-      },
-    }] })
+    openSource(session, path, options)
   }
 
   const applySelection = (session: MountedSession, files: Files, path: string, selection: LineRange | undefined) => {
@@ -360,8 +342,6 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
   }
 
   const shared: FileShared = {
-    changes: ctx.use(Changes),
-    browser: ctx.use(Browser),
     filter: {
       get: (session) => pickerFilterText(machines.picker, session),
       set: (session, value) => dispatchPicker({ type: "filter.changed", sessionKey: session, text: value }),
@@ -936,8 +916,6 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
 
     if (effect.type === "open-picker") return openPicker(routed, effect.query, { background: effect.background })
 
-    if (effect.type === "open-browser") return open(routed, effect.path)
-
     batch(() => {
       applySelection(routed, screen.file, effect.path, effect.selection)
       layout.open(key(screen.file, effect.path), routed, { background: effect.background })
@@ -972,9 +950,11 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
     return fileOrPage(target?.path ?? direct, parsed.selection)
   }
 
-  // Browser documents stream from their origin, not through the file viewer's full-content read.
-  const fileOrPage = (path: string, selection: LineRange | undefined): LinkResolution =>
-    desktop && artifactKind(path) === "html" ? { kind: "browser", path } : { kind: "file", path, selection }
+  const fileOrPage = (path: string, selection: LineRange | undefined): LinkResolution => ({
+    kind: "file",
+    path,
+    selection,
+  })
 
   onCleanup(() => {
     dispatchLink({ type: "disposed" })
@@ -982,7 +962,7 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
     dispatchOpenInApp({ type: "disposed" })
   })
 
-  // File references open as side panel tabs. Desktop HTML opens in the session browser. Web links are not files.
+  // File references open as side panel tabs. Web links are not files.
   ctx.add(LinkHandler, {
     match: (link) => !/^https?:\/\//i.test(link.href),
     exists: linkExists,

@@ -21,8 +21,6 @@
     "./gui/host": "./src/gui/host.ts",
     "./gui/builtin": "./src/gui/builtin.ts",
     "./gui/file": "./src/gui/file.ts",
-    "./gui/review": "./src/gui/review.ts",
-    "./gui/browser": "./src/gui/browser.ts",
     "./gui/updater": "./src/gui/updater.ts",
     "./gui/vite": "./src/gui/vite.ts",
     "./gui/*": null,
