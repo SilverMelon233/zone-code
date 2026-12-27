@@ -1,54 +1,58 @@
 import { describe, expect, test } from "bun:test"
-import { Agent } from "../src/agent/client"
+import { ZoneDaemon } from "../src/zone/client"
 
-// Pure unit tests for the agent client helpers (no agent required).
+// Pure unit tests for the zone-daemon client helpers (no daemon required).
 
-describe("agent client", () => {
-  test("maps workspace IDs to agent names", () => {
-    expect(Agent.agentOfWorkspace("wrk_zone_zone001")).toBe("zone001")
-    expect(Agent.agentOfWorkspace("wrk_zone_web")).toBe("web")
-    expect(Agent.agentOfWorkspace("wrk_other")).toBeUndefined()
-    expect(Agent.agentOfWorkspace("wrk_zone_")).toBeUndefined()
+describe("zone-daemon client", () => {
+  test("maps workspace IDs to zone names", () => {
+    expect(ZoneDaemon.zoneOfWorkspace("wrk_zone_zone001")).toBe("zone001")
+    expect(ZoneDaemon.zoneOfWorkspace("wrk_zone_web")).toBe("web")
+    expect(ZoneDaemon.zoneOfWorkspace("wrk_other")).toBeUndefined()
+    expect(ZoneDaemon.zoneOfWorkspace("wrk_zone_")).toBeUndefined()
   })
 
-  test("maps agent names back to workspace IDs", () => {
-    expect(Agent.workspaceOfAgent("zone001")).toBe("wrk_zone_zone001")
-    expect(Agent.workspaceOfAgent("web")).toBe("wrk_zone_web")
+  test("maps zone names back to workspace IDs", () => {
+    expect(ZoneDaemon.workspaceOfZone("zone001")).toBe("wrk_zone_zone001")
+    expect(ZoneDaemon.workspaceOfZone("web")).toBe("wrk_zone_web")
   })
 
-  test("resolves unix sockets and ws url templates from zonecode.jsonc", () => {
-    const prevHome = process.env.HOME
-    const home = require("node:fs").mkdtempSync(require("node:path").join(require("node:os").tmpdir(), "zonecfg-"))
+  test("reads zone_daemon url and token from zonecode.jsonc", () => {
+    const fs = require("node:fs")
+    const path = require("node:path")
+    const os = require("node:os")
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "zonecfg-"))
     try {
-      process.env.HOME = home
-      const dir = require("node:path").join(home, ".config", "zonecode")
-      require("node:fs").mkdirSync(dir, { recursive: true })
-      const write = (obj: unknown) =>
-        require("node:fs").writeFileSync(require("node:path").join(dir, "zonecode.jsonc"), JSON.stringify(obj))
+      const dir = path.join(home, ".config", "zonecode")
+      fs.mkdirSync(dir, { recursive: true })
+      const file = path.join(dir, "zonecode.jsonc")
+      const write = (obj: unknown) => fs.writeFileSync(file, JSON.stringify(obj))
 
-      const endpoint = (agent: string) => Agent.endpointFor(agent, Agent.readZoneAgentsConfig(home))
-
-      write({ zone_agents: {} })
-      expect(endpoint("zone001").url).toBe("unix:/root/zones/agents/zone001.sock")
-
-      write({ zone_agents: { url: "wss://agent.{zone}.sandbox.example.com", token: "tok" } })
-      expect(endpoint("zone001")).toEqual({
-        url: "wss://agent.zone001.sandbox.example.com",
+      write({ zone_daemon: { url: "http://daemon.example:8080/", token: "tok" } })
+      expect(ZoneDaemon.connectionFor(ZoneDaemon.readZoneDaemonConfig(home))).toEqual({
+        url: "http://daemon.example:8080",
         token: "tok",
       })
 
-      write({ zone_agents: { dir: "/srv/agents", agents: { web: "/srv/web.sock" } } })
-      expect(endpoint("web").url).toBe("unix:/srv/web.sock")
-      expect(endpoint("zone002").url).toBe("unix:/srv/agents/zone002.sock")
+      // JSONC comments and trailing commas are accepted.
+      fs.writeFileSync(
+        file,
+        `{\n  // zone daemon\n  "zone_daemon": { "url": "http://10.0.0.5:9000", "token": "t2", },\n}\n`,
+      )
+      expect(ZoneDaemon.connectionFor(ZoneDaemon.readZoneDaemonConfig(home))).toEqual({
+        url: "http://10.0.0.5:9000",
+        token: "t2",
+      })
 
-      // No environment variables influence resolution.
+      write({})
+      expect(ZoneDaemon.connectionFor(ZoneDaemon.readZoneDaemonConfig(home)).url).toBe("http://10.200.0.1:8080")
+
+      // Environment variables are ignored.
       process.env.ZONECODE_AGENT_URL = "wss://ignored.example.com"
-      expect(endpoint("zone002").url).toBe("unix:/srv/agents/zone002.sock")
+      write({ zone_daemon: { url: "http://configured:1" } })
+      expect(ZoneDaemon.connectionFor(ZoneDaemon.readZoneDaemonConfig(home)).url).toBe("http://configured:1")
       delete process.env.ZONECODE_AGENT_URL
     } finally {
-      if (prevHome === undefined) delete process.env.HOME
-      else process.env.HOME = prevHome
-      require("node:fs").rmSync(home, { recursive: true, force: true })
+      fs.rmSync(home, { recursive: true, force: true })
     }
   })
 })
