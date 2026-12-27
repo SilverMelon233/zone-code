@@ -44,7 +44,6 @@ import { SessionInbox } from "@opencode/core/session/inbox"
 import { SessionRunnerModel } from "@opencode/core/session/runner/model"
 import { SharedCache } from "@opencode/core/shared-cache"
 import { InstructionEntry } from "@opencode/core/session/instruction-entry"
-import { PersistentPty } from "@opencode/core/persistent-pty"
 import { LocationServiceMap } from "@opencode/core/location-service-map"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { Permission } from "@opencode/core/permission"
@@ -161,7 +160,6 @@ export const makePluginTestLayer = (
       SessionRunnerModel.node,
       SharedCache.node,
       InstructionEntry.node,
-      PersistentPty.node,
       LocationServiceMap.node,
       Permission.node,
       PluginHooks.node,

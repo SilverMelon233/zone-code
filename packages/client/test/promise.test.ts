@@ -25,7 +25,6 @@ test("exposes every standard HTTP API group", () => {
     "skill",
     "rpc",
     "event",
-    "pty",
     "shell",
     "reference",
     "worktree",
@@ -50,8 +49,6 @@ test("exposes every standard HTTP API group", () => {
   expect(Object.keys(client.mcp)).toEqual(["list", "resource", "add", "remove", "connect", "disconnect", "client"])
   expect(Object.keys(client.config)).toEqual(["get", "shells", "update"])
   expect(Object.keys(client.vcs)).toEqual(["init", "get", "base", "status", "branch", "diff"])
-  expect(Object.keys(client.pty)).toEqual(["list", "create", "get", "update", "remove", "connect"])
-  expect(Object.keys(client.pty.connect)).toEqual(["token"])
   expect(Object.keys(client.experimental)).toEqual([
     "session",
     "generate",
@@ -60,7 +57,6 @@ test("exposes every standard HTTP API group", () => {
     "mcp",
     "file",
     "skill",
-    "persistentPty",
     "media",
     "blob",
     "browser",
@@ -106,7 +102,6 @@ test("exposes every standard HTTP API group", () => {
     "run",
     "delete",
   ])
-  expect(client.experimental.persistentPty.read).toBeFunction()
 })
 
 test("nests a method under client.experimental exactly when its route is experimental", async () => {

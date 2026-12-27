@@ -1,7 +1,6 @@
 export * as SessionRestart from "./restart.js"
 
 import { Cause, Context, Effect, Exit, Layer, Option, Schema } from "effect"
-import { isReadonlyArrayNonEmpty } from "effect/Array"
 import { and, asc, eq, inArray, sql } from "drizzle-orm"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
 import { ID } from "@opencode/schema/shell"
@@ -83,18 +82,6 @@ const protectCodeModeCall = (
   calls.add(callID)
   protectedCalls.set(sessionID, calls)
 }
-
-/** Running shell tool calls in `messages`, paired with the assistant message that holds each. */
-const runningShellCalls = (messages: ReadonlyArray<SessionMessage.Info>) =>
-  messages.flatMap((message) =>
-    message.type === "assistant"
-      ? message.content.flatMap((part) =>
-          part.type === "tool" && part.name === ShellTool.name && part.state.status === "running"
-            ? [{ assistantMessageID: message.id, part }]
-            : [],
-        )
-      : [],
-  )
 
 export interface Interface {
   /**
@@ -899,75 +886,18 @@ export const layer = (options?: Options) =>
         })
       })
 
-      // A server that stopped (shut down or killed) during a foreground shell call leaves the call unsettled, its
-      // command still running in the daemon. Settle the call as moved to the background and watch the command.
-      const settleBackgroundedCalls = Effect.fnUntraced(function* (
-        sessionID: SessionSchema.ID,
-        notices: Notices,
-        reattached: ReadonlySet<string>,
-      ) {
-        const calls = runningShellCalls(yield* SessionHistory.incompleteAssistants(db, sessionID))
-        if (calls.length === 0) return
-        const shell = yield* shellOf(sessionID)
-        if (!shell) return
-        yield* Effect.forEach(
-          calls,
-          Effect.fnUntraced(function* (call) {
-            const info = yield* shell.byToolCall({
-              sessionID,
-              assistantMessageID: call.assistantMessageID,
-              callID: call.part.id,
-            })
-            if (!info) return
-            const result = ShellTool.backgroundToolResult(info)
-            if (!isReadonlyArrayNonEmpty(result.content)) return
-            yield* bus.publish(SessionEvent.Tool.Success, {
-              sessionID,
-              assistantMessageID: call.assistantMessageID,
-              id: call.part.id,
-              content: result.content,
-              metadata: result.metadata,
-              executed: call.part.executed === true,
-            })
-            // Backgrounded but stopped before the call was settled: its job row was already reattached (and, for a
-            // command that already finished, may even be done).
-            if (reattached.has(info.id)) return
-            yield* ShellTool.reattach({
-              shell,
-              jobs,
-              sessions: notices,
-              sessionID,
-              info,
-            })
-          }),
-          { discard: true },
-        )
-      })
-
       // Ends the work a dead worker left: its saved execute runs and Code Mode shells. Runs after recovery, so a script
       // this boot took over has already protected the work it still owns.
       const cleanupDeadWorker = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
         const messages = yield* SessionHistory.incompleteAssistants(db, sessionID).pipe(
           Effect.orElseSucceed(() => [] as ReadonlyArray<SessionMessage.Info>),
         )
-        const calls = runningShellCalls(messages)
         const session = yield* store.get(sessionID)
         // A call whose script this boot cannot resume is discarded through the execute cancel, which stops the work
         // its calls had running, and its part fails without a notice: the session stays asleep.
         for (const call of codeModeCalls(messages).filter((call) => call.running)) {
           yield* discardCodeModeRun(session, sessionID, call.runID, call)
           yield* failCodeModeCall(sessionID, call)
-        }
-        const shell = calls.length > 0 ? yield* shellOf(sessionID) : undefined
-        if (shell) {
-          yield* Effect.forEach(
-            calls,
-            (call) =>
-              shell
-                .byToolCall({ sessionID, assistantMessageID: call.assistantMessageID, callID: call.part.id })
-                .pipe(Effect.flatMap((info) => (info ? stopDeadWorkerShell(sessionID, shell, info.id) : Effect.void))),
-            { discard: true },
-          )
         }
         yield* settleCodeModeShells({ sessionID, dead: true })
       })
@@ -1473,23 +1403,14 @@ export const layer = (options?: Options) =>
               new Set([...suspended, ...codeModeSessions]),
               (sessionID) =>
                 Effect.suspend(() =>
-                  suspended.has(sessionID) ? settleBackgroundedCalls(sessionID, notices, reattached) : Effect.void,
+                  settleCodeModeShells({
+                    sessionID,
+                    protected: protectedCodeModeCalls.get(sessionID),
+                    settled: settledCodeModeCalls,
+                  }),
                 ).pipe(
                   Effect.catch((error) =>
-                    Effect.logWarning("failed to settle backgrounded shell calls", { sessionID, error }),
-                  ),
-                  Effect.andThen(
-                    Effect.suspend(() =>
-                      settleCodeModeShells({
-                        sessionID,
-                        protected: protectedCodeModeCalls.get(sessionID),
-                        settled: settledCodeModeCalls,
-                      }),
-                    ).pipe(
-                      Effect.catch((error) =>
-                        Effect.logWarning("failed to settle orphaned Code Mode shells", { sessionID, error }),
-                      ),
-                    ),
+                    Effect.logWarning("failed to settle orphaned Code Mode shells", { sessionID, error }),
                   ),
                 ),
               { discard: true },
@@ -1648,7 +1569,6 @@ export const node = makeGlobalNode({
     SessionInbox.node,
     Instance.node,
     Database.node,
-    Shell.daemonNode,
     CodeModeSnapshotFile.node,
   ],
 })

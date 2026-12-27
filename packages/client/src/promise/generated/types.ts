@@ -6,7 +6,6 @@ export type ServerInfo = {
   hostname?: string | undefined
   urls: Array<string>
   paths: { tmp: string }
-  capabilities?: { persistentPty?: boolean | undefined } | undefined
 }
 
 export type PairingCode = { code: string; expires_in: number }
@@ -376,7 +375,7 @@ export type McpAppCallResult = {
   _meta?: { [x: string]: JsonValue }
 }
 
-export type PtyTicketConnectToken = { ticket: string; expires_in: number }
+export type ConnectTicketConnectToken = { ticket: string; expires_in: number }
 
 export type CredentialKey = { type: "key"; key: string; metadata?: { [x: string]: JsonValue } }
 
@@ -399,8 +398,6 @@ export type CommandInfo = { name: string; description?: string }
 export type RpcOutput = { output?: any }
 
 export type PermissionReply = "once" | "always" | "reject"
-
-export type PtyID = string
 
 export type JobStatus = "running" | "completed" | "error" | "cancelled"
 
@@ -443,8 +440,6 @@ export type SpaceKey = string
 export type SpaceValue = string
 
 export type SpaceRevision = number
-
-export type PersistentPtyHandoff = { directory: string; instanceID: string; ticket: string; expiresAt: number }
 
 export type BlobListCursor = string
 
@@ -1142,41 +1137,6 @@ export type PermissionSavedInfo = {
   action: string
   resource: string
   time: { created: number; updated: number }
-}
-
-export type Pty = {
-  id: PtyID
-  title: string
-  command: string
-  args: Array<string>
-  cwd: string
-  status: "running" | "exited"
-  pid: number
-  exitCode?: number
-}
-
-export type PersistentPtyInfo = {
-  id: PtyID
-  title: string
-  command: string
-  args: Array<string>
-  cwd: string
-  status: "running" | "exited"
-  pid: number
-  exitCode?: number
-  sessionID: SessionID
-  userTitle: string | null
-  foregroundProcess: string | null
-  size: { cols: number; rows: number }
-  output: { head: number; tail: number }
-}
-
-export type PersistentPtyReadResult = {
-  ptyID: PtyID
-  title: string
-  cwd: string
-  foregroundProcess: string | null
-  screen: { text: string; cols: number; rows: number; cursor: { x: number; y: number } }
 }
 
 export type JobShell = {
@@ -2064,33 +2024,6 @@ export type SkillUpdated = {
   data: {}
 }
 
-export type PtyExited = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "pty.exited"
-  location?: LocationRef
-  data: { id: PtyID; exitCode: number }
-}
-
-export type PtyDeleted = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "pty.deleted"
-  location?: LocationRef
-  data: { id: PtyID }
-}
-
-export type PersistentPtyRemoved = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "persistent-pty.removed"
-  location?: LocationRef
-  data: { sessionID: SessionID; ptyID: PtyID }
-}
-
 export type ShellExited = {
   id: EventID
   created: number
@@ -2666,49 +2599,6 @@ export type VoiceSessionResponse = { data: { transport: VoiceTransport } }
 export type CredentialValue = CredentialOAuth | CredentialKey | CredentialExternal
 
 export type ConnectionInfo = ConnectionCredentialInfo | ConnectionEnvInfo
-
-export type PtyCreated = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "pty.created"
-  location?: LocationRef
-  data: { info: Pty }
-}
-
-export type PtyUpdated = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "pty.updated"
-  location?: LocationRef
-  data: { info: Pty }
-}
-
-export type PersistentPtyAdded = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "persistent-pty.added"
-  location?: LocationRef
-  data: { sessionID: SessionID; terminal: PersistentPtyInfo }
-}
-
-export type PersistentPtyUpdated = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "persistent-pty.updated"
-  location?: LocationRef
-  data: { sessionID: SessionID; terminal: PersistentPtyInfo }
-}
-
-export type PersistentPtySnapshot = {
-  info: PersistentPtyInfo
-  text: string
-  checkpoint: string
-  cursor: { x: number; y: number }
-}
 
 export type JobInfo = JobShell | JobSubagent | JobImage | JobVideo | JobCodeMode
 
@@ -3579,13 +3469,6 @@ export type V2Event =
   | CommandUpdated
   | ConfigUpdated
   | SkillUpdated
-  | PtyCreated
-  | PtyUpdated
-  | PtyExited
-  | PtyDeleted
-  | PersistentPtyAdded
-  | PersistentPtyRemoved
-  | PersistentPtyUpdated
   | ShellCreated
   | ShellExited
   | ShellDeleted
@@ -3895,18 +3778,6 @@ export type RpcInternalError = {
 }
 export const isRpcInternalError = (value: unknown): value is RpcInternalError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "RpcInternalError"
-
-export type PtyNotFoundError = { readonly _tag: "PtyNotFoundError"; readonly ptyID: string; readonly message: string }
-export const isPtyNotFoundError = (value: unknown): value is PtyNotFoundError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "PtyNotFoundError"
-
-export type PtyFeatureUnsupportedError = {
-  readonly _tag: "PtyFeatureUnsupportedError"
-  readonly feature: string
-  readonly message: string
-}
-export const isPtyFeatureUnsupportedError = (value: unknown): value is PtyFeatureUnsupportedError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "PtyFeatureUnsupportedError"
 
 export type BlobNotFoundError = {
   readonly _tag: "BlobNotFoundError"
@@ -5024,7 +4895,7 @@ export type ExperimentalMcpClientTokenInput = {
   readonly "x-opencode-ticket"?: string | undefined
 }
 
-export type ExperimentalMcpClientTokenOutput = { location: LocationPublicRef; data: PtyTicketConnectToken }
+export type ExperimentalMcpClientTokenOutput = { location: LocationPublicRef; data: ConnectTicketConnectToken }
 
 export type CredentialListOutput = { data: Array<CredentialEntry> }["data"]
 
@@ -5281,13 +5152,6 @@ export type EventSubscribeInput = {
         | "command.updated"
         | "config.updated"
         | "skill.updated"
-        | "pty.created"
-        | "pty.updated"
-        | "pty.exited"
-        | "pty.deleted"
-        | "persistent-pty.added"
-        | "persistent-pty.removed"
-        | "persistent-pty.updated"
         | "shell.created"
         | "shell.exited"
         | "shell.deleted"
@@ -5316,106 +5180,6 @@ export type EventSubscribeInput = {
 }
 
 export type EventSubscribeOutput = V2Event
-
-export type PtyListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-
-export type PtyListOutput = { location: LocationPublicRef; data: Array<Pty> }
-
-export type PtyCreateInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly command?: string | undefined
-  readonly args?: ReadonlyArray<string> | undefined
-  readonly cwd?: string | undefined
-  readonly title?: string | undefined
-  readonly env?: { readonly [x: string]: string } | undefined
-}
-
-export type PtyCreateOutput = { location: LocationPublicRef; data: Pty }
-
-export type PtyGetInput = {
-  readonly ptyID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-
-export type PtyGetOutput = { location: LocationPublicRef; data: Pty }
-
-export type PtyUpdateInput = {
-  readonly ptyID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly title?: string | undefined
-  readonly size?: { readonly rows: number; readonly cols: number } | undefined
-}
-
-export type PtyUpdateOutput = { location: LocationPublicRef; data: Pty }
-
-export type PtyRemoveInput = {
-  readonly ptyID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-
-export type PtyRemoveOutput = void
-
-export type PtyConnectTokenInput = {
-  readonly ptyID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly "x-opencode-ticket"?: string | undefined
-}
-
-export type PtyConnectTokenOutput = { location: LocationPublicRef; data: PtyTicketConnectToken }
-
-export type ExperimentalPersistentPtyReadInput = { readonly sessionID: string; readonly lines?: number | undefined }
-
-export type ExperimentalPersistentPtyReadOutput = { data: PersistentPtyReadResult | null }["data"]
-
-export type ExperimentalPersistentPtyListInput = { readonly sessionID: string }
-
-export type ExperimentalPersistentPtyListOutput = { data: Array<PersistentPtyInfo> }["data"]
-
-export type ExperimentalPersistentPtyCreateInput = {
-  readonly sessionID: string
-  readonly command?: string | undefined
-  readonly args: ReadonlyArray<string>
-  readonly cwd?: string | undefined
-  readonly title: string
-  readonly env: { readonly [x: string]: string }
-  readonly size?: { readonly cols: number; readonly rows: number } | undefined
-}
-
-export type ExperimentalPersistentPtyCreateOutput = { data: PersistentPtyInfo }["data"]
-
-export type ExperimentalPersistentPtyShutdownOutput = void
-
-export type ExperimentalPersistentPtyHandoffOutput = { handoff: PersistentPtyHandoff | null }
-
-export type ExperimentalPersistentPtyGetInput = { readonly ptyID: string }
-
-export type ExperimentalPersistentPtyGetOutput = { data: PersistentPtyInfo }["data"]
-
-export type ExperimentalPersistentPtyUpdateInput = {
-  readonly ptyID: string
-  readonly attachmentID?: string | undefined
-  readonly size?: { readonly cols: number; readonly rows: number } | undefined
-  readonly title?: string | null | undefined
-}
-
-export type ExperimentalPersistentPtyUpdateOutput = { data: PersistentPtyInfo }["data"]
-
-export type ExperimentalPersistentPtySnapshotInput = { readonly ptyID: string }
-
-export type ExperimentalPersistentPtySnapshotOutput = { data: PersistentPtySnapshot }["data"]
-
-export type ExperimentalPersistentPtyRemoveInput = { readonly ptyID: string }
-
-export type ExperimentalPersistentPtyRemoveOutput = void
-
-export type ExperimentalPersistentPtyConnectTokenInput = {
-  readonly ptyID: string
-  readonly "x-opencode-ticket"?: string | undefined
-}
-
-export type ExperimentalPersistentPtyConnectTokenOutput = { data: PtyTicketConnectToken }["data"]
 
 export type ExperimentalMediaGetInput = { readonly hash: string }
 

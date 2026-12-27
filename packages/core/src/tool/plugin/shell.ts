@@ -315,13 +315,8 @@ const startJob = Effect.fnUntraced(function* (
     run: finished(shell, info).pipe(
       Effect.tap((output) => Deferred.succeed(settled, output)),
       Effect.map((output) => resultMessages(output, input.timeout?.()).join("\n\n")),
-      // Interrupting the job (its registry closing) stops the command too, unless the server is handing this daemon
-      // command over: then it keeps running for the next server, which still needs its result.
-      Effect.onInterrupt(() =>
-        shell.handoffPrepared(info.id)
-          ? Effect.void
-          : shell.stop(info.id, "killed").pipe(Effect.ignore, Effect.andThen(releasing)),
-      ),
+      // Interrupting the job (its registry closing) stops the command too.
+      Effect.onInterrupt(() => shell.stop(info.id, "killed").pipe(Effect.ignore, Effect.andThen(releasing))),
     ),
     // Cancelling the job stops the command, keeping it and its output file. Its retained flag goes with the result.
     cancel: shell.stop(info.id, "killed").pipe(Effect.ignore, Effect.andThen(releasing)),
@@ -347,14 +342,11 @@ export const backgroundToolResult = (info: ShellSchema.Info) => {
   }
 }
 
-// Shells this process has already reattached per Job.Service, so reconnect and the boot sweep cannot both
-// register a watcher for the same shell (concurrently or after it settled).
+// Shells this process has already reattached per Job.Service, so a boot sweep cannot register a watcher twice.
 const reattached = new WeakMap<Job.Interface, Set<ShellSchema.ID>>()
 
 /**
- * Watches a command taken over from a previous server as a background job of its session, and notifies the
- * session when it finishes, as for a command the model ran in the background. A finished command's notice is
- * admitted before this returns.
+ * Watches a background shell job recovered after a restart and notifies the session when it finishes.
  */
 export const reattach = Effect.fnUntraced(function* (input: {
   readonly shell: Shell.Interface
@@ -362,7 +354,6 @@ export const reattach = Effect.fnUntraced(function* (input: {
   readonly sessions: Pick<Session.Interface, "synthetic">
   readonly sessionID: SessionSchema.ID
   readonly info: ShellSchema.Info
-  // The job's existing durable row, if the previous server had backgrounded it.
   readonly notificationID?: SessionMessage.ID
 }) {
   const ids = reattached.get(input.jobs) ?? new Set<ShellSchema.ID>()
@@ -470,8 +461,7 @@ export const Plugin = {
       return { timeout, target }
     })
 
-    // Not in this Location's scope: a daemon command outlives a Location that closes while the server runs, and
-    // its session must still hear how it ended.
+    // Not in this Location's scope: a background command's job can outlive the call that started it.
     const notifyWhenDone = (
       sessionID: SessionSchema.ID,
       id: string,
@@ -479,22 +469,20 @@ export const Plugin = {
       command: string,
       settled: Deferred.Deferred<Output>,
     ) =>
-      shell.watch(
-        notify(sessions, jobs, {
-          release: shell.release(shellID).pipe(Effect.ignore),
-          sessionID,
-          id,
-          shellID,
-          command,
-          settled,
-          worker: CodeModeAgents.isOpenWorker(sessionID),
-          isClosed: () =>
-            sessions.get(sessionID).pipe(
-              Effect.map((session) => CodeModeAgents.isClosedWorker(session.id, session.metadata)),
-              Effect.orElseSucceed(() => false),
-            ),
-        }),
-      )
+      notify(sessions, jobs, {
+        release: shell.release(shellID).pipe(Effect.ignore),
+        sessionID,
+        id,
+        shellID,
+        command,
+        settled,
+        worker: CodeModeAgents.isOpenWorker(sessionID),
+        isClosed: () =>
+          sessions.get(sessionID).pipe(
+            Effect.map((session) => CodeModeAgents.isClosedWorker(session.id, session.metadata)),
+            Effect.orElseSucceed(() => false),
+          ),
+      })
 
     // Stops the command of a call the user asked to stop, and fails the call with the output so far. The command
     // stays observable, output file included.
@@ -619,14 +607,8 @@ export const Plugin = {
                   ...(background ? { background: true } : {}),
                   ...(persistent ? ShellPersistent.marked : {}),
                 },
-                waited: timeoutBackgrounds,
-                // Keep the finished shell until the call settles (across a restart or for a Code Mode re-read).
+                // Keep the finished shell until the call settles (for a Code Mode re-read).
                 ...(state.full_codemode.enabled || context.codemode === true ? { retain: true } : {}),
-                toolCall: {
-                  sessionID: context.sessionID,
-                  assistantMessageID: context.messageID,
-                  callID: context.id,
-                },
               },
               (invocation) =>
                 Effect.gen(function* () {
@@ -828,27 +810,11 @@ export const Plugin = {
         Effect.catchTag("Shell.NotFoundError", () =>
           Effect.fail(
             new ToolFailure({
-              message: `Shell command ${id} is no longer available. It may have been lost with the process daemon that ran it.`,
+              message: `Shell command ${id} is no longer available.`,
             }),
           ),
         ),
       )
-      // A persistent shell is never waited on after a handoff: make sure it has a job again, then report the
-      // still-running handle immediately.
-      if (ShellPersistent.isMarked(data)) {
-        if ((yield* jobs.get(id)) === undefined) {
-          const pending = (yield* jobs.pendingBackground).find((item) => item.id === id)
-          yield* reattach({
-            shell,
-            jobs,
-            sessions,
-            sessionID: context.sessionID,
-            info,
-            ...(pending ? { notificationID: pending.notificationID } : {}),
-          })
-        }
-        return unexpanded(backgroundResult(info, yield* Clock.currentTimeMillis))
-      }
       const model = yield* finished(shell, info).pipe(
         Effect.catchTag("Shell.NotFoundError", () =>
           Effect.fail(new ToolFailure({ message: `Shell command ${id} ended and its output is no longer available.` })),
@@ -857,15 +823,11 @@ export const Plugin = {
       return yield* resolveOutput(info, model, context.codemode === true)
     })
 
-    // A real interrupt stops the command, unless the server is handing its daemon over: then the command and its job
-    // keep running, and the next server takes the call over and moves the command to the background. An
-    // automation's command has no job to hand over.
+    // A real interrupt stops the command. An automation's command has no job to cancel.
     const cancel = (data: Data) =>
       Effect.gen(function* () {
         yield* release(data.shellID)
         if (!Schema.is(ID)(data.shellID)) return
-        // A handed-over daemon command is resumed by the next server, which still needs the finished command.
-        if (!data.automation && shell.handoffPrepared(data.shellID)) return
         // The call is over without reading a result, so nothing needs the shell kept.
         yield* shell.release(data.shellID).pipe(Effect.ignore)
         if (data.automation) return yield* shell.stop(data.shellID, "killed").pipe(Effect.ignore)

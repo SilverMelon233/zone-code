@@ -18,7 +18,6 @@ import { Machines } from "@opencode/core/machine/machines"
 import { Permission } from "@opencode/core/permission"
 import { PermissionPolicy } from "@opencode/core/permission/policy"
 import { PermissionSaved } from "@opencode/core/permission/saved"
-import { PersistentPty } from "@opencode/core/persistent-pty"
 import { Project } from "@opencode/core/project"
 import { ToolSearch } from "@opencode/core/tool/search"
 import { ProjectTable } from "@opencode/core/project/sql"
@@ -37,7 +36,6 @@ import { SessionMessage } from "@opencode/schema/session-message"
 import { Tool } from "@opencode/schema/tool"
 import { Global } from "@opencode/util/global"
 import { LayerNode } from "@opencode/util/effect/layer-node"
-import { disabledPersistentPtyLayer } from "./fixture/persistent-pty"
 import { location } from "./fixture/location"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
@@ -134,7 +132,6 @@ const buildLayer = (options: {
           tmp: options.dataDirectory ?? options.directory,
         }),
       ),
-      PersistentPty.node.replace(disabledPersistentPtyLayer),
       Flag.node.replace(Flag.testLayer([], { overrides: options.machinesFlag === false ? "-machines" : "machines" })),
       InstructionDiscovery.node.replace(
         Layer.mock(InstructionDiscovery.Service, { project: true, global: true, claude: true }),

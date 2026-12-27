@@ -14,7 +14,6 @@ import { FileAccess } from "@opencode/core/file-access"
 import { Flag } from "@opencode/core/flag"
 import { Location } from "@opencode/core/location"
 import { Machine } from "@opencode/core/machine/index"
-import { PersistentPty } from "@opencode/core/persistent-pty"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Shell } from "@opencode/core/shell"
 import { ShellCapture } from "@opencode/core/shell/capture"
@@ -26,7 +25,6 @@ import { hostEnvironmentLayer } from "./fixture/environment"
 import { tempGlobalLayer } from "./fixture/global"
 import { location, tempLocationLayer } from "./fixture/location"
 import { makeWorker } from "./fixture/machine-worker"
-import { disabledPersistentPtyLayer } from "./fixture/persistent-pty"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "./lib/effect"
 
@@ -154,7 +152,6 @@ const shellLayer = (extra: LayerNode.Replacements = []) =>
     Location.node.replace(tempLocationLayer),
     Global.node.replace(tempGlobalLayer),
     Config.node.replace(Config.testLayer()),
-    PersistentPty.node.replace(disabledPersistentPtyLayer),
     ...extra,
   ])
 
@@ -442,7 +439,6 @@ describe("Shell unified lifecycle and remote output capture", () => {
             Environment.node.replace(Layer.succeed(Environment.Service, env)),
             Global.node.replace(tempGlobalLayer),
             Config.node.replace(Config.testLayer()),
-            PersistentPty.node.replace(disabledPersistentPtyLayer),
           ]).pipe(Layer.provide(Layer.succeed(Flag.Overrides, undefined))),
         ),
       )
@@ -631,7 +627,6 @@ describe("Shell unified lifecycle and remote output capture", () => {
         Location.node.replace(tempLocationLayer),
         Global.node.replace(tempGlobalLayer),
         Config.node.replace(Config.testLayer()),
-        PersistentPty.node.replace(disabledPersistentPtyLayer),
         FSUtil.node.replace(
           Layer.provide(spyFs, AppNodeBuilder.build(FSUtil.node, [Global.node.replace(tempGlobalLayer)])),
         ),

@@ -96,11 +96,6 @@ const finish = (
       const bounded = single ? Exit.succeed(yield* output.truncate(exit.value)) : exit
       yield* Deferred.done(result, bounded)
       if (Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)) {
-        // A handoff that saved this script leaves it to the next server, which resumes it and reports how it ended.
-        // Settling the job here would publish it as cancelled while this server is still up. Parking only returns when
-        // a failed handoff released the job, since a stop of this server's own interrupts the parking fiber; no next
-        // server will report this script, so settle it as failed rather than leaving its notice to a restart.
-        yield* restore(CodeModeTool.parkSaved(id))
         return yield* Effect.fail(new Error("Interrupted by server restart."))
       }
       const text = Exit.isFailure(bounded) ? Cause.pretty(bounded.cause) : ToolOutput.textOf(bounded.value.content)

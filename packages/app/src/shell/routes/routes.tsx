@@ -32,13 +32,6 @@ const ConnectServerScreen = lazy(() =>
   import("@/servers/connect/screen").then((module) => ({ default: module.ConnectServerScreen })),
 )
 
-// The dev server and Beta only. Both are fixed at build time, so other builds, prod included, drop the import and never
-// contain the lab, its pages or knobs. Beta loads it as its own chunk, only when /components opens.
-const Lab =
-  import.meta.env.DEV || import.meta.env.VITE_OPENCODE_CHANNEL === "beta"
-    ? lazy(() => import("@/lab/lab"))
-    : undefined
-
 const TargetSessionRouteContent = lazy(() =>
   loadSessionRoute().then((module) => ({ default: module.TargetSessionRouteContent })),
 )
@@ -83,7 +76,6 @@ export function AppRoutes() {
         )}
       />
       <Route path="/new-session" component={DraftRoute} />
-      {Lab && <Route path="/components" component={Lab} />}
     </Route>
   )
 }

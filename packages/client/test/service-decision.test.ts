@@ -20,11 +20,8 @@ test("a missing health endpoint fails unless the caller requires a different ver
     _tag: "fail",
     error: new Error(protocolError),
   })
-  expect(decide(missing, { version: "3.0.0" })).toEqual({ _tag: "replace", pty: "handoff" })
-  expect(decide(service({ state: "ready", compatible: false }), { version: "3.0.0" })).toEqual({
-    _tag: "replace",
-    pty: "handoff",
-  })
+  expect(decide(missing, { version: "3.0.0" })).toEqual({ _tag: "replace" })
+  expect(decide(service({ state: "ready", compatible: false }), { version: "3.0.0" })).toEqual({ _tag: "replace" })
 })
 
 test("a compatible service is reused when ready, awaited while starting, and fails when it failed", () => {
@@ -38,17 +35,14 @@ test("a compatible service is reused when ready, awaited while starting, and fai
   })
 })
 
-test("a version mismatch replaces the service, handing off terminals only when it is ready", () => {
+test("a version mismatch replaces the service", () => {
   expect(decide(service({ version: "1.0.0", state: "ready", compatible: true }), { version: "2.0.0" })).toEqual({
     _tag: "replace",
-    pty: "handoff",
   })
   expect(decide(service({ version: "1.0.0", state: "waiting", compatible: true }), { version: "2.0.0" })).toEqual({
     _tag: "replace",
-    pty: "clear",
   })
   expect(decide(service({ version: "1.0.0", state: "failed", compatible: true }), { version: "2.0.0" })).toEqual({
     _tag: "replace",
-    pty: "clear",
   })
 })

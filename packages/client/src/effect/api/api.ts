@@ -33,12 +33,11 @@ import type { Generate } from "@opencode/schema/generate"
 import type { Provider } from "@opencode/schema/provider"
 import type { Integration } from "@opencode/schema/integration"
 import type { Mcp } from "@opencode/schema/mcp"
-import type { PtyTicket } from "@opencode/schema/pty-ticket"
+import type { ConnectTicket } from "@opencode/schema/connect-ticket"
 import type { PermissionSaved } from "@opencode/schema/permission-saved"
 import type { FileSystem } from "@opencode/schema/filesystem"
 import type { Command } from "@opencode/schema/command"
 import type { OpenCodeEvent } from "@opencode/protocol/groups/event"
-import type { Pty } from "@opencode/schema/pty"
 import type { BlobStore } from "@opencode/schema/blob-store"
 import type { Automation } from "@opencode/schema/automation"
 import type { Artifact } from "@opencode/schema/artifact"
@@ -58,7 +57,6 @@ export type ServerInfoOutput = {
   readonly hostname?: string | undefined
   readonly urls: ReadonlyArray<string>
   readonly paths: { readonly tmp: string }
-  readonly capabilities?: { readonly persistentPty?: boolean | undefined } | undefined
 }
 export type ServerInfoOperation<E = never> = () => Effect.Effect<ServerInfoOutput, E>
 
@@ -1999,7 +1997,7 @@ export type ExperimentalMcpClientTokenInput = {
 }
 export type ExperimentalMcpClientTokenOutput = {
   readonly location: Location.PublicRef
-  readonly data: PtyTicket.ConnectToken
+  readonly data: ConnectTicket.ConnectToken
 }
 export type ExperimentalMcpClientTokenOperation<E = never> = (
   input: ExperimentalMcpClientTokenInput,
@@ -2325,13 +2323,6 @@ export type EventSubscribeInput = {
         | "command.updated"
         | "config.updated"
         | "skill.updated"
-        | "pty.created"
-        | "pty.updated"
-        | "pty.exited"
-        | "pty.deleted"
-        | "persistent-pty.added"
-        | "persistent-pty.removed"
-        | "persistent-pty.updated"
         | "shell.created"
         | "shell.exited"
         | "shell.deleted"
@@ -2364,234 +2355,6 @@ export type EventSubscribeOperation<E = never> = (input?: EventSubscribeInput) =
 export interface EventApi<E = never> {
   readonly subscribe: EventSubscribeOperation<E>
 }
-
-export type PtyListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type PtyListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Pty.Info> }
-export type PtyListOperation<E = never> = (input?: PtyListInput) => Effect.Effect<PtyListOutput, E>
-
-export type PtyCreateInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly command?: string | undefined
-  readonly args?: ReadonlyArray<string> | undefined
-  readonly cwd?: string | undefined
-  readonly title?: string | undefined
-  readonly env?: { readonly [x: string]: string } | undefined
-}
-export type PtyCreateOutput = { readonly location: Location.PublicRef; readonly data: Pty.Info }
-export type PtyCreateOperation<E = never> = (input?: PtyCreateInput) => Effect.Effect<PtyCreateOutput, E>
-
-export type PtyGetInput = {
-  readonly ptyID: Pty.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type PtyGetOutput = { readonly location: Location.PublicRef; readonly data: Pty.Info }
-export type PtyGetOperation<E = never> = (input: PtyGetInput) => Effect.Effect<PtyGetOutput, E>
-
-export type PtyUpdateInput = {
-  readonly ptyID: Pty.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly title?: string | undefined
-  readonly size?: { readonly rows: number; readonly cols: number } | undefined
-}
-export type PtyUpdateOutput = { readonly location: Location.PublicRef; readonly data: Pty.Info }
-export type PtyUpdateOperation<E = never> = (input: PtyUpdateInput) => Effect.Effect<PtyUpdateOutput, E>
-
-export type PtyRemoveInput = {
-  readonly ptyID: Pty.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type PtyRemoveOutput = void
-export type PtyRemoveOperation<E = never> = (input: PtyRemoveInput) => Effect.Effect<PtyRemoveOutput, E>
-
-export type PtyConnectTokenInput = {
-  readonly ptyID: Pty.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly "x-opencode-ticket"?: string | undefined
-}
-export type PtyConnectTokenOutput = { readonly location: Location.PublicRef; readonly data: PtyTicket.ConnectToken }
-export type PtyConnectTokenOperation<E = never> = (
-  input: PtyConnectTokenInput,
-) => Effect.Effect<PtyConnectTokenOutput, E>
-
-export interface PtyApi<E = never> {
-  readonly list: PtyListOperation<E>
-  readonly create: PtyCreateOperation<E>
-  readonly get: PtyGetOperation<E>
-  readonly update: PtyUpdateOperation<E>
-  readonly remove: PtyRemoveOperation<E>
-  readonly connect: { readonly token: PtyConnectTokenOperation<E> }
-}
-
-export type ExperimentalPersistentPtyReadInput = { readonly sessionID: Session.ID; readonly lines?: number | undefined }
-export type ExperimentalPersistentPtyReadOutput = {
-  readonly ptyID: Pty.ID
-  readonly title: string
-  readonly cwd: string
-  readonly foregroundProcess: string | null
-  readonly screen: {
-    readonly text: string
-    readonly cols: number
-    readonly rows: number
-    readonly cursor: { readonly x: number; readonly y: number }
-  }
-} | null
-export type ExperimentalPersistentPtyReadOperation<E = never> = (
-  input: ExperimentalPersistentPtyReadInput,
-) => Effect.Effect<ExperimentalPersistentPtyReadOutput, E>
-
-export type ExperimentalPersistentPtyListInput = { readonly sessionID: Session.ID }
-export type ExperimentalPersistentPtyListOutput = ReadonlyArray<{
-  readonly id: Pty.ID
-  readonly title: string
-  readonly command: string
-  readonly args: ReadonlyArray<string>
-  readonly cwd: string
-  readonly status: "running" | "exited"
-  readonly pid: number
-  readonly exitCode?: number | undefined
-  readonly sessionID: Session.ID
-  readonly userTitle: string | null
-  readonly foregroundProcess: string | null
-  readonly size: { readonly cols: number; readonly rows: number }
-  readonly output: { readonly head: number; readonly tail: number }
-}>
-export type ExperimentalPersistentPtyListOperation<E = never> = (
-  input: ExperimentalPersistentPtyListInput,
-) => Effect.Effect<ExperimentalPersistentPtyListOutput, E>
-
-export type ExperimentalPersistentPtyCreateInput = {
-  readonly sessionID: Session.ID
-  readonly command?: string | undefined
-  readonly args: ReadonlyArray<string>
-  readonly cwd?: string | undefined
-  readonly title: string
-  readonly env: { readonly [x: string]: string }
-  readonly size?: { readonly cols: number; readonly rows: number } | undefined
-}
-export type ExperimentalPersistentPtyCreateOutput = {
-  readonly id: Pty.ID
-  readonly title: string
-  readonly command: string
-  readonly args: ReadonlyArray<string>
-  readonly cwd: string
-  readonly status: "running" | "exited"
-  readonly pid: number
-  readonly exitCode?: number | undefined
-  readonly sessionID: Session.ID
-  readonly userTitle: string | null
-  readonly foregroundProcess: string | null
-  readonly size: { readonly cols: number; readonly rows: number }
-  readonly output: { readonly head: number; readonly tail: number }
-}
-export type ExperimentalPersistentPtyCreateOperation<E = never> = (
-  input: ExperimentalPersistentPtyCreateInput,
-) => Effect.Effect<ExperimentalPersistentPtyCreateOutput, E>
-
-export type ExperimentalPersistentPtyShutdownOutput = void
-export type ExperimentalPersistentPtyShutdownOperation<E = never> = () => Effect.Effect<
-  ExperimentalPersistentPtyShutdownOutput,
-  E
->
-
-export type ExperimentalPersistentPtyHandoffOutput = {
-  readonly handoff: {
-    readonly directory: string
-    readonly instanceID: string
-    readonly ticket: string
-    readonly expiresAt: number
-  } | null
-}
-export type ExperimentalPersistentPtyHandoffOperation<E = never> = () => Effect.Effect<
-  ExperimentalPersistentPtyHandoffOutput,
-  E
->
-
-export type ExperimentalPersistentPtyGetInput = { readonly ptyID: Pty.ID }
-export type ExperimentalPersistentPtyGetOutput = {
-  readonly id: Pty.ID
-  readonly title: string
-  readonly command: string
-  readonly args: ReadonlyArray<string>
-  readonly cwd: string
-  readonly status: "running" | "exited"
-  readonly pid: number
-  readonly exitCode?: number | undefined
-  readonly sessionID: Session.ID
-  readonly userTitle: string | null
-  readonly foregroundProcess: string | null
-  readonly size: { readonly cols: number; readonly rows: number }
-  readonly output: { readonly head: number; readonly tail: number }
-}
-export type ExperimentalPersistentPtyGetOperation<E = never> = (
-  input: ExperimentalPersistentPtyGetInput,
-) => Effect.Effect<ExperimentalPersistentPtyGetOutput, E>
-
-export type ExperimentalPersistentPtyUpdateInput = {
-  readonly ptyID: Pty.ID
-  readonly attachmentID?: string | undefined
-  readonly size?: { readonly cols: number; readonly rows: number } | undefined
-  readonly title?: string | null | undefined
-}
-export type ExperimentalPersistentPtyUpdateOutput = {
-  readonly id: Pty.ID
-  readonly title: string
-  readonly command: string
-  readonly args: ReadonlyArray<string>
-  readonly cwd: string
-  readonly status: "running" | "exited"
-  readonly pid: number
-  readonly exitCode?: number | undefined
-  readonly sessionID: Session.ID
-  readonly userTitle: string | null
-  readonly foregroundProcess: string | null
-  readonly size: { readonly cols: number; readonly rows: number }
-  readonly output: { readonly head: number; readonly tail: number }
-}
-export type ExperimentalPersistentPtyUpdateOperation<E = never> = (
-  input: ExperimentalPersistentPtyUpdateInput,
-) => Effect.Effect<ExperimentalPersistentPtyUpdateOutput, E>
-
-export type ExperimentalPersistentPtySnapshotInput = { readonly ptyID: Pty.ID }
-export type ExperimentalPersistentPtySnapshotOutput = {
-  readonly info: {
-    readonly id: Pty.ID
-    readonly title: string
-    readonly command: string
-    readonly args: ReadonlyArray<string>
-    readonly cwd: string
-    readonly status: "running" | "exited"
-    readonly pid: number
-    readonly exitCode?: number | undefined
-    readonly sessionID: Session.ID
-    readonly userTitle: string | null
-    readonly foregroundProcess: string | null
-    readonly size: { readonly cols: number; readonly rows: number }
-    readonly output: { readonly head: number; readonly tail: number }
-  }
-  readonly text: string
-  readonly checkpoint: globalThis.Uint8Array
-  readonly cursor: { readonly x: number; readonly y: number }
-}
-export type ExperimentalPersistentPtySnapshotOperation<E = never> = (
-  input: ExperimentalPersistentPtySnapshotInput,
-) => Effect.Effect<ExperimentalPersistentPtySnapshotOutput, E>
-
-export type ExperimentalPersistentPtyRemoveInput = { readonly ptyID: Pty.ID }
-export type ExperimentalPersistentPtyRemoveOutput = void
-export type ExperimentalPersistentPtyRemoveOperation<E = never> = (
-  input: ExperimentalPersistentPtyRemoveInput,
-) => Effect.Effect<ExperimentalPersistentPtyRemoveOutput, E>
-
-export type ExperimentalPersistentPtyConnectTokenInput = {
-  readonly ptyID: Pty.ID
-  readonly "x-opencode-ticket"?: string | undefined
-}
-export type ExperimentalPersistentPtyConnectTokenOutput = PtyTicket.ConnectToken
-export type ExperimentalPersistentPtyConnectTokenOperation<E = never> = (
-  input: ExperimentalPersistentPtyConnectTokenInput,
-) => Effect.Effect<ExperimentalPersistentPtyConnectTokenOutput, E>
 
 export type ExperimentalBlobListInput = {
   readonly sessionID?: Session.ID | undefined
@@ -3049,18 +2812,6 @@ export type ExperimentalSpaceResetOutput = void
 export type ExperimentalSpaceResetOperation<E = never> = () => Effect.Effect<ExperimentalSpaceResetOutput, E>
 
 export interface ExperimentalApi<E = never> {
-  readonly persistentPty: {
-    readonly read: ExperimentalPersistentPtyReadOperation<E>
-    readonly list: ExperimentalPersistentPtyListOperation<E>
-    readonly create: ExperimentalPersistentPtyCreateOperation<E>
-    readonly shutdown: ExperimentalPersistentPtyShutdownOperation<E>
-    readonly handoff: ExperimentalPersistentPtyHandoffOperation<E>
-    readonly get: ExperimentalPersistentPtyGetOperation<E>
-    readonly update: ExperimentalPersistentPtyUpdateOperation<E>
-    readonly snapshot: ExperimentalPersistentPtySnapshotOperation<E>
-    readonly remove: ExperimentalPersistentPtyRemoveOperation<E>
-    readonly connectToken: ExperimentalPersistentPtyConnectTokenOperation<E>
-  }
   readonly blob: {
     readonly list: ExperimentalBlobListOperation<E>
     readonly create: ExperimentalBlobCreateOperation<E>
@@ -3689,7 +3440,6 @@ export interface AppApi<E = never> {
   readonly skill: SkillApi<E>
   readonly rpc: RpcApi<E>
   readonly event: EventApi<E>
-  readonly pty: PtyApi<E>
   readonly shell: ShellApi<E>
   readonly reference: ReferenceApi<E>
   readonly worktree: WorktreeApi<E>

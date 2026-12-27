@@ -8,8 +8,6 @@ import { Environment } from "@opencode/core/environment/index"
 import { Location } from "@opencode/core/location"
 import { Shell } from "@opencode/core/shell"
 import { Global } from "@opencode/util/global"
-import { PersistentPty } from "@opencode/core/persistent-pty"
-import { disabledPersistentPtyLayer } from "./fixture/persistent-pty"
 import { tempGlobalLayer } from "./fixture/global"
 import { tempLocationLayer } from "./fixture/location"
 import { it } from "./lib/effect"
@@ -46,7 +44,6 @@ const neverEnding = (record: (event: string) => Effect.Effect<unknown>) =>
         ),
       ),
     ),
-    PersistentPty.node.replace(disabledPersistentPtyLayer),
   ])
 
 it.live("closing the Location stops its running commands' fibers before it finishes closing", () =>

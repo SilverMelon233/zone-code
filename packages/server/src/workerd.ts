@@ -33,11 +33,11 @@ import { WorkerdMachineLink } from "./workerd-machine-link"
  *   `storage.setAlarm` scheduling so the Durable Object can hibernate at zero
  *   idle cost. Callers forward the Durable Object's `alarm()` method to
  *   `handler.alarm()` (or `opencode.alarm()` via `@opencode/sdk/workerd`).
- * - Watcher is disabled through its option flag; pty, fff, and photon native
+ * - Watcher is disabled through its option flag; fff and photon native
  *   modules resolve to inert stubs under the `workerd` bundle condition (pass
  *   `options.image` to supply a host image resizer).
  * - Bare locations use a typed no-execution-plane process spawner; FileSystem,
- *   FileSystemSearch, Snapshot, Vcs, Worktree, and Pty route or gate through
+ *   FileSystemSearch, Snapshot, Vcs, and Worktree route or gate through
  *   Environment and EnvironmentHost (working on attached remote workspaces
  *   where supported and degrading or failing cleanly on bare locations). Npm
  *   fails package installs with a typed unsupported error.

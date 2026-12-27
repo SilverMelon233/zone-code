@@ -22,7 +22,7 @@ import {
   Error as ToolError,
   isIdempotent,
 } from "@opencode/schema/tool"
-import { Clock, Context, Deferred, Duration, Effect, Exit, Fiber, Option, Ref, Schema, Scope, Semaphore } from "effect"
+import { Clock, Context, Deferred, Effect, Exit, Fiber, Option, Ref, Schema, Scope, Semaphore } from "effect"
 import type { SessionSchema } from "../session/schema.js"
 import { toSessionError } from "../session/to-session-error.js"
 import { definition, normalizedName } from "../tool/runtime.js"
@@ -41,7 +41,6 @@ import { CodeModeDiffs } from "./diffs.js"
 import { CodeModeExecution } from "./execution.js"
 import { CodeModeFetch } from "./fetch.js"
 import { CodeModeJobRun } from "./job-run.js"
-import { ServerHandoff } from "./handoff-signal.js"
 import { CodeModeInputBlocks } from "./input-blocks.js"
 import type { Database } from "../database/database.js"
 import { CodeModeRepl } from "./repl.js"
@@ -299,12 +298,12 @@ type Settled = { output: typeof ExecuteOutput.Type; content: Array<Content>; met
 
 /**
  * An execute call's run in this process, by run ID: live from its start until it is waited on, cancelled or
- * suspended, then saved while its snapshot waits for a wait or a failed handoff.
+ * suspended, then saved while its snapshot waits for a wait.
  */
 type LiveRun = {
   readonly status: "live"
   readonly sessionID: SessionSchema.ID
-  /** Whether this run has full Code Mode, the only mode a planned handoff saves. */
+  /** Whether this run has full Code Mode. */
   readonly full: boolean
   /** Cancels this run through the execute call's own path, after it leaves this process. */
   readonly cancel: Effect.Effect<void>
@@ -317,14 +316,12 @@ type LiveRun = {
   saving?: Deferred.Deferred<void>
 }
 
-/** A run whose snapshot was written for the next server, kept so a failed handoff can still cancel it. */
+/** A run whose snapshot was written for the next server, kept so it can still be cancelled. */
 type SavedRun = {
   readonly status: "saved"
   readonly sessionID: SessionSchema.ID
   /** Discards it: stops the work its calls still had in flight and removes its snapshot. */
   readonly cancel: Effect.Effect<void>
-  /** A job waiting for a failed handoff to release it; see `parkSaved`. */
-  release?: Deferred.Deferred<void>
 }
 
 type RunEntry = LiveRun | SavedRun
@@ -607,45 +604,6 @@ export const suspend: (
   return saved
 })
 
-/** The handoff's save pass gets one attempt per run and stays inside the client's request budget. */
-const SUSPEND_BUDGET = Duration.millis(1_500)
-
-/**
- * Suspends every local full Code Mode run for a planned handoff, with one save attempt per run. Returns whether there
- * was a full run to save, which leaves the daemon the rest of the client's request budget; the handoff begins its
- * signal before this, so no new full script starts during the pass. Without the snapshot store, it does nothing.
- */
-export const suspendAll: Effect.Effect<boolean> = Effect.gen(function* () {
-  const store = yield* Effect.serviceOption(CodeModeSnapshots.Service)
-  if (Option.isNone(store)) return false
-  const candidates = Array.from(runs).filter(([, run]) => run.status === "live" && run.full)
-  yield* Effect.forEach(
-    candidates,
-    ([runID]) => Effect.exit(suspend(runID).pipe(Effect.provideService(CodeModeSnapshots.Service, store.value))),
-    { concurrency: "unbounded" },
-  ).pipe(Effect.timeoutOption(SUSPEND_BUDGET))
-  return candidates.length > 0
-})
-
-/** Parks a saved script's job until a failed handoff releases it to settle cancelled. */
-export const parkSaved = (runID: string): Effect.Effect<void> => {
-  const saved = runs.get(runID)
-  if (saved?.status !== "saved") return Effect.void
-  const release = (saved.release ??= Deferred.makeUnsafe<void>())
-  return Deferred.await(release)
-}
-
-/** Cancels the runs a failed handoff saved, removing their snapshots so they end interrupted instead of resuming. */
-export const discardSaved: Effect.Effect<void> = Effect.gen(function* () {
-  const saved = Array.from(runs.values()).filter((run): run is SavedRun => run.status === "saved")
-  yield* Effect.forEach(saved, (run) => run.cancel.pipe(Effect.ignoreCause), { concurrency: "unbounded" })
-  yield* Effect.forEach(
-    saved.flatMap((run) => (run.release === undefined ? [] : [run.release])),
-    (release) => Deferred.succeed(release, undefined),
-    { discard: true },
-  )
-})
-
 // A nested call runs as the execute call's child. The program sees the same failure text the model gets for a
 // direct call.
 const nestedCall = <A, E>(parentID: CallID, effect: Effect.Effect<A, E>) =>
@@ -682,8 +640,6 @@ export const create = (options: {
   readonly agents?: CodeModeAgents.Interface
   /** The registry's runner for durable tools; without it, calling one fails. */
   readonly durable?: Durable
-  /** The process's handoff signal: while a handoff is in flight, no new full script starts. */
-  readonly handoff?: ServerHandoff.Interface
   /** Database for persisting session REPL state when `mode.repl` is enabled. */
   readonly db?: Database.Interface["db"]
   /** Scoped REPL service when `mode.repl` is enabled. */
@@ -1042,8 +998,6 @@ export const create = (options: {
   const phases: DurableExecute<CodeMode.Input, typeof ExecuteOutput, RunData> = durableExecute({
     start: ({ code }: CodeMode.Input, context) =>
       Effect.gen(function* () {
-        if (options.mode.full && options.handoff?.active() === true)
-          return yield* new ToolError({ message: ServerHandoff.REFUSED })
         // Inside a Code Mode job the run is the job, so a handoff's snapshot is found again by its ID. Another
         // blocking job (a subagent, say) still gets a fresh run ID.
         const runID = (yield* CodeModeJobRun.RunID) ?? `cmr_${Identifier.ascending()}`

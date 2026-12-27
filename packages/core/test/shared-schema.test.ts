@@ -19,7 +19,6 @@ import { FileSystem } from "@opencode/schema/filesystem"
 import { Integration } from "@opencode/schema/integration"
 import { LLM } from "@opencode/schema/llm"
 import { Permission } from "@opencode/schema/permission"
-import { Pty } from "@opencode/schema/pty"
 import { Reference } from "@opencode/schema/reference"
 import { Skill } from "@opencode/schema/skill"
 import { AbsolutePath, optional, statics } from "@opencode/schema/schema"
@@ -38,7 +37,6 @@ test("Core reuses the canonical shared schemas", async () => {
     coreModel,
     corePermission,
     coreWorktree,
-    corePty,
     coreProject,
     coreProvider,
     coreReference,
@@ -58,7 +56,6 @@ test("Core reuses the canonical shared schemas", async () => {
     import("@opencode/core/model"),
     import("@opencode/core/permission"),
     import("@opencode/core/worktree"),
-    import("@opencode/core/pty"),
     import("@opencode/core/project/schema"),
     import("@opencode/core/provider"),
     import("@opencode/core/reference"),
@@ -115,8 +112,6 @@ test("Core reuses the canonical shared schemas", async () => {
     [coreWorktree.Info, Worktree.Info],
     [coreWorktree.List, Worktree.List],
     [coreWorktree.Event, Worktree.Event],
-    [corePty.Info, Pty.Info],
-    [corePty.Event, Pty.Event],
     [coreProject.ID, Project.ID],
     [coreProject.Current, Project.Current],
     [coreReference.LocalSource, Reference.LocalSource],

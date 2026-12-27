@@ -1,9 +1,8 @@
 import { Effect, FileSystem, Option, Schedule, Schema } from "effect"
 import type { DiscoverOptions, EnsureOptions, StopOptions } from "../service.js"
 import { contenderPool, spawnServiceContender } from "../service-contender.js"
-import { defaultEnsureTiming, ensureTiming, type EnsureTiming } from "../service-timing.js"
+import { ensureTiming, type EnsureTiming } from "../service-timing.js"
 import { matchesVersion } from "../service-version.js"
-import { PtyHandoff } from "../pty-handoff.js"
 import { decide, fallback, headers, probeResult, same } from "../service-probe.js"
 
 export * from "../service.js"
@@ -60,10 +59,9 @@ export const ensure = Effect.fn("service.ensure")(function* (options: EnsureOpti
   const spawnContender = Effect.gen(function* () {
     const [command, ...args] = options.command ?? ["opencode", "serve", "--service"]
     if (command === undefined) return yield* Effect.fail(new Error("Missing service command"))
-    const env = yield* Effect.tryPromise(() => PtyHandoff.environment(options.file ?? fallback(), options.env))
     return yield* Effect.try({
       try: () => {
-        return spawnServiceContender(command, args, env)
+        return spawnServiceContender(command, args, options.env)
       },
       catch: (cause) => new Error("Failed to start server", { cause }),
     })
@@ -79,8 +77,7 @@ export const ensure = Effect.fn("service.ensure")(function* (options: EnsureOpti
       }
       if (timeouts.count >= 3) {
         yield* announce("missing")
-        yield* Effect.logWarning("Background service is unresponsive; recovery cannot preserve persistent terminals")
-        yield* Effect.tryPromise(() => PtyHandoff.clear(options.file ?? fallback()))
+        yield* Effect.logWarning("Background service is unresponsive; recovering")
         yield* terminate(info, options, timing)
         pool.evict(info.pid)
         pool.recruitNow()
@@ -91,15 +88,10 @@ export const ensure = Effect.fn("service.ensure")(function* (options: EnsureOpti
       pool.serviceAnswered()
       const decision = decide(service, options)
       if (decision._tag === "fail") return yield* Effect.fail(decision.error)
-      if (decision._tag === "reuse") {
-        yield* Effect.tryPromise(() => PtyHandoff.complete(options.file ?? fallback(), service.info))
-        return Option.some(service)
-      }
+      if (decision._tag === "reuse") return Option.some(service)
       if (decision._tag === "replace") {
         yield* announce("version-mismatch", service.version)
-        if (service.state !== "ready")
-          yield* Effect.logWarning("Background service is not ready; replacement cannot preserve persistent terminals")
-        yield* stop({ file: options.file, pty: decision.pty }).pipe(Effect.ignore)
+        yield* stop({ file: options.file }).pipe(Effect.ignore)
         pool.evict(service.info.pid)
       }
       return Option.none()
@@ -129,12 +121,6 @@ export const ensure = Effect.fn("service.ensure")(function* (options: EnsureOpti
 /** Stop the registered local service. */
 export const stop = Effect.fn("service.stop")(function* (options: StopOptions = {}) {
   const info = yield* read(options.file)
-  // Terminal handoff is best-effort; it must never keep the old service running.
-  yield* Effect.tryPromise(() =>
-    options.pty === "handoff" && info !== undefined
-      ? PtyHandoff.prepare(options.file ?? fallback(), info, defaultEnsureTiming.requestTimeout)
-      : PtyHandoff.clear(options.file ?? fallback()),
-  ).pipe(Effect.catch((cause) => Effect.logWarning("Failed to prepare persistent terminals for replacement", cause)))
   if (info !== undefined) yield* terminate(info, options, ensureTiming(options))
 })
 

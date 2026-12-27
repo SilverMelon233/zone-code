@@ -496,7 +496,6 @@ it.live("takes no server password for a GET WebSocket upgrade to exactly its pat
     expect(yield* status(`${MACHINE_LINK_PATH}?from=worker`, websocket)).toBe("HTTP/1.1 101 Switching Protocols")
     // The same request to its neighbours, and the path without the upgrade.
     expect(yield* status("/api/experimental/job", websocket)).toBe("HTTP/1.1 401 Unauthorized")
-    expect(yield* status("/api/experimental/persistent-pty/pty_1/connect", websocket)).toBe("HTTP/1.1 401 Unauthorized")
     expect(yield* status(MACHINE_LINK_PATH, {})).toBe("HTTP/1.1 401 Unauthorized")
     expect(yield* status(`${MACHINE_LINK_PATH}/`, websocket)).toBe("HTTP/1.1 401 Unauthorized")
     expect(yield* status(MACHINE_LINK_PATH, { authorization })).toBe("HTTP/1.1 404 Not Found")

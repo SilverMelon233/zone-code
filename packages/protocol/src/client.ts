@@ -58,7 +58,6 @@ export const groupNames = {
   "server.skill": "skill",
   "server.rpc": "rpc",
   "server.event": "event",
-  "server.pty": "pty",
   "server.experimental": "experimental",
   "server.shell": "shell",
   "server.mcp": "mcp",
@@ -107,8 +106,6 @@ export const deprecatedClientPaths = new Set([
 ])
 
 export const promiseOmitEndpoints = new Set([
-  "pty.connect",
-  "persistentPty.connect",
   "mcp.client",
   "machine.link",
   "generate.textLegacy",
@@ -119,8 +116,6 @@ export const effectOmitEndpoints = new Set([
   "media.get",
   "artifacts.view",
   "skill.file",
-  "pty.connect",
-  "persistentPty.connect",
   "mcp.client",
   "machine.link",
   "generate.textLegacy",

@@ -72,16 +72,6 @@ const bundleNestedWorkerDeps = {
   },
 }
 
-// The Lab globs every page, and the dependency scan cannot parse a .tsx page that calls import.meta.glob
-// itself. The lab is a development tool, so its dependencies are found when it first opens rather than at startup.
-/** @type {import("rolldown").Plugin} */
-const skipLab = {
-  name: "opencode-desktop:skip-lab",
-  resolveId(id) {
-    if (id === "@/lab/lab") return { id, external: true }
-  },
-}
-
 export const channel = (() => {
   const raw = process.env.OPENCODE_CHANNEL
 
@@ -117,7 +107,7 @@ export default [
         },
         optimizeDeps: {
           exclude: [...workerDeps, ...officeDeps],
-          rolldownOptions: { plugins: [bundleNestedWorkerDeps, skipLab] },
+          rolldownOptions: { plugins: [bundleNestedWorkerDeps] },
         },
       }
     },

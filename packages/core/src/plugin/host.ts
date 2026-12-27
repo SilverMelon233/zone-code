@@ -26,7 +26,6 @@ import { Model } from "../model.js"
 import { Mcp } from "../mcp/index.js"
 import { Session } from "../session.js"
 import { InstructionEntry } from "../session/instruction-entry.js"
-import { PersistentPty } from "../persistent-pty.js"
 import { Provider } from "../provider.js"
 import { PushList } from "../push/list.js"
 import { PushSender } from "../push/sender.js"
@@ -86,7 +85,6 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (plugin
   const pushSender = yield* PushSender.Service
   const sessions = yield* Session.Service
   const instructionEntries = yield* InstructionEntry.Service
-  const persistentPty = yield* PersistentPty.Service
   const locations = yield* LocationServiceMap.Service
   const worktrees = yield* Worktree.Service
   const worktreeStrategies = yield* WorktreeStrategies.Service
@@ -287,9 +285,6 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (plugin
       activate: (input) => integration.connection.activate(input.credentialID),
     },
     experimental: {
-      terminal: {
-        read: (input) => persistentPty.read(input.sessionID, input.lines),
-      },
       generate: {
         text: generateText,
         image: generate.image,
@@ -765,7 +760,6 @@ export const requirements = LayerNode.group([
   PluginHooks.node,
   Session.node,
   InstructionEntry.node,
-  PersistentPty.node,
   LocationServiceMap.node,
   PushList.node,
   PushSender.node,

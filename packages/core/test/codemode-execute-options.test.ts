@@ -1,7 +1,6 @@
 import { describe, expect } from "bun:test"
 import { CodeMode } from "@opencode/codemode"
 import { Agent } from "@opencode/core/agent"
-import { ServerHandoff } from "@opencode/core/codemode/handoff-signal"
 import { CodeModeJob } from "@opencode/core/codemode/job"
 import { CodeModeTool } from "@opencode/core/codemode/tool"
 import { Database } from "@opencode/core/database/database"
@@ -26,7 +25,7 @@ const flags = Flag.testLayer([], { overrides: "full_codemode" })
 
 const it = testEffect(
   Layer.mergeAll(
-    AppNodeBuilder.build(LayerNode.group([Job.node, Database.node, Global.node, Tool.node, ServerHandoff.node]), [
+    AppNodeBuilder.build(LayerNode.group([Job.node, Database.node, Global.node, Tool.node]), [
       Flag.node.replace(flags),
       Location.node.replace(Location.boundNode({ directory: AbsolutePath.make("/project") })),
     ]),
@@ -204,40 +203,6 @@ describe("execute timeout and background", () => {
       yield* Effect.sleep("50 millis")
       expect(h.notices).toEqual([])
       expect(yield* h.jobs.get(jobID)).toBeUndefined()
-    }),
-  )
-
-  it.live("a background script started during a handoff fails on its call and starts no job", () =>
-    Effect.gen(function* () {
-      const h = yield* harness
-      const handoff = yield* ServerHandoff.Service
-      const tools = yield* Tool.Service
-      handoff.begin()
-      const result = yield* executeTool(
-        tools,
-        {
-          sessionID: Session.ID.make("ses_handoff"),
-          agent: Agent.ID.make("build"),
-          messageID: SessionMessage.ID.create(),
-          call: {
-            type: "tool-call",
-            id: "call-execute",
-            name: "execute",
-            input: { code: "return 1", background: true },
-          },
-        },
-        { mode: { full: true, agents: false }, services: Context.empty() as never },
-      ).pipe(Effect.provideService(CodeModeJob.Current, h.run))
-      expect(result).toMatchObject({
-        status: "error",
-        error: {
-          message:
-            "The server is restarting, so this Code Mode script was not started. Run it again after the restart.",
-        },
-      })
-      expect(yield* h.jobs.pendingBackground).toEqual([])
-      expect(h.notices).toEqual([])
-      handoff.clear()
     }),
   )
 

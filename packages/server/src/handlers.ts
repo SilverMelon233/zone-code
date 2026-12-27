@@ -16,8 +16,6 @@ import { AgentHandler } from "./handlers/agent"
 import { PluginHandler } from "./handlers/plugin"
 import { ServerHandler } from "./handlers/server"
 import { DebugHandler } from "./handlers/debug"
-import { PtyHandler } from "./handlers/pty"
-import { PersistentPtyHandler } from "./handlers/persistent-pty"
 import { ShellHandler } from "./handlers/shell"
 import { ReferenceHandler } from "./handlers/reference"
 import { LocationHandler } from "./handlers/location"
@@ -34,6 +32,7 @@ import { EventFeed } from "./event-feed"
 import { SpaceStore } from "./space-store"
 import { MigrationHandler } from "./handlers/migration"
 import { ConfigHandler } from "./handlers/config"
+import { ExperimentalHandler } from "./handlers/experimental"
 
 export const handlers = Layer.mergeAll(
   ServerHandler,
@@ -62,11 +61,10 @@ export const handlers = Layer.mergeAll(
   SkillHandler,
   RpcHandler,
   EventHandler.pipe(Layer.provide(EventFeed.layer(SpaceStore.extension))),
-  PtyHandler,
-  PersistentPtyHandler,
   ShellHandler,
   ReferenceHandler,
   WorktreeHandler,
   VcsHandler,
   ConfigHandler,
+  ExperimentalHandler,
 )

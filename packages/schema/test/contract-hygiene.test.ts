@@ -12,7 +12,6 @@ import { Model } from "../src/model.js"
 import { Project } from "../src/project.js"
 import { SkillAttachment } from "../src/prompt.js"
 import { Provider } from "../src/provider.js"
-import { Pty } from "../src/pty.js"
 import { Session } from "../src/session.js"
 import { SessionAsset } from "../src/session-asset.js"
 import { SessionMessage } from "../src/session-message.js"
@@ -162,7 +161,6 @@ describe("contract hygiene", () => {
 
   test("current ID constructors expose create", () => {
     expect(Form.ID.create()).toStartWith("frm_")
-    expect(Pty.ID.create()).toStartWith("pty_")
   })
 
   test("VCS info omits unavailable branch names", () => {
@@ -205,7 +203,6 @@ describe("contract hygiene", () => {
       Project.Commands,
       Project.Time,
       Project.Info,
-      Pty.Info,
       Session.ListAnchor,
       Session.ListCursor,
       Session.ListFilter,

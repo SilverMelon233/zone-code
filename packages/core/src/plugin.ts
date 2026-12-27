@@ -6,7 +6,6 @@ import { Hash } from "@opencode/util/hash"
 import { readGuiFiles } from "./plugin/gui.js"
 import { Node } from "@opencode/util/effect/app-node"
 import { LayerNode } from "@opencode/util/effect/layer-node"
-import type { PersistentPty } from "./persistent-pty.js"
 import { Cause, Context, Effect, Exit, Latch, Layer, Logger, Queue, References, Scope, Semaphore, Tracer } from "effect"
 import { Bus } from "./bus.js"
 import { PluginHost } from "./plugin/host.js"
@@ -324,8 +323,7 @@ function slotInfo(slot: Slot): Plugin.Info {
   }
 }
 
-export const node: LayerNode.Provider<Service, PersistentPty.UnavailableError, typeof Node.tags.values.location> =
-  Node.makeLocationNode({
+export const node: LayerNode.Provider<Service, never, typeof Node.tags.values.location> = Node.makeLocationNode({
     service: Service,
     layer,
     deps: [PluginHost.requirements],

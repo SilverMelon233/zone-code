@@ -399,9 +399,6 @@ export function fromPromise(plugin: Plugin) {
               ),
           },
           experimental: {
-            terminal: {
-              read: adaptApiMethod(ExperimentalEndpoints["persistentPty.read"], host.experimental.terminal.read),
-            },
             generate: {
               text: adaptApiMethod(GenerateEndpoints["generate.text"], host.experimental.generate.text),
               image: adaptApiMethod(GenerateEndpoints["generate.image"], host.experimental.generate.image),

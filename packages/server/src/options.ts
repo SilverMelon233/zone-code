@@ -1,6 +1,5 @@
 import { Database } from "@opencode/core/database/database"
 import { ModelsDev } from "@opencode/core/models-dev"
-import { PersistentPty } from "@opencode/core/persistent-pty"
 import { Schema } from "effect"
 import type { LayerNodePlatform } from "@opencode/util/effect/app-node-platform"
 
@@ -14,7 +13,6 @@ export const AppOptions = Schema.Struct({
     }),
   ),
   database: Schema.optional(Database.Options),
-  pty: Schema.optional(PersistentPty.Options),
   events: Schema.optional(
     Schema.Struct({
       persist: Schema.optional(Schema.Boolean),

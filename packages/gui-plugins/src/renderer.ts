@@ -5,8 +5,6 @@ import btw from "./btw"
 import btwRenderer from "./btw/renderer"
 import debug from "./debug"
 import debugRenderer from "./debug/renderer"
-import terminal from "./terminal"
-import terminalRenderer from "./terminal/renderer"
 import file from "./file"
 import fileRenderer from "./file/renderer"
 import review from "./review"
@@ -21,8 +19,6 @@ import updater from "./updater"
 import updaterRenderer from "./updater/renderer"
 import ssh from "./ssh"
 import sshRenderer from "./ssh/renderer"
-import wsl from "./wsl"
-import wslRenderer from "./wsl/renderer"
 import microsoftOffice from "./microsoft-office"
 import microsoftOfficeRenderer from "./microsoft-office/renderer"
 import sources from "./sources"
@@ -42,7 +38,6 @@ export const builtins = compose({
   context: { ...context, windowEntry: eager(contextRenderer) },
   btw: { ...btw, windowEntry: eager(btwRenderer) },
   debug: { ...debug, windowEntry: eager(debugRenderer) },
-  terminal: { ...terminal, windowEntry: eager(terminalRenderer) },
   file: { ...file, windowEntry: eager(fileRenderer) },
   review: { ...review, windowEntry: eager(reviewRenderer) },
   details: { ...details, windowEntry: eager(detailsRenderer) },
@@ -50,7 +45,6 @@ export const builtins = compose({
   pairing: { ...pairing, windowEntry: eager(pairingRenderer) },
   updater: { ...updater, windowEntry: eager(updaterRenderer) },
   ssh: { ...ssh, windowEntry: eager(sshRenderer) },
-  wsl: { ...wsl, windowEntry: eager(wslRenderer) },
   "microsoft-office": { ...microsoftOffice, windowEntry: eager(microsoftOfficeRenderer) },
   sources: { ...sources, windowEntry: eager(sourcesRenderer) },
   goal: { ...goal, windowEntry: eager(goalRenderer) },

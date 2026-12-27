@@ -231,36 +231,6 @@ import type {
   RpcCallOutput,
   EventSubscribeInput,
   EventSubscribeOutput,
-  PtyListInput,
-  PtyListOutput,
-  PtyCreateInput,
-  PtyCreateOutput,
-  PtyGetInput,
-  PtyGetOutput,
-  PtyUpdateInput,
-  PtyUpdateOutput,
-  PtyRemoveInput,
-  PtyRemoveOutput,
-  PtyConnectTokenInput,
-  PtyConnectTokenOutput,
-  ExperimentalPersistentPtyReadInput,
-  ExperimentalPersistentPtyReadOutput,
-  ExperimentalPersistentPtyListInput,
-  ExperimentalPersistentPtyListOutput,
-  ExperimentalPersistentPtyCreateInput,
-  ExperimentalPersistentPtyCreateOutput,
-  ExperimentalPersistentPtyShutdownOutput,
-  ExperimentalPersistentPtyHandoffOutput,
-  ExperimentalPersistentPtyGetInput,
-  ExperimentalPersistentPtyGetOutput,
-  ExperimentalPersistentPtyUpdateInput,
-  ExperimentalPersistentPtyUpdateOutput,
-  ExperimentalPersistentPtySnapshotInput,
-  ExperimentalPersistentPtySnapshotOutput,
-  ExperimentalPersistentPtyRemoveInput,
-  ExperimentalPersistentPtyRemoveOutput,
-  ExperimentalPersistentPtyConnectTokenInput,
-  ExperimentalPersistentPtyConnectTokenOutput,
   ExperimentalBlobListInput,
   ExperimentalBlobListOutput,
   ExperimentalBlobCreateInput,
@@ -1644,161 +1614,6 @@ const EndpointEventSubscribe = (raw: RawClient["server.event"]) => (input?: Even
 
 const adaptGroupEvent = (raw: RawClient["server.event"]) => ({ subscribe: EndpointEventSubscribe(raw) })
 
-const EndpointPtyList = (raw: RawClient["server.pty"]) => (input?: PtyListInput) =>
-  preserveEffect<PtyListOutput>()(
-    raw["pty.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointPtyCreate = (raw: RawClient["server.pty"]) => (input?: PtyCreateInput) =>
-  preserveEffect<PtyCreateOutput>()(
-    raw["pty.create"]({
-      query: { location: input?.["location"] },
-      payload: {
-        command: input?.["command"],
-        args: input?.["args"],
-        cwd: input?.["cwd"],
-        title: input?.["title"],
-        env: input?.["env"],
-      },
-    }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointPtyGet = (raw: RawClient["server.pty"]) => (input: PtyGetInput) =>
-  preserveEffect<PtyGetOutput>()(
-    raw["pty.get"]({ params: { ptyID: input["ptyID"] }, query: { location: input["location"] } }).pipe(
-      Effect.mapError(mapClientError),
-    ),
-  )
-
-const EndpointPtyUpdate = (raw: RawClient["server.pty"]) => (input: PtyUpdateInput) =>
-  preserveEffect<PtyUpdateOutput>()(
-    raw["pty.update"]({
-      params: { ptyID: input["ptyID"] },
-      query: { location: input["location"] },
-      payload: { title: input["title"], size: input["size"] },
-    }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointPtyRemove = (raw: RawClient["server.pty"]) => (input: PtyRemoveInput) =>
-  preserveEffect<PtyRemoveOutput>()(
-    raw["pty.remove"]({ params: { ptyID: input["ptyID"] }, query: { location: input["location"] } }).pipe(
-      Effect.mapError(mapClientError),
-    ),
-  )
-
-const EndpointPtyConnectToken = (raw: RawClient["server.pty"]) => (input: PtyConnectTokenInput) =>
-  preserveEffect<PtyConnectTokenOutput>()(
-    raw["pty.connectToken"]({
-      params: { ptyID: input["ptyID"] },
-      query: { location: input["location"] },
-      headers: { "x-opencode-ticket": input["x-opencode-ticket"] },
-    }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const adaptGroupPty = (raw: RawClient["server.pty"]) => ({
-  list: EndpointPtyList(raw),
-  create: EndpointPtyCreate(raw),
-  get: EndpointPtyGet(raw),
-  update: EndpointPtyUpdate(raw),
-  remove: EndpointPtyRemove(raw),
-  connect: { token: EndpointPtyConnectToken(raw) },
-})
-
-const EndpointExperimentalPersistentPtyRead =
-  (raw: RawClient["server.experimental"]) => (input: ExperimentalPersistentPtyReadInput) =>
-    preserveEffect<ExperimentalPersistentPtyReadOutput>()(
-      raw["persistentPty.read"]({ params: { sessionID: input["sessionID"] }, query: { lines: input["lines"] } }).pipe(
-        Effect.mapError(mapClientError),
-        Effect.map((value) => value.data),
-      ),
-    )
-
-const EndpointExperimentalPersistentPtyList =
-  (raw: RawClient["server.experimental"]) => (input: ExperimentalPersistentPtyListInput) =>
-    preserveEffect<ExperimentalPersistentPtyListOutput>()(
-      raw["persistentPty.list"]({ params: { sessionID: input["sessionID"] } }).pipe(
-        Effect.mapError(mapClientError),
-        Effect.map((value) => value.data),
-      ),
-    )
-
-const EndpointExperimentalPersistentPtyCreate =
-  (raw: RawClient["server.experimental"]) => (input: ExperimentalPersistentPtyCreateInput) =>
-    preserveEffect<ExperimentalPersistentPtyCreateOutput>()(
-      raw["persistentPty.create"]({
-        params: { sessionID: input["sessionID"] },
-        payload: {
-          command: input["command"],
-          args: input["args"],
-          cwd: input["cwd"],
-          title: input["title"],
-          env: input["env"],
-          size: input["size"],
-        },
-      }).pipe(
-        Effect.mapError(mapClientError),
-        Effect.map((value) => value.data),
-      ),
-    )
-
-const EndpointExperimentalPersistentPtyShutdown = (raw: RawClient["server.experimental"]) => () =>
-  preserveEffect<ExperimentalPersistentPtyShutdownOutput>()(
-    raw["persistentPty.shutdown"]({}).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointExperimentalPersistentPtyHandoff = (raw: RawClient["server.experimental"]) => () =>
-  preserveEffect<ExperimentalPersistentPtyHandoffOutput>()(
-    raw["persistentPty.handoff"]({}).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointExperimentalPersistentPtyGet =
-  (raw: RawClient["server.experimental"]) => (input: ExperimentalPersistentPtyGetInput) =>
-    preserveEffect<ExperimentalPersistentPtyGetOutput>()(
-      raw["persistentPty.get"]({ params: { ptyID: input["ptyID"] } }).pipe(
-        Effect.mapError(mapClientError),
-        Effect.map((value) => value.data),
-      ),
-    )
-
-const EndpointExperimentalPersistentPtyUpdate =
-  (raw: RawClient["server.experimental"]) => (input: ExperimentalPersistentPtyUpdateInput) =>
-    preserveEffect<ExperimentalPersistentPtyUpdateOutput>()(
-      raw["persistentPty.update"]({
-        params: { ptyID: input["ptyID"] },
-        payload: { attachmentID: input["attachmentID"], size: input["size"], title: input["title"] },
-      }).pipe(
-        Effect.mapError(mapClientError),
-        Effect.map((value) => value.data),
-      ),
-    )
-
-const EndpointExperimentalPersistentPtySnapshot =
-  (raw: RawClient["server.experimental"]) => (input: ExperimentalPersistentPtySnapshotInput) =>
-    preserveEffect<ExperimentalPersistentPtySnapshotOutput>()(
-      raw["persistentPty.snapshot"]({ params: { ptyID: input["ptyID"] } }).pipe(
-        Effect.mapError(mapClientError),
-        Effect.map((value) => value.data),
-      ),
-    )
-
-const EndpointExperimentalPersistentPtyRemove =
-  (raw: RawClient["server.experimental"]) => (input: ExperimentalPersistentPtyRemoveInput) =>
-    preserveEffect<ExperimentalPersistentPtyRemoveOutput>()(
-      raw["persistentPty.remove"]({ params: { ptyID: input["ptyID"] } }).pipe(Effect.mapError(mapClientError)),
-    )
-
-const EndpointExperimentalPersistentPtyConnectToken =
-  (raw: RawClient["server.experimental"]) => (input: ExperimentalPersistentPtyConnectTokenInput) =>
-    preserveEffect<ExperimentalPersistentPtyConnectTokenOutput>()(
-      raw["persistentPty.connectToken"]({
-        params: { ptyID: input["ptyID"] },
-        headers: { "x-opencode-ticket": input["x-opencode-ticket"] },
-      }).pipe(
-        Effect.mapError(mapClientError),
-        Effect.map((value) => value.data),
-      ),
-    )
-
 const EndpointExperimentalBlobList = (raw: RawClient["server.experimental"]) => (input?: ExperimentalBlobListInput) =>
   preserveEffect<ExperimentalBlobListOutput>()(
     raw["blob.list"]({
@@ -2241,18 +2056,6 @@ const EndpointExperimentalSpaceReset = (raw: RawClient["server.experimental"]) =
   preserveEffect<ExperimentalSpaceResetOutput>()(raw["space.reset"]({}).pipe(Effect.mapError(mapClientError)))
 
 const adaptGroupExperimental = (raw: RawClient["server.experimental"]) => ({
-  persistentPty: {
-    read: EndpointExperimentalPersistentPtyRead(raw),
-    list: EndpointExperimentalPersistentPtyList(raw),
-    create: EndpointExperimentalPersistentPtyCreate(raw),
-    shutdown: EndpointExperimentalPersistentPtyShutdown(raw),
-    handoff: EndpointExperimentalPersistentPtyHandoff(raw),
-    get: EndpointExperimentalPersistentPtyGet(raw),
-    update: EndpointExperimentalPersistentPtyUpdate(raw),
-    snapshot: EndpointExperimentalPersistentPtySnapshot(raw),
-    remove: EndpointExperimentalPersistentPtyRemove(raw),
-    connectToken: EndpointExperimentalPersistentPtyConnectToken(raw),
-  },
   blob: {
     list: EndpointExperimentalBlobList(raw),
     create: EndpointExperimentalBlobCreate(raw),
@@ -2576,7 +2379,6 @@ const adaptClient = (raw: RawClient) => {
     skill: adaptGroupSkill(raw["server.skill"]),
     rpc: adaptGroupRpc(raw["server.rpc"]),
     event: adaptGroupEvent(raw["server.event"]),
-    pty: adaptGroupPty(raw["server.pty"]),
     shell: adaptGroupShell(raw["server.shell"]),
     reference: adaptGroupReference(raw["server.reference"]),
     worktree: adaptGroupWorktree(raw["server.worktree"]),

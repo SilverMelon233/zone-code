@@ -37,7 +37,6 @@ import { App } from "./app.js"
 import { Bus } from "./bus.js"
 import type { CodeModeAgents } from "./codemode/agents.js"
 import { CodeModeCatalog } from "./codemode/catalog.js"
-import { ServerHandoff } from "./codemode/handoff-signal.js"
 import { CodeModeRepl } from "./codemode/repl.js"
 import { CodeModeJob } from "./codemode/job.js"
 import { CodeModeSnapshotFile } from "./codemode/snapshot-file.js"
@@ -197,7 +196,6 @@ const layer = Layer.effect(
     const flags = yield* Flag.Service
     const bus = yield* Bus.Service
     const snapshots = yield* CodeModeSnapshots.Service
-    const handoff = yield* ServerHandoff.Service
     const repl = yield* CodeModeRepl.Service
     const database = Option.getOrUndefined(yield* Effect.serviceOption(Database.Service))
 
@@ -668,7 +666,6 @@ const layer = Layer.effect(
                   api: options?.api,
                   agents: options?.agents,
                   durable: durableRunner(reachable),
-                  handoff,
                   db: database?.db,
                   repl,
                   offers: (id) => direct.has(id),
@@ -731,9 +728,6 @@ const layer = Layer.effect(
                   ? CodeModeTool.find(codemode.inventory, name)
                   : undefined
               if (codemode && (name === "execute" || found)) {
-                // A planned handoff saves every running script and blocks new ones. Refuse this on the call, before a
-                // background receipt could start a job its script would never get to run.
-                if (mode.full && handoff.active()) return yield* new Tool.Error({ message: ServerHandoff.REFUSED })
                 // Like an execute program, it moves to the background when it runs long.
                 let advertised: Set<string> | undefined
                 const directOffers =
@@ -1011,7 +1005,6 @@ export const node = makeLocationNode({
     Flag.node,
     Bus.node,
     CodeModeSnapshotFile.node,
-    ServerHandoff.node,
     CodeModeRepl.node,
   ],
 })

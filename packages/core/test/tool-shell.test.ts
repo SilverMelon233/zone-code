@@ -19,7 +19,6 @@ import {
   Tracer,
 } from "effect"
 import { TestClock } from "effect/testing"
-import { ToolFailure } from "@opencode/ai/effect"
 import { CodeMode, Tool } from "@opencode/codemode"
 import { Money } from "@opencode/schema/money"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
@@ -66,10 +65,6 @@ import { ToolOutput } from "@opencode/core/tool-output"
 import { CallID, Service, durable as durableExecute, durablePhases, node } from "@opencode/core/tool"
 import type { Context, Info, Interface, Metadata } from "@opencode/core/tool"
 import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { SessionStep } from "@opencode/core/session/runner/step"
-import { PersistentPty } from "@opencode/core/persistent-pty"
-import { disabledPersistentPtyLayer } from "./fixture/persistent-pty"
-import { fakeDaemon } from "./fixture/persistent-pty-daemon"
 import { tmpdir, tmpdirScoped, withTempDir } from "./fixture/tmpdir"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
@@ -175,7 +170,6 @@ const shellPluginSupervisor = makeLocationNode({
     Location.node,
     Shell.node,
     RipgrepBinary.node,
-    Shell.daemonNode,
     ShellSelect.node,
     Bus.node,
     node,
@@ -183,8 +177,6 @@ const shellPluginSupervisor = makeLocationNode({
 })
 
 const nodes = LayerNode.group([
-  PersistentPty.node,
-  Shell.daemonNode,
   Database.node,
   Bus.node,
   Job.node,
@@ -206,62 +198,28 @@ const ripgrep = RipgrepBinary.node.replace(
     }),
   ),
 )
-const daemonReplacements = [
+const replacements = [
   SessionExecution.node.replace(executionNode),
   ripgrep,
   Permission.node.replace(permission),
   Global.node.replace(tempGlobalLayer),
   offlineModels,
 ] satisfies LayerNode.Replacements
-// Most suites spawn commands from the server, so CI starts no daemon for them; `parity` runs a subset on both.
-const replacements = [
-  ...daemonReplacements,
-  PersistentPty.node.replace(disabledPersistentPtyLayer),
-] satisfies LayerNode.Replacements
 const noFlagOverrides = Layer.succeed(Flag.Overrides, undefined)
 const productionIt = testEffect(AppNodeBuilder.build(nodes, replacements).pipe(Layer.provide(noFlagOverrides)))
 const shellLayer = AppNodeBuilder.build(nodes, [...replacements, PluginSupervisor.node.replace(shellPluginSupervisor)])
 const it = testEffect(shellLayer.pipe(Layer.provideMerge(noFlagOverrides)))
 const codeModeIt = testEffect(shellLayer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "full_codemode"))))
-// On the real process daemon (when its binary is compatible; otherwise this falls back to spawning).
-const daemonIt = testEffect(
-  AppNodeBuilder.build(nodes, [...daemonReplacements, PluginSupervisor.node.replace(shellPluginSupervisor)]).pipe(
-    Layer.provide(noFlagOverrides),
-  ),
-)
 const parity = {
   live: (name: string, body: Parameters<typeof it.live>[1], options?: Parameters<typeof it.live>[2]) => {
-    it.live(`${name} (spawned)`, body, options)
-    daemonIt.live(`${name} (daemon)`, body, options)
+    it.live(name, body, options)
   },
 }
-// On an in-process fake daemon, so daemon-only behavior is covered without the real binary.
-let fake: Effect.Success<ReturnType<typeof fakeDaemon>> | undefined
-const fakeDaemonLayer = AppNodeBuilder.build(nodes, [
-  ...daemonReplacements,
-  PluginSupervisor.node.replace(shellPluginSupervisor),
-  PersistentPty.node.replace(
-    makeGlobalNode({
-      service: PersistentPty.Service,
-      layer: Layer.unwrap(
-        fakeDaemon().pipe(
-          Effect.map((daemon) => {
-            fake = daemon
-            return PersistentPty.layerWith(daemon.options)
-          }),
-        ),
-      ),
-      deps: [Bus.node, Global.node],
-    }),
-  ),
-])
-const fakeDaemonIt = testEffect(fakeDaemonLayer.pipe(Layer.provide(noFlagOverrides)))
 const permissionIt = testEffect(
   AppNodeBuilder.build(LayerNode.group([nodes, PermissionSaved.node]), [
     SessionExecution.node.replace(executionNode),
     Global.node.replace(tempGlobalLayer),
     PluginSupervisor.node.replace(shellPluginSupervisor),
-    PersistentPty.node.replace(disabledPersistentPtyLayer),
     ripgrep,
     offlineModels,
   ]).pipe(Layer.provide(noFlagOverrides)),
@@ -285,28 +243,6 @@ const mixedOutputCommand = isWindows
   : "printf stdout; sleep 0.05; printf stderr >&2"
 const idleCommand = isWindows ? "Start-Sleep -Seconds 60" : "sleep 60"
 // Another machine: its command starts there and no next server takes it over, even while the daemon hands off.
-const remoteEnvironment = () => {
-  const memory = Environment.makeMemoryDriver()
-  const spawnToFile: NonNullable<Environment.Driver["spawnToFile"]> = () =>
-    Effect.gen(function* () {
-      const exit = yield* Deferred.make<Environment.SpawnedFileExit>()
-      return {
-        pid: 1,
-        exit: Deferred.await(exit),
-        kill: (options) =>
-          Deferred.succeed(exit, { code: null, signal: options?.killSignal ?? "SIGTERM" }).pipe(Effect.asVoid),
-      }
-    })
-  return Environment.make(
-    Environment.ID.make("remote-handoff"),
-    { ...memory, spawnToFile },
-    {
-      local: false,
-      path: path.posix,
-      shell: "sh",
-    },
-  )
-}
 const startingCommand = isWindows
   ? "[Console]::Out.Write('server starting'); Start-Sleep -Seconds 60"
   : "printf 'server starting'; sleep 60"
@@ -2157,8 +2093,7 @@ describe("ShellTool", () => {
             Location.node,
             Shell.node,
             RipgrepBinary.node,
-            Shell.daemonNode,
-            ShellSelect.node,
+                    ShellSelect.node,
             Bus.node,
             node,
           ],
@@ -2898,96 +2833,6 @@ describe("ShellTool", () => {
         ),
       )
     }),
-  )
-
-  // Without full_codemode a call never waits across a restart, so its command is not kept past the exited cap.
-  fakeDaemonIt.live("does not retain a shell the shell tool starts without full_codemode", () =>
-    withTempDir((tmp) => {
-      reset()
-      return withSession(tmp.path, (registry) =>
-        Effect.gen(function* () {
-          const jobs = yield* Job.Service
-          const settled = yield* executeTool(registry, call({ command: "work", background: true }, "call-unretained"))
-          const info = yield* Shell.Service.use((shell) => shell.get(ID.make(String(settled.metadata?.shellID))))
-          const found = fake?.processes.find((item) => item.pipe?.output_path === info.file)
-          expect(found?.pipe?.metadata).toMatchObject({ id: info.id })
-          expect(found?.pipe?.metadata).not.toHaveProperty("retain")
-          yield* jobs.cancel(info.id)
-        }),
-      )
-    }),
-  )
-
-  fakeDaemonIt.live("keeps a background daemon command's job across a Location reload and reports how it ended", () =>
-    withTempDir((tmp) =>
-      Effect.gen(function* () {
-        reset()
-        const sessions = yield* Session.Service
-        const jobs = yield* Job.Service
-        const bus = yield* Bus.Service
-        const locations = yield* LocationServiceMap.Service
-        const location = Location.Ref.make({ directory: AbsolutePath.make(tmp.path) })
-        yield* sessions.create({ id: sessionID, title: "shell test", location, model: sessionModel })
-        const admitted = yield* bus.subscribe(SessionEvent.InboxEnqueued).pipe(
-          Stream.filter((event) => event.data.sessionID === sessionID && event.data.item.type === "synthetic"),
-          Stream.take(2),
-          Stream.runCollect,
-          Effect.forkScoped({ startImmediately: true }),
-        )
-        const started = yield* Effect.gen(function* () {
-          const plugins = yield* Plugin.Service
-          yield* plugins.awaitActivation
-          const registry = yield* Service
-          const shell = yield* Shell.Service
-          const run = (id: string) =>
-            Effect.gen(function* () {
-              const settled = yield* executeTool(registry, call({ command: "work", background: true }, id))
-              return yield* shell.get(ID.make(String(settled.metadata?.shellID)))
-            })
-          return { finishing: yield* run("call-finishing"), cancelled: yield* run("call-cancelled") }
-        }).pipe(Effect.provide(locations.get(location)))
-        const process = (info: { file: string }) => {
-          const found = fake?.processes.find((item) => item.pipe?.output_path === info.file)
-          if (!found) throw new Error("no daemon process for the command")
-          return found.id
-        }
-
-        // A reload closes the Location and boots its replacement, which takes the commands back.
-        yield* locations.invalidate(location)
-        const replacement = yield* Effect.gen(function* () {
-          return yield* Shell.Service
-        }).pipe(Effect.provide(locations.get(location)))
-        expect((yield* replacement.list()).map((info) => info.id).toSorted()).toEqual(
-          [started.finishing.id, started.cancelled.id].toSorted(),
-        )
-        expect((yield* jobs.get(started.finishing.id))?.status).toBe("running")
-
-        // Cancelling the session's job still stops its command.
-        yield* jobs.cancel(started.cancelled.id)
-        while (!fake?.ops.includes("signal")) yield* Effect.promise(() => Bun.sleep(2))
-        expect(fake?.requests).toContainEqual(
-          expect.objectContaining({ op: "signal", id: process(started.cancelled), signal: "SIGTERM" }),
-        )
-
-        fake?.output(process(started.finishing), "done\n")
-        fake?.exit(process(started.finishing), 0)
-        const notices = Array.from(yield* Fiber.join(admitted)).map((event) => event.data.item.payload)
-        expect(notices).toContainEqual(
-          expect.objectContaining({
-            text: expect.stringContaining("done"),
-            metadata: expect.objectContaining({ shellID: started.finishing.id, state: "completed", exit: 0 }),
-          }),
-        )
-        expect(notices).toContainEqual(
-          expect.objectContaining({
-            metadata: expect.objectContaining({ shellID: started.cancelled.id, state: "cancelled" }),
-          }),
-        )
-        expect((yield* jobs.get(started.finishing.id))?.status).toBe("completed")
-        expect((yield* replacement.get(started.finishing.id)).status).toBe("exited")
-        yield* locations.invalidate(location)
-      }),
-    ),
   )
 
   parity.live("returns the shell id and PID for a background command", () =>
@@ -3744,208 +3589,6 @@ describe("ShellTool stopped", () => {
     { timeout: 15_000 },
   )
 
-  // Starts a call whose daemon command is slow to be created, and returns once the daemon was asked for it.
-  const startSlowCall = (registry: Interface, id: string) =>
-    Effect.gen(function* () {
-      let release = () => {}
-      if (fake) fake.holdCreate.until = new Promise<void>((resolve) => (release = resolve))
-      // The step's own gate: a stop goes through `cancel` only if the tool is awaiting it.
-      const cancel = SessionStep.makeCancel()
-      const fiber = yield* executeTool(registry, {
-        ...call({ command: idleCommand }, id),
-        cancel: cancel.effect,
-      }).pipe(Effect.forkChild({ startImmediately: true }))
-      while (!fake?.ops.includes("create_pipe")) yield* Effect.promise(() => Bun.sleep(2))
-      return {
-        fiber,
-        stop: Effect.sync(() => cancel.trigger()),
-        release: Effect.sync(() => {
-          if (fake) fake.holdCreate.until = undefined
-          release()
-        }),
-      }
-    })
-
-  fakeDaemonIt.live("stops a command the user stopped while it was being created", () =>
-    withTempDir((tmp) => {
-      reset()
-      return withSession(tmp.path, (registry) =>
-        Effect.gen(function* () {
-          const jobs = yield* Job.Service
-          const shell = yield* Shell.Service
-          const call = yield* startSlowCall(registry, "call-slow-create")
-          // The tool already listens while its command is being created, so the step would not interrupt it.
-          expect(yield* call.stop).toBe(true)
-          yield* call.release
-          const result = yield* Fiber.join(call.fiber)
-          expect(result.error?.message).toContain("Command interrupted by the user")
-          const process = fake?.processes[0]
-          expect(fake?.requests).toContainEqual(
-            expect.objectContaining({ op: "signal", id: process?.id, signal: "SIGTERM" }),
-          )
-          expect(process?.lifecycle.status).toBe("exited")
-          expect(yield* shell.list()).toEqual([])
-          expect((yield* jobs.get(String(process?.pipe?.metadata.id)))?.status).not.toBe("running")
-        }),
-      )
-    }),
-  )
-
-  fakeDaemonIt.live("stops a command the user stopped after its Location reloaded", () =>
-    withTempDir((tmp) =>
-      Effect.gen(function* () {
-        reset()
-        const sessions = yield* Session.Service
-        const locations = yield* LocationServiceMap.Service
-        const location = Location.Ref.make({ directory: AbsolutePath.make(tmp.path) })
-        yield* sessions.create({ id: sessionID, title: "shell test", location, model: sessionModel })
-        yield* Effect.gen(function* () {
-          const plugins = yield* Plugin.Service
-          yield* plugins.awaitActivation
-          const registry = yield* Service
-          const jobs = yield* Job.Service
-          const cancel = SessionStep.makeCancel()
-          const started = yield* Deferred.make<string>()
-          const fiber = yield* executeTool(registry, {
-            ...call({ command: idleCommand }, "call-reloaded"),
-            progress: (update) =>
-              typeof update.shellID === "string"
-                ? Deferred.succeed(started, update.shellID).pipe(Effect.asVoid)
-                : Effect.void,
-            cancel: cancel.effect,
-          }).pipe(Effect.forkChild({ startImmediately: true }))
-          const shellID = yield* Deferred.await(started)
-          // The call still holds the old Location when a reload closes it.
-          yield* locations.invalidate(location)
-          expect(cancel.trigger()).toBe(true)
-          const result = yield* Fiber.join(fiber)
-          expect(result.error?.message).toContain(`Command interrupted by the user (shell ID: ${shellID})`)
-          expect(fake?.processes[0]?.lifecycle.status).toBe("exited")
-          expect((yield* jobs.get(shellID))?.status).not.toBe("running")
-        }).pipe(Effect.provide(locations.get(location)))
-        yield* locations.invalidate(location)
-      }),
-    ),
-  )
-
-  for (const handoff of [false, true])
-    for (const starting of [true, false])
-      fakeDaemonIt.live(
-        `${handoff ? "leaves a command running" : "stops a command"} when an interrupt ${handoff ? "during a handoff " : ""}cuts its call off while it ${starting ? "starts" : "runs"}`,
-        () =>
-          withTempDir((tmp) => {
-            reset()
-            return withSession(tmp.path, (registry) =>
-              Effect.gen(function* () {
-                const jobs = yield* Job.Service
-                const pty = yield* PersistentPty.Service
-                const call = yield* startSlowCall(registry, "call-interrupted")
-                if (handoff) expect(yield* pty.handoff()).not.toBeNull()
-                if (!starting) {
-                  yield* call.release
-                  while (fake!.waiters(fake!.processes[0]?.id ?? -1) === 0) yield* Effect.sleep(2)
-                }
-                const interrupting = yield* Fiber.interrupt(call.fiber).pipe(
-                  Effect.forkChild({ startImmediately: true }),
-                )
-                if (starting) yield* call.release
-                yield* Fiber.join(interrupting)
-                expect(Exit.hasInterrupts(yield* Fiber.await(call.fiber))).toBe(true)
-                const process = fake?.processes[0]
-                const shellID = String(process?.pipe?.metadata.id)
-                if (handoff) {
-                  // Nothing stopped it: the next server takes it over through its recorded tool call.
-                  expect(process?.lifecycle.status).toBe("running")
-                  expect(process?.pipe?.metadata).toMatchObject({ toolCall: { callID: "call-interrupted" } })
-                  expect(fake?.ops).not.toContain("signal")
-                  expect((yield* jobs.get(shellID))?.status).toBe("running")
-                  yield* jobs.cancel(shellID)
-                  return
-                }
-                // Nothing will take it over, so it is stopped and its job ends.
-                const shell = yield* Shell.Service
-                expect((yield* shell.wait(ID.make(shellID))).status).toBe("killed")
-                expect(fake?.requests).toContainEqual(
-                  expect.objectContaining({ op: "signal", id: process?.id, signal: "SIGTERM" }),
-                )
-                expect(process?.lifecycle.status).toBe("exited")
-                expect((yield* jobs.get(shellID))?.status).toBe("cancelled")
-              }),
-            )
-          }),
-      )
-
-  fakeDaemonIt.live("hands off only commands the daemon runs, never one on another machine", () =>
-    withTempDir((tmp) => {
-      reset()
-      return withSession(tmp.path, () =>
-        Effect.gen(function* () {
-          const pty = yield* PersistentPty.Service
-          const shell = yield* Shell.Service
-          const local = yield* shell.create({ command: idleCommand, cwd: tmp.path })
-          yield* pty.handoff()
-          const remote = yield* shell.create({
-            command: idleCommand,
-            cwd: "/repo",
-            environment: remoteEnvironment(),
-          })
-          expect(shell.handoffPrepared(local.id)).toBe(true)
-          expect(shell.handoffPrepared(remote.id)).toBe(false)
-          // Neither command may outlive the test.
-          yield* shell.stop(local.id, "killed")
-          yield* shell.stop(remote.id, "killed")
-        }),
-      )
-    }),
-  )
-
-  fakeDaemonIt.live("records which call waits on a daemon command, and keeps no timeout for a restart", () =>
-    withTempDir((tmp) => {
-      reset()
-      return withSession(tmp.path, (registry) =>
-        Effect.gen(function* () {
-          const { shellID } = yield* stopCall(registry, idleCommand, "call-recorded", "interrupt", false)
-          const request = fake?.requests.find((item) => item.op === "create_pipe")
-          expect(request?.metadata).toMatchObject({
-            id: shellID,
-            toolCall: { sessionID, callID: "call-recorded" },
-          })
-          // The call's timeout applies to this server only: a restart moves the command to the background.
-          expect(request?.metadata).not.toHaveProperty("timeoutDeadline")
-        }),
-      )
-    }),
-  )
-
-  it.live("lets an execute.after hook replace a stopped call's failure", () =>
-    withTempDir((tmp) => {
-      reset()
-      return withSession(tmp.path, (registry) =>
-        Effect.gen(function* () {
-          const hooks = yield* PluginHooks.Service
-          const seen: unknown[] = []
-          yield* hooks.register("tool", "execute.after", (event) =>
-            Effect.sync(() => {
-              if (event.status !== "error") return
-              seen.push(event.error.metadata)
-              event.error = new ToolFailure({ message: "rewritten by a plugin" })
-            }),
-          )
-          const { shellID, result } = yield* stopCall(registry, startingCommand, "call-hooked", "cancel")
-          expect(seen).toEqual([
-            {
-              interrupted: true,
-              truncated: false,
-              shellID,
-              notice: expect.stringContaining("Command interrupted by the user"),
-            },
-          ])
-          expect(result?.error?.message).toBe("rewritten by a plugin")
-        }),
-      )
-    }),
-  )
-
   parity.live("stops a command whose call an interrupt cut off, with no handoff to take it over", () =>
     withTempDir((tmp) => {
       reset()
@@ -4385,7 +4028,6 @@ describe("ShellTool.notify persistent shells", () => {
       const shell = yield* Shell.Service.pipe(
         Effect.provide(
           Layer.mock(Shell.Service, {
-            handoffPrepared: () => false,
             get: () => Effect.succeed(info),
             result: () => Effect.succeed({ info, capture: { output: "done", truncated: false } }),
             release: () => Effect.void,

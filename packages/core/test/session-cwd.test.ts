@@ -21,7 +21,6 @@ import { Location } from "@opencode/core/location"
 import { LocationServiceMap } from "@opencode/core/location-service-map"
 import { Machines } from "@opencode/core/machine/machines"
 import { Permission } from "@opencode/core/permission"
-import { PersistentPty } from "@opencode/core/persistent-pty"
 import { PluginHooks } from "@opencode/core/plugin/hooks"
 import { Project } from "@opencode/core/project"
 import { ProjectTable } from "@opencode/core/project/sql"
@@ -53,7 +52,6 @@ import { LayerNode } from "@opencode/util/effect/layer-node"
 import { tempGlobalLayer } from "./fixture/global"
 import { makeWorker } from "./fixture/machine-worker"
 import { promptLocationNode } from "./fixture/prompt-location"
-import { disabledPersistentPtyLayer } from "./fixture/persistent-pty"
 import { location } from "./fixture/location"
 import { globalProjectNode } from "./lib/project"
 import { permissionLayer } from "./lib/permission"
@@ -208,13 +206,11 @@ const toolPlugins = makeLocationNode({
     Job.node,
     Location.node,
     Permission.node,
-    PersistentPty.node,
     Ripgrep.node,
     Session.node,
     SessionInstructions.node,
     Shell.node,
     RipgrepBinary.node,
-    Shell.daemonNode,
     ShellSelect.node,
     Skill.node,
     Tool.node,
@@ -284,7 +280,6 @@ const graph = (fixture: Fixture, realPermissions = false) =>
               }),
             ),
           ]),
-      PersistentPty.node.replace(disabledPersistentPtyLayer),
       Session.node.replace(Layer.mock(Session.Service, { revert })),
       Config.node.replace(Config.testLayer()),
       Global.node.replace(tempGlobalLayer),

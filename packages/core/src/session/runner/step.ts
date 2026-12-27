@@ -42,8 +42,6 @@ interface Input {
   readonly interruption?: () => "user" | "shutdown" | undefined
   /** Records that the step is about to stop the execution itself, so it settles as that stop rather than teardown. */
   readonly stopReason?: (reason: "user") => Effect.Effect<void>
-  /** Whether a daemon ticket or, with `full_codemode`, a Code Mode handoff is in flight. */
-  readonly handoffPrepared?: () => boolean
   readonly sessionID: SessionSchema.ID
   readonly assistantMessageID: SessionMessage.ID
   readonly agent: Agent.ID
@@ -128,9 +126,6 @@ export const make = Effect.gen(function* () {
         Effect.flatMap((settled) => (Option.isSome(settled) ? Effect.void : interruptTools)),
       )
     })
-    // A daemon ticket, or with full_codemode a planned Code Mode handoff that issued no ticket: either leaves the
-    // interrupted step as a crash would for the next server to settle.
-    const handingOff = () => input.handoffPrepared?.() === true
     const executeTool = (call: ToolCall, cancel: Cancel) => {
       if (input.lastStep && call.name !== input.endsTurnTool)
         return new Tool.Error({ message: "Tools are disabled on the last step." })
@@ -205,9 +200,7 @@ export const make = Effect.gen(function* () {
         if (streamInterrupted) yield* stopTools
         const fibers = toolRuns.map((run) => run.fiber)
         // Waiting for every tool hides a failure behind a sibling that keeps running, so a decline would leave the
-        // step waiting for that sibling instead of stopping it. Watch for the first failure and stop the rest. During a
-        // handoff an interrupt-only exit is not a failure: a tool that already saved its work ends that way, and
-        // stopping its siblings would take them down mid-save. Outside one, it fails the step as it always has.
+        // step waiting for that sibling instead of stopping it. Watch for the first failure and stop the rest.
         const joined =
           fibers.length === 0
             ? yield* restore(Effect.succeed<Array<Exit.Exit<void, SessionModelRequest.InteractionError>>>([])).pipe(
@@ -220,9 +213,7 @@ export const make = Effect.gen(function* () {
                     fibers.map((fiber) =>
                       Fiber.await(fiber).pipe(
                         Effect.flatMap((exit) =>
-                          Exit.isFailure(exit) && !(handingOff() && Cause.hasInterruptsOnly(exit.cause))
-                            ? Effect.void
-                            : Effect.never,
+                          Exit.isFailure(exit) ? Effect.void : Effect.never,
                         ),
                       ),
                     ),
@@ -233,17 +224,6 @@ export const make = Effect.gen(function* () {
         // Read each tool's exit once all have ended, so what they raised while stopping (a decline, a defect) counts.
         const exits = fibers.length === 0 ? [] : Exit.isSuccess(joined) ? joined.value : yield* Fiber.awaitAll(fibers)
         const tools = classifyToolExits(exits, toolRuns, Exit.hasInterrupts(joined), input.isLocationClosed())
-        // A server handing its process daemon or Code Mode scripts over leaves the step as a crash would: unsettled
-        // calls and no step end. The next server settles them when the Session resumes, and takes over the shell
-        // commands still running for them. Any other interrupt settles the calls here.
-        if (
-          (streamInterrupted || tools.interrupted) &&
-          tools.interactions.length === 0 &&
-          input.interruption?.() !== "user" &&
-          handingOff()
-        )
-          return yield* Effect.interrupt
-
         const recorded = publisher.record()
         if (
           !recorded.outputStarted &&

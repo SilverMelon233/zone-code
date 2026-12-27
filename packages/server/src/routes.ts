@@ -2,7 +2,6 @@ import { Database } from "@opencode/core/database/database"
 import { V1Migration } from "@opencode/core/database/v1-migration"
 import { App } from "@opencode/core/app"
 import { CodeModeApi } from "@opencode/core/codemode/api"
-import { ServerHandoff } from "@opencode/core/codemode/handoff-signal"
 import { CodeModeSnapshotFile } from "@opencode/core/codemode/snapshot-file"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Node } from "@opencode/util/effect/app-node"
@@ -15,8 +14,7 @@ import { Credential } from "@opencode/core/credential"
 import { EnvSecret } from "@opencode/core/env-secret"
 import { Config } from "@opencode/core/config"
 import { PermissionSaved } from "@opencode/core/permission/saved"
-import { PtyTicket } from "@opencode/core/pty/ticket"
-import { PersistentPty } from "@opencode/core/persistent-pty"
+import { ConnectTicket } from "@opencode/core/connect-ticket"
 import { Project } from "@opencode/core/project"
 import { BlobStore } from "@opencode/core/blob-store"
 import { VideoGeneration } from "@opencode/core/video-generation"
@@ -27,7 +25,6 @@ import { SessionAsset } from "@opencode/core/session/asset"
 import { SessionTransfer } from "@opencode/core/session/transfer"
 import { InstructionEntry } from "@opencode/core/session/instruction-entry"
 import { ShellSelect } from "@opencode/core/shell/select"
-import { Shell } from "@opencode/core/shell"
 import { Job } from "@opencode/core/job"
 import { KV } from "@opencode/core/kv"
 import { Mcp } from "@opencode/core/mcp/index"
@@ -80,19 +77,12 @@ import type { EmbeddedRoutesOptions, ServerOptions } from "./options"
 const applicationServiceNodes = [
   App.node,
   CodeModeApi.node,
-  ServerHandoff.node,
-  // Read by the persistent PTY handoff, which saves running Code Mode scripts before the server stops.
   CodeModeSnapshotFile.node,
   Global.node,
   FSUtil.node,
   Database.node,
   KV.node,
   Bus.node,
-  // Before the jobs and sessions, so they are released after them: a shutdown's interrupted shell calls and jobs
-  // still reach the daemon to stop their commands, and a command being created never falls back to spawning.
-  PersistentPty.node,
-  // Daemon-run shell commands belong to the server, so a Location closing never takes them down.
-  Shell.daemonNode,
   EventLogger.node,
   httpClient,
   Job.node,
@@ -107,7 +97,7 @@ const applicationServiceNodes = [
   SdkPlugins.node,
   PluginUpdate.node,
   PermissionSaved.node,
-  PtyTicket.node,
+  ConnectTicket.node,
   Credential.node,
   EnvSecret.node,
   WellKnown.node,
@@ -208,7 +198,6 @@ function makeRoutes(
     WorkspaceConnector.node.replace(Workspace.connectorNode),
     // Every session runs in a zone: the only workspace provider is the zone provider.
     WorkspaceProvider.node.replace(WorkspaceProvider.registryNode({ [ZoneWorkspace.providerName]: ZoneWorkspace.provider })),
-    PersistentPty.node.replace(PersistentPty.configured(options.pty)),
     Bus.node.replace(Bus.configured({ persist: options.events?.persist })),
     App.node.replace(App.configured(options.app)),
     ModelsDev.node.replace(ModelsDev.configured(options.models)),

@@ -22,7 +22,6 @@ import { Machine } from "@opencode/core/machine/index"
 import { EnvironmentPath } from "@opencode/core/environment/path"
 import { Machines } from "@opencode/core/machine/machines"
 import { Permission } from "@opencode/core/permission"
-import { PersistentPty } from "@opencode/core/persistent-pty"
 import { PluginHooks } from "@opencode/core/plugin/hooks"
 import { Project } from "@opencode/core/project"
 import { ProjectTable } from "@opencode/core/project/sql"
@@ -52,7 +51,6 @@ import { TestClock } from "effect/testing"
 import type { ChildProcess } from "effect/process"
 import { makeWorker } from "./fixture/machine-worker"
 import { location } from "./fixture/location"
-import { disabledPersistentPtyLayer } from "./fixture/persistent-pty"
 import { tempGlobalLayer } from "./fixture/global"
 import { withTempDir } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
@@ -92,13 +90,11 @@ const toolPlugins = makeLocationNode({
     Job.node,
     Location.node,
     Permission.node,
-    PersistentPty.node,
     Ripgrep.node,
     Session.node,
     SessionInstructions.node,
     Shell.node,
     RipgrepBinary.node,
-    Shell.daemonNode,
     ShellSelect.node,
     Bus.node,
     Skill.node,
@@ -169,7 +165,6 @@ const graph = (fixture: Fixture, realPermissions = false) =>
               }),
             ),
           ]),
-      PersistentPty.node.replace(disabledPersistentPtyLayer),
       Session.node.replace(Layer.mock(Session.Service, { revert })),
       Config.node.replace(Config.testLayer()),
       Global.node.replace(tempGlobalLayer),

@@ -1,10 +1,10 @@
 import { Location } from "@opencode/core/location"
 import { LocationServiceMap } from "@opencode/core/location-service-map"
 import { Mcp } from "@opencode/core/mcp/index"
-import { PtyTicket } from "@opencode/core/pty/ticket"
+import { ConnectTicket } from "@opencode/core/connect-ticket"
 import { McpTool } from "@opencode/core/tool/mcp"
 import { ForbiddenError, McpServerNotFoundError } from "@opencode/protocol/errors"
-import { PTY_CONNECT_TOKEN_HEADER, PTY_CONNECT_TOKEN_HEADER_VALUE } from "@opencode/protocol/groups/pty"
+import { MCP_CLIENT_TOKEN_HEADER, MCP_CLIENT_TOKEN_HEADER_VALUE } from "@opencode/protocol/groups/mcp"
 import { Effect, Queue } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
@@ -14,7 +14,7 @@ import { ServerAuth } from "../auth"
 import { CorsConfig, isAllowedRequestOrigin } from "../cors"
 import { authorizedRequest } from "../middleware/authorization"
 import { locationErrors, requestRef, response } from "../location"
-import { holdLocation, type Outbound, runPtySocket } from "./pty-socket"
+import { holdLocation, type Outbound, runSocket } from "./socket"
 import { missingSession } from "./session-error"
 
 const notFound = <A, R>(effect: Effect.Effect<A, Mcp.NotFoundError, R>) =>
@@ -26,7 +26,7 @@ export const McpHandler = HttpApiBuilder.group(Api, "server.mcp", (handlers) =>
   Effect.gen(function* () {
     const locations = yield* LocationServiceMap.Service
     const cors = yield* CorsConfig
-    const tickets = yield* PtyTicket.Service
+    const tickets = yield* ConnectTicket.Service
     const auth = yield* ServerAuth.Config
 
     return handlers
@@ -120,7 +120,7 @@ export const McpHandler = HttpApiBuilder.group(Api, "server.mcp", (handlers) =>
         Effect.fnUntraced(function* (ctx) {
           // The custom header forces a CORS preflight, so cross-origin pages cannot mint tickets.
           if (
-            ctx.headers[PTY_CONNECT_TOKEN_HEADER] !== PTY_CONNECT_TOKEN_HEADER_VALUE ||
+            ctx.headers[MCP_CLIENT_TOKEN_HEADER] !== MCP_CLIENT_TOKEN_HEADER_VALUE ||
             !isAllowedRequestOrigin(ctx.request.headers.origin, ctx.request.headers.host, cors)
           )
             return yield* new ForbiddenError({ message: "Invalid client MCP connect token request" })
@@ -189,7 +189,7 @@ export const McpHandler = HttpApiBuilder.group(Api, "server.mcp", (handlers) =>
               ),
               Effect.forkScoped,
             )
-            yield* runPtySocket({
+            yield* runSocket({
               socket,
               outbox,
               // Frames should be text, but binary frames are accepted and decoded as UTF-8.

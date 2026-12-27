@@ -20,8 +20,7 @@ export type LocalService = {
  * it starts, replace it because its version does not meet the requirement, or fail.
  */
 export function decide(service: LocalService, options: DiscoverOptions) {
-  if (!matchesVersion(service.version, options))
-    return { _tag: "replace", pty: service.state === "ready" ? "handoff" : "clear" } as const
+  if (!matchesVersion(service.version, options)) return { _tag: "replace" } as const
   if (!service.compatible)
     return fail(
       "Background service uses an incompatible health protocol. Update this client or explicitly restart the service.",

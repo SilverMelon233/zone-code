@@ -1,17 +1,19 @@
 import { Mcp } from "@opencode/schema/mcp"
 import { Location } from "@opencode/schema/location"
-import { PtyTicket } from "@opencode/schema/pty-ticket"
+import { ConnectTicket } from "@opencode/schema/connect-ticket"
 import { Session } from "@opencode/schema/session"
 import { Context, Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSchema, OpenApi } from "effect/http-api"
 import { ForbiddenError, LocationNotFoundError, McpServerNotFoundError, SessionNotFoundError } from "../errors.js"
 import { LocationQuery, locationQueryOpenApi } from "./location.js"
-import { PTY_CONNECT_TICKET_QUERY, PTY_CONNECT_TOKEN_HEADER, PTY_CONNECT_TOKEN_HEADER_VALUE } from "./pty.js"
+export const MCP_CLIENT_TICKET_QUERY = "ticket"
+export const MCP_CLIENT_TOKEN_HEADER = "x-opencode-ticket"
+export const MCP_CLIENT_TOKEN_HEADER_VALUE = "1"
 
 export const MCP_CLIENT_PATH = "/api/experimental/client-mcp"
 
 export function hasMcpClientTicketURL(url: URL) {
-  return url.pathname === MCP_CLIENT_PATH && !!url.searchParams.get(PTY_CONNECT_TICKET_QUERY)
+  return url.pathname === MCP_CLIENT_PATH && !!url.searchParams.get(MCP_CLIENT_TICKET_QUERY)
 }
 
 const McpClientQuery = Schema.Struct({
@@ -166,11 +168,11 @@ export const makeMcpGroup = <LocationId extends HttpApiMiddleware.AnyId, Locatio
       HttpApiEndpoint.post("mcp.clientToken", `${MCP_CLIENT_PATH}/token`, {
         query: McpClientQuery,
         headers: Schema.Struct({
-          [PTY_CONNECT_TOKEN_HEADER]: Schema.optional(Schema.String).annotateKey({
-            description: `Must be ${PTY_CONNECT_TOKEN_HEADER_VALUE}; requests without it are refused.`,
+          [MCP_CLIENT_TOKEN_HEADER]: Schema.optional(Schema.String).annotateKey({
+            description: `Must be ${MCP_CLIENT_TOKEN_HEADER_VALUE}; requests without it are refused.`,
           }),
         }),
-        success: Location.response(PtyTicket.ConnectToken),
+        success: Location.response(ConnectTicket.ConnectToken),
         error: ForbiddenError,
       })
         .annotateMerge(locationQueryOpenApi)
@@ -189,7 +191,7 @@ export const makeMcpGroup = <LocationId extends HttpApiMiddleware.AnyId, Locatio
       HttpApiEndpoint.get("mcp.client", MCP_CLIENT_PATH, {
         query: Schema.Struct({
           ...McpClientQuery.fields,
-          [PTY_CONNECT_TICKET_QUERY]: Schema.optional(Schema.String).annotateKey({
+          [MCP_CLIENT_TICKET_QUERY]: Schema.optional(Schema.String).annotateKey({
             description:
               "Single-use ticket from experimental.mcp.client.token, which authorizes the connection without the usual credentials.",
           }),

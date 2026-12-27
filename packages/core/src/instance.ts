@@ -39,7 +39,6 @@ import { ProviderRefresh } from "./plugin/provider/refresh.js"
 import { InstancePlugins } from "./plugin/instance.js"
 import { PluginSupervisor } from "./plugin/supervisor.js"
 import { WorktreeStrategies } from "./worktree/strategies.js"
-import { Pty } from "./pty.js"
 import { Shell } from "./shell.js"
 import { ShellSelect } from "./shell/select.js"
 import { Reference } from "./reference.js"
@@ -47,7 +46,6 @@ import { Rpc } from "./rpc.js"
 import { WebSearch } from "./websearch.js"
 import { EnvSecretInstructions } from "./env-secret/instructions.js"
 import { ReferenceInstructions } from "./reference/instructions.js"
-import { ServerHandoff } from "./codemode/handoff-signal.js"
 import { SessionRunnerLLM } from "./session/runner/llm.js"
 import { SessionRunnerModel } from "./session/runner/model.js"
 import { SessionCompaction } from "./session/compaction.js"
@@ -95,7 +93,6 @@ const nodes = [
   FileSystemSearch.node,
   FileSystem.node,
   ShellSelect.node,
-  Pty.node,
   Shell.node,
   Skill.node,
   InstructionBuiltIns.node,
@@ -125,7 +122,6 @@ const nodes = [
   SessionContext.node,
   Snapshot.node,
   SessionRunnerLLM.node,
-  ServerHandoff.node,
   CodeModeRepl.node,
   // Session media are stored while admitting a prompt inside its Location.
   BlobStore.node,

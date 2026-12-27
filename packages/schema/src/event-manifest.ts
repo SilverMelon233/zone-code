@@ -22,12 +22,10 @@ import { McpEvent } from "./mcp-event.js"
 import { Model } from "./model.js"
 import { ModelsDev } from "./models-dev.js"
 import { Permission } from "./permission.js"
-import { PersistentPty } from "./persistent-pty.js"
 import { Plugin } from "./plugin.js"
 import { Project } from "./project.js"
 import { Provider } from "./provider.js"
 import { Worktree } from "./worktree.js"
-import { Pty } from "./pty.js"
 import { Reference } from "./reference.js"
 import { ServerEvent } from "./server-event.js"
 import { Shell } from "./shell.js"
@@ -64,8 +62,6 @@ const featureDefinitions = Event.inventory(
   ...Command.Event.Definitions,
   ...Config.Event.Definitions,
   ...Skill.Event.Definitions,
-  ...Pty.Event.Definitions,
-  ...PersistentPty.Event.Definitions,
   ...Shell.Event.Definitions,
   ...Job.Event.Definitions,
   ...Form.Event.Definitions,

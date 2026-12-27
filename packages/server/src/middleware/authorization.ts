@@ -2,9 +2,7 @@ import { ServerAuth } from "../auth"
 import { UnauthorizedError } from "@opencode/protocol/errors"
 import { Authorization } from "@opencode/protocol/middleware/authorization"
 export { Authorization } from "@opencode/protocol/middleware/authorization"
-import { PTY_CONNECT_PATH, PTY_CONNECT_TICKET_QUERY } from "@opencode/protocol/groups/pty"
-import { PERSISTENT_PTY_CONNECT_PATH } from "@opencode/protocol/groups/persistent-pty"
-import { MCP_CLIENT_PATH } from "@opencode/protocol/groups/mcp"
+import { MCP_CLIENT_PATH, MCP_CLIENT_TICKET_QUERY } from "@opencode/protocol/groups/mcp"
 import {
   isWebSocketUpgrade,
   MACHINE_FILE_READ_PATH,
@@ -103,15 +101,13 @@ export const authorizationLayer = Layer.effect(
         const request = yield* HttpServerRequest.HttpServerRequest
         const route = yield* HttpRouter.RouteContext
         const params = yield* HttpServerRequest.ParsedSearchParams
-        // Ticketed PTY and client MCP connects (browsers cannot set headers on WebSocket upgrades) and pairing links
+        // Ticketed client MCP connects (browsers cannot set headers on WebSocket upgrades) and pairing links
         // skip credential checks here; their handlers consume and validate the ticket or code. Use the route and
         // ParsedSearchParams selected by Effect so authorization and handlers cannot disagree about the path or query.
         if (
           (request.method === "GET" &&
-            (route.route.path === PTY_CONNECT_PATH ||
-              route.route.path === PERSISTENT_PTY_CONNECT_PATH ||
-              route.route.path === MCP_CLIENT_PATH) &&
-            singleSearchParam(params, PTY_CONNECT_TICKET_QUERY) !== undefined) ||
+            route.route.path === MCP_CLIENT_PATH &&
+            singleSearchParam(params, MCP_CLIENT_TICKET_QUERY) !== undefined) ||
           route.route.path === PAIRING_CONNECT_PATH
         )
           return yield* effect

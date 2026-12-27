@@ -75,24 +75,6 @@ test("adds configured environment variables with native promises", async () => {
   expect(await Bun.file(registration + ".environment").text()).toBe("configured")
 })
 
-test("passes the prepared handoff to the replacement server", async () => {
-  await using fixture = await serviceFixture()
-  const registration = fixture.registration
-  fixture.spawn("handoff")
-  await fixture.waitForFile()
-  await ensure({
-    file: registration,
-    version: "test",
-    command: fixture.command("environment"),
-    env: { OPENCODE_PTY_HANDOFF: "must-not-inherit" },
-  })
-  const replacement = await Bun.file(registration).json()
-  fixture.track(replacement.pid)
-
-  expect(await Bun.file(registration + ".handoff").json()).toEqual(await Bun.file(registration + ".prepared").json())
-  expect(await Bun.file(registration + ".pty-handoff").exists()).toBe(false)
-})
-
 test("reports a failed registered service", async () => {
   await using fixture = await serviceFixture()
   const registration = fixture.registration
@@ -158,19 +140,6 @@ test("reports a bounded contender stderr tail with native promises", async () =>
   expect(error.message).toContain("actionable startup failure")
   expect(error.message.length).toBeLessThan(9_000)
 }, 10_000)
-
-test("stops the registered service even when terminal handoff fails", async () => {
-  await using fixture = await serviceFixture()
-  const registration = fixture.registration
-  fixture.spawn("handoff-broken")
-  await fixture.waitForFile()
-
-  await Service.stop({ file: registration, pty: "handoff" })
-
-  expect(await fixture.signal()).toBe(stopSignal)
-  expect(await Bun.file(registration).exists()).toBe(false)
-  expect((await Bun.file(registration + ".pty-handoff").json()).handoff).toBeNull()
-})
 
 test("stop escalates when the registration disappears before the process exits", async () => {
   await using fixture = await serviceFixture()
