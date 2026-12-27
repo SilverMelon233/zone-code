@@ -35,7 +35,7 @@ import {
   SkillNotFoundError,
 } from "@zonecode/protocol/errors"
 import { AbsolutePath } from "@zonecode/core/schema"
-import { locationErrors, validateZoneLocation } from "../location"
+import { inferZoneFromDirectory, locationErrors, validateZoneLocation } from "../location"
 import { failedMessageDecode, failedSnapshot, missingMessage, missingSession, skillLoadFailed } from "./session-error"
 
 const promptErrors = {
@@ -130,8 +130,11 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
         const workspaceZone = location?.workspaceID?.startsWith("wrk_zone_")
           ? location.workspaceID.slice("wrk_zone_".length)
           : undefined
-        const name = (zone ?? workspaceZone)?.trim()
-        const explicitWorkspace = location?.workspaceID
+        // The SolidJS web UI only knows directories and sends location.directory=/home/<zone>
+        // without a workspaceID; infer the zone from it, like the REST location middleware does.
+        const directoryZone = inferZoneFromDirectory(location?.directory)?.zone
+        const name = (zone ?? workspaceZone ?? directoryZone)?.trim()
+        const explicitWorkspace = location?.workspaceID ?? (name ? `wrk_zone_${name}` : undefined)
         if (!name && !explicitWorkspace)
           return yield* Effect.fail(
             new InvalidRequestError({
