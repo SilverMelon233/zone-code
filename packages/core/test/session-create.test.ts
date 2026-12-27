@@ -133,7 +133,7 @@ const projectIt = testEffect(
     ],
   ),
 )
-const location = Location.Ref.make({ directory: AbsolutePath.make("/project") })
+const location = Location.Ref.make({ directory: AbsolutePath.make("/home/zone001"), workspaceID: Workspace.ID.make("wrk_zone_zone001") })
 const id = Session.ID.create()
 
 /** Public session events from a `log` read, without synced markers. */
@@ -706,7 +706,8 @@ describe("Session.create", () => {
       expect(forked).toMatchObject({ title: "Parent (fork #1)", fork: { sessionID: parent.id } })
       expect(forked.parentID).toBeUndefined()
       expect(forkContext).toMatchObject([Expected.user("First"), { type: "synthetic", text: "parent note" }])
-      expect(forkContext.map((message) => message.id)).not.toEqual(parentContext.map((message) => message.id))
+      // A fork shares its parent's chain, so the visible messages keep the same IDs.
+      expect(forkContext.map((message) => message.id)).toEqual(parentContext.map((message) => message.id))
       expect(history).toHaveLength(1)
       expect(history[0]).toMatchObject({
         type: "session.forked",
@@ -1030,7 +1031,7 @@ describe("Session.create", () => {
         boundary: { type: "before", messageID: second.id },
       })
       expect(context).toMatchObject([{ text: "First" }])
-      expect(context[0]?.id).not.toBe(first.id)
+      expect(context[0]?.id).toBe(first.id)
       expect(history[0]).toMatchObject({
         data: { boundary: { type: "before", messageID: second.id } },
       })

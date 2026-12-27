@@ -23,12 +23,26 @@ export const statements = [
      )
      SELECT id FROM chain
    )`,
+  `CREATE TRIGGER IF NOT EXISTS \`session_message_chain_link\` AFTER INSERT ON \`session_message\` BEGIN
+     UPDATE \`session_message\`
+     SET \`prev_id\` = (
+       SELECT p.\`id\` FROM \`session_message\` p
+       WHERE p.\`session_id\` = NEW.\`session_id\` AND p.\`seq\` < NEW.\`seq\`
+       ORDER BY p.\`seq\` DESC LIMIT 1
+     )
+     WHERE \`id\` = NEW.\`id\` AND \`prev_id\` IS NULL
+       AND EXISTS (SELECT 1 FROM \`session_message\` p WHERE p.\`session_id\` = NEW.\`session_id\` AND p.\`seq\` < NEW.\`seq\`);
+     UPDATE \`session_v2\`
+     SET \`tip_id\` = NEW.\`id\`
+     WHERE \`id\` = NEW.\`session_id\`
+       AND (\`tip_id\` IS NULL OR (SELECT \`seq\` FROM \`session_message\` WHERE \`id\` = \`session_v2\`.\`tip_id\`) <= NEW.\`seq\`);
+   END`,
   `CREATE TRIGGER IF NOT EXISTS \`session_message_view_insert\` INSTEAD OF INSERT ON \`session_message_view\` BEGIN
      INSERT INTO \`session_message\` (\`id\`, \`session_id\`, \`prev_id\`, \`type\`, \`seq\`, \`time_created\`, \`time_updated\`, \`data\`)
         SELECT NEW.\`id\`, NEW.\`session_id\`,
                COALESCE(NEW.\`prev_id\`, (SELECT \`tip_id\` FROM \`session_v2\` WHERE \`id\` = NEW.\`session_id\`)),
                NEW.\`type\`,
-               CASE WHEN NEW.\`seq\` IS NOT NULL AND NEW.\`seq\` > 0 AND (COALESCE(NEW.\`prev_id\`, (SELECT \`tip_id\` FROM \`session_v2\` WHERE \`id\` = NEW.\`session_id\`)) IS NULL OR NEW.\`seq\` > (SELECT p.\`seq\` FROM \`session_message\` p WHERE p.\`id\` = COALESCE(NEW.\`prev_id\`, (SELECT \`tip_id\` FROM \`session_v2\` WHERE \`id\` = NEW.\`session_id\`)))) THEN NEW.\`seq\` ELSE COALESCE((SELECT p.\`seq\` + 1 FROM \`session_message\` p WHERE p.\`id\` = COALESCE(NEW.\`prev_id\`, (SELECT \`tip_id\` FROM \`session_v2\` WHERE \`id\` = NEW.\`session_id\`))), 1) END,
+               COALESCE(NEW.\`seq\`, (SELECT p.\`seq\` + 1 FROM \`session_message\` p WHERE p.\`id\` = COALESCE(NEW.\`prev_id\`, (SELECT \`tip_id\` FROM \`session_v2\` WHERE \`id\` = NEW.\`session_id\`))), 1),
                COALESCE(NEW.\`time_created\`, CAST(strftime('%s','now') AS INTEGER) * 1000),
                COALESCE(NEW.\`time_updated\`, CAST(strftime('%s','now') AS INTEGER) * 1000),
                NEW.\`data\`;

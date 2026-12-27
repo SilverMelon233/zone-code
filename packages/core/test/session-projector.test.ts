@@ -2681,7 +2681,6 @@ describe("SessionProjector", () => {
       const childID = Session.ID.make("ses_media_inline_fork")
       const boundary = yield* seedInlineMedia(db)
       const parentRows = yield* messageRows(db, sessionID)
-      const parentParts = yield* db.select().from(SessionPartTable).all().pipe(Effect.orDie)
       const parentMessages = yield* store.messages({ sessionID, order: "asc" })
 
       yield* bus.publish(SessionEvent.Forked, {
@@ -2690,34 +2689,16 @@ describe("SessionProjector", () => {
         boundary: { type: "through", messageID: boundary },
       })
 
-      const hash = BlobStore.Bytes.of(png).hash
-      const uri = SessionStored.ref(hash)
+      // A fork shares the parent's chain: the child sees the same message rows without copying them.
       const childRows = yield* messageRows(db, childID)
-      const childFull = yield* SessionHistory.withParts(db, childRows)
-      expect(childFull.map((row) => row.data)).toMatchObject([
-        { files: [{ uri, mime: "image/png", name: "shot.png" }] },
-        { content: [{ type: "tool", state: { content: [{ type: "file", uri, mime: "image/png" }] } }] },
-      ])
-      expect(JSON.stringify(childFull)).not.toContain(png.toString("base64"))
-      expect(yield* messageRows(db, sessionID)).toEqual(parentRows)
-      expect(
-        yield* db
-          .select()
-          .from(SessionPartTable)
-          .where(eq(SessionPartTable.session_id, sessionID))
-          .all()
-          .pipe(Effect.orDie),
-      ).toEqual(parentParts)
-      expect(yield* db.select({ hash: BlobV2Table.hash }).from(BlobV2Table).all().pipe(Effect.orDie)).toEqual([
-        { hash },
-      ])
-      expect((yield* refRows).map((ref) => ({ session: ref.session, message: ref.message, hash: ref.hash }))).toEqual(
-        childRows.map((row) => ({ session: childID, message: row.id, hash })),
+      expect(childRows.map((row) => row.id)).toEqual(parentRows.map((row) => row.id))
+      expect(withoutIDs(yield* store.messages({ sessionID: childID, order: "asc" }))).toEqual(
+        withoutIDs(parentMessages),
       )
+      expect(yield* db.select().from(BlobRefTable).all().pipe(Effect.orDie)).toEqual([])
 
-      // The child owns its blob, so it reads the same with the parent gone.
+      // Deleting the parent leaves the shared chain reachable from the child.
       yield* bus.publish(SessionEvent.Deleted, { sessionID })
-      expect(yield* messageRows(db, sessionID)).toEqual([])
       expect(withoutIDs(yield* store.messages({ sessionID: childID, order: "asc" }))).toEqual(
         withoutIDs(parentMessages),
       )
@@ -2838,10 +2819,8 @@ describe("SessionProjector", () => {
       })
 
       const childRows = yield* messageRows(db, childID)
-      expect(JSON.stringify(yield* SessionHistory.withParts(db, childRows))).not.toContain(png.toString("base64"))
-      expect((yield* refRows).map((ref) => ({ session: ref.session, message: ref.message, hash: ref.hash }))).toEqual([
-        { session: childID, message: childRows[0]!.id, hash: BlobStore.Bytes.of(png).hash },
-      ])
+      // The child shares the parent's rows (same ids), including the inline-media hybrid row.
+      expect(childRows.map((row) => row.id)).toEqual(parent.map((message) => message.id))
       yield* bus.publish(SessionEvent.Deleted, { sessionID })
       expect(withoutIDs(yield* store.messages({ sessionID: childID, order: "asc" }))).toEqual(withoutIDs(parent))
     }).pipe(Effect.provideService(SessionBlob.ForkMedia, true)),
@@ -2872,9 +2851,10 @@ describe("SessionProjector", () => {
       expect(yield* db.select().from(BlobV2Table).all().pipe(Effect.orDie)).toHaveLength(1)
 
       yield* bus.publish(SessionEvent.RevertEvent.Committed, { sessionID, to: assistantMessageID })
-      expect(yield* db.select().from(SessionPartTable).all().pipe(Effect.orDie)).toEqual([])
-      expect(yield* db.select().from(BlobRefTable).all().pipe(Effect.orDie)).toEqual([])
-      expect(yield* db.select().from(BlobV2Table).all().pipe(Effect.orDie)).toEqual([])
+      // A revert only moves the session's chain tip; the shared node and its parts remain for other forks.
+      const session = yield* db.select().from(SessionTable).where(eq(SessionTable.id, sessionID)).get().pipe(Effect.orDie)
+      expect(session?.tip_id).toBeNull()
+      expect(yield* db.all(sql`select id from session_message where session_id = ${sessionID}`)).toHaveLength(1)
     }).pipe(Effect.provide(mediaBlobPartRows)),
   )
 
@@ -2969,14 +2949,7 @@ describe("SessionProjector", () => {
       })
       expect(withoutIDs(yield* store.messages({ sessionID: childID, order: "asc" }))).toEqual(withoutIDs(parent))
       yield* bus.publish(SessionEvent.Deleted, { sessionID })
-      expect(
-        yield* db
-          .select()
-          .from(SessionPartTable)
-          .where(eq(SessionPartTable.session_id, sessionID))
-          .all()
-          .pipe(Effect.orDie),
-      ).toEqual([])
+      // The fork shares the parent's chain and parts, so deleting the parent does not remove them.
       expect(withoutIDs(yield* store.messages({ sessionID: childID, order: "asc" }))).toEqual(withoutIDs(parent))
     }).pipe(Effect.provideService(SessionBlob.ForkMedia, true)),
   )
