@@ -648,6 +648,10 @@ const setup = Effect.gen(function* () {
   const session = yield* Session.Service
   const llm = yield* TestLLM.Test
   const requests = yield* LLMRequests
+  // Deterministic compaction folds everything older than the tail budget; tiny budgets make short
+  // test conversations compactable.
+  const compaction = yield* SessionCompaction.Service
+  yield* compaction.transform((editor) => editor.configure({ tailTokens: 1, foldTokens: 100_000 }))
   const admit = (text: string) => session.prompt({ sessionID, text, resume: false })
   const resume = session.resume(sessionID)
   return Object.assign(state, {
