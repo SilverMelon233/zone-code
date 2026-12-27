@@ -46,7 +46,7 @@ export function createProjectActions() {
     })
   }
 
-  // Resume the requested action with the saved connection after an expired HTTP pairing or plugin sign-in.
+  // Resume the requested action with the saved connection after an expired server sign-in or plugin sign-in.
   function authenticate(conn: ServerConnection.Any, onConnected?: (conn: ServerConnection.Any) => void) {
     if (conn.type !== "http" || !isServerUnauthorized(global.servers.health[ServerConnection.key(conn)]))
       return ServerConnection.authenticate(conn, () => onConnected?.(conn))

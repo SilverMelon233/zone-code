@@ -13,8 +13,6 @@ import details from "./details"
 import detailsRenderer from "./details/renderer"
 import browser from "./browser"
 import browserRenderer from "./browser/renderer"
-import pairing from "./pairing"
-import pairingRenderer from "./pairing/renderer"
 import updater from "./updater"
 import updaterRenderer from "./updater/renderer"
 import ssh from "./ssh"
@@ -42,7 +40,6 @@ export const builtins = compose({
   review: { ...review, windowEntry: eager(reviewRenderer) },
   details: { ...details, windowEntry: eager(detailsRenderer) },
   browser: { ...browser, windowEntry: eager(browserRenderer) },
-  pairing: { ...pairing, windowEntry: eager(pairingRenderer) },
   updater: { ...updater, windowEntry: eager(updaterRenderer) },
   ssh: { ...ssh, windowEntry: eager(sshRenderer) },
   "microsoft-office": { ...microsoftOffice, windowEntry: eager(microsoftOfficeRenderer) },

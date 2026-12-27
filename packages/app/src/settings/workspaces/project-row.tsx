@@ -11,10 +11,12 @@ import { ProjectIcon } from "@/shell/layout/project-icon"
 import { showToast } from "@/shell/notifications/toast"
 import { createInlineRename } from "@/settings/rename"
 import { ProjectOptions } from "./project-options"
+import { formatZoneCount, formatZoneMemory, type ZoneLimitsInfo } from "@/workspaces/zone-limits"
 
 export function SettingsProjectRow(props: {
   project: LocalProject
   server: ServerConnection.Any
+  zone?: ZoneLimitsInfo
   onOpen: (project: LocalProject) => void
   onAdd?: () => void
   onMount?: (button: HTMLButtonElement) => void
@@ -101,9 +103,36 @@ export function SettingsProjectRow(props: {
             onClick={() => props.onOpen(props.project)}
           >
             <ProjectIcon project={props.project} class="shrink-0" />
-            <bdi class="truncate text-[13px] font-[530] leading-5 tracking-[-0.04px] text-v2-text-text-base">
-              {displayName(props.project)}
-            </bdi>
+            <div class="flex min-w-0 flex-1 flex-col">
+              <bdi class="truncate text-[13px] font-[530] leading-5 tracking-[-0.04px] text-v2-text-text-base">
+                {displayName(props.project)}
+              </bdi>
+              <Show when={props.zone}>
+                {(zone) => (
+                  <span class="truncate text-11-regular text-v2-text-text-muted">
+                    {props.project.worktree}
+                  </span>
+                )}
+              </Show>
+            </div>
+            <Show when={props.zone}>
+              {(zone) => (
+                <span
+                  data-slot="zone-row-limits"
+                  class="flex shrink-0 items-center gap-3 text-11-regular text-v2-text-text-muted"
+                >
+                  <span title={language.t("zone.limits.memory")}>
+                    {language.t("zone.limits.memory")}: {formatZoneMemory(language, zone().memoryMax)}
+                  </span>
+                  <span title={language.t("zone.limits.cpu")}>
+                    {language.t("zone.limits.cpu")}: {formatZoneCount(language, zone().cpuMax)}
+                  </span>
+                  <span title={language.t("zone.limits.pids")}>
+                    {language.t("zone.limits.pids")}: {formatZoneCount(language, zone().pidsMax)}
+                  </span>
+                </span>
+              )}
+            </Show>
           </button>
           <ProjectOptions
             server={props.server}

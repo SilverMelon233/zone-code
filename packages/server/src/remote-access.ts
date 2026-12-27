@@ -8,11 +8,9 @@ import { AbsolutePath } from "@zonecode/core/schema"
 import { Global } from "@zonecode/util/global"
 import { Effect, Option } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { ServerAuth } from "./auth"
-import { pairedRequest } from "./middleware/authorization"
 
 /**
- * Reads the `experimental.server.pair` statement denying remote access, if any. Managed policy is server-wide, so it is
+ * Reads the `experimental.server.remote` statement denying remote access, if any. Managed policy is server-wide, so it is
  * read from the server's base config Location as loaded now: a Console workspace's policy counts once its plugin has
  * loaded it.
  */
@@ -20,24 +18,22 @@ export const make = Effect.gen(function* () {
   const global = yield* Global.Service
   const locations = yield* LocationServiceMap.Service
   return Config.Service.use((config) => config.entries()).pipe(
-    Effect.map((entries) => ManagedPolicy.match(ManagedPolicy.statements(entries), "experimental.server.pair", "*")),
+    Effect.map((entries) => ManagedPolicy.match(ManagedPolicy.statements(entries), "experimental.server.remote", "*")),
     Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(global.config) }))),
     Effect.orDie,
     Effect.map((policy) => (policy?.effect === "deny" ? `${policy.message}: remote access is turned off` : undefined)),
   )
 })
 
-// Requests from other machines and from paired devices are refused while the policy denies remote access. Tunnel
-// traffic arrives over loopback, so a device on the tunnel is stopped by its paired session, and the tunnel itself
-// does not start.
+// Requests from other machines are refused while the policy denies remote access. Tunnel traffic arrives over
+// loopback, so the tunnel itself does not start when the policy denies access.
 export const layer = HttpRouter.middleware(
   Effect.gen(function* () {
-    const auth = yield* ServerAuth.Config
     const denied = yield* make
     return (effect) =>
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest
-        if (!remotePeer(request) && !(yield* pairedRequest(request, auth))) return yield* effect
+        if (!remotePeer(request)) return yield* effect
         const message = yield* denied
         if (message === undefined) return yield* effect
         return HttpServerResponse.jsonUnsafe({ _tag: "ForbiddenError", message }, { status: 403 })

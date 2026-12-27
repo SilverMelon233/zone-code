@@ -3,16 +3,12 @@ import { Context, Effect, Layer, Option } from "effect"
 import { HttpEffect, HttpRouter, HttpServer, HttpServerRequest } from "effect/http"
 import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
-import { ServerAuth } from "../src/auth"
 import { ServerProcess } from "../src/process"
 import { createRoutes } from "../src/routes"
 
-const deny = JSON.stringify({ policies: [{ action: "experimental.server.pair", resource: "*", effect: "deny" }] })
+const deny = JSON.stringify({ policies: [{ action: "experimental.server.remote", resource: "*", effect: "deny" }] })
 const message = "Blocked by configuration policy: remote access is turned off"
 const password = `Basic ${btoa("zonecode:secret")}`
-const token = ServerAuth.issueSession({ password: Option.some("secret"), username: "zonecode" })
-const session = `Basic ${btoa(`zonecode:${token}`)}`
-const legacyCookie = `zonecode_session_4096=${token}`
 
 const routes = Effect.fnUntraced(function* (content: string) {
   const tmp = yield* tmpdirScoped("zonecode-remote-access-")
@@ -51,22 +47,15 @@ const routes = Effect.fnUntraced(function* (content: string) {
     })
 })
 
-it.live("experimental.server.pair deny refuses pairing, paired devices and other machines", () =>
+it.live("experimental.server.remote deny refuses other machines", () =>
   Effect.gen(function* () {
     const request = yield* routes(deny)
     const forbidden = { status: 403, body: { _tag: "ForbiddenError", message } }
 
-    expect(yield* request("/api/pair", { method: "POST", authorization: password })).toMatchObject(forbidden)
-    expect(yield* request("/auth/connect/code")).toMatchObject(forbidden)
-    expect(yield* request("/api/info", { authorization: session })).toMatchObject(forbidden)
-    // Legacy pairing cookies are rejected as unauthenticated rather than trusted.
-    expect((yield* request("/api/info", { cookie: legacyCookie })).status).toBe(401)
     expect(yield* request("/api/info", { authorization: password, peer: "192.168.1.20" })).toMatchObject(forbidden)
     // Clients on the same machine sign in with the password.
     expect((yield* request("/api/info", { authorization: password })).status).toBe(200)
     expect((yield* request("/api/info", { authorization: password, peer: "::ffff:127.0.0.1" })).status).toBe(200)
-    // A leftover cookie does not interfere with explicit Basic password auth.
-    expect((yield* request("/api/info", { authorization: password, cookie: legacyCookie })).status).toBe(200)
   }),
 )
 
@@ -74,8 +63,7 @@ it.live("remote access works without the policy", () =>
   Effect.gen(function* () {
     const request = yield* routes("{}")
 
-    expect((yield* request("/api/pair", { method: "POST", authorization: password })).status).toBe(200)
-    expect((yield* request("/api/info", { authorization: session })).status).toBe(200)
+    expect((yield* request("/api/info", { authorization: password })).status).toBe(200)
     expect((yield* request("/api/info", { authorization: password, peer: "192.168.1.20" })).status).toBe(200)
   }),
 )

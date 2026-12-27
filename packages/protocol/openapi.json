@@ -48,119 +48,6 @@
         "summary": "Get server info"
       }
     },
-    "/api/pair": {
-      "post": {
-        "tags": ["server"],
-        "operationId": "server.pair",
-        "parameters": [],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "PairingCode",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PairingCode"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "InvalidRequestError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UnauthorizedError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "ForbiddenError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenErrorEncoded"
-                }
-              }
-            }
-          }
-        },
-        "description": "Create a short-lived, single-use code for a /auth/connect/:code pairing link.",
-        "summary": "Create pairing code"
-      }
-    },
-    "/auth/connect/{code}": {
-      "get": {
-        "tags": ["server"],
-        "operationId": "server.connect",
-        "parameters": [
-          {
-            "name": "code",
-            "in": "path",
-            "schema": {
-              "type": "string"
-            },
-            "required": true
-          }
-        ],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "PairingSession",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PairingSession"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "InvalidRequestError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UnauthorizedError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "ForbiddenError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenErrorEncoded"
-                }
-              }
-            }
-          }
-        },
-        "description": "Redeem a pairing code. Browsers receive a session cookie and a redirect to the web app; requests that accept JSON receive a session token to use as the password.",
-        "summary": "Redeem pairing code"
-      }
-    },
     "/api/location": {
       "get": {
         "tags": ["location"],
@@ -192,7 +79,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -326,7 +213,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -436,7 +323,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -542,7 +429,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -644,7 +531,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -775,7 +662,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -900,7 +787,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -1251,7 +1138,7 @@
                         "type": "null"
                       }
                     ],
-                    "description": "Zone this session runs in (for example zone001 or web). Required unless parentID is set; the session's location is /home/<zone> inside workspace wrk_zone_<zone>."
+                    "description": "Agent this session runs in (for example zone001 or web). Required unless parentID is set; the session's location is the agent's home (for example /home/<zone>) inside workspace wrk_zone_<agent>."
                   },
                   "location": {
                     "anyOf": [
@@ -1262,7 +1149,7 @@
                         "type": "null"
                       }
                     ],
-                    "description": "Ignored when parentID is set. When zone is omitted, location.workspaceID (wrk_zone_<zone>) selects the zone; the directory must be inside /home/<zone>. Host locations are not supported."
+                    "description": "Ignored when parentID is set. When zone is omitted, location.workspaceID (wrk_zone_<agent>) selects the agent workspace; the directory must be inside the agent's root."
                   },
                   "metadata": {
                     "anyOf": [
@@ -5527,7 +5414,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -5658,7 +5545,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -6746,7 +6633,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -6866,7 +6753,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -6982,7 +6869,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -7092,7 +6979,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -7198,7 +7085,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -7305,7 +7192,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -7439,7 +7326,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -7573,7 +7460,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -7725,7 +7612,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -7848,7 +7735,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -7946,7 +7833,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -8069,7 +7956,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -8221,7 +8108,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -8344,7 +8231,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -8426,7 +8313,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -8536,7 +8423,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -8648,7 +8535,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -8745,7 +8632,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -8842,7 +8729,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -8931,7 +8818,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -9038,7 +8925,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -9192,7 +9079,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -9359,7 +9246,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -9477,7 +9364,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -9970,6 +9857,304 @@
         }
       }
     },
+    "/api/zone": {
+      "get": {
+        "tags": ["zone"],
+        "operationId": "zone.list",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Zone.Info"
+                      }
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "List the zones zone-daemon serves with their resource limits. A zone is a workspace (wrk_zone_<zone>) with root /home/<zone>; the frontend uses the first one as its default location.",
+        "summary": "List zones"
+      },
+      "post": {
+        "tags": ["zone"],
+        "operationId": "zone.create",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Zone.Info"
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ConflictError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Create a new zone through zone-daemon and return it. Each project is its own zone rooted at /home/<name>.",
+        "summary": "Create zone",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Zone name: lowercase letters, digits and '-', at most 63 characters, no '--'."
+                  },
+                  "memoryMax": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": ["Infinity", "-Infinity", "NaN"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Memory limit in bytes (0 = unlimited)."
+                  },
+                  "cpuMax": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": ["Infinity", "-Infinity", "NaN"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "CPU limit in cores (0 = unlimited)."
+                  },
+                  "pidsMax": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": ["Infinity", "-Infinity", "NaN"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Process/thread limit (0 = unlimited)."
+                  }
+                },
+                "required": ["name"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/zone/{name}/limits": {
+      "patch": {
+        "tags": ["zone"],
+        "operationId": "zone.updateLimits",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Zone.Info"
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ConflictError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Change a zone's memory (bytes), CPU (cores) and PID limits at runtime through zone-daemon's cgroup v2 controls.",
+        "summary": "Update zone limits",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "memoryMax": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": ["Infinity", "-Infinity", "NaN"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Memory limit in bytes (0 = unlimited)."
+                  },
+                  "cpuMax": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": ["Infinity", "-Infinity", "NaN"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "CPU limit in cores (0 = unlimited)."
+                  },
+                  "pidsMax": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": ["Infinity", "-Infinity", "NaN"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Process/thread limit (0 = unlimited)."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/form": {
       "get": {
         "tags": ["form"],
@@ -10001,7 +10186,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -10103,7 +10288,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -10841,7 +11026,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -10948,7 +11133,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -11080,7 +11265,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -11217,7 +11402,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -11346,7 +11531,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -11461,7 +11646,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -11561,7 +11746,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -11663,7 +11848,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -11773,7 +11958,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -11897,7 +12082,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -13540,7 +13725,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -13660,7 +13845,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -13801,7 +13986,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -13946,7 +14131,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -14079,7 +14264,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -14225,7 +14410,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -14343,7 +14528,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -16398,7 +16583,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -16498,7 +16683,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -16643,7 +16828,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -16755,7 +16940,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -16845,7 +17030,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -16991,7 +17176,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -17350,7 +17535,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -17471,7 +17656,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -17570,7 +17755,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -17686,7 +17871,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -17788,7 +17973,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -17903,7 +18088,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -18231,7 +18416,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -18416,7 +18601,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -18528,7 +18713,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -18657,7 +18842,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -18738,7 +18923,7 @@
             }
           }
         },
-        "description": "Return the ZoneCode Go allowance and Console budgets of the ZoneCode Console workspace the location is signed in to, or null when it isn't signed in.",
+        "description": "Return the OpenCode Go allowance and Console budgets of the OpenCode Console workspace the location is signed in to, or null when it isn't signed in.",
         "summary": "Get usage limits"
       }
     },
@@ -18773,7 +18958,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -18875,7 +19060,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
+                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
                 }
               },
               "additionalProperties": false
@@ -20603,7 +20788,7 @@
                     "tool.use",
                     "experimental.tool.auto",
                     "experimental.permission.save",
-                    "experimental.server.pair",
+                    "experimental.server.remote",
                     "integration.connect",
                     "integration.use",
                     "mcp.use",
@@ -21103,7 +21288,7 @@
                         "tool.use",
                         "experimental.tool.auto",
                         "experimental.permission.save",
-                        "experimental.server.pair",
+                        "experimental.server.remote",
                         "integration.connect",
                         "integration.use",
                         "mcp.use",
@@ -21123,6 +21308,18 @@
                   "required": ["action", "resource", "effect"],
                   "additionalProperties": false
                 }
+              }
+            },
+            "additionalProperties": false
+          },
+          "zone_daemon": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "token": {
+                "type": "string"
               }
             },
             "additionalProperties": false
@@ -26351,31 +26548,6 @@
       },
       "Money.USDPerMillionTokens": {
         "type": "number"
-      },
-      "PairingCode": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "expires_in": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": ["code", "expires_in"],
-        "additionalProperties": false
-      },
-      "PairingSession": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string"
-          }
-        },
-        "required": ["token"],
-        "additionalProperties": false
       },
       "Permission.Effect": {
         "type": "string",
@@ -31895,6 +32067,55 @@
         "required": ["_tag", "name", "data"],
         "additionalProperties": false
       },
+      "Zone.Info": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "home": {
+            "type": "string"
+          },
+          "workspaceID": {
+            "type": "string"
+          },
+          "memoryMax": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": ["Infinity", "-Infinity", "NaN"]
+              }
+            ]
+          },
+          "cpuMax": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": ["Infinity", "-Infinity", "NaN"]
+              }
+            ]
+          },
+          "pidsMax": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": ["Infinity", "-Infinity", "NaN"]
+              }
+            ]
+          }
+        },
+        "required": ["name", "home", "workspaceID", "memoryMax", "cpuMax", "pidsMax"],
+        "additionalProperties": false
+      },
       "agent.updated": {
         "type": "object",
         "properties": {
@@ -36620,6 +36841,10 @@
     {
       "name": "project",
       "description": "Project routes."
+    },
+    {
+      "name": "zone",
+      "description": "Zone routes."
     },
     {
       "name": "form",

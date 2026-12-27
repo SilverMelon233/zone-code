@@ -13,7 +13,10 @@ import { addProjects } from "@/home/projects/add"
 import { SettingsSearchEmpty } from "../search-empty"
 import { SettingsSearchField } from "../search-field"
 import { SettingsProjectRow } from "./project-row"
-import { ZoneLimitsSection } from "@/workspaces/zone-limits"
+import type { ZoneLimitsInfo } from "@/workspaces/zone-limits"
+import { IconButton } from "@zonecode/ui/icon-button"
+import { useGlobal } from "@/runtime/server/runtime"
+import { createResource } from "solid-js"
 import "@/settings/search.css"
 import "@/settings/settings.css"
 import "./project.css"
@@ -27,8 +30,19 @@ export const SettingsProjects: Component<{
   const language = useLanguage()
   // The server provider mounts this page again for a new controller.
   const context = useServer().ctx
+  const global = useGlobal()
   const createZone = useCreateZone()
-  const [store, setStore] = createStore({ filter: "", others: false })
+
+  const [zones] = createResource(
+    () => global.serverCtx(ServerConnection.key(props.server)),
+    async (ctx) => {
+      if (!ctx) return [] as ZoneLimitsInfo[]
+      return ctx.sdk.api.zone.list().catch(() => [] as ZoneLimitsInfo[])
+    },
+    { initialValue: [] as ZoneLimitsInfo[] },
+  )
+  const zoneByHome = createMemo(() => new Map(zones().map((zone) => [zone.home, zone])))
+  const [store, setStore] = createStore({ filter: "", others: false, page: 1 })
 
   let focus: string | undefined
 
@@ -45,9 +59,18 @@ export const SettingsProjects: Component<{
 
   // Every zone is a region: list them all in the main list (the legacy "used on this client" split hid zones).
   const added = createMemo(() => filtered())
+  const PAGE_SIZE = 10
+  const pageCount = createMemo(() => Math.max(1, Math.ceil(added().length / PAGE_SIZE)))
+  const page = createMemo(() => Math.min(Math.max(1, store.page), pageCount()))
+  const paged = createMemo(() => added().slice((page() - 1) * PAGE_SIZE, page() * PAGE_SIZE))
 
   createEffect(() => {
     if (!searchable()) setStore("filter", "")
+  })
+  createEffect(() => {
+    // Return to the first page when the filter changes or the list shrinks under the current page.
+    void query()
+    if (store.page > pageCount()) setStore("page", 1)
   })
 
   const addProject = () =>
@@ -128,11 +151,12 @@ export const SettingsProjects: Component<{
           <div class="flex flex-col gap-3">
             <Show when={added().length > 0}>
               <div role="list" class="settings-project-list">
-                <Key each={added()} by="worktree">
+                <Key each={paged()} by="worktree">
                   {(project) => (
                     <SettingsProjectRow
                       project={project()}
                       server={props.server}
+                      zone={zoneByHome().get(project().worktree)}
                       onOpen={props.onOpenProject}
                       onMount={(button) => {
                         if (focus !== project().worktree) return
@@ -143,12 +167,34 @@ export const SettingsProjects: Component<{
                   )}
                 </Key>
               </div>
+              <Show when={pageCount() > 1}>
+                <div data-component="zone-list-pagination" class="flex items-center justify-between gap-2 pt-3">
+                  <span class="text-12-regular text-v2-text-text-muted">
+                    {language.t("zone.list.page", { page: page(), pages: pageCount(), total: added().length })}
+                  </span>
+                  <div class="flex items-center gap-1">
+                    <IconButton
+                      variant="ghost-muted"
+                      size="small"
+                      icon={<Icon name="chevron-left" />}
+                      aria-label={language.t("zone.list.previous")}
+                      disabled={page() <= 1}
+                      onClick={() => setStore("page", Math.max(1, page() - 1))}
+                    />
+                    <IconButton
+                      variant="ghost-muted"
+                      size="small"
+                      icon={<Icon name="chevron-right" />}
+                      aria-label={language.t("zone.list.next")}
+                      disabled={page() >= pageCount()}
+                      onClick={() => setStore("page", Math.min(pageCount(), page() + 1))}
+                    />
+                  </div>
+                </div>
+              </Show>
             </Show>
           </div>
         </Show>
-        <div class="mt-8 border-t border-v2-border-border-base pt-6">
-          <ZoneLimitsSection server={props.server} />
-        </div>
       </div>
     </>
   )

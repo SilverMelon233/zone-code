@@ -1,28 +1,9 @@
 import type { ServerConnection } from "@/runtime/server/registry"
 import { isMixedContent } from "./browser"
-import type { ConnectMethod } from "./method"
-import { bareServerAddress, legacyPairingLink, pairingLink, serverAddress } from "./pairing"
+import { serverAddress } from "./pairing"
 
-/**
- * A backstop for a transport that ignores its abort signal. Above the slowest real path: redeeming a pairing link
- * (5 s, then up to 6 s choosing an address) and two 30 s health checks (the edited address, then the paired one).
- */
+/** A backstop for a transport that ignores its abort signal: two health checks of 30 s each. */
 export const SERVER_CONNECT_TIMEOUT_MS = 75_000
-
-/** A wedged camera daemon can leave `enumerateDevices` pending; past this the scan button gives way to the hint. */
-export const CAMERA_PROBE_TIMEOUT_MS = 3_000
-
-/** What the page can tell about the camera before probing: nothing to show off the web, or a probe to run. */
-export type ServerCameraSupport = "none" | "insecure" | "unavailable" | "probe"
-
-export type ServerCameraState =
-  /** Not the web app: the native apps pair by pasted link. */
-  | { readonly status: "hidden" }
-  /** A plain-HTTP page cannot open the camera. */
-  | { readonly status: "insecure" }
-  | { readonly status: "probing"; readonly attempt: number }
-  | { readonly status: "available" }
-  | { readonly status: "unavailable" }
 
 /** The saved server an edit form started from, as it is now. */
 export type ServerOriginal = {
@@ -39,21 +20,15 @@ export type ServerConnectTarget =
   | { readonly kind: "edit"; readonly original: ServerOriginal }
 
 export type ServerConnectDraft = {
-  readonly method: ConnectMethod
-  readonly link: string
   readonly url: string
   readonly name: string
   readonly password: string
 }
 
-export type ServerConnectField = "link" | "url" | "name" | "password"
+export type ServerConnectField = "url" | "name" | "password"
 
 export type ServerConnectError =
-  | { readonly type: "link-invalid" }
-  | { readonly type: "link-legacy" }
   | { readonly type: "address-invalid" }
-  /** Already localized by `useRedeemPairing`. */
-  | { readonly type: "redeem"; readonly message: string }
   | { readonly type: "connection-failed"; readonly url: string }
 
 export type ServerSaveAction =
@@ -63,8 +38,6 @@ export type ServerSaveAction =
 
 type Form = {
   readonly attempt: number
-  readonly cameraAttempt: number
-  readonly camera: ServerCameraState
   readonly target: ServerConnectTarget
   readonly draft: ServerConnectDraft
 }
@@ -75,7 +48,6 @@ type Form = {
  */
 export type ServerConnectState =
   | (Form & { readonly status: "editing"; readonly error?: ServerConnectError })
-  | (Form & { readonly status: "scanning" })
   | (Form & {
       readonly status: "submitting"
       /** The address a timeout reports, to tell a blocked plain-HTTP address from an unreachable one. */
@@ -84,13 +56,7 @@ export type ServerConnectState =
   | (Form & { readonly status: "closed" })
 
 export type ServerConnectEvent =
-  | { readonly type: "method.changed"; readonly method: ConnectMethod }
   | { readonly type: "field.changed"; readonly field: ServerConnectField; readonly value: string }
-  | { readonly type: "camera.settled"; readonly attempt: number; readonly available: boolean }
-  | { readonly type: "camera.timed-out"; readonly attempt: number }
-  | { readonly type: "scan.started" }
-  | { readonly type: "scan.cancelled" }
-  | { readonly type: "scan.completed"; readonly link: string }
   | { readonly type: "submitted" }
   | { readonly type: "submit.succeeded"; readonly attempt: number; readonly http: ServerConnection.HttpBase }
   | { readonly type: "submit.failed"; readonly attempt: number; readonly error: ServerConnectError }
@@ -100,20 +66,9 @@ export type ServerConnectEvent =
   | { readonly type: "disposed" }
 
 export type ServerConnectEffect =
-  | {
-      readonly type: "connect.link"
-      readonly attempt: number
-      readonly link: string
-      /** A pairing token works on every address of its server, so signing in again keeps this one when it answers. */
-      readonly preferredUrl: string | undefined
-      readonly fallbackUrl: string
-    }
   | { readonly type: "connect.http"; readonly attempt: number; readonly http: ServerConnection.HttpBase }
   | { readonly type: "timer.start"; readonly attempt: number; readonly timeoutMs: number }
   | { readonly type: "timer.stop" }
-  /** Check for a camera, and dispatch `camera.timed-out` after `timeoutMs`. */
-  | { readonly type: "camera.probe"; readonly attempt: number; readonly timeoutMs: number }
-  | { readonly type: "camera.timer.stop" }
   | { readonly type: "save"; readonly action: ServerSaveAction }
   | { readonly type: "close"; readonly saved?: ServerConnection.Http }
 
@@ -122,19 +77,11 @@ export type ServerConnectTransition = {
   readonly effects: readonly ServerConnectEffect[]
 }
 
-export function startServerConnect(
-  target: ServerConnectTarget,
-  support: ServerCameraSupport = "none",
-): ServerConnectTransition {
-  const base = { status: "editing", attempt: 0, cameraAttempt: 0, target, draft: initialDraft(target) } as const
-
-  if (support === "probe")
-    return {
-      state: { ...base, cameraAttempt: 1, camera: { status: "probing", attempt: 1 } },
-      effects: [probe(1)],
-    }
-
-  return { state: { ...base, camera: { status: support === "none" ? "hidden" : support } }, effects: [] }
+export function startServerConnect(target: ServerConnectTarget): ServerConnectTransition {
+  return {
+    state: { status: "editing", attempt: 0, target, draft: initialDraft(target) },
+    effects: [],
+  }
 }
 
 export function transitionServerConnect(state: ServerConnectState, event: ServerConnectEvent): ServerConnectTransition {
@@ -145,37 +92,6 @@ export function transitionServerConnect(state: ServerConnectState, event: Server
   if (event.type === "disposed") return close(state, state.status === "submitting" ? [stop] : [])
 
   if (event.type === "original.synced") return synced(state, event.original)
-
-  if (event.type === "camera.settled" || event.type === "camera.timed-out") {
-    if (state.camera.status !== "probing" || state.camera.attempt !== event.attempt) return same
-    const available = event.type === "camera.settled" && event.available
-
-    return {
-      state: { ...state, camera: { status: available ? "available" : "unavailable" } },
-      effects: [{ type: "camera.timer.stop" }],
-    }
-  }
-
-  if (state.status === "scanning") {
-    // The scanner may have just been denied the camera, so it is checked again before Scan is offered.
-    if (event.type === "scan.cancelled") {
-      const cameraAttempt = state.cameraAttempt + 1
-
-      return {
-        state: {
-          ...form(state),
-          status: "editing",
-          cameraAttempt,
-          camera: { status: "probing", attempt: cameraAttempt },
-        },
-        effects: [probe(cameraAttempt)],
-      }
-    }
-
-    if (event.type === "scan.completed") return submit(state, { ...state.draft, method: "link", link: event.link })
-
-    return same
-  }
 
   if (state.status === "submitting") {
     if (
@@ -192,22 +108,10 @@ export function transitionServerConnect(state: ServerConnectState, event: Server
     return { state: { ...form(state), status: "editing", error }, effects: [stop] }
   }
 
-  if (event.type === "method.changed") {
-    if (state.draft.method === event.method && !state.error) return same
-
-    return { state: editing(state, { ...state.draft, method: event.method }), effects: [] }
-  }
-
   if (event.type === "field.changed") {
     if (state.draft[event.field] === event.value && !state.error) return same
 
     return { state: editing(state, { ...state.draft, [event.field]: event.value }), effects: [] }
-  }
-
-  if (event.type === "scan.started") {
-    if (state.camera.status !== "available") return same
-
-    return { state: { ...form(state), status: "scanning" }, effects: [] }
   }
 
   if (event.type === "submitted") return submit(state, state.draft)
@@ -215,19 +119,10 @@ export function transitionServerConnect(state: ServerConnectState, event: Server
   return same
 }
 
-/** The i18n keys a connect error can show; a redeem error carries its own text. */
-export type ServerConnectErrorKey =
-  | "server.connect.link.invalid"
-  | "server.connect.link.legacy"
-  | "server.connect.address.invalid"
-  | "server.connect.mixedContent"
-  | "server.connect.failed"
-  | "dialog.server.add.error"
+/** The i18n keys a connect error can show. */
+export type ServerConnectErrorKey = "server.connect.address.invalid" | "server.connect.mixedContent" | "server.connect.failed" | "dialog.server.add.error"
 
-export type ServerConnectViewKey =
-  | ServerConnectErrorKey
-  | "server.connect.camera.unavailable"
-  | "server.connect.camera.native"
+export type ServerConnectViewKey = ServerConnectErrorKey
 
 export type ServerConnectErrorContext = {
   readonly surface: "screen" | "dialog"
@@ -237,12 +132,6 @@ export type ServerConnectErrorContext = {
 }
 
 export function formatServerConnectError(error: ServerConnectError, context: ServerConnectErrorContext) {
-  if (error.type === "redeem") return error.message
-
-  if (error.type === "link-invalid") return context.t("server.connect.link.invalid")
-
-  if (error.type === "link-legacy") return context.t("server.connect.link.legacy")
-
   if (error.type === "address-invalid") return context.t("server.connect.address.invalid")
 
   if (context.pageHref && isMixedContent(context.pageHref, error.url)) return context.t("server.connect.mixedContent")
@@ -251,16 +140,9 @@ export function formatServerConnectError(error: ServerConnectError, context: Ser
 }
 
 export function selectServerConnectView(state: ServerConnectState, context: ServerConnectErrorContext) {
-  const link = state.draft.method === "link"
-  const primary = link ? state.draft.link : state.draft.url
-  const camera = state.camera.status
+  const primary = state.draft.url
 
   return {
-    // Shown, disabled, while the camera check runs, so the hint does not flash in first.
-    showScan: link && (camera === "available" || camera === "probing"),
-    canScan: state.status === "editing" && link && camera === "available",
-    cameraHint: link ? cameraHint(camera, context) : undefined,
-    scanning: state.status === "scanning",
     busy: state.status === "submitting",
     disabled: state.status !== "editing",
     canSubmit: state.status === "editing" && primary.trim().length > 0,
@@ -272,43 +154,22 @@ export function selectServerConnectView(state: ServerConnectState, context: Serv
 
 export type ServerConnectView = ReturnType<typeof selectServerConnectView>
 
-// QR codes carry JSON, not a link, so on a plain-HTTP page the pasted link is the way in.
-function cameraHint(camera: ServerCameraState["status"], context: ServerConnectErrorContext) {
-  if (camera === "insecure") return context.t("server.connect.camera.native")
-
-  if (camera === "unavailable") return context.t("server.connect.camera.unavailable")
-
-  return undefined
-}
-
 const stop = { type: "timer.stop" } as const
 
-function probe(attempt: number): ServerConnectEffect {
-  return { type: "camera.probe", attempt, timeoutMs: CAMERA_PROBE_TIMEOUT_MS }
-}
-
-/** Closes the form, stopping a camera check that is still running. */
+/** Closes the form. */
 function close(state: Form, effects: readonly ServerConnectEffect[]): ServerConnectTransition {
-  return {
-    state: { ...form(state), status: "closed" },
-    effects: state.camera.status === "probing" ? [...effects, { type: "camera.timer.stop" }] : effects,
-  }
+  return { state: { ...form(state), status: "closed" }, effects }
 }
 
 function initialDraft(target: ServerConnectTarget): ServerConnectDraft {
   if (target.kind !== "edit")
     return {
-      method: "link",
-      link: "",
       url: target.kind === "connect" ? (target.url ?? "") : "",
       name: "",
       password: "",
     }
 
-  // A signed-out server needs a new pairing link; otherwise editing starts from its address.
   return {
-    method: target.original.unauthorized ? "link" : "password",
-    link: "",
     url: target.original.url,
     name: target.original.displayName ?? "",
     password: target.original.password ?? "",
@@ -318,8 +179,6 @@ function initialDraft(target: ServerConnectTarget): ServerConnectDraft {
 function form(state: Form): Form {
   return {
     attempt: state.attempt,
-    cameraAttempt: state.cameraAttempt,
-    camera: state.camera,
     target: state.target,
     draft: state.draft,
   }
@@ -329,34 +188,11 @@ function editing(state: Form, draft: ServerConnectDraft, error?: ServerConnectEr
   return { ...form(state), status: "editing", draft, error }
 }
 
-// Where the form points: a pasted or scanned pairing link wins, in either field; else the address and password.
 function submit(state: Form, draft: ServerConnectDraft): ServerConnectTransition {
-  const value = draft.method === "link" ? draft.link : draft.url
-  const link = pairingLink(value)
+  const value = draft.url
   const attempt = state.attempt + 1
   const timer = { type: "timer.start", attempt, timeoutMs: SERVER_CONNECT_TIMEOUT_MS } as const
   const original = state.target.kind === "edit" ? state.target.original : undefined
-
-  if (link) {
-    const preferredUrl = original?.url ?? (state.target.kind === "connect" ? state.target.url : undefined)
-    const fallbackUrl = preferredUrl ?? link.urls[0] ?? value
-
-    return {
-      state: { ...form(state), status: "submitting", attempt, draft, fallbackUrl },
-      effects: [{ type: "connect.link", attempt, link: value, preferredUrl, fallbackUrl }, timer],
-    }
-  }
-
-  if (legacyPairingLink(value)) return { state: editing(state, draft, { type: "link-legacy" }), effects: [] }
-
-  if (draft.method === "link") {
-    const address = bareServerAddress(value)
-
-    if (!address) return { state: editing(state, draft, { type: "link-invalid" }), effects: [] }
-
-    // A server address typed here belongs to the password form.
-    return { state: editing(state, { ...draft, method: "password", link: "", url: address }), effects: [] }
-  }
 
   const url = serverAddress(value)
 
@@ -383,9 +219,7 @@ function submit(state: Form, draft: ServerConnectDraft): ServerConnectTransition
 }
 
 function saved(state: Form, http: ServerConnection.HttpBase): ServerConnectTransition {
-  // A name the user typed wins over the one a pairing link carries.
-  const displayName =
-    state.draft.name.trim() || pairingLink(state.draft.method === "link" ? state.draft.link : state.draft.url)?.name
+  const displayName = state.draft.name.trim() || undefined
 
   if (state.target.kind === "connect")
     return {

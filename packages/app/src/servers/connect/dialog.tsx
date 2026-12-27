@@ -4,7 +4,7 @@ import { Divider } from "@zonecode/ui/divider"
 import { Icon } from "@zonecode/ui/icon"
 import { TextInput } from "@zonecode/ui/text-input"
 import { useDialog } from "@zonecode/ui/context/dialog"
-import { type Component, type ComponentProps, Show, Suspense, createMemo, lazy, untrack } from "solid-js"
+import { Show, createMemo, untrack } from "solid-js"
 import { useGlobal } from "@/runtime/server/runtime"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
@@ -12,10 +12,7 @@ import { useTabs } from "@/shell/tabs/tabs"
 import { isServerUnauthorized } from "@/runtime/server/health-machine"
 import { createServerConnectController, type ServerConnectControllerOptions } from "./controller"
 import type { ServerConnectField, ServerOriginal } from "./machine"
-import { ConnectMethodSwitch } from "./method"
 import "@/settings/settings.css"
-
-const PairingScanner = lazy(() => import("./scanner").then((module) => ({ default: module.PairingScanner })))
 
 type DialogLifecycle = Pick<
   Extract<ServerConnectControllerOptions, { surface: "dialog" }>,
@@ -27,11 +24,9 @@ export function DialogServer(props: {
   server?: ServerConnection.Http
   onSave?: (server: ServerConnection.Http) => void
   createForm?: (dialog: DialogLifecycle) => ReturnType<typeof createServerConnectController>
-  scanner?: Component<ComponentProps<typeof PairingScanner>>
 }) {
   const language = useLanguage()
   const dialog = useDialog()
-  const Scanner = props.scanner ?? PairingScanner
 
   const createForm =
     props.createForm ??
@@ -84,144 +79,79 @@ export function DialogServer(props: {
       </DialogHeader>
       <Divider />
       <DialogBody class="flex w-full min-w-0 flex-1 flex-col px-4 pt-4 pb-2">
-        <Show
-          when={!view().scanning}
-          fallback={
-            <Suspense fallback={<p role="status">{language.t("server.connect.camera.starting")}</p>}>
-              <Scanner
-                redeem={form.redeem}
-                onCancel={() => form.dispatch({ type: "scan.cancelled" })}
-                onScan={(link) => form.dispatch({ type: "scan.completed", link })}
-              />
-            </Suspense>
-          }
-        >
-          <div class="flex w-full min-w-0 flex-col gap-6">
-            <Show when={view().signedOut}>
-              <p class="settings-server-dialog-notice" role="status">
-                <Icon name="lock" />
-                <span>{language.t("dialog.server.signedOut")}</span>
-              </p>
-            </Show>
-            <Show
-              when={view().draft.method === "password"}
-              fallback={
-                <div class="flex w-full min-w-0 flex-col gap-2">
-                  <label for="dialog-server-link" class="settings-server-dialog-label">
-                    {language.t("server.connect.link")}
-                  </label>
-                  <TextInput
-                    id="dialog-server-link"
-                    type="text"
-                    appearance="large"
-                    class="!w-full self-stretch"
-                    dir="ltr"
-                    spellcheck={false}
-                    autocapitalize="off"
-                    value={view().draft.link}
-                    placeholder={language.t("server.connect.link.placeholder")}
-                    invalid={!!view().error}
-                    disabled={view().disabled}
-                    autofocus
-                    aria-describedby={view().error ? "dialog-server-error" : undefined}
-                    onInput={(event) => change("link", event.currentTarget.value)}
-                    onKeyDown={keyDown}
-                  />
-                  {error()}
-                </div>
-              }
-            >
-              <div class="flex w-full min-w-0 flex-col gap-2">
-                <label for="dialog-server-url" class="settings-server-dialog-label">
-                  {language.t("dialog.server.add.url")}
-                </label>
-                <TextInput
-                  id="dialog-server-url"
-                  type="text"
-                  appearance="large"
-                  class="!w-full self-stretch"
-                  value={view().draft.url}
-                  placeholder={language.t("dialog.server.add.placeholder")}
-                  invalid={!!view().error}
-                  disabled={view().disabled}
-                  autofocus
-                  aria-describedby={view().error ? "dialog-server-error" : undefined}
-                  onInput={(event) => change("url", event.currentTarget.value)}
-                  onKeyDown={keyDown}
-                />
-                {error()}
-              </div>
-            </Show>
-            <div class="flex w-full min-w-0 flex-col gap-2">
-              <label for="dialog-server-name" class="settings-server-dialog-label">
-                {language.t("dialog.server.add.name")}
-              </label>
-              <TextInput
-                id="dialog-server-name"
-                type="text"
-                appearance="large"
-                class="!w-full self-stretch"
-                value={view().draft.name}
-                placeholder={language.t("dialog.server.add.namePlaceholder")}
-                disabled={view().disabled}
-                onInput={(event) => change("name", event.currentTarget.value)}
-                onKeyDown={keyDown}
-              />
-            </div>
-            <Show when={view().draft.method === "password"}>
-              <div class="flex w-full min-w-0 flex-col gap-2">
-                <label for="dialog-server-password" class="settings-server-dialog-label">
-                  {language.t("dialog.server.add.password")}
-                </label>
-                <TextInput
-                  id="dialog-server-password"
-                  type="password"
-                  appearance="large"
-                  class="!w-full self-stretch"
-                  value={view().draft.password}
-                  placeholder={language.t("dialog.server.add.passwordPlaceholder")}
-                  disabled={view().disabled}
-                  aria-describedby="dialog-server-password-hint"
-                  onInput={(event) => change("password", event.currentTarget.value)}
-                  onKeyDown={keyDown}
-                />
-                <span id="dialog-server-password-hint" class="settings-server-dialog-hint">
-                  {language.t("server.connect.password.hint")}
-                </span>
-              </div>
-            </Show>
-            <Show when={view().showScan}>
-              <Button
-                variant="neutral"
-                size="large"
-                class="!w-full self-stretch"
-                disabled={!view().canScan}
-                onClick={() => form.dispatch({ type: "scan.started" })}
-              >
-                {language.t("server.connect.scan")}
-              </Button>
-            </Show>
-            <Show when={view().cameraHint}>{(hint) => <span class="settings-server-dialog-hint">{hint()}</span>}</Show>
-            <ConnectMethodSwitch
-              method={view().draft.method}
+        <div class="flex w-full min-w-0 flex-col gap-6">
+          <Show when={view().signedOut}>
+            <p class="settings-server-dialog-notice" role="status">
+              <Icon name="lock" />
+              <span>{language.t("dialog.server.signedOut")}</span>
+            </p>
+          </Show>
+          <div class="flex w-full min-w-0 flex-col gap-2">
+            <label for="dialog-server-url" class="settings-server-dialog-label">
+              {language.t("dialog.server.add.url")}
+            </label>
+            <TextInput
+              id="dialog-server-url"
+              type="text"
+              appearance="large"
+              class="!w-full self-stretch"
+              value={view().draft.url}
+              placeholder={language.t("dialog.server.add.placeholder")}
+              invalid={!!view().error}
               disabled={view().disabled}
-              align="start"
-              class="-mt-4"
-              onChange={(method) => form.dispatch({ type: "method.changed", method })}
+              autofocus
+              aria-describedby={view().error ? "dialog-server-error" : undefined}
+              onInput={(event) => change("url", event.currentTarget.value)}
+              onKeyDown={keyDown}
+            />
+            {error()}
+          </div>
+          <div class="flex w-full min-w-0 flex-col gap-2">
+            <label for="dialog-server-name" class="settings-server-dialog-label">
+              {language.t("dialog.server.add.name")}
+            </label>
+            <TextInput
+              id="dialog-server-name"
+              type="text"
+              appearance="large"
+              class="!w-full self-stretch"
+              value={view().draft.name}
+              placeholder={language.t("dialog.server.add.namePlaceholder")}
+              disabled={view().disabled}
+              onInput={(event) => change("name", event.currentTarget.value)}
+              onKeyDown={keyDown}
             />
           </div>
-        </Show>
+          <div class="flex w-full min-w-0 flex-col gap-2">
+            <label for="dialog-server-password" class="settings-server-dialog-label">
+              {language.t("dialog.server.add.password")}
+            </label>
+            <TextInput
+              id="dialog-server-password"
+              type="password"
+              appearance="large"
+              class="!w-full self-stretch"
+              value={view().draft.password}
+              placeholder={language.t("dialog.server.add.passwordPlaceholder")}
+              disabled={view().disabled}
+              aria-describedby="dialog-server-password-hint"
+              onInput={(event) => change("password", event.currentTarget.value)}
+              onKeyDown={keyDown}
+            />
+            <span id="dialog-server-password-hint" class="settings-server-dialog-hint">
+              {language.t("server.connect.password.hint")}
+            </span>
+          </div>
+        </div>
       </DialogBody>
-      <Show when={!view().scanning}>
-        <DialogFooter>
-          <Button variant="neutral" disabled={view().disabled} onClick={() => dialog.close()}>
-            {language.t("common.cancel")}
-          </Button>
-          <Button variant="contrast" disabled={view().disabled} onClick={submit}>
-            {submitLabel()}
-          </Button>
-        </DialogFooter>
-      </Show>
+      <DialogFooter>
+        <Button variant="neutral" disabled={view().disabled} onClick={() => dialog.close()}>
+          {language.t("common.cancel")}
+        </Button>
+        <Button variant="contrast" disabled={view().disabled} onClick={submit}>
+          {submitLabel()}
+        </Button>
+      </DialogFooter>
     </Dialog>
   )
 }

@@ -38,7 +38,7 @@ const HOME_PROJECT_NAV_LABEL = "min-w-0 flex-1 overflow-hidden text-ellipsis whi
 const serverContextMenuID = (server: ServerConnection.Any) => `server:${ServerConnection.key(server)}`
 
 // Plugin servers ask for sign-in themselves; an HTTP server that rejects its saved credentials needs a new
-// pairing link or password.
+// password.
 const signInRequired = (server: ServerConnection.Any, health: ServerHealth | undefined) =>
   (server.type === "plugin" && server.status.type === "auth") ||
   (server.type === "http" && isServerUnauthorized(health))

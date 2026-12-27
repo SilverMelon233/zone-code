@@ -13,8 +13,6 @@ export type Info = {
   readonly username: string
 }
 
-// RFC 6265bis caps browser cookie Max-Age at 400 days.
-export const SESSION_COOKIE_SECONDS = 400 * 24 * 60 * 60
 export const FILE_TICKET_TTL_SECONDS = 60 * 60
 
 export class Config extends Context.Service<Config, Info>()("@zonecode/ServerAuthConfig") {
@@ -40,28 +38,10 @@ export function required(config: Info) {
   return passwordOf(config) !== undefined
 }
 
-// Session tokens issued by pairing links are accepted anywhere the password is.
 export function authorized(credentials: DecodedCredentials, config: Info) {
   const expected = passwordOf(config)
   if (expected === undefined || credentials.username !== config.username) return false
-  const password = Redacted.value(credentials.password)
-  return equalSecret(password, expected) || verifySession(password, config)
-}
-
-// Sessions are signed with a key derived from the server password, so rotating the password revokes every session.
-// Keep the `<seconds>.<mac>` format with a future timestamp so already-paired tokens remain valid and newly minted
-// tokens stay accepted if the server rolls back to an older version that still checks expiry.
-export function issueSession(config: Info, now = Date.now()) {
-  const password = passwordOf(config)
-  if (password === undefined) return
-  const stamp = String(Math.floor(now / 1000) + SESSION_COOKIE_SECONDS)
-  return `${stamp}.${sign(password, stamp)}`
-}
-
-export function verifySession(token: string, config: Info) {
-  const password = passwordOf(config)
-  if (password === undefined) return false
-  return verifySignature(token, (timestamp) => sign(password, timestamp)) !== undefined
+  return equalSecret(Redacted.value(credentials.password), expected)
 }
 
 // File tickets stand in for credentials on media URLs, which cannot carry a header. Each is signed with its own key
@@ -95,10 +75,9 @@ function verifySignature(token: string, mac: (timestamp: string) => string) {
   return timestamp
 }
 
-const SESSION_KEY = "zonecode-session-v1"
 const FILE_TICKET_KEY = "zonecode-machine-file-v1"
 
-function sign(password: string, payload: string, label = SESSION_KEY) {
+function sign(password: string, payload: string, label: string) {
   const key = createHmac("sha256", password).update(label).digest()
   return createHmac("sha256", key).update(payload).digest("base64url")
 }

@@ -93,7 +93,6 @@ it.live("sends Code Mode zonecode:// requests to the server's own router with th
     const internal = Context.get(app, CodeModeApi.Service)
     const blocked = [
       ["GET", "/api/credential"],
-      ["POST", "/api/pair"],
       ["POST", "/api/experimental/generate"],
       ["GET", "/openapi.json"],
       ["GET", "/api/credential;foo"],

@@ -27,8 +27,8 @@ Body:
 - `title?: string`
 - `agent?: string`
 - `model?: Model.Ref`
-- `zone?: string` Zone this session runs in (for example zone001 or web). Required unless parentID is set; the session's location is /home/<zone> inside workspace wrk_zone_<zone>.
-- `location?: Location.PublicRef` Ignored when parentID is set. When zone is omitted, location.workspaceID (wrk_zone_<zone>) selects the zone; the directory must be inside /home/<zone>. Host locations are not supported.
+- `zone?: string` Agent this session runs in (for example zone001 or web). Required unless parentID is set; the session's location is the agent's home (for example /home/<zone>) inside workspace wrk_zone_<agent>.
+- `location?: Location.PublicRef` Ignored when parentID is set. When zone is omitted, location.workspaceID (wrk_zone_<agent>) selects the agent workspace; the directory must be inside the agent's root.
 - `metadata?: Record<string, unknown>` Opaque to ZoneCode. Child sessions inherit the parent's metadata unless you pass your own.
 - `permissions?: Permission.Ruleset` Applied on top of the agent's rules. Child sessions inherit the parent's rules unless you pass your own.
 

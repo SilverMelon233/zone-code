@@ -50,7 +50,7 @@ export interface Entry extends Declarations {
  *
  * @example
  * ```ts
- * export const builtins = compose({ pairing: { ...pairing, mainEntry: () => import("./pairing/main") }, review })
+ * export const builtins = compose({ example: { ...example, mainEntry: () => import("./example/main") }, review })
  * ```
  */
 export function compose(entries: Readonly<Record<string, Omit<Entry, "id">>>): Entry[] {

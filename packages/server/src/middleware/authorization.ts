@@ -9,7 +9,6 @@ import {
   MACHINE_FILE_TICKET_QUERY,
   MACHINE_LINK_PATH,
 } from "@zonecode/protocol/groups/machine"
-import { PAIRING_CONNECT_PATH } from "@zonecode/protocol/groups/server"
 import { Effect, Layer, Redacted } from "effect"
 import { Base64 } from "effect/encoding"
 import { HttpEffect, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -80,17 +79,6 @@ export function authorizedRequest(request: HttpServerRequest.HttpServerRequest, 
   return credentialFromRequest(request).pipe(Effect.map((credential) => ServerAuth.authorized(credential, config)))
 }
 
-/** Whether the request signs in with a session token issued by a pairing link rather than the server password. */
-export function pairedRequest(request: HttpServerRequest.HttpServerRequest, config: ServerAuth.Info) {
-  return credentialFromRequest(request).pipe(
-    Effect.map(
-      (credential) =>
-        credential.username === config.username &&
-        ServerAuth.verifySession(Redacted.value(credential.password), config),
-    ),
-  )
-}
-
 export const authorizationLayer = Layer.effect(
   Authorization,
   Effect.gen(function* () {
@@ -101,14 +89,13 @@ export const authorizationLayer = Layer.effect(
         const request = yield* HttpServerRequest.HttpServerRequest
         const route = yield* HttpRouter.RouteContext
         const params = yield* HttpServerRequest.ParsedSearchParams
-        // Ticketed client MCP connects (browsers cannot set headers on WebSocket upgrades) and pairing links
-        // skip credential checks here; their handlers consume and validate the ticket or code. Use the route and
-        // ParsedSearchParams selected by Effect so authorization and handlers cannot disagree about the path or query.
+        // Ticketed client MCP connects (browsers cannot set headers on WebSocket upgrades) skip credential
+        // checks here; their handlers consume and validate the ticket. Use the route and ParsedSearchParams
+        // selected by Effect so authorization and handlers cannot disagree about the path or query.
         if (
-          (request.method === "GET" &&
-            route.route.path === MCP_CLIENT_PATH &&
-            singleSearchParam(params, MCP_CLIENT_TICKET_QUERY) !== undefined) ||
-          route.route.path === PAIRING_CONNECT_PATH
+          request.method === "GET" &&
+          route.route.path === MCP_CLIENT_PATH &&
+          singleSearchParam(params, MCP_CLIENT_TICKET_QUERY) !== undefined
         )
           return yield* effect
         // A machine's link takes no server password: a worker holding it could call the whole API. Only a WebSocket

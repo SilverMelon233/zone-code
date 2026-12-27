@@ -143,8 +143,8 @@ export interface IpcSpec {
  *
  * @example
  * ```ts
- * export const Pairing = Ipc.define({
- *   id: "pairing",
+ * export const Example = Ipc.define({
+ *   id: "example",
  *   methods: { screenActive: { output: Schema.Boolean }, setScreenActive: { input: Schema.Boolean } },
  * })
  * ```
@@ -174,7 +174,7 @@ type TypeOf<C> = C extends Codec ? C["Type"] : void
  *
  * @example
  * ```ts
- * const active = await pairing.screenActive({ signal: ctx.signal })
+ * const active = await example.screenActive({ signal: ctx.signal })
  * ```
  */
 export type IpcClient<S extends IpcSpec> = {
@@ -639,7 +639,7 @@ export const Contract = {
  *
  * @example
  * ```ts
- * export const Pairing = Ipc.define({ id: "pairing", methods: { screenActive: { output: Schema.Boolean } } })
+ * export const Example = Ipc.define({ id: "example", methods: { screenActive: { output: Schema.Boolean } } })
  * ```
  */
 export const Ipc = {

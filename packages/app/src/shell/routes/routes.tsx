@@ -113,7 +113,7 @@ function AppLayout(props: ParentProps) {
   const global = useGlobal()
   const tabs = useTabs()
 
-  // A lone server that rejects our credentials (e.g. the web app before pairing) has nothing else to show.
+  // A lone server that rejects our credentials has nothing else to show.
   const signedOut = () => {
     const only = servers.list.length === 1 ? servers.list[0] : undefined
 

@@ -142,7 +142,7 @@ export function createKeyed<S extends KeyedSource>(
  *
  * @example
  * ```ts
- * const active = createLatest(ctx.use(Pairing), (pairing, signal) => pairing.screenActive({ signal }))
+ * const active = createLatest(ctx.use(Example), (example, signal) => example.screenActive({ signal }))
  * const awake = () => active.latest ?? false
  * ```
  */

@@ -1,6 +1,5 @@
 import { type Accessor, createEffect, createMemo, createSignal, on, onCleanup, untrack } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
-import { usePlatform } from "@/runtime/platform/platform"
 import { useCheckServerHealth } from "@/runtime/server/health"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { replaceServerConnection } from "@/servers/registry/management"
@@ -8,14 +7,11 @@ import {
   selectServerConnectView,
   startServerConnect,
   transitionServerConnect,
-  type ServerCameraSupport,
   type ServerConnectEffect,
   type ServerConnectEvent,
   type ServerConnectTarget,
   type ServerOriginal,
 } from "./machine"
-import { useRedeemPairing } from "./redeem"
-import { redeemPairingLink } from "./pairing"
 
 export type ServerConnectControllerOptions =
   | { readonly surface: "screen"; readonly target: Extract<ServerConnectTarget, { kind: "connect" }> }
@@ -32,35 +28,24 @@ export type ServerConnectControllerOptions =
     }
 
 type ServerConnectIO = {
-  camera: ServerCameraSupport
-  probeCamera: () => Promise<boolean>
   pageHref?: string
   check: ReturnType<typeof useCheckServerHealth>
-  exchange: typeof redeemPairingLink
   servers: Pick<ReturnType<typeof useServers>, "list" | "add" | "remove">
 }
 
 function useServerConnectIO(): ServerConnectIO {
-  const platform = usePlatform()
-
   return {
-    camera: cameraSupport(platform.platform),
-    probeCamera,
-    pageHref: platform.platform === "web" ? location.href : undefined,
+    pageHref: typeof location !== "undefined" ? location.href : undefined,
     check: useCheckServerHealth(),
-    exchange: redeemPairingLink,
     servers: useServers(),
   }
 }
 
 export function createServerConnectController(options: ServerConnectControllerOptions, io = useServerConnectIO()) {
   const language = useLanguage()
-  // Shared with the scanner, so a retry after a failed check reuses the token of a spent one-time code.
-  const redeem = useRedeemPairing(io.exchange, io.pageHref)
-  const initial = startServerConnect(options.target, io.camera)
+  const initial = startServerConnect(options.target)
   const [machine, setMachine] = createSignal(initial.state)
   let timer: ReturnType<typeof setTimeout> | undefined
-  let cameraTimer: ReturnType<typeof setTimeout> | undefined
 
   const dispatch = (event: ServerConnectEvent) => {
     const prev = untrack(machine)
@@ -85,24 +70,6 @@ export function createServerConnectController(options: ServerConnectControllerOp
       return
     }
 
-    if (effect.type === "camera.probe") {
-      clearTimeout(cameraTimer)
-      cameraTimer = setTimeout(() => dispatch({ type: "camera.timed-out", attempt: effect.attempt }), effect.timeoutMs)
-      void Promise.try(io.probeCamera).then(
-        (available) => dispatch({ type: "camera.settled", attempt: effect.attempt, available }),
-        () => dispatch({ type: "camera.settled", attempt: effect.attempt, available: false }),
-      )
-
-      return
-    }
-
-    if (effect.type === "camera.timer.stop") {
-      clearTimeout(cameraTimer)
-      cameraTimer = undefined
-
-      return
-    }
-
     if (effect.type === "connect.http") {
       const failed = () =>
         dispatch({
@@ -117,18 +84,6 @@ export function createServerConnectController(options: ServerConnectControllerOp
             ? dispatch({ type: "submit.succeeded", attempt: effect.attempt, http: effect.http })
             : failed(),
         failed,
-      )
-
-      return
-    }
-
-    if (effect.type === "connect.link") {
-      void Promise.try(() => pair(effect)).then(dispatch, () =>
-        dispatch({
-          type: "submit.failed",
-          attempt: effect.attempt,
-          error: { type: "connection-failed", url: effect.fallbackUrl },
-        }),
       )
 
       return
@@ -166,28 +121,6 @@ export function createServerConnectController(options: ServerConnectControllerOp
     if (options.surface === "dialog") options.onClose(effect.saved)
   }
 
-  const pair = async (effect: Extract<ServerConnectEffect, { type: "connect.link" }>): Promise<ServerConnectEvent> => {
-    const redeemed = await redeem(effect.link)
-
-    if (!redeemed) return { type: "submit.failed", attempt: effect.attempt, error: { type: "link-invalid" } }
-
-    if ("error" in redeemed)
-      return { type: "submit.failed", attempt: effect.attempt, error: { type: "redeem", message: redeemed.error } }
-    const password = redeemed.pairing.password
-
-    if (effect.preferredUrl && effect.preferredUrl !== redeemed.pairing.url) {
-      const http = { url: effect.preferredUrl, password }
-
-      if ((await io.check(http)).type === "healthy") return { type: "submit.succeeded", attempt: effect.attempt, http }
-    }
-
-    const http = { url: redeemed.pairing.url, password }
-
-    if ((await io.check(http)).type === "healthy") return { type: "submit.succeeded", attempt: effect.attempt, http }
-
-    return { type: "submit.failed", attempt: effect.attempt, error: { type: "connection-failed", url: http.url } }
-  }
-
   // Runs once the dialog is in the stack, so a server removed before then closes this dialog, not the one below.
   if (options.surface === "dialog" && options.original)
     createEffect(on(options.original, (original) => dispatch({ type: "original.synced", original })))
@@ -210,28 +143,5 @@ export function createServerConnectController(options: ServerConnectControllerOp
     }),
   )
 
-  return { view, dispatch, redeem }
-}
-
-function cameraSupport(platform: string): ServerCameraSupport {
-  if (platform !== "web") return "none"
-
-  if (!window.isSecureContext) return "insecure"
-
-  if (!navigator.mediaDevices?.getUserMedia || !navigator.mediaDevices.enumerateDevices) return "unavailable"
-
-  return "probe"
-}
-
-async function probeCamera() {
-  const denied = await navigator.permissions?.query({ name: "camera" }).then(
-    (permission) => permission.state === "denied",
-    () => false,
-  )
-
-  if (denied) return false
-
-  const devices = await navigator.mediaDevices.enumerateDevices()
-
-  return devices.some((device) => device.kind === "videoinput")
+  return { view, dispatch }
 }

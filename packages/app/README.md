@@ -83,25 +83,15 @@ In Vite development mode, `origin` uses `VITE_ZONECODE_SERVER_HOST` / `VITE_ZONE
 from storage. Desktop provides the local server it discovers or starts through native initialization.
 
 With no configured servers, or when the only server rejects the saved credentials, the app shows a full-screen
-connection form. Enter a server address and password, paste a link from `zonecode pair`, or choose
-**Scan QR code** to read its QR code. Pairing links are single-use; the app exchanges them for a session token
-and immediately attempts to connect. Failed connections leave the details available
-to edit and retry with **Connect**. Credentials are checked before saving the server. Camera access requires
-HTTPS (or localhost) and browser permission. Saved offline servers continue to use the normal app UI.
+connection form. Enter a server address and password, then press **Connect**. Failed connections leave the
+details available to edit and retry with **Connect**. Credentials are checked before saving the server. Saved
+offline servers continue to use the normal app UI.
 
-When the service is exposed through an HTTPS reverse proxy, advertise its external address at runtime:
-
-```bash
-zonecode pair --url https://zonecode.example.com
-```
-
-This replaces the addresses in the printed links and QR code.
-The proxy URL must reach the ZoneCode API, not just the frontend. For separate frontend and API processes,
-route `/api` to the service while preserving the `/api` prefix. No machine-specific app or CLI build is required.
+When the service is exposed through an HTTPS reverse proxy, the proxy URL must reach the ZoneCode API, not
+just the frontend. For separate frontend and API processes, route `/api` to the service while preserving the
+`/api` prefix. No machine-specific app or CLI build is required.
 
 When an HTTPS page fails to connect to a non-loopback HTTP server, the connection forms show a specific
 HTTPS-to-HTTP error instead of the generic connection failure. HTTP servers on `localhost`, `*.localhost`,
 `127.0.0.0/8`, or `::1` are treated as trustworthy loopback targets. Connection attempts still run, since
 browser local-network permissions can allow some HTTP LAN connections.
-QR scanning is enabled only in a browser-reported secure context with camera support and an available
-video input; insecure pages and unavailable cameras show an explanation beside the disabled action.
