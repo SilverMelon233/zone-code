@@ -1,4 +1,4 @@
-import { Show, createEffect, createMemo, type Component, type JSX } from "solid-js"
+import { Show, createEffect, createMemo, on, untrack, type Component, type JSX } from "solid-js"
 import { Key } from "@solid-primitives/keyed"
 import { createStore } from "solid-js/store"
 import { Button } from "@zonecode/ui/button"
@@ -70,8 +70,15 @@ export const SettingsProjects: Component<{
   createEffect(() => {
     // Return to the first page when the filter changes or the list shrinks under the current page.
     void query()
-    if (store.page > pageCount()) setStore("page", 1)
+    if (untrack(() => store.page) > pageCount()) setStore("page", 1)
   })
+  createEffect(
+    on(
+      () => query(),
+      () => setStore("page", 1),
+      { defer: true },
+    ),
+  )
 
   const addProject = () =>
     createZone({
