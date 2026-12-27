@@ -252,7 +252,7 @@ function createMcpController(
               integrationID,
               attemptID: started.data.attemptID,
               url: started.data.url,
-              lifetime: started.data.time.expires - started.data.time.created,
+              lifetime: Number(started.data.time.expires) - Number(started.data.time.created),
             }
           : undefined,
       })
