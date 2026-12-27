@@ -84,12 +84,11 @@ const migration: DatabaseMigration.Migration = {
     `CREATE TRIGGER IF NOT EXISTS \`session_message_chain_link\` AFTER INSERT ON \`session_message\` BEGIN
      UPDATE \`session_message\`
      SET \`prev_id\` = (
-       SELECT p.\`id\` FROM \`session_message\` p
-       WHERE p.\`session_id\` = NEW.\`session_id\` AND p.\`seq\` < NEW.\`seq\`
-       ORDER BY p.\`seq\` DESC LIMIT 1
+       SELECT s.\`tip_id\` FROM \`session_v2\` s
+       WHERE s.\`id\` = NEW.\`session_id\` AND s.\`tip_id\` IS NOT NULL
      )
      WHERE \`id\` = NEW.\`id\` AND \`prev_id\` IS NULL
-       AND EXISTS (SELECT 1 FROM \`session_message\` p WHERE p.\`session_id\` = NEW.\`session_id\` AND p.\`seq\` < NEW.\`seq\`);
+       AND EXISTS (SELECT 1 FROM \`session_v2\` s WHERE s.\`id\` = NEW.\`session_id\` AND s.\`tip_id\` IS NOT NULL);
      UPDATE \`session_v2\`
      SET \`tip_id\` = NEW.\`id\`
      WHERE \`id\` = NEW.\`session_id\`
