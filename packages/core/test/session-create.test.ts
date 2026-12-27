@@ -40,7 +40,6 @@ import { Expected } from "./lib/session-message"
 import { testEffect } from "./lib/effect"
 import { LocationServiceMap } from "@opencode/core/location-service-map"
 import { WorkspaceConnector } from "@opencode/core/environment/workspace-connector"
-import { WorkspaceDriver } from "@opencode/core/workspace/driver"
 import { makeLocalDriver } from "@opencode/core/environment/index"
 import { CrossSpawnSpawner } from "@opencode/util/cross-spawn-spawner"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
@@ -193,10 +192,6 @@ const assertCreateInputTypes = (session: Session.Interface) => {
   session.create({ parentID: Session.ID.create(), location })
 }
 void assertCreateInputTypes
-
-function withTmp<A, E, R>(f: (directory: string) => Effect.Effect<A, E, R>) {
-  return tmpdirScoped().pipe(Effect.flatMap((tmp) => f(tmp.path)))
-}
 
 const zoneRef = (directory: string, zone = "zone001") =>
   Location.Ref.make({ directory: AbsolutePath.make(directory), workspaceID: Workspace.ID.make(`wrk_zone_${zone}`) })
