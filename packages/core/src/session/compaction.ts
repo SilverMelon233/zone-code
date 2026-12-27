@@ -30,6 +30,10 @@ export type Settings = {
   keep: number
   /** Summarize in the background as the context nears the threshold. Retained for config compatibility. */
   background: boolean
+  /** Overrides the window fraction for the verbatim tail (tests). */
+  tailTokens?: number
+  /** Overrides the window fraction for the folded prefix (tests). */
+  foldTokens?: number
 }
 
 export type Editor = {
@@ -130,7 +134,9 @@ export const layer = Layer.effect(
         yield* bus.publish(SessionEvent.Compaction.Started, { sessionID, reason: "auto" })
 
       const window = context.model.limit.context
-      const { tail, fold } = Deterministic.budgets(window)
+      const budget = Deterministic.budgets(window)
+      const tail = settings.tailTokens && settings.tailTokens > 0 ? settings.tailTokens : budget.tail
+      const fold = settings.foldTokens && settings.foldTokens > 0 ? settings.foldTokens : budget.fold
       const { entries, snippets } = Deterministic.foldEntries(context.messages)
       const split = Deterministic.splitScan(entries, tail, fold)
       const unavailable = { type: "compaction.unavailable" as const, message: "Nothing to compact yet" }

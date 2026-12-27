@@ -39,6 +39,12 @@ import { Environments } from "@opencode/core/environments"
 import { Expected } from "./lib/session-message"
 import { testEffect } from "./lib/effect"
 import { LocationServiceMap } from "@opencode/core/location-service-map"
+import { WorkspaceConnector } from "@opencode/core/environment/workspace-connector"
+import { WorkspaceDriver } from "@opencode/core/workspace/driver"
+import { makeLocalDriver } from "@opencode/core/environment/index"
+import { CrossSpawnSpawner } from "@opencode/util/cross-spawn-spawner"
+import { makeGlobalNode } from "@opencode/util/effect/app-node"
+import { ChildProcessSpawner } from "effect/process"
 import { initGit } from "./fixture/git"
 import { countingSpawner } from "./fixture/spawn"
 import { offlineModels } from "./fixture/models"
@@ -47,6 +53,22 @@ import { globalProjectNode } from "./lib/project"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { makeDurableObjectStorage } from "./fixture/durable-object-storage"
 import { sqliteLayer } from "@opencode/core/database/sqlite.workerd"
+
+const localWorkspaceNode = makeGlobalNode({
+  service: WorkspaceConnector.Service,
+  layer: Layer.effect(
+    WorkspaceConnector.Service,
+    Effect.gen(function* () {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      return WorkspaceConnector.Service.of({
+        connect: () => Effect.succeed(makeLocalDriver(spawner)),
+        connected: () => Effect.succeed(true),
+      })
+    }),
+  ),
+  deps: [CrossSpawnSpawner.node],
+})
+const localWorkspace = WorkspaceConnector.node.replace(localWorkspaceNode)
 
 const it = testEffect(
   AppNodeBuilder.build(
@@ -111,6 +133,7 @@ const liveIt = testEffect(
       Bus.node.replace(Bus.configured({ persist: true })),
       SessionExecution.node.replace(SessionExecution.noopLayer),
       offlineModels,
+      localWorkspace,
     ],
   ),
 )
@@ -130,6 +153,7 @@ const projectIt = testEffect(
       // Project adoption needs plain-prompt admission, not live plugin/provider startup.
       LocationServiceMap.node.replace(promptLocationNode),
       SessionExecution.node.replace(SessionExecution.noopLayer),
+      localWorkspace,
     ],
   ),
 )
@@ -174,9 +198,24 @@ function withTmp<A, E, R>(f: (directory: string) => Effect.Effect<A, E, R>) {
   return tmpdirScoped().pipe(Effect.flatMap((tmp) => f(tmp.path)))
 }
 
+const zoneRef = (directory: string, zone = "zone001") =>
+  Location.Ref.make({ directory: AbsolutePath.make(directory), workspaceID: Workspace.ID.make(`wrk_zone_${zone}`) })
+
+/** Creates a directory inside a zone home (e.g. /home/zone001) for zone-bound session tests. */
+function withZoneTmp<A, E, R>(zone: string, f: (directory: string) => Effect.Effect<A, E, R>) {
+  return Effect.acquireRelease(
+    Effect.promise(async () => {
+      const home = `/home/${zone}`
+      await fs.mkdir(home, { recursive: true })
+      return fs.realpath(await fs.mkdtemp(path.join(home, "opencode-core-test-")))
+    }),
+    (directory) => Effect.promise(() => fs.rm(directory, { recursive: true, force: true })).pipe(Effect.orDie),
+  ).pipe(Effect.flatMap(f))
+}
+
 describe("Session.create", () => {
   liveIt.live("preserves the project canonical directory when creating a session in another clone", () =>
-    withTmp((directory) =>
+    withZoneTmp("zone001", (directory) =>
       Effect.gen(function* () {
         const main = AbsolutePath.make(path.join(directory, "repo"))
         const clone = AbsolutePath.make(path.join(directory, "other-clone"))
@@ -191,8 +230,8 @@ describe("Session.create", () => {
         })
         const sessions = yield* Session.Service
         const projects = yield* Project.Service
-        const first = yield* sessions.create({ location: Location.Ref.make({ directory: main }) })
-        const second = yield* sessions.create({ location: Location.Ref.make({ directory: clone }) })
+        const first = yield* sessions.create({ location: zoneRef(main) })
+        const second = yield* sessions.create({ location: zoneRef(clone) })
 
         expect(second.projectID).toBe(first.projectID)
         expect((yield* projects.list()).find((project) => project.id === first.projectID)?.canonical).toBe(main)
@@ -203,7 +242,7 @@ describe("Session.create", () => {
   )
 
   testEffect(Layer.empty).live("repeat Session.create on the same location spawns no git", () =>
-    withTmp((directory) =>
+    withZoneTmp("zone001", (directory) =>
       Effect.gen(function* () {
         yield* Effect.promise(() => initGit(directory))
         const counter = countingSpawner()
@@ -222,11 +261,12 @@ describe("Session.create", () => {
             SessionExecution.node.replace(SessionExecution.noopLayer),
             offlineModels,
             counter.node,
+            localWorkspace,
           ],
         )
         yield* Effect.gen(function* () {
           const sessions = yield* Session.Service
-          const ref = Location.Ref.make({ directory: AbsolutePath.make(directory) })
+          const ref = zoneRef(directory)
           yield* sessions.create({ location: ref })
           const before = counter.spawns()
           yield* sessions.create({ location: ref })
@@ -237,16 +277,14 @@ describe("Session.create", () => {
   )
 
   projectIt.live("follows the directory's project identity established after creation", () =>
-    withTmp((directory) =>
+    withZoneTmp("zone001", (directory) =>
       Effect.gen(function* () {
         const session = yield* Session.Service
         const projects = yield* Project.Service
         const { db } = yield* Database.Service
-        const ref = Location.Ref.make({ directory: AbsolutePath.make(directory) })
-        const nested = Location.Ref.make({ directory: AbsolutePath.make(path.join(directory, "packages", "app")) })
-        const aliased = Location.Ref.make({
-          directory: AbsolutePath.make([path.join(directory, "alias"), "..", "packages", "app"].join(path.sep)),
-        })
+        const ref = zoneRef(directory)
+        const nested = zoneRef(path.join(directory, "packages", "app"))
+        const aliased = zoneRef([path.join(directory, "alias"), "..", "packages", "app"].join(path.sep))
         const created = yield* session.create({ location: ref, title: "Before git" })
         const child = yield* session.create({ location: nested, title: "Nested before git" })
         const alias = yield* session.create({ location: aliased, title: "Aliased before git" })
@@ -386,7 +424,7 @@ describe("Session.create", () => {
   )
 
   liveIt.live("does not adopt nested repositories or sessions in another workspace", () =>
-    withTmp((directory) =>
+    withZoneTmp("zone001", (directory) =>
       Effect.gen(function* () {
         const session = yield* Session.Service
         const projects = yield* Project.Service
@@ -394,15 +432,12 @@ describe("Session.create", () => {
         const nested = path.join(outer, "nested")
         const child = AbsolutePath.make(path.join(nested, "app"))
         yield* Effect.promise(() => fs.mkdir(child, { recursive: true }))
+        const remoteDir = `/home/remote/${path.basename(directory)}/outer`
+        yield* Effect.promise(() => fs.mkdir(remoteDir, { recursive: true }))
 
-        const local = yield* session.create({ location: Location.Ref.make({ directory: AbsolutePath.make(outer) }) })
-        const inside = yield* session.create({ location: Location.Ref.make({ directory: child }) })
-        const remote = yield* session.create({
-          location: Location.Ref.make({
-            directory: AbsolutePath.make(outer),
-            workspaceID: Workspace.ID.make("wrk_remote"),
-          }),
-        })
+        const local = yield* session.create({ location: zoneRef(outer) })
+        const inside = yield* session.create({ location: zoneRef(child) })
+        const remote = yield* session.create({ location: zoneRef(remoteDir, "remote") })
 
         yield* Effect.promise(async () => {
           for (const root of [nested, outer]) {
@@ -448,7 +483,7 @@ describe("Session.create", () => {
     Effect.gen(function* () {
       const session = yield* Session.Service
 
-      const created = yield* session.create({ location: { directory: AbsolutePath.make("/project/") } })
+      const created = yield* session.create({ location: zoneRef("/home/zone001/") })
 
       expect(created.location.directory).toBe(location.directory)
       expect((yield* session.list({ directory: location.directory })).data.map((item) => item.id)).toEqual([created.id])
@@ -458,7 +493,7 @@ describe("Session.create", () => {
   it.effect("stores supplied immutable create attributes", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
-      const workspaceID = Workspace.ID.make("wrk_test")
+      const workspaceID = Workspace.ID.make("wrk_zone_zone001")
       const model = Model.Ref.make({
         id: Model.ID.make("sonnet"),
         providerID: Provider.ID.anthropic,
@@ -556,7 +591,7 @@ describe("Session.create", () => {
   )
 
   liveIt.live("inherits location from an existing parent, and refuses once its folder is gone", () =>
-    withTmp((directory) =>
+    withZoneTmp("zone001", (directory) =>
       Effect.gen(function* () {
         const main = AbsolutePath.make(path.join(directory, "repo"))
         const worktree = AbsolutePath.make(path.join(directory, "worktree"))
@@ -566,7 +601,7 @@ describe("Session.create", () => {
           await $`git worktree add -q ${worktree}`.cwd(main).quiet()
         })
         const session = yield* Session.Service
-        const ref = Location.Ref.make({ directory: worktree })
+        const ref = zoneRef(worktree)
         const parent = yield* session.create({ location: ref })
         const child = yield* session.create({ parentID: parent.id, title: "child" })
 
@@ -745,14 +780,12 @@ describe("Session.create", () => {
   )
 
   liveIt.live("queues a fork notice after copied history and before the first prompt", () =>
-    withTmp((directory) =>
+    withZoneTmp("zone001", (directory) =>
       Effect.gen(function* () {
         const session = yield* Session.Service
         const bus = yield* Bus.Service
         const { db } = yield* Database.Service
-        const parent = yield* session.create({
-          location: Location.Ref.make({ directory: AbsolutePath.make(directory) }),
-        })
+        const parent = yield* session.create({ location: zoneRef(directory) })
         yield* session.prompt({ sessionID: parent.id, text: "Original", resume: false })
         yield* SessionInbox.promote(db, bus, parent.id, "steer")
         const fork = yield* session.fork({ sessionID: parent.id })
@@ -1235,12 +1268,10 @@ describe("Session.create", () => {
   )
 
   liveIt.live("runs a shell command and projects the started/ended shell message", () =>
-    withTmp((directory) =>
+    withZoneTmp("zone001", (directory) =>
       Effect.gen(function* () {
         const session = yield* Session.Service
-        const created = yield* session.create({
-          location: Location.Ref.make({ directory: AbsolutePath.make(directory) }),
-        })
+        const created = yield* session.create({ location: zoneRef(directory) })
         yield* session.environment({ sessionID: created.id, variables: { OPENCODE_SESSION_ENV_TEST: "attached" } })
 
         const command =
