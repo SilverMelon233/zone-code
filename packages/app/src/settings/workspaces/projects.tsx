@@ -33,10 +33,7 @@ export const SettingsProjects: Component<{
   let focus: string | undefined
 
   const projects = createMemo(() => context.projects.unique())
-  const used = createMemo(() => new Set(context.projects.used().map((project) => project.id)))
-
-  const others = createMemo(() => projects().filter((project) => !used().has(project.id)))
-  const searchable = createMemo(() => projects().length > 7 || others().length > 0)
+  const searchable = createMemo(() => projects().length > 7)
   const query = createMemo(() => (searchable() ? store.filter.trim().toLowerCase() : ""))
 
   const filtered = createMemo(() =>
@@ -46,8 +43,8 @@ export const SettingsProjects: Component<{
     ),
   )
 
-  const added = createMemo(() => filtered().filter((project) => used().has(project.id)))
-  const otherResults = createMemo(() => filtered().filter((project) => !used().has(project.id)))
+  // Every zone is a region: list them all in the main list (the legacy "used on this client" split hid zones).
+  const added = createMemo(() => filtered())
 
   createEffect(() => {
     if (!searchable()) setStore("filter", "")
@@ -146,47 +143,6 @@ export const SettingsProjects: Component<{
                   )}
                 </Key>
               </div>
-            </Show>
-            <Show when={otherResults().length > 0}>
-              <Show
-                when={!query()}
-                fallback={
-                  <h3 class="text-13-medium text-v2-text-text-muted">{language.t("settings.projects.other")}</h3>
-                }
-              >
-                <button
-                  type="button"
-                  class="settings-models-group-trigger project-settings-shared-trigger"
-                  aria-label={language.t("settings.projects.other")}
-                  aria-expanded={store.others}
-                  onClick={() => setStore("others", (value) => !value)}
-                >
-                  <span class="settings-models-group-chevron">
-                    <Icon
-                      name="fill-triangle-down"
-                      classList={{ "project-settings-shared-chevron": true, open: store.others }}
-                    />
-                  </span>
-                  <span class="project-settings-shared-label">
-                    <span class="settings-models-group-title">{language.t("settings.projects.other")}</span>
-                    <span class="project-settings-shared-count">{others().length}</span>
-                  </span>
-                </button>
-              </Show>
-              <Show when={store.others || query()}>
-                <div role="list" class="settings-project-list">
-                  <Key each={otherResults()} by="worktree">
-                    {(project) => (
-                      <SettingsProjectRow
-                        project={project()}
-                        server={props.server}
-                        onOpen={props.onOpenProject}
-                        onAdd={() => (focus = project().worktree)}
-                      />
-                    )}
-                  </Key>
-                </div>
-              </Show>
             </Show>
           </div>
         </Show>
