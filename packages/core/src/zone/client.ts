@@ -121,7 +121,7 @@ const requestJson = <A>(
   Effect.tryPromise({
     try: async (signal) => {
       const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), timeoutMs)
+      const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : undefined
       signal.addEventListener("abort", () => controller.abort())
       try {
         const res = await fetch(`${conn.url}${pathname}`, {
@@ -141,7 +141,7 @@ const requestJson = <A>(
           throw new ZoneError(parsed?.error ?? `zone-daemon ${method} ${pathname}: HTTP ${res.status}`)
         return parsed as A
       } finally {
-        clearTimeout(timer)
+        if (timer !== undefined) clearTimeout(timer)
       }
     },
     catch: asZoneError,
@@ -307,8 +307,29 @@ const signalProc = (conn: Connection, proc: string, signal: string, extra?: Reco
     ...extra,
   }).pipe(Effect.asVoid)
 
-const waitProc = (conn: Connection, proc: string, timeoutMs = 0): Effect.Effect<any, ZoneError> =>
-  requestJson<any>(conn, "GET", `/v1/procs/${encodeURIComponent(proc)}/wait`, undefined, timeoutMs > 0 ? timeoutMs : 24 * 60 * 60 * 1000)
+/**
+ * Wait for a process to exit. The HTTP request may be dropped by an
+ * intermediary for a long-running background command, so a failed request is
+ * retried while the process is still alive (checked via `GET /v1/procs/{id}`).
+ */
+const waitProc = (conn: Connection, proc: string): Effect.Effect<any, ZoneError> =>
+  Effect.gen(function* () {
+    for (;;) {
+      const result = yield* Effect.result(
+        requestJson<any>(conn, "GET", `/v1/procs/${encodeURIComponent(proc)}/wait`, undefined, 0),
+      )
+      if (result._tag === "Success") return result.success
+      const status = yield* Effect.result(requestJson<any>(conn, "GET", `/v1/procs/${encodeURIComponent(proc)}`))
+      if (status._tag === "Success") {
+        const s = status.success
+        if (s.state !== "running" && s.state !== "starting") return s
+      } else if (status.failure.message.includes("not found")) {
+        // The daemon forgot the process (evicted after exit or restarted).
+        return yield* Effect.fail(status.failure)
+      }
+      yield* Effect.sleep("500 millis")
+    }
+  })
 
 /**
  * ChildProcessSpawner backed by zone-daemon: `POST procs` then
