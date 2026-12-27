@@ -143,8 +143,14 @@ export function foldEntries(messages: ReadonlyArray<SessionMessage.Info>): {
       entries.push({ id: message.id, role: "assistant", text, toolCalls, toolInput, toolResult })
       continue
     }
-    if (message.type === "user" || message.type === "synthetic" || message.type === "system") {
+    if (message.type === "user" || message.type === "synthetic" || message.type === "system" || message.type === "skill") {
       entries.push({ id: message.id, role: "user", text: message.text, toolCalls: 0, toolInput: 0, toolResult: 0 })
+      continue
+    }
+    if (message.type === "shell") {
+      if (message.metadata?.background === true) continue
+      const text = `[Shell]: ${message.command}\n${message.output?.output ?? ""}`
+      entries.push({ id: message.id, role: "user", text, toolCalls: 0, toolInput: 0, toolResult: 0 })
     }
   }
   return { entries, snippets }
