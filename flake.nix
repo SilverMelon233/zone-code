@@ -1,5 +1,5 @@
 {
-  description = "OpenCode development flake";
+  description = "ZoneCode development flake";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -42,7 +42,7 @@
             };
           in
           rec {
-            opencode = final.callPackage ./nix/opencode.nix {
+            zonecode = final.callPackage ./nix/zonecode.nix {
               inherit node_modules;
             };
           };
@@ -56,8 +56,8 @@
           };
         in
         rec {
-          default = opencode;
-          opencode = pkgs.callPackage ./nix/opencode.nix {
+          default = zonecode;
+          zonecode = pkgs.callPackage ./nix/zonecode.nix {
             inherit node_modules;
           };
           # Updater derivation with fakeHash - build fails and reveals correct hash.

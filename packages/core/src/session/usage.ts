@@ -1,9 +1,9 @@
 export * as SessionUsage from "./usage.js"
 
-import { Usage } from "@opencode/ai/effect"
-import { Money } from "@opencode/schema/money"
-import type { TokenUsage } from "@opencode/schema/token-usage"
-import type { Model } from "@opencode/schema/model"
+import { Usage } from "@zonecode/ai/effect"
+import { Money } from "@zonecode/schema/money"
+import type { TokenUsage } from "@zonecode/schema/token-usage"
+import type { Model } from "@zonecode/schema/model"
 
 const finite = (value: number) => (Number.isFinite(value) ? value : 0)
 const safe = (value: number | undefined) => Math.max(0, finite(value ?? 0))

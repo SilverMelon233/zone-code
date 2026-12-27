@@ -31,7 +31,7 @@ describe("theme preload", () => {
     ({ stored, systemDark, scheme, background }) => {
       setSystemDark(systemDark)
 
-      if (stored) localStorage.setItem("opencode-color-scheme", stored)
+      if (stored) localStorage.setItem("zonecode-color-scheme", stored)
       run()
 
       expect(document.documentElement.dataset.theme).toBe("oc-2")
@@ -41,12 +41,12 @@ describe("theme preload", () => {
   )
 
   test.each([
-    { scheme: undefined, key: "opencode-theme-css-light", css: "--background-base:#fff;", expected: "light" },
-    { scheme: "dark", key: "opencode-theme-css-dark", css: "--background-base:#010203;", expected: "dark" },
+    { scheme: undefined, key: "zonecode-theme-css-light", css: "--background-base:#fff;", expected: "light" },
+    { scheme: "dark", key: "zonecode-theme-css-dark", css: "--background-base:#010203;", expected: "dark" },
   ])("restores the cached $expected css of a custom theme", ({ scheme, key, css, expected }) => {
-    localStorage.setItem("opencode-theme-id", "nightowl")
+    localStorage.setItem("zonecode-theme-id", "nightowl")
 
-    if (scheme) localStorage.setItem("opencode-color-scheme", scheme)
+    if (scheme) localStorage.setItem("zonecode-color-scheme", scheme)
     localStorage.setItem(key, css)
     run()
 
@@ -59,25 +59,25 @@ describe("theme preload", () => {
     { scheme: "light", cached: "#f6f8fa" },
     { scheme: "dark", cached: "#04060b" },
   ])("paints a custom theme's cached $scheme background", ({ scheme, cached }) => {
-    localStorage.setItem("opencode-theme-id", "github")
-    localStorage.setItem("opencode-color-scheme", scheme)
-    localStorage.setItem(`opencode-theme-bg-${scheme}`, cached)
+    localStorage.setItem("zonecode-theme-id", "github")
+    localStorage.setItem("zonecode-color-scheme", scheme)
+    localStorage.setItem(`zonecode-theme-bg-${scheme}`, cached)
     run()
 
     expect(document.documentElement.style.backgroundColor).toBe(cached)
   })
 
   test("falls back to the default background when a custom theme has none cached", () => {
-    localStorage.setItem("opencode-theme-id", "github")
-    localStorage.setItem("opencode-color-scheme", "dark")
+    localStorage.setItem("zonecode-theme-id", "github")
+    localStorage.setItem("zonecode-color-scheme", "dark")
     run()
 
     expect(document.documentElement.style.backgroundColor).toBe("#080808")
   })
 
   test("ignores a cached background on the default theme", () => {
-    localStorage.setItem("opencode-color-scheme", "dark")
-    localStorage.setItem("opencode-theme-bg-dark", "#04060b")
+    localStorage.setItem("zonecode-color-scheme", "dark")
+    localStorage.setItem("zonecode-theme-bg-dark", "#04060b")
     run()
 
     expect(document.documentElement.style.backgroundColor).toBe("#080808")

@@ -1,14 +1,14 @@
 import fs from "node:fs/promises"
 import path from "node:path"
 import { expect } from "bun:test"
-import { Global } from "@opencode/util/global"
+import { Global } from "@zonecode/util/global"
 import { Effect, Schedule } from "effect"
 import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { makeRequest } from "./fixture/interactions"
 import { serveRoutes } from "./fixture/routes"
 
-const url = "http://opencode.local/api"
+const url = "http://zonecode.local/api"
 
 // The removed no_project experiment started sessions in these folders, and they must keep opening.
 it.live("sessions in scratch folders keep independent roots and can move to a listed project", () =>

@@ -12,12 +12,12 @@ export async function prepareSource(entrypoint: string, track: (file: string, di
   const version = String(++generation)
   const fresh = (specifier: string | URL) => {
     const url = new URL(specifier)
-    url.searchParams.set("__opencode_reload", version)
+    url.searchParams.set("__zonecode_reload", version)
     return url.href
   }
   const hook = registerHooks({
     resolve(specifier, context, nextResolve) {
-      if (!context.parentURL || new URL(context.parentURL).searchParams.get("__opencode_reload") !== version)
+      if (!context.parentURL || new URL(context.parentURL).searchParams.get("__zonecode_reload") !== version)
         return nextResolve(specifier, context)
       const local =
         specifier.startsWith("./") || specifier.startsWith("../")

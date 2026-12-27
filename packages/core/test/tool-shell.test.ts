@@ -19,52 +19,52 @@ import {
   Tracer,
 } from "effect"
 import { TestClock } from "effect/testing"
-import { CodeMode, Tool } from "@opencode/codemode"
-import { Money } from "@opencode/schema/money"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { makeGlobalNode, makeLocationNode } from "@opencode/util/effect/app-node"
-import { filesystem } from "@opencode/util/effect/app-node-platform"
-import { Database } from "@opencode/core/database/database"
-import { Bus } from "@opencode/core/bus"
-import { CodeModeAgents } from "@opencode/core/codemode/agents"
-import { CodeModeCatalog } from "@opencode/core/codemode/catalog"
-import { CodeModeJob } from "@opencode/core/codemode/job"
-import { CodeModeTool } from "@opencode/core/codemode/tool"
-import { Config } from "@opencode/core/config"
-import { Environment } from "@opencode/core/environment/index"
-import { FSUtil } from "@opencode/util/fs-util"
-import { Global } from "@opencode/util/global"
-import { Location } from "@opencode/core/location"
-import { FileAccess } from "@opencode/core/file-access"
-import { Flag } from "@opencode/core/flag"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
-import { Model } from "@opencode/core/model"
-import { Provider } from "@opencode/core/provider"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Agent } from "@opencode/core/agent"
-import { Automation } from "@opencode/schema/automation"
-import { Job } from "@opencode/core/job"
-import { Session } from "@opencode/core/session"
-import { SessionEvent } from "@opencode/core/session/event"
-import { SessionExecution } from "@opencode/core/session/execution"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionStore } from "@opencode/core/session/store"
-import { Permission } from "@opencode/core/permission"
-import { PermissionSaved } from "@opencode/core/permission/saved"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginSupervisor } from "@opencode/core/plugin/supervisor"
-import { RipgrepBinary } from "@opencode/core/ripgrep/binary"
-import { Shell } from "@opencode/core/shell"
-import { ShellSelect } from "@opencode/core/shell/select"
-import { ShellResult } from "@opencode/core/shell/result"
-import { ID } from "@opencode/schema/shell"
-import { ShellPersistent } from "@opencode/schema/shell-persistent"
-import { ShellTool } from "@opencode/core/tool/plugin/shell"
-import { ToolOutput } from "@opencode/core/tool-output"
-import { CallID, Service, durable as durableExecute, durablePhases, node } from "@opencode/core/tool"
-import type { Context, Info, Interface, Metadata } from "@opencode/core/tool"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
+import { CodeMode, Tool } from "@zonecode/codemode"
+import { Money } from "@zonecode/schema/money"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { makeGlobalNode, makeLocationNode } from "@zonecode/util/effect/app-node"
+import { filesystem } from "@zonecode/util/effect/app-node-platform"
+import { Database } from "@zonecode/core/database/database"
+import { Bus } from "@zonecode/core/bus"
+import { CodeModeAgents } from "@zonecode/core/codemode/agents"
+import { CodeModeCatalog } from "@zonecode/core/codemode/catalog"
+import { CodeModeJob } from "@zonecode/core/codemode/job"
+import { CodeModeTool } from "@zonecode/core/codemode/tool"
+import { Config } from "@zonecode/core/config"
+import { Environment } from "@zonecode/core/environment/index"
+import { FSUtil } from "@zonecode/util/fs-util"
+import { Global } from "@zonecode/util/global"
+import { Location } from "@zonecode/core/location"
+import { FileAccess } from "@zonecode/core/file-access"
+import { Flag } from "@zonecode/core/flag"
+import { LocationServiceMap } from "@zonecode/core/location-service-map"
+import { Model } from "@zonecode/core/model"
+import { Provider } from "@zonecode/core/provider"
+import { AbsolutePath } from "@zonecode/core/schema"
+import { Agent } from "@zonecode/core/agent"
+import { Automation } from "@zonecode/schema/automation"
+import { Job } from "@zonecode/core/job"
+import { Session } from "@zonecode/core/session"
+import { SessionEvent } from "@zonecode/core/session/event"
+import { SessionExecution } from "@zonecode/core/session/execution"
+import { SessionMessage } from "@zonecode/core/session/message"
+import { SessionStore } from "@zonecode/core/session/store"
+import { Permission } from "@zonecode/core/permission"
+import { PermissionSaved } from "@zonecode/core/permission/saved"
+import { Plugin } from "@zonecode/core/plugin"
+import { PluginSupervisor } from "@zonecode/core/plugin/supervisor"
+import { RipgrepBinary } from "@zonecode/core/ripgrep/binary"
+import { Shell } from "@zonecode/core/shell"
+import { ShellSelect } from "@zonecode/core/shell/select"
+import { ShellResult } from "@zonecode/core/shell/result"
+import { ID } from "@zonecode/schema/shell"
+import { ShellPersistent } from "@zonecode/schema/shell-persistent"
+import { ShellTool } from "@zonecode/core/tool/plugin/shell"
+import { ToolOutput } from "@zonecode/core/tool-output"
+import { CallID, Service, durable as durableExecute, durablePhases, node } from "@zonecode/core/tool"
+import type { Context, Info, Interface, Metadata } from "@zonecode/core/tool"
+import { PluginHooks } from "@zonecode/core/plugin/hooks"
 import { tmpdir, tmpdirScoped, withTempDir } from "./fixture/tmpdir"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
@@ -188,7 +188,7 @@ const nodes = LayerNode.group([
   Global.node,
 ])
 // Stands in for the rg the search tools resolve, so no command downloads one.
-const ripgrepDirectory = path.join(os.tmpdir(), "opencode-shell-test-ripgrep")
+const ripgrepDirectory = path.join(os.tmpdir(), "zonecode-shell-test-ripgrep")
 const ripgrep = RipgrepBinary.node.replace(
   Layer.succeed(
     RipgrepBinary.Service,
@@ -1089,7 +1089,7 @@ describe("ShellTool", () => {
         const command = yield* writePayload(tmp.path, "cm-medium.txt", payload)
         yield* Effect.promise(() =>
           Bun.write(
-            path.join(tmp.path, "opencode.json"),
+            path.join(tmp.path, "zonecode.json"),
             JSON.stringify({ tool_output: { max_lines: 2, max_bytes: 1_000 } }),
           ),
         )
@@ -1118,7 +1118,7 @@ describe("ShellTool", () => {
         const command = yield* writePayload(tmp.path, "cm-large.txt", payload)
         yield* Effect.promise(() =>
           Bun.write(
-            path.join(tmp.path, "opencode.json"),
+            path.join(tmp.path, "zonecode.json"),
             JSON.stringify({ tool_output: { max_bytes: 2 * 1024 * 1024 } }),
           ),
         )
@@ -1803,11 +1803,11 @@ describe("ShellTool", () => {
             const sessions = yield* Session.Service
             yield* sessions.environment({
               sessionID,
-              variables: { OPENCODE_SESSION_ENV_TEST: "from-session" },
+              variables: { ZONECODE_SESSION_ENV_TEST: "from-session" },
             })
             const command = isWindows
-              ? "[Console]::Out.Write($env:OPENCODE_SESSION_ENV_TEST)"
-              : 'printf %s "$OPENCODE_SESSION_ENV_TEST"'
+              ? "[Console]::Out.Write($env:ZONECODE_SESSION_ENV_TEST)"
+              : 'printf %s "$ZONECODE_SESSION_ENV_TEST"'
 
             const settled = yield* executeTool(registry, call({ command }))
 
@@ -1829,15 +1829,15 @@ describe("ShellTool", () => {
             const sessions = yield* Session.Service
             yield* sessions.environment({
               sessionID,
-              variables: { AGENT: "0", OPENCODE: "0", AI_AGENT: "", OPENCODE_SESSION_ID: "stale" },
+              variables: { AGENT: "0", ZONECODE: "0", AI_AGENT: "", ZONECODE_SESSION_ID: "stale" },
             })
             const command = isWindows
-              ? '[Console]::Out.Write("$env:AGENT|$env:OPENCODE|$env:AI_AGENT|$env:OPENCODE_SESSION_ID")'
-              : 'printf %s "$AGENT|$OPENCODE|$AI_AGENT|$OPENCODE_SESSION_ID"'
+              ? '[Console]::Out.Write("$env:AGENT|$env:ZONECODE|$env:AI_AGENT|$env:ZONECODE_SESSION_ID")'
+              : 'printf %s "$AGENT|$ZONECODE|$AI_AGENT|$ZONECODE_SESSION_ID"'
             const settled = yield* executeTool(registry, call({ command }))
 
             expect(settled.status).toBe("completed")
-            expect(settled.content?.[0]).toEqual({ type: "text", text: `1|1|opencode|${sessionID}` })
+            expect(settled.content?.[0]).toEqual({ type: "text", text: `1|1|zonecode|${sessionID}` })
           }),
         )
       }),
@@ -2078,7 +2078,7 @@ describe("ShellTool", () => {
           name: `test/shell-plugins-${channel}`,
           layer: Layer.effectDiscard(
             registerToolPlugin(ShellTool.Plugin, {
-              app: { name: "opencode", version: "test", channel },
+              app: { name: "zonecode", version: "test", channel },
             }),
           ),
           deps: [
@@ -2652,7 +2652,7 @@ describe("ShellTool", () => {
       return Effect.gen(function* () {
         yield* Effect.promise(() =>
           Bun.write(
-            path.join(tmp.path, "opencode.json"),
+            path.join(tmp.path, "zonecode.json"),
             JSON.stringify({ tool_output: { max_lines: 2, max_bytes: 1_000 } }),
           ),
         )
@@ -2820,14 +2820,14 @@ describe("ShellTool", () => {
                 .filter((span) => span.name === name && span.attributes.get("gen_ai.tool.call.id") === callID)
                 .map((span) => Object.fromEntries(span.attributes))
             expect(attributes("Shell.create", "call-traced")).toEqual([
-              expect.objectContaining({ "session.id": sessionID, "opencode.shell.command": bodyExitCommand }),
+              expect.objectContaining({ "session.id": sessionID, "zonecode.shell.command": bodyExitCommand }),
             ])
-            expect(attributes("Shell.create", "call-traced")[0]).not.toHaveProperty("opencode.shell.background")
+            expect(attributes("Shell.create", "call-traced")[0]).not.toHaveProperty("zonecode.shell.background")
             expect(attributes("Shell.result", "call-traced")).toEqual([
               expect.objectContaining({ "session.id": sessionID, "process.exit.code": 7 }),
             ])
             expect(attributes("Shell.create", "call-traced-background")).toEqual([
-              expect.objectContaining({ "session.id": sessionID, "opencode.shell.background": true }),
+              expect.objectContaining({ "session.id": sessionID, "zonecode.shell.background": true }),
             ])
           }),
         ),

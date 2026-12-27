@@ -1,21 +1,21 @@
-import { Agent } from "@opencode/core/agent"
-import { Bus } from "@opencode/core/bus"
-import { Config } from "@opencode/core/config"
-import { ConfigIdentityPlugin } from "@opencode/core/config/plugin/identity"
-import { ConfigProviderPlugin } from "@opencode/core/config/plugin/provider"
-import { Credential } from "@opencode/core/credential"
-import { Identity } from "@opencode/core/identity"
-import { Integration } from "@opencode/core/integration"
-import { Model } from "@opencode/core/model"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { PluginHost } from "@opencode/core/plugin/host"
-import { ProviderPlugins } from "@opencode/core/plugin/provider"
-import { BifrostPlugin } from "@opencode/core/plugin/provider/bifrost"
-import { Provider } from "@opencode/core/provider"
-import { Session } from "@opencode/core/session"
-import { Document, Event, Info } from "@opencode/schema/config"
-import { Money } from "@opencode/schema/money"
+import { Agent } from "@zonecode/core/agent"
+import { Bus } from "@zonecode/core/bus"
+import { Config } from "@zonecode/core/config"
+import { ConfigIdentityPlugin } from "@zonecode/core/config/plugin/identity"
+import { ConfigProviderPlugin } from "@zonecode/core/config/plugin/provider"
+import { Credential } from "@zonecode/core/credential"
+import { Identity } from "@zonecode/core/identity"
+import { Integration } from "@zonecode/core/integration"
+import { Model } from "@zonecode/core/model"
+import { Plugin } from "@zonecode/core/plugin"
+import { PluginHooks } from "@zonecode/core/plugin/hooks"
+import { PluginHost } from "@zonecode/core/plugin/host"
+import { ProviderPlugins } from "@zonecode/core/plugin/provider"
+import { BifrostPlugin } from "@zonecode/core/plugin/provider/bifrost"
+import { Provider } from "@zonecode/core/provider"
+import { Session } from "@zonecode/core/session"
+import { Document, Event, Info } from "@zonecode/schema/config"
+import { Money } from "@zonecode/schema/money"
 import { describe, expect } from "bun:test"
 import { Effect, Schema } from "effect"
 import { TestClock } from "effect/testing"
@@ -104,7 +104,7 @@ const catalog = Effect.fn(function* () {
   })
   yield* host.provider.transform((editor) => {
     editor.add({
-      info: { ...Provider.Info.empty(Provider.ID.make("openai")), package: "@opencode/ai/providers/openai" },
+      info: { ...Provider.Info.empty(Provider.ID.make("openai")), package: "@zonecode/ai/providers/openai" },
       models: [
         model("openai", "gpt-4o", {
           name: "GPT-4o",
@@ -125,7 +125,7 @@ const catalog = Effect.fn(function* () {
       ],
     })
     editor.add({
-      info: { ...Provider.Info.empty(Provider.ID.make("anthropic")), package: "@opencode/ai/providers/anthropic" },
+      info: { ...Provider.Info.empty(Provider.ID.make("anthropic")), package: "@zonecode/ai/providers/anthropic" },
       models: [
         model("anthropic", "claude-sonnet-4-5", {
           name: "Claude Sonnet 4.5",
@@ -135,7 +135,7 @@ const catalog = Effect.fn(function* () {
       ],
     })
     editor.add({
-      info: { ...Provider.Info.empty(Provider.ID.make("google")), package: "@opencode/ai/providers/google" },
+      info: { ...Provider.Info.empty(Provider.ID.make("google")), package: "@zonecode/ai/providers/google" },
       models: [
         model("google", "gemini-2.5-pro", {
           name: "Gemini 2.5 Pro",
@@ -248,7 +248,7 @@ describe("BifrostPlugin", () => {
   )
 
   it.effect("is registered", () =>
-    Effect.sync(() => expect(ProviderPlugins.map((item) => item.id)).toContain("opencode.provider.bifrost")),
+    Effect.sync(() => expect(ProviderPlugins.map((item) => item.id)).toContain("zonecode.provider.bifrost")),
   )
 
   it.effect("offers a virtual key method that asks for the gateway URL", () =>
@@ -295,7 +295,7 @@ describe("BifrostPlugin", () => {
         expect(yield* providers.get(providerID)).toMatchObject({
           name: "Bifrost",
           integrationID,
-          package: "@opencode/ai/providers/openai-compatible",
+          package: "@zonecode/ai/providers/openai-compatible",
           activation: "enabled",
           settings: { baseURL: `${bifrost.origin}/v1`, provider: "bifrost" },
         })
@@ -340,7 +340,7 @@ describe("BifrostPlugin", () => {
     ),
   )
 
-  it.effect("sends a key OpenCode knows in x-bf-vk and leaves other bearer tokens alone", () =>
+  it.effect("sends a key ZoneCode knows in x-bf-vk and leaves other bearer tokens alone", () =>
     withEnv(unset, () =>
       Effect.gen(function* () {
         const bifrost = yield* gateway
@@ -358,7 +358,7 @@ describe("BifrostPlugin", () => {
     ),
   )
 
-  it.effect("explains Bifrost's refusals in OpenCode's terms", () =>
+  it.effect("explains Bifrost's refusals in ZoneCode's terms", () =>
     withEnv(unset, () =>
       Effect.gen(function* () {
         yield* configure()
@@ -469,7 +469,7 @@ describe("BifrostPlugin", () => {
         yield* drain
         expect(yield* modelIDs).toEqual(["openai/o3"])
         expect(yield* providers.get(providerID)).toMatchObject({
-          package: "@opencode/ai/providers/openai-compatible",
+          package: "@zonecode/ai/providers/openai-compatible",
           settings: { baseURL: `${bifrost.origin}/v1` },
         })
       }),
@@ -578,7 +578,7 @@ describe("BifrostPlugin", () => {
           const credentials = yield* Credential.Service
           const integrations = yield* Integration.Service
           const plugin = yield* Plugin.Service
-          const identity = { issuer: "https://sso.corp.test", client_id: "opencode" }
+          const identity = { issuer: "https://sso.corp.test", client_id: "zonecode" }
           yield* configureIdentity(
             {
               identity: "corp",

@@ -1,22 +1,22 @@
 import fs from "node:fs/promises"
 import path from "node:path"
 import { expect } from "bun:test"
-import { Flag } from "@opencode/core/flag"
+import { Flag } from "@zonecode/core/flag"
 import { Effect } from "effect"
 import { tmpdir } from "../../core/test/fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
-/** Requests the flags of a fresh location, written with `project` as its opencode.json, on a server of `channel`. */
+/** Requests the flags of a fresh location, written with `project` as its zonecode.json, on a server of `channel`. */
 const request = (input: { channel: "dev" | "latest"; overrides?: string; project?: object }) =>
   Effect.gen(function* () {
-    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("opencode-flag-endpoint-")))
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-flag-endpoint-")))
     const global = path.join(tmp.path, "global")
     const project = path.join(tmp.path, "project")
     yield* Effect.promise(() => fs.mkdir(global))
     yield* Effect.promise(() => fs.mkdir(project))
     if (input.project)
-      yield* Effect.promise(() => Bun.write(path.join(project, "opencode.json"), JSON.stringify(input.project)))
+      yield* Effect.promise(() => Bun.write(path.join(project, "zonecode.json"), JSON.stringify(input.project)))
     const handler = yield* ServerFetch.make({
       app: { channel: input.channel, version: "test" },
       database: { path: ":memory:" },
@@ -24,7 +24,7 @@ const request = (input: { channel: "dev" | "latest"; overrides?: string; project
       fs: { filewatcher: false },
       models: { fetch: false },
     }).pipe(Effect.provideService(Flag.Overrides, input.overrides))
-    const url = new URL("/api/experimental/flag", "http://opencode.local")
+    const url = new URL("/api/experimental/flag", "http://zonecode.local")
     url.searchParams.set("location[directory]", project)
     const response = yield* Effect.promise(() => handler(new Request(url)))
     return { status: response.status, body: yield* Effect.promise(() => response.json()), project }
@@ -56,7 +56,7 @@ it.live("reports full_codemode off by default in releases", () =>
   }),
 )
 
-it.live("follows the project's opencode.json", () =>
+it.live("follows the project's zonecode.json", () =>
   Effect.gen(function* () {
     const on = yield* request({ channel: "latest", project: { experimental: { full_codemode: true } } })
     const off = yield* request({ channel: "dev", project: { experimental: { full_codemode: false } } })
@@ -73,7 +73,7 @@ it.live("follows the project's opencode.json", () =>
   }),
 )
 
-it.live("lets OPENCODE_FLAGS override config", () =>
+it.live("lets ZONECODE_FLAGS override config", () =>
   Effect.gen(function* () {
     const on = yield* request({
       channel: "latest",

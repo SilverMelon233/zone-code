@@ -12,14 +12,14 @@ export type { AuthKind, GeneratedProviderPackage, PackageKind }
 export type Spec = GeneratedProviderPackage
 
 /**
- * Legacy `@opencode/ai/providers/*` paths removed from `@opencode/ai` that existing user configs,
+ * Legacy `@zonecode/ai/providers/*` paths removed from `@zonecode/ai` that existing user configs,
  * Copilot routes, and catalogs may still name. Each maps to its replacement generated entrypoint.
  */
 const aliases: Readonly<Record<string, string>> = {
-  "@opencode/ai/providers/openai-compatible-responses": "@opencode/ai/providers/openai-compatible/responses",
+  "@zonecode/ai/providers/openai-compatible-responses": "@zonecode/ai/providers/openai-compatible/responses",
 }
 
-/** Native `@opencode/ai/providers/*` entrypoints bundled with Core and loadable by name from config. */
+/** Native `@zonecode/ai/providers/*` entrypoints bundled with Core and loadable by name from config. */
 export const all: ReadonlySet<string> = new Set([...Object.keys(GENERATED_PROVIDER_PACKAGES), ...Object.keys(aliases)])
 
 function resolveExact(specifier: string | undefined): string | undefined {
@@ -27,14 +27,14 @@ function resolveExact(specifier: string | undefined): string | undefined {
   return Object.hasOwn(aliases, specifier) ? aliases[specifier] : specifier
 }
 
-/** Generated metadata for an exact bundled `@opencode/ai/providers/*` specifier (plus legacy aliases). */
+/** Generated metadata for an exact bundled `@zonecode/ai/providers/*` specifier (plus legacy aliases). */
 export function get(specifier: string | undefined): GeneratedProviderPackage | undefined {
   const key = resolveExact(specifier)
   if (key === undefined || !Object.hasOwn(GENERATED_PROVIDER_PACKAGES, key)) return undefined
   return GENERATED_PROVIDER_PACKAGES[key]
 }
 
-/** Lazy module loader for a bundled `@opencode/ai/providers/*` specifier (accepts old `@opencode-ai/ai/` scope). */
+/** Lazy module loader for a bundled `@zonecode/ai/providers/*` specifier (accepts old `@zonecode/ai/` scope). */
 export function load(specifier: string): (() => Promise<unknown>) | undefined {
   return get(AISDKNative.packageName(specifier))?.load
 }
@@ -43,26 +43,26 @@ export function load(specifier: string): (() => Promise<unknown>) | undefined {
 // without a key never newly suppresses auth on media or other subpaths (e.g. `google/images`, `google/speech`).
 // Every entry is still gated by derived `auth` (`api-key` | `auth-token`), so Bedrock/Vertex can never be keyless.
 const KEYLESS_ALLOWLIST: ReadonlySet<string> = new Set([
-  "@opencode/ai/providers/anthropic",
-  "@opencode/ai/providers/anthropic-compatible",
-  "@opencode/ai/providers/baseten",
-  "@opencode/ai/providers/cerebras",
-  "@opencode/ai/providers/cloudflare-ai-gateway",
-  "@opencode/ai/providers/cloudflare-workers-ai",
-  "@opencode/ai/providers/deepinfra",
-  "@opencode/ai/providers/deepseek",
-  "@opencode/ai/providers/fireworks",
-  "@opencode/ai/providers/google",
-  "@opencode/ai/providers/google/interactions",
-  "@opencode/ai/providers/groq",
-  "@opencode/ai/providers/mistral",
-  "@opencode/ai/providers/openai-compatible",
-  "@opencode/ai/providers/openai-compatible/decisions",
-  "@opencode/ai/providers/openai-compatible/transcriptions",
-  "@opencode/ai/providers/openrouter",
-  "@opencode/ai/providers/togetherai",
-  "@opencode/ai/providers/vercel-ai-gateway",
-  "@opencode/ai/providers/xai",
+  "@zonecode/ai/providers/anthropic",
+  "@zonecode/ai/providers/anthropic-compatible",
+  "@zonecode/ai/providers/baseten",
+  "@zonecode/ai/providers/cerebras",
+  "@zonecode/ai/providers/cloudflare-ai-gateway",
+  "@zonecode/ai/providers/cloudflare-workers-ai",
+  "@zonecode/ai/providers/deepinfra",
+  "@zonecode/ai/providers/deepseek",
+  "@zonecode/ai/providers/fireworks",
+  "@zonecode/ai/providers/google",
+  "@zonecode/ai/providers/google/interactions",
+  "@zonecode/ai/providers/groq",
+  "@zonecode/ai/providers/mistral",
+  "@zonecode/ai/providers/openai-compatible",
+  "@zonecode/ai/providers/openai-compatible/decisions",
+  "@zonecode/ai/providers/openai-compatible/transcriptions",
+  "@zonecode/ai/providers/openrouter",
+  "@zonecode/ai/providers/togetherai",
+  "@zonecode/ai/providers/vercel-ai-gateway",
+  "@zonecode/ai/providers/xai",
 ])
 
 /**
@@ -79,10 +79,10 @@ export function usesAPIKeyAuth(specifier: string | undefined): boolean {
   return KEYLESS_ALLOWLIST.has(name)
 }
 
-/** Which credential setting key receives an OAuth token for a normalized `@opencode/ai` specifier. */
+/** Which credential setting key receives an OAuth token for a normalized `@zonecode/ai` specifier. */
 export function oauthTokenKey(specifier: string): "authToken" | "accessToken" | "apiKey" {
   // Preserve pre-refactor behavior for the legacy hyphenated path until a separate fix updates it.
-  if (specifier === "@opencode/ai/providers/google-vertex-messages") return "apiKey"
+  if (specifier === "@zonecode/ai/providers/google-vertex-messages") return "apiKey"
   const auth = get(specifier)?.auth
   if (auth === "auth-token") return "authToken"
   if (auth === "access-token") return "accessToken"

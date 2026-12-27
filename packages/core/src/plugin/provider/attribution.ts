@@ -1,11 +1,11 @@
 import { Effect } from "effect"
-import { define } from "@opencode/plugin/effect/plugin"
+import { define } from "@zonecode/plugin/effect/plugin"
 import { Integration } from "../../integration.js"
 import type { Provider } from "../../provider.js"
 
-const referer = { "HTTP-Referer": "https://opencode.ai/", "X-Title": "opencode" }
+const referer = { "HTTP-Referer": "https://zonecode.ai/", "X-Title": "zonecode" }
 
-/** A provider whose endpoints expect OpenCode's attribution headers. */
+/** A provider whose endpoints expect ZoneCode's attribution headers. */
 interface Attribution {
   readonly id: string
   /** The endpoint package and, when given, the exact base URL that receive the headers. */
@@ -24,31 +24,31 @@ interface Attribution {
  */
 const attribution = {
   kilo: {
-    id: "opencode.provider.kilo",
-    match: { package: "@opencode/ai/providers/openai-compatible", baseURL: "https://api.kilo.ai/api/gateway" },
+    id: "zonecode.provider.kilo",
+    match: { package: "@zonecode/ai/providers/openai-compatible", baseURL: "https://api.kilo.ai/api/gateway" },
     headers: referer,
   },
   zenmux: {
-    id: "opencode.provider.zenmux",
-    match: { package: "@opencode/ai/providers/openai-compatible", baseURL: "https://zenmux.ai/api/v1" },
+    id: "zonecode.provider.zenmux",
+    match: { package: "@zonecode/ai/providers/openai-compatible", baseURL: "https://zenmux.ai/api/v1" },
     headers: referer,
     userWins: true,
   },
   nvidia: {
-    id: "opencode.provider.nvidia",
-    match: { package: "@opencode/ai/providers/openai-compatible", baseURL: "https://integrate.api.nvidia.com/v1" },
-    headers: { ...referer, "X-BILLING-INVOKE-ORIGIN": "OpenCode" },
+    id: "zonecode.provider.nvidia",
+    match: { package: "@zonecode/ai/providers/openai-compatible", baseURL: "https://integrate.api.nvidia.com/v1" },
+    headers: { ...referer, "X-BILLING-INVOKE-ORIGIN": "ZoneCode" },
     userWins: ["X-BILLING-INVOKE-ORIGIN"],
   },
   cerebras: {
-    id: "opencode.provider.cerebras",
-    match: { package: "@opencode/ai/providers/cerebras" },
-    headers: { "X-Cerebras-3rd-Party-Integration": "opencode" },
+    id: "zonecode.provider.cerebras",
+    match: { package: "@zonecode/ai/providers/cerebras" },
+    headers: { "X-Cerebras-3rd-Party-Integration": "zonecode" },
   },
   llmgateway: {
-    id: "opencode.provider.llmgateway",
-    match: { package: "@opencode/ai/providers/openai-compatible", baseURL: "https://api.llmgateway.io/v1" },
-    headers: { ...referer, "X-Source": "opencode" },
+    id: "zonecode.provider.llmgateway",
+    match: { package: "@zonecode/ai/providers/openai-compatible", baseURL: "https://api.llmgateway.io/v1" },
+    headers: { ...referer, "X-Source": "zonecode" },
     configuredOnly: true,
     activeOnly: true,
   },

@@ -1,6 +1,6 @@
 export * as ThinkingSignature from "./thinking-signature.js"
 
-import { makeGlobalNode } from "@opencode/util/effect/app-node"
+import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { Context, Layer } from "effect"
 import { SessionRunnerModel } from "./runner/model.js"
 
@@ -11,7 +11,7 @@ export interface Interface {
   readonly reject: (resolved: SessionRunnerModel.Resolved) => void
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/ThinkingSignature") {}
+export class Service extends Context.Service<Service, Interface>()("@zonecode/ThinkingSignature") {}
 
 const layer = Layer.sync(Service, () => {
   const rejected = new Set<string>()

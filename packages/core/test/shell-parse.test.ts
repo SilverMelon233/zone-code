@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { Effect } from "effect"
 import os from "os"
 import path from "path"
-import { ShellParse } from "@opencode/core/shell/parse"
+import { ShellParse } from "@zonecode/core/shell/parse"
 
 describe("ShellParse", () => {
   test("splits bash commands and derives reusable prefixes", async () => {
@@ -18,20 +18,20 @@ describe("ShellParse", () => {
     })
   })
 
-  test("scopes opencode api saved prefixes to the method or subcommand", async () => {
+  test("scopes zonecode api saved prefixes to the method or subcommand", async () => {
     const result = await Effect.runPromise(
       ShellParse.scan(
-        "opencode api get /api/info && opencode api post /api/session && opencode api session.list && opencode api --help && opencode api get",
+        "zonecode api get /api/info && zonecode api post /api/session && zonecode api session.list && zonecode api --help && zonecode api get",
         "/bin/bash",
         "/workspace",
       ),
     )
     expect(result.commands).toEqual([
-      { resource: "opencode api get /api/info", save: "opencode api get *" },
-      { resource: "opencode api post /api/session", save: "opencode api post *" },
-      { resource: "opencode api session.list", save: "opencode api session.list *" },
-      { resource: "opencode api --help", save: "opencode api --help *" },
-      { resource: "opencode api get", save: "opencode api get *" },
+      { resource: "zonecode api get /api/info", save: "zonecode api get *" },
+      { resource: "zonecode api post /api/session", save: "zonecode api post *" },
+      { resource: "zonecode api session.list", save: "zonecode api session.list *" },
+      { resource: "zonecode api --help", save: "zonecode api --help *" },
+      { resource: "zonecode api get", save: "zonecode api get *" },
     ])
   })
 
@@ -185,7 +185,7 @@ describe("ShellParse", () => {
 
       const tildeForms = await Effect.runPromise(
         ShellParse.scan(
-          "cd ~+/../outside && cd ~- && cd ~+1 && cd ~0 && cd ~__opencode_nonexistent_user__",
+          "cd ~+/../outside && cd ~- && cd ~+1 && cd ~0 && cd ~__zonecode_nonexistent_user__",
           "/bin/bash",
           "/workspace",
         ),
@@ -195,7 +195,7 @@ describe("ShellParse", () => {
         { resource: "cd ~-", save: "cd *" },
         { resource: "cd ~+1", save: "cd *" },
         { resource: "cd ~0", save: "cd *" },
-        { resource: "cd ~__opencode_nonexistent_user__", save: "cd *" },
+        { resource: "cd ~__zonecode_nonexistent_user__", save: "cd *" },
       ])
 
       const dynamicCd = await Effect.runPromise(

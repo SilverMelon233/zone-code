@@ -8,10 +8,10 @@ import {
   type MediaPart,
   type NativeMetadata,
   TextPart,
-} from "@opencode/ai/effect"
-import type { Credential } from "@opencode/schema/credential"
-import type { Model } from "@opencode/schema/model"
-import { getFilename } from "@opencode/util/path"
+} from "@zonecode/ai/effect"
+import type { Credential } from "@zonecode/schema/credential"
+import type { Model } from "@zonecode/schema/model"
+import { getFilename } from "@zonecode/util/path"
 import { Option, Schema } from "effect"
 import { extension } from "mime-types"
 import path from "path"
@@ -22,7 +22,7 @@ import { SessionCompactionBackground } from "../compaction-background.js"
 import { SessionCompactionSubagents } from "../compaction-subagents.js"
 import { SessionHistory } from "../history.js"
 import { SessionRecentText } from "../recent-text.js"
-import type { FileAttachment, Prompt } from "@opencode/schema/prompt"
+import type { FileAttachment, Prompt } from "@zonecode/schema/prompt"
 
 /** Escapes closing checkpoint tags, in any case or spacing, so stored text cannot end the checkpoint's wrappers early. */
 const escapeCheckpoint = (text: string) =>
@@ -188,7 +188,7 @@ const userAttachmentContent = (files: readonly FileAttachment[], paths?: Attachm
 }
 
 /** Internal native marker recording that a hosted tool's text content is encoded JSON for verbatim replay. */
-export const HOSTED_JSON_RESULT_KEY = "$opencodeJsonResult"
+export const HOSTED_JSON_RESULT_KEY = "$zonecodeJsonResult"
 
 const decodeToolInput = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))
 const decodeNativeWindow = Schema.decodeUnknownSync(SessionHistory.NativeWindow)
@@ -455,7 +455,7 @@ function toLLMMessage(
   }
 }
 
-/** Translate projected Session history into canonical @opencode/ai context. */
+/** Translate projected Session history into canonical @zonecode/ai context. */
 export const toLLMMessages = (
   messages: readonly SessionMessage.Info[],
   model: Model.Ref,

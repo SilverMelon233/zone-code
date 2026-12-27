@@ -1,9 +1,9 @@
 import { describe, expect } from "bun:test"
 import { Deferred, Effect, Fiber, Layer } from "effect"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { GoalPlugin } from "@opencode/core/plugin/goal"
-import { Session } from "@opencode/core/session"
-import { LayerNode } from "@opencode/util/effect/layer-node"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { GoalPlugin } from "@zonecode/core/plugin/goal"
+import { Session } from "@zonecode/core/session"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { it } from "../lib/effect"
 
 const sessionID = Session.ID.make("ses_root")

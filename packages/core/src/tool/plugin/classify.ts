@@ -1,6 +1,6 @@
 export * as ClassifyTool from "./classify.js"
 
-import type { Context } from "@opencode/plugin/effect/plugin"
+import type { Context } from "@zonecode/plugin/effect/plugin"
 import {
   ChoiceAnswer,
   ChoiceQuestion,
@@ -13,8 +13,8 @@ import {
   PredicateQuestion,
   ScoreAnswer,
   ScoreQuestion,
-} from "@opencode/schema/generate"
-import { Model } from "@opencode/schema/model"
+} from "@zonecode/schema/generate"
+import { Model } from "@zonecode/schema/model"
 import { Effect, Schema, SchemaGetter, Struct } from "effect"
 import { toolFailure, withoutDescriptions } from "../runtime.js"
 import { SessionSchema } from "../../session/schema.js"
@@ -97,7 +97,7 @@ export const Output = Schema.Record(
   ),
 )
 export const Plugin = {
-  id: "opencode.tool.classify",
+  id: "zonecode.tool.classify",
   effect: Effect.fn("ClassifyTool.Plugin")(function* (ctx: Context) {
     const available = ctx.model.list({ types: ["decision"] }).pipe(Effect.map((response) => response.data))
 

@@ -1,6 +1,6 @@
 export * as PhotonNormalize from "./photon-normalize.js"
 
-import { base64ToBytes } from "@opencode/util/base64"
+import { base64ToBytes } from "@zonecode/util/base64"
 import photonWasm from "#photon-wasm"
 import type { PhotonImage, resize, SamplingFilter } from "@silvia-odwyer/photon-node"
 import path from "node:path"
@@ -42,7 +42,7 @@ export const available = photonWasm !== ""
 
 export async function load(): Promise<Photon> {
   if (!available) throw new Error("photon wasm is unavailable")
-  ;(globalThis as typeof globalThis & { __OPENCODE_PHOTON_WASM_PATH?: string }).__OPENCODE_PHOTON_WASM_PATH =
+  ;(globalThis as typeof globalThis & { __ZONECODE_PHOTON_WASM_PATH?: string }).__ZONECODE_PHOTON_WASM_PATH =
     path.isAbsolute(photonWasm) ? photonWasm : fileURLToPath(new URL(photonWasm, import.meta.url))
   return await import("@silvia-odwyer/photon-node")
 }

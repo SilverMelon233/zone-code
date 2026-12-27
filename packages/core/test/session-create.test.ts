@@ -4,45 +4,45 @@ import fs from "fs/promises"
 import path from "path"
 import { DateTime, Effect, Layer, Stream } from "effect"
 import { TestClock } from "effect/testing"
-import { Money } from "@opencode/schema/money"
-import { Shell } from "@opencode/schema/shell"
-import { Skill } from "@opencode/schema/skill"
-import { Agent } from "@opencode/core/agent"
+import { Money } from "@zonecode/schema/money"
+import { Shell } from "@zonecode/schema/shell"
+import { Skill } from "@zonecode/schema/skill"
+import { Agent } from "@zonecode/core/agent"
 import { and, asc, eq } from "drizzle-orm"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Hash } from "@opencode/util/hash"
-import { Bus } from "@opencode/core/bus"
-import { EventTable } from "@opencode/core/event/sql"
-import { Instructions } from "@opencode/core/instructions/index"
-import { Location } from "@opencode/core/location"
-import { Model } from "@opencode/core/model"
-import { Project } from "@opencode/core/project"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { Provider } from "@opencode/core/provider"
-import { AbsolutePath, RelativePath } from "@opencode/core/schema"
-import { Automation } from "@opencode/schema/automation"
-import { AutomationTable } from "@opencode/core/automation/sql"
-import { Session } from "@opencode/core/session"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionProjector } from "@opencode/core/session/projector"
-import { SessionExecution } from "@opencode/core/session/execution"
-import { SessionInbox } from "@opencode/core/session/inbox"
-import { InstructionEntry } from "@opencode/core/session/instruction-entry"
-import { SessionEvent } from "@opencode/core/session/event"
-import { SessionTable } from "@opencode/core/session/sql"
-import { SessionStore } from "@opencode/core/session/store"
-import { SessionTransfer } from "@opencode/core/session/transfer"
-import { Workspace } from "@opencode/core/workspace"
-import { Environments } from "@opencode/core/environments"
+import { Database } from "@zonecode/core/database/database"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { Hash } from "@zonecode/util/hash"
+import { Bus } from "@zonecode/core/bus"
+import { EventTable } from "@zonecode/core/event/sql"
+import { Instructions } from "@zonecode/core/instructions/index"
+import { Location } from "@zonecode/core/location"
+import { Model } from "@zonecode/core/model"
+import { Project } from "@zonecode/core/project"
+import { ProjectTable } from "@zonecode/core/project/sql"
+import { Provider } from "@zonecode/core/provider"
+import { AbsolutePath, RelativePath } from "@zonecode/core/schema"
+import { Automation } from "@zonecode/schema/automation"
+import { AutomationTable } from "@zonecode/core/automation/sql"
+import { Session } from "@zonecode/core/session"
+import { SessionMessage } from "@zonecode/core/session/message"
+import { SessionProjector } from "@zonecode/core/session/projector"
+import { SessionExecution } from "@zonecode/core/session/execution"
+import { SessionInbox } from "@zonecode/core/session/inbox"
+import { InstructionEntry } from "@zonecode/core/session/instruction-entry"
+import { SessionEvent } from "@zonecode/core/session/event"
+import { SessionTable } from "@zonecode/core/session/sql"
+import { SessionStore } from "@zonecode/core/session/store"
+import { SessionTransfer } from "@zonecode/core/session/transfer"
+import { Workspace } from "@zonecode/core/workspace"
+import { Environments } from "@zonecode/core/environments"
 import { Expected } from "./lib/session-message"
 import { testEffect } from "./lib/effect"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
-import { WorkspaceConnector } from "@opencode/core/environment/workspace-connector"
-import { makeLocalDriver } from "@opencode/core/environment/index"
-import { CrossSpawnSpawner } from "@opencode/util/cross-spawn-spawner"
-import { makeGlobalNode } from "@opencode/util/effect/app-node"
+import { LocationServiceMap } from "@zonecode/core/location-service-map"
+import { WorkspaceConnector } from "@zonecode/core/environment/workspace-connector"
+import { makeLocalDriver } from "@zonecode/core/environment/index"
+import { CrossSpawnSpawner } from "@zonecode/util/cross-spawn-spawner"
+import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { ChildProcessSpawner } from "effect/process"
 import { initGit } from "./fixture/git"
 import { countingSpawner } from "./fixture/spawn"
@@ -51,7 +51,7 @@ import { promptLocationNode } from "./fixture/prompt-location"
 import { globalProjectNode } from "./lib/project"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { makeDurableObjectStorage } from "./fixture/durable-object-storage"
-import { sqliteLayer } from "@opencode/core/database/sqlite.workerd"
+import { sqliteLayer } from "@zonecode/core/database/sqlite.workerd"
 
 const localWorkspaceNode = makeGlobalNode({
   service: WorkspaceConnector.Service,
@@ -202,7 +202,7 @@ function withZoneTmp<A, E, R>(zone: string, f: (directory: string) => Effect.Eff
     Effect.promise(async () => {
       const home = `/home/${zone}`
       await fs.mkdir(home, { recursive: true })
-      return fs.realpath(await fs.mkdtemp(path.join(home, "opencode-core-test-")))
+      return fs.realpath(await fs.mkdtemp(path.join(home, "zonecode-core-test-")))
     }),
     (directory) => Effect.promise(() => fs.rm(directory, { recursive: true, force: true })).pipe(Effect.orDie),
   ).pipe(Effect.flatMap(f))
@@ -216,7 +216,7 @@ describe("Session.create", () => {
         const clone = AbsolutePath.make(path.join(directory, "other-clone"))
         yield* Effect.promise(async () => {
           await $`git init -q ${main}`.cwd(directory)
-          await $`git -c user.name=Test -c user.email=test@opencode.test -c commit.gpgsign=false commit --allow-empty -qm root`
+          await $`git -c user.name=Test -c user.email=test@zonecode.test -c commit.gpgsign=false commit --allow-empty -qm root`
             .cwd(main)
             .quiet()
           await $`git remote add origin git@github.com:owner/repo.git`.cwd(main)

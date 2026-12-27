@@ -4,10 +4,10 @@ import { $ } from "bun"
 import { createHash } from "node:crypto"
 import { mkdir, rm } from "fs/promises"
 import path from "path"
-import { Script } from "@opencode/script"
-import { embed } from "@opencode/script/highlights"
+import { Script } from "@zonecode/script"
+import { embed } from "@zonecode/script/highlights"
 import type { BunPlugin } from "bun"
-import { discoverPluginRuntimeSpecifiers, pluginRuntimeLoaderCode } from "@opencode/plugin/runtime-modules"
+import { discoverPluginRuntimeSpecifiers, pluginRuntimeLoaderCode } from "@zonecode/plugin/runtime-modules"
 import { buildAppArchive } from "./app-assets"
 import { verifyArtifact } from "./verify-artifact"
 import { resolveRipgrep } from "./ripgrep"
@@ -15,7 +15,7 @@ import { NativeArch } from "../../../script/native-arch"
 import { bundledModelsSnapshot, modelsSnapshotPlugin } from "../../core/script/models-snapshot"
 
 const dir = path.resolve(import.meta.dirname, "..")
-const binary = "opencode"
+const binary = "zonecode"
 const outdir = path.resolve(
   dir,
   process.argv.find((arg) => arg.startsWith("--outdir="))?.slice("--outdir=".length) ?? "dist",
@@ -27,11 +27,11 @@ await rm(outdir, { recursive: true, force: true })
 
 const singleFlag = process.argv.includes("--single")
 const baselineFlag = process.argv.includes("--baseline")
-const requestedTarget = process.env.OPENCODE_TARGET
+const requestedTarget = process.env.ZONECODE_TARGET
 const skipWebUi = process.argv.includes("--skip-web-ui")
 // For builds without network access that put their own rg on PATH, such as Nix.
 const skipRipgrep = process.argv.includes("--skip-ripgrep")
-const highlights = Script.preview ? undefined : embed(process.env.OPENCODE_RELEASE_NOTES)
+const highlights = Script.preview ? undefined : embed(process.env.ZONECODE_RELEASE_NOTES)
 const releaseAssets = new Map<string, Promise<Map<string, string>>>()
 const modelsSnapshot = modelsSnapshotPlugin(await bundledModelsSnapshot())
 
@@ -71,13 +71,13 @@ if (!targets.length) throw new Error(`Unknown build target: ${requestedTarget}`)
 const appArchive = path.join(dir, ".cache", "bun-app-archive.bin")
 await Bun.write(appArchive, await buildAppArchive(Script.channel, Script.version, { skipBuild: skipWebUi }))
 const appAssetsPlugin: BunPlugin = {
-  name: "opencode-app-assets",
+  name: "zonecode-app-assets",
   setup(build) {
-    build.onResolve({ filter: /^virtual:opencode-app-assets$/ }, () => ({
-      path: "opencode-app-assets",
-      namespace: "opencode",
+    build.onResolve({ filter: /^virtual:zonecode-app-assets$/ }, () => ({
+      path: "zonecode-app-assets",
+      namespace: "zonecode",
     }))
-    build.onLoad({ filter: /^opencode-app-assets$/, namespace: "opencode" }, () => ({
+    build.onLoad({ filter: /^zonecode-app-assets$/, namespace: "zonecode" }, () => ({
       loader: "js",
       // Embedded as a file, not a string: its bytes go into the executable once and unencoded.
       contents: `import { readFileSync } from "node:fs"
@@ -97,7 +97,7 @@ const pluginRuntimeModulesSource = [
   "export const loadRuntimeModules = () => modules",
 ].join("\n")
 const pluginRuntimePlugin: BunPlugin = {
-  name: "opencode-plugin-runtime",
+  name: "zonecode-plugin-runtime",
   setup(build) {
     build.onLoad({ filter: /plugin[/\\]src[/\\]runtime-modules\.ts$/ }, () => ({
       contents: pluginRuntimeModulesSource,
@@ -105,7 +105,7 @@ const pluginRuntimePlugin: BunPlugin = {
     }))
     build.onLoad({ filter: /[/\\]internal[/\\]httpApi(?:Scalar|Swagger)\.js$/ }, () => ({
       contents:
-        'export const css = ""; export const javascript = \'document.body.textContent = "Scalar/Swagger UI assets are not bundled in OpenCode"\'',
+        'export const css = ""; export const javascript = \'document.body.textContent = "Scalar/Swagger UI assets are not bundled in ZoneCode"\'',
       loader: "js",
     }))
   },
@@ -194,7 +194,7 @@ export default { path: file, sha256: ${JSON.stringify(ripgrep.sha256)} }`
       outfile: path.join(outdir, name, "bin", binary),
       execArgv: [
         "--smol",
-        `--user-agent=opencode/${Script.channel}/${Script.version}/cli`,
+        `--user-agent=zonecode/${Script.channel}/${Script.version}/cli`,
         "--use-system-ca",
         "--no-warnings",
         "--",
@@ -202,12 +202,12 @@ export default { path: file, sha256: ${JSON.stringify(ripgrep.sha256)} }`
       windows: {},
     },
     define: {
-      OPENCODE_VERSION: `'${Script.version}'`,
-      OPENCODE_CLI_NAME: "'opencode'",
-      OPENCODE_CHANNEL: `'${Script.channel}'`,
-      OPENCODE_ARTIFACT: `'cli'`,
-      ...(highlights ? { OPENCODE_RELEASE_HIGHLIGHTS: JSON.stringify(highlights) } : {}),
-      OPENCODE_LIBC: item.os === "linux" ? `'${item.abi ?? "glibc"}'` : "undefined",
+      ZONECODE_VERSION: `'${Script.version}'`,
+      ZONECODE_CLI_NAME: "'zonecode'",
+      ZONECODE_CHANNEL: `'${Script.channel}'`,
+      ZONECODE_ARTIFACT: `'cli'`,
+      ...(highlights ? { ZONECODE_RELEASE_HIGHLIGHTS: JSON.stringify(highlights) } : {}),
+      ZONECODE_LIBC: item.os === "linux" ? `'${item.abi ?? "glibc"}'` : "undefined",
       // FFF_LIBC selects the fff native lib variant: "musl" or "gnu".
       FFF_LIBC: item.os === "linux" ? `'${item.abi ?? "gnu"}'` : "undefined",
       ...(item.os === "linux" ? { "process.env.OPENTUI_LIBC": JSON.stringify(item.abi ?? "glibc") } : {}),
@@ -230,10 +230,10 @@ export default { path: file, sha256: ${JSON.stringify(ripgrep.sha256)} }`
     path.join(outdir, name, "package.json"),
     JSON.stringify(
       {
-        name: `@opencode/${name}`,
+        name: `@zonecode/${name}`,
         version: Script.version,
         license: "MIT",
-        repository: { type: "git", url: "git+https://github.com/anomalyco/opencode.git" },
+        repository: { type: "git", url: "git+https://github.com/anomalyco/zonecode.git" },
         os: [item.os],
         cpu: [item.arch],
         files: [`bin/${executableName}`],

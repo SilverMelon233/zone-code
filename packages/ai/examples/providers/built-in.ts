@@ -1,6 +1,6 @@
-import { AI, Secret } from "@opencode/ai"
-import { anthropic, google, openai } from "@opencode/ai/providers"
-import { model as responses } from "@opencode/ai/providers/openai/responses"
+import { AI, Secret } from "@zonecode/ai"
+import { anthropic, google, openai } from "@zonecode/ai/providers"
+import { model as responses } from "@zonecode/ai/providers/openai/responses"
 
 export async function main(fetch?: typeof globalThis.fetch) {
   const ai = AI.make({ fetch })

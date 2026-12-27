@@ -1,8 +1,8 @@
-import { Space } from "@opencode/schema/space"
-import { Event } from "@opencode/schema/event"
-import { EventManifest } from "@opencode/schema/event-manifest"
-import { Location } from "@opencode/schema/location"
-import type { Definition } from "@opencode/schema/event"
+import { Space } from "@zonecode/schema/space"
+import { Event } from "@zonecode/schema/event"
+import { EventManifest } from "@zonecode/schema/event-manifest"
+import { Location } from "@zonecode/schema/location"
+import type { Definition } from "@zonecode/schema/event"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 
@@ -87,8 +87,8 @@ export const makeEventGroup = <const Definitions extends ReadonlyArray<Definitio
 
 const event = make(EventManifest.ServerDefinitions)
 export const EventGroup = event.group
-export const OpenCodeEvent = event.schema
-export type OpenCodeEvent = typeof OpenCodeEvent.Type
-export type OpenCodeEventEncoded = typeof OpenCodeEvent.Encoded
-export const isOpenCodeEvent = (event: { readonly type: string }): event is OpenCodeEvent =>
+export const ZoneCodeEvent = event.schema
+export type ZoneCodeEvent = typeof ZoneCodeEvent.Type
+export type ZoneCodeEventEncoded = typeof ZoneCodeEvent.Encoded
+export const isZoneCodeEvent = (event: { readonly type: string }): event is ZoneCodeEvent =>
   event.type === "server.connected" || EventManifest.isServer(event) || event.type.startsWith("rpc.")

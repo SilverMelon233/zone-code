@@ -2,16 +2,16 @@ import fs from "fs/promises"
 import path from "path"
 import { describe, expect } from "bun:test"
 import { Effect, Layer, Schema } from "effect"
-import { Config } from "@opencode/core/config"
-import { ConfigPluginSource } from "@opencode/core/config/plugin/source"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Watcher } from "@opencode/core/filesystem/watcher"
-import { Location } from "@opencode/core/location"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Document, Info } from "@opencode/schema/config"
-import { FSUtil } from "@opencode/util/fs-util"
-import { Global } from "@opencode/util/global"
-import { LayerNode } from "@opencode/util/effect/layer-node"
+import { Config } from "@zonecode/core/config"
+import { ConfigPluginSource } from "@zonecode/core/config/plugin/source"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { Watcher } from "@zonecode/core/filesystem/watcher"
+import { Location } from "@zonecode/core/location"
+import { AbsolutePath } from "@zonecode/core/schema"
+import { Document, Info } from "@zonecode/schema/config"
+import { FSUtil } from "@zonecode/util/fs-util"
+import { Global } from "@zonecode/util/global"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { location } from "../fixture/location"
 import { tmpdir } from "../fixture/tmpdir"
 import { testEffect } from "../lib/effect"
@@ -58,20 +58,20 @@ describe("ConfigPluginSource", () => {
     Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
       Effect.flatMap((tmp) =>
         Effect.gen(function* () {
-          const win = yield* load(tmp.path, "C:\\Users\\opencode-nonexistent", [
+          const win = yield* load(tmp.path, "C:\\Users\\zonecode-nonexistent", [
             { package: "~\\rel\\p" },
             { package: "~/rel/p" },
             { package: "~" },
             { package: "~other\\p" },
           ])
           expect(win).toEqual([
-            expect.objectContaining({ type: "add", target: "C:\\Users\\opencode-nonexistent\\rel\\p" }),
-            expect.objectContaining({ type: "add", target: "C:\\Users\\opencode-nonexistent\\rel\\p" }),
-            expect.objectContaining({ type: "add", target: "C:\\Users\\opencode-nonexistent" }),
+            expect.objectContaining({ type: "add", target: "C:\\Users\\zonecode-nonexistent\\rel\\p" }),
+            expect.objectContaining({ type: "add", target: "C:\\Users\\zonecode-nonexistent\\rel\\p" }),
+            expect.objectContaining({ type: "add", target: "C:\\Users\\zonecode-nonexistent" }),
             expect.objectContaining({ type: "add", target: "~other\\p" }),
           ])
 
-          const posix = yield* load(tmp.path, "/home/opencode-nonexistent", [{ package: "~\\rel\\p" }])
+          const posix = yield* load(tmp.path, "/home/zonecode-nonexistent", [{ package: "~\\rel\\p" }])
           expect(posix).toEqual([expect.objectContaining({ type: "add", target: "~\\rel\\p" })])
         }),
       ),

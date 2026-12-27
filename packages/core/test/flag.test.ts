@@ -1,15 +1,15 @@
 import { describe, expect, test } from "bun:test"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Bus } from "@opencode/core/bus"
-import { LayerNode } from "@opencode/util/effect/layer-node"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { Bus } from "@zonecode/core/bus"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { drain } from "./lib/clock"
-import { App } from "@opencode/core/app"
-import { Config } from "@opencode/core/config"
-import { Flag } from "@opencode/core/flag"
-import { Document, Event, Info } from "@opencode/schema/config"
-import { ConfigExperimental } from "@opencode/schema/config/experimental"
-import { ConfigFlag } from "@opencode/schema/config/flag"
-import { makeLocationNode } from "@opencode/util/effect/app-node"
+import { App } from "@zonecode/core/app"
+import { Config } from "@zonecode/core/config"
+import { Flag } from "@zonecode/core/flag"
+import { Document, Event, Info } from "@zonecode/schema/config"
+import { ConfigExperimental } from "@zonecode/schema/config/experimental"
+import { ConfigFlag } from "@zonecode/schema/config/flag"
+import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { Effect, Layer, Record, Stream } from "effect"
 import { testEffect } from "./lib/effect"
 
@@ -38,7 +38,7 @@ const every = (
   ...Record.map(ConfigFlag.registry, () => state),
   todo: { enabled: false, source: "default" },
   model_speeds: { enabled: false, source: "default" },
-  opencode_api: local,
+  zonecode_api: local,
 })
 
 describe("Flag.resolve", () => {
@@ -54,7 +54,7 @@ describe("Flag.resolve", () => {
   })
 
   test.each(["todo", "model_speeds"] as const)(
-    "%s is opt-in only: on only when named in OPENCODE_FLAGS or experimental.%s",
+    "%s is opt-in only: on only when named in ZONECODE_FLAGS or experimental.%s",
     (key) => {
       expect(Flag.resolve({ entries: [], channel: "dev", overrides: "all" })[key]).toEqual({
         enabled: false,
@@ -71,19 +71,19 @@ describe("Flag.resolve", () => {
     },
   )
 
-  test("opencode_api defaults to on in local and dev builds and stays unavailable in releases", () => {
-    const resolve = (channel: string, overrides?: string, experimental?: { opencode_api?: boolean }) =>
-      Flag.resolve({ entries: experimental ? [document(experimental)] : [], channel, overrides }).opencode_api
+  test("zonecode_api defaults to on in local and dev builds and stays unavailable in releases", () => {
+    const resolve = (channel: string, overrides?: string, experimental?: { zonecode_api?: boolean }) =>
+      Flag.resolve({ entries: experimental ? [document(experimental)] : [], channel, overrides }).zonecode_api
     expect(resolve("local")).toEqual({ enabled: true, source: "default" })
     expect(resolve("dev")).toEqual({ enabled: true, source: "default" })
     expect(resolve("dev", "all")).toEqual({ enabled: true, source: "env" })
-    expect(resolve("dev", "-opencode_api")).toEqual({ enabled: false, source: "env" })
-    expect(resolve("dev", undefined, { opencode_api: false })).toEqual({ enabled: false, source: "config" })
+    expect(resolve("dev", "-zonecode_api")).toEqual({ enabled: false, source: "env" })
+    expect(resolve("dev", undefined, { zonecode_api: false })).toEqual({ enabled: false, source: "config" })
     for (const channel of ["beta", "latest", "my-branch", "unknown"])
       expect([
         resolve(channel),
-        resolve(channel, "opencode_api"),
-        resolve(channel, undefined, { opencode_api: true }),
+        resolve(channel, "zonecode_api"),
+        resolve(channel, undefined, { zonecode_api: true }),
       ]).toEqual([
         { enabled: false, source: "default" },
         { enabled: false, source: "default" },
@@ -132,7 +132,7 @@ describe("Flag.resolve", () => {
     },
   )
 
-  test("config overrides the default and OPENCODE_FLAGS overrides config", () => {
+  test("config overrides the default and ZONECODE_FLAGS overrides config", () => {
     const entries = [document({ full_codemode: true, machines: false })]
     const flags = Flag.resolve({ entries, channel: "dev", overrides: " media_blob , -full_codemode,unknown_flag" })
     expect(
@@ -172,7 +172,7 @@ describe("Flag.resolve", () => {
     expect(dev.todo).toEqual({ enabled: true, source: "config" })
   })
 
-  test("OPENCODE_FLAGS=all turns every flag on, and a -key in the same list still wins", () => {
+  test("ZONECODE_FLAGS=all turns every flag on, and a -key in the same list still wins", () => {
     const entries = [document({ media_blob: false })]
     expect(Flag.resolve({ entries, channel: "latest", overrides: "all" })).toEqual(
       every({ enabled: true, source: "env" }),
@@ -186,7 +186,7 @@ describe("Flag.resolve", () => {
     )
   })
 
-  test("experimental.all_flags turns every flag on below OPENCODE_FLAGS and below a per-flag setting", () => {
+  test("experimental.all_flags turns every flag on below ZONECODE_FLAGS and below a per-flag setting", () => {
     const entries = [document({ all_flags: true, media_blob: false })]
     expect(Flag.resolve({ entries, channel: "latest", overrides: "-artifacts" })).toEqual({
       ...every({ enabled: true, source: "config" }),
@@ -195,7 +195,7 @@ describe("Flag.resolve", () => {
     })
   })
 
-  test("experimental.all_flags: false is not a kill switch, and all_flags in OPENCODE_FLAGS does nothing", () => {
+  test("experimental.all_flags: false is not a kill switch, and all_flags in ZONECODE_FLAGS does nothing", () => {
     expect(Flag.resolve({ entries: [document({ all_flags: false })], channel: "dev" })).toEqual(
       every({ enabled: true, source: "default" }, { enabled: true, source: "default" }),
     )
@@ -255,7 +255,7 @@ describe("Flag.enabled", () => {
     }),
   )
 
-  it.effect("reads the Config, channel and OPENCODE_FLAGS in scope and follows config updates", () =>
+  it.effect("reads the Config, channel and ZONECODE_FLAGS in scope and follows config updates", () =>
     Effect.gen(function* () {
       const config = yield* Config.Test
       const bus = yield* Bus.Service

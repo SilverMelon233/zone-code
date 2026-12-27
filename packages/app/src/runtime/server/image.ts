@@ -1,5 +1,5 @@
-import { getDirectory, getFilename, isMachinePath } from "@opencode/util/path"
-import type { OpenCodeClient } from "@opencode/client/promise"
+import { getDirectory, getFilename, isMachinePath } from "@zonecode/util/path"
+import type { ZoneCodeClient } from "@zonecode/client/promise"
 import { Predicate } from "effect"
 
 const imageTypes = new Map([
@@ -35,7 +35,7 @@ const mediaTypes = new Map([
  * nothing rather than failing, so it is not read again and again.
  */
 export async function readLocalImage(
-  api: Pick<OpenCodeClient, "file" | "experimental">,
+  api: Pick<ZoneCodeClient, "file" | "experimental">,
   directory: string,
   path: string,
   signal: AbortSignal,

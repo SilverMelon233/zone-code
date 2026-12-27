@@ -1,11 +1,11 @@
 export * as SessionProjectFallback from "./project-fallback.js"
 
-import type { FileAttachment } from "@opencode/schema/prompt"
-import { FSUtil } from "@opencode/util/fs-util"
-import { Global } from "@opencode/util/global"
-import { Hash } from "@opencode/util/hash"
-import { Patch } from "@opencode/util/patch"
-import { collectStream } from "@opencode/util/process"
+import type { FileAttachment } from "@zonecode/schema/prompt"
+import { FSUtil } from "@zonecode/util/fs-util"
+import { Global } from "@zonecode/util/global"
+import { Hash } from "@zonecode/util/hash"
+import { Patch } from "@zonecode/util/patch"
+import { collectStream } from "@zonecode/util/process"
 import { Cache, Duration, Effect, Exit, Option, Result } from "effect"
 import { ChildProcess } from "effect/process"
 import path from "node:path"
@@ -265,7 +265,7 @@ const runRemoteGit = (
     Effect.catchCause(() => Effect.succeed(Option.none())),
   )
 
-// Matches Project.resolve precedence: origin remote -> `<commonDir>/opencode` -> root commit.
+// Matches Project.resolve precedence: origin remote -> `<commonDir>/zonecode` -> root commit.
 const remoteGitProject = Effect.fnUntraced(function* (environment: Environment.Interface, directory: string) {
   const remote = yield* runRemoteGit(environment, directory, ["remote", "get-url", "origin"])
   if (Option.isNone(remote)) return miss(false)
@@ -281,8 +281,8 @@ const remoteGitProject = Effect.fnUntraced(function* (environment: Environment.I
   if (common.value.exitCode === 0) {
     const rawCommon = common.value.stdout.trim()
     if (rawCommon) {
-      const opencodeFile = environment.path.join(environment.path.resolve(directory, rawCommon), "opencode")
-      const cached = yield* environment.files.read(opencodeFile, { offset: 0, length: CACHED_ID_MAX_BYTES }).pipe(
+      const zonecodeFile = environment.path.join(environment.path.resolve(directory, rawCommon), "zonecode")
+      const cached = yield* environment.files.read(zonecodeFile, { offset: 0, length: CACHED_ID_MAX_BYTES }).pipe(
         Effect.map((result) => Project.cachedID(new TextDecoder().decode(result.bytes))),
         Effect.timeoutOption(RESOLVE_TIMEOUT),
         Effect.map(Option.getOrUndefined),
@@ -376,10 +376,10 @@ export const make = Effect.gen(function* () {
     if (isLocal) return localInternalRoots
     if (!home) return []
     return [
-      rules.join(home, ".local/share/opencode"),
-      rules.join(home, ".config/opencode"),
-      rules.join(home, ".cache/opencode"),
-      rules.join(home, ".local/state/opencode"),
+      rules.join(home, ".local/share/zonecode"),
+      rules.join(home, ".config/zonecode"),
+      rules.join(home, ".cache/zonecode"),
+      rules.join(home, ".local/state/zonecode"),
     ].map(normalizeForCompare)
   }
 

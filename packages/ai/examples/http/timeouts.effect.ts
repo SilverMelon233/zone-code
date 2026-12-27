@@ -1,6 +1,6 @@
 import { Effect } from "effect"
-import { AI, ai } from "@opencode/ai/effect"
-import { openai } from "@opencode/ai/providers"
+import { AI, ai } from "@zonecode/ai/effect"
+import { openai } from "@zonecode/ai/providers"
 
 // #region timeouts
 // A request from the Effect API takes a Duration input. Model and route options stay in milliseconds, since both

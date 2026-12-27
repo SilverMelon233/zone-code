@@ -1,17 +1,17 @@
-import { SessionMessage } from "@opencode/schema/session-message"
-import { SessionInbox } from "@opencode/schema/session-inbox"
-import { PromptInput } from "@opencode/schema/prompt-input"
-import { Session } from "@opencode/schema/session"
-import { SessionAsset } from "@opencode/schema/session-asset"
-import { SessionContextUsage } from "@opencode/schema/session-context-usage"
-import { SessionStats } from "@opencode/schema/session-stats"
-import { TokenUsage } from "@opencode/schema/token-usage"
-import { Money } from "@opencode/schema/money"
-import { InstructionEntry } from "@opencode/schema/instruction-entry"
-import { Project } from "@opencode/schema/project"
-import { DateTimeUtcFromMillis, NonNegativeInt, optional, PositiveInt } from "@opencode/schema/schema"
-import { Event } from "@opencode/schema/event"
-import { SessionLegacy } from "@opencode/schema/session-legacy"
+import { SessionMessage } from "@zonecode/schema/session-message"
+import { SessionInbox } from "@zonecode/schema/session-inbox"
+import { PromptInput } from "@zonecode/schema/prompt-input"
+import { Session } from "@zonecode/schema/session"
+import { SessionAsset } from "@zonecode/schema/session-asset"
+import { SessionContextUsage } from "@zonecode/schema/session-context-usage"
+import { SessionStats } from "@zonecode/schema/session-stats"
+import { TokenUsage } from "@zonecode/schema/token-usage"
+import { Money } from "@zonecode/schema/money"
+import { InstructionEntry } from "@zonecode/schema/instruction-entry"
+import { Project } from "@zonecode/schema/project"
+import { DateTimeUtcFromMillis, NonNegativeInt, optional, PositiveInt } from "@zonecode/schema/schema"
+import { Event } from "@zonecode/schema/event"
+import { SessionLegacy } from "@zonecode/schema/session-legacy"
 import { Context, Schema, SchemaGetter, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSchema, OpenApi } from "effect/http-api"
 import {
@@ -32,15 +32,15 @@ import {
   SkillNotFoundError,
   UnknownError,
 } from "../errors.js"
-import { Agent } from "@opencode/schema/agent"
-import { Skill } from "@opencode/schema/skill"
-import { Model } from "@opencode/schema/model"
-import { Permission } from "@opencode/schema/permission"
-import { Location } from "@opencode/schema/location"
-import { SessionEvent } from "@opencode/schema/session-event"
-import { EventLog } from "@opencode/schema/event-log"
-import { FileDiff } from "@opencode/schema/file-diff"
-import { Form } from "@opencode/schema/form"
+import { Agent } from "@zonecode/schema/agent"
+import { Skill } from "@zonecode/schema/skill"
+import { Model } from "@zonecode/schema/model"
+import { Permission } from "@zonecode/schema/permission"
+import { Location } from "@zonecode/schema/location"
+import { SessionEvent } from "@zonecode/schema/session-event"
+import { EventLog } from "@zonecode/schema/event-log"
+import { FileDiff } from "@zonecode/schema/file-diff"
+import { Form } from "@zonecode/schema/form"
 import { PublicSessionMessage } from "./message.js"
 
 const SessionActive = Schema.Struct({
@@ -214,7 +214,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
               "Ignored when parentID is set. When zone is omitted, location.workspaceID (wrk_zone_<zone>) selects the zone; the directory must be inside /home/<zone>. Host locations are not supported.",
           }),
           metadata: Session.Metadata.pipe(Schema.optional).annotate({
-            description: "Opaque to OpenCode. Child sessions inherit the parent's metadata unless you pass your own.",
+            description: "Opaque to ZoneCode. Child sessions inherit the parent's metadata unless you pass your own.",
           }),
           permissions: Permission.Ruleset.pipe(Schema.optional).annotate({
             description:
@@ -862,7 +862,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
         },
         success: Schema.Struct({
           interrupted: Schema.Boolean.annotate({
-            description: "Whether an active execution owned by this OpenCode process was interrupted.",
+            description: "Whether an active execution owned by this ZoneCode process was interrupted.",
           }),
         }).annotate({ identifier: "SessionInterruptResponse" }),
         error: SessionNotFoundError,

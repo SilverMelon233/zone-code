@@ -1,5 +1,5 @@
-import type { SessionMessageInfo } from "@opencode/client/promise"
-import { Timeline } from "@opencode/session-ui/timeline/projection"
+import type { SessionMessageInfo } from "@zonecode/client/promise"
+import { Timeline } from "@zonecode/session-ui/timeline/projection"
 
 // Frames a seek waits for the match's virtualized row and its async Markdown to mount.
 export const TIMELINE_SEARCH_SEEK_LIMIT = 12

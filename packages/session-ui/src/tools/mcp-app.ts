@@ -1,8 +1,8 @@
-import type { McpAppCallResult, McpResourceContent } from "@opencode/client/promise"
+import type { McpAppCallResult, McpResourceContent } from "@zonecode/client/promise"
 import { Effect, Option, Schema } from "effect"
 import type { ToolProps } from "./tool-renderer"
 
-/** The MCP Apps protocol version OpenCode speaks to views, from the extension's stable spec. */
+/** The MCP Apps protocol version ZoneCode speaks to views, from the extension's stable spec. */
 export const MCP_APP_PROTOCOL = "2026-01-26"
 
 /** The tallest a view grows inline before it scrolls inside its frame. */
@@ -101,7 +101,7 @@ export type McpAppCsp = {
   readonly baseUriDomains: readonly string[]
 }
 
-/** A view ready to load: its HTML with OpenCode's CSP added. */
+/** A view ready to load: its HTML with ZoneCode's CSP added. */
 export type McpAppDocument = {
   readonly html: string
   readonly border: boolean
@@ -213,7 +213,7 @@ export function createMcpAppBridge(input: {
     if (method === "ui/initialize")
       return {
         protocolVersion: Option.getOrUndefined(decodeInitialize(params))?.protocolVersion ?? MCP_APP_PROTOCOL,
-        hostInfo: { name: "opencode", version: input.host.version },
+        hostInfo: { name: "zonecode", version: input.host.version },
         hostCapabilities: {
           openLinks: {},
           serverTools: {},
@@ -259,10 +259,10 @@ export function createMcpAppBridge(input: {
 
     if (method === "ui/request-display-mode") return { mode: "inline" }
 
-    // Messages and context updates from a view would reach the model unseen; OpenCode turns them down until the
+    // Messages and context updates from a view would reach the model unseen; ZoneCode turns them down until the
     // transcript can show them.
     if (method === "ui/message" || method === "ui/update-model-context")
-      throw new McpAppRpcError(-32000, "OpenCode does not accept this from MCP Apps yet")
+      throw new McpAppRpcError(-32000, "ZoneCode does not accept this from MCP Apps yet")
 
     throw new McpAppRpcError(-32601, `Method not found: ${method}`)
   }
@@ -357,7 +357,7 @@ export function policy(csp: McpAppCsp) {
 }
 
 /**
- * Puts OpenCode's own doctype and CSP before everything the server sent. The parser moves the `<meta>` into the head it
+ * Puts ZoneCode's own doctype and CSP before everything the server sent. The parser moves the `<meta>` into the head it
  * implies, ahead of every script, and nothing in the view's markup (its doctype, a comment, a script before its
  * `<head>`) is parsed before the policy. The view's own doctype then comes too late and is ignored.
  */

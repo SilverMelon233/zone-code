@@ -15,13 +15,13 @@ export type TurnErrorInfo = {
   readonly text: string
   readonly kind?: TurnLimitKind
   readonly resetAt?: number
-  /** With `go-limit`: which Go window refused, and the Use balance and Go Plus steps OpenCode Console offered. */
+  /** With `go-limit`: which Go window refused, and the Use balance and Go Plus steps ZoneCode Console offered. */
   readonly goWindow?: "5 hour" | "weekly" | "monthly"
   readonly goUseBalance?: string
   readonly goUpgrade?: string
   /** With a Go kind: the refusing plan when it is Go Plus or Go Teams, which the line names. */
   readonly goProduct?: "go-plus" | "go-teams"
-  /** With a Go access kind: the step OpenCode Console offered, kept so the line links it after a reload. */
+  /** With a Go access kind: the step ZoneCode Console offered, kept so the line links it after a reload. */
   readonly goActionKind?: "renew" | "pay" | "update_payment" | "resume" | "add_balance"
   readonly goActionURL?: string
 }

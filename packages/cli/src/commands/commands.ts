@@ -9,10 +9,10 @@ export const PrintLogs = GlobalFlag.Setting("print-logs")({
   ),
 })
 
-declare const OPENCODE_CLI_NAME: string | undefined
+declare const ZONECODE_CLI_NAME: string | undefined
 
-const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME : "opencode", {
-  description: "OpenCode server (zone-only Linux build)",
+const Root = Spec.make(typeof ZONECODE_CLI_NAME === "string" ? ZONECODE_CLI_NAME : "zonecode", {
+  description: "ZoneCode server (zone-only Linux build)",
   commands: [
     Spec.make("serve", {
       description: "Start the zone-bound API and web server",

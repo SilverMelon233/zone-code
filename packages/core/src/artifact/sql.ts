@@ -1,8 +1,8 @@
 import { index, sqliteTable, text } from "drizzle-orm/sqlite-core"
-import type { Artifact } from "@opencode/schema/artifact"
+import type { Artifact } from "@zonecode/schema/artifact"
 import type { Schema } from "effect"
-import type { ProjectID } from "@opencode/schema/project-id"
-import type { SessionID } from "@opencode/schema/session-id"
+import type { ProjectID } from "@zonecode/schema/project-id"
+import type { SessionID } from "@zonecode/schema/session-id"
 import { Timestamps } from "../database/schema.sql.js"
 
 export const ArtifactTable = sqliteTable(

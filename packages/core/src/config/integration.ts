@@ -1,20 +1,20 @@
 export * as ConfigIntegration from "./integration.js"
 
 import { Effect, Option, Schema, SchemaGetter } from "effect"
-import { Config, type Entry } from "@opencode/schema/config"
-import { ConfigAgent } from "@opencode/schema/config/agent"
-import { ConfigCompaction } from "@opencode/schema/config/compaction"
-import { ConfigMCP } from "@opencode/schema/config/mcp"
-import { ConfigMedia } from "@opencode/schema/config/media"
-import { ConfigModel } from "@opencode/schema/config/model"
-import { ConfigPolicy } from "@opencode/schema/config/policy"
-import { ConfigProvider } from "@opencode/schema/config/provider"
-import { ConfigToolOutput } from "@opencode/schema/config/tool-output"
-import { ConfigWarming } from "@opencode/schema/config/warming"
-import { Connection } from "@opencode/schema/connection"
-import { IntegrationID } from "@opencode/schema/integration-id"
-import { Permission } from "@opencode/schema/permission"
-import { PositiveInt } from "@opencode/schema/schema"
+import { Config, type Entry } from "@zonecode/schema/config"
+import { ConfigAgent } from "@zonecode/schema/config/agent"
+import { ConfigCompaction } from "@zonecode/schema/config/compaction"
+import { ConfigMCP } from "@zonecode/schema/config/mcp"
+import { ConfigMedia } from "@zonecode/schema/config/media"
+import { ConfigModel } from "@zonecode/schema/config/model"
+import { ConfigPolicy } from "@zonecode/schema/config/policy"
+import { ConfigProvider } from "@zonecode/schema/config/provider"
+import { ConfigToolOutput } from "@zonecode/schema/config/tool-output"
+import { ConfigWarming } from "@zonecode/schema/config/warming"
+import { Connection } from "@zonecode/schema/connection"
+import { IntegrationID } from "@zonecode/schema/integration-id"
+import { Permission } from "@zonecode/schema/permission"
+import { PositiveInt } from "@zonecode/schema/schema"
 
 // Drop statements whose action or effect is a value this version does not know, so a newer remote source can
 // extend either enum. Malformed statements still fail validation.
@@ -86,7 +86,7 @@ export const Remote = Schema.Struct({
 export type Remote = typeof Remote.Type
 
 /**
- * A config document delivered by an integration connection, such as the OpenCode Console's config. Config loads it
+ * A config document delivered by an integration connection, such as the ZoneCode Console's config. Config loads it
  * right after managed policies, so user and project config override its settings while its policies outrank theirs.
  * Its providers authenticate with, and only exist for, that connection, under the keys it gives them.
  */

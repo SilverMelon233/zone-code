@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { createEffect, createMemo, createRoot } from "solid-js"
 import { createStore } from "solid-js/store"
-import { OpenCode, type PermissionRequest, type SessionInfo } from "@opencode/client/promise"
-import { createData, type CreateDataInput } from "@opencode/client/solid"
+import { ZoneCode, type PermissionRequest, type SessionInfo } from "@zonecode/client/promise"
+import { createData, type CreateDataInput } from "@zonecode/client/solid"
 import { sessionRequests, sessionStatus } from "./project-avatar-state"
 
 const LOCATION = { directory: "/project" }
@@ -22,8 +22,8 @@ function createTestCtx() {
   let listCalls = 0
   const [permissionBySession, setPermissionBySession] = createStore<Record<string, PermissionRequest[]>>({})
 
-  const api = OpenCode.make({
-    baseUrl: "http://opencode.local",
+  const api = ZoneCode.make({
+    baseUrl: "http://zonecode.local",
     fetch: Object.assign(
       async () => Response.json({ data: [] }),
       { preconnect: () => {} },

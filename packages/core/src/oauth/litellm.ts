@@ -1,4 +1,4 @@
-import type { Credential } from "@opencode/schema/credential"
+import type { Credential } from "@zonecode/schema/credential"
 import { Option, Schema } from "effect"
 import { gatewayURL } from "../util/gateway-url.js"
 

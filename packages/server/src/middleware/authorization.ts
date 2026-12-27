@@ -1,15 +1,15 @@
 import { ServerAuth } from "../auth"
-import { UnauthorizedError } from "@opencode/protocol/errors"
-import { Authorization } from "@opencode/protocol/middleware/authorization"
-export { Authorization } from "@opencode/protocol/middleware/authorization"
-import { MCP_CLIENT_PATH, MCP_CLIENT_TICKET_QUERY } from "@opencode/protocol/groups/mcp"
+import { UnauthorizedError } from "@zonecode/protocol/errors"
+import { Authorization } from "@zonecode/protocol/middleware/authorization"
+export { Authorization } from "@zonecode/protocol/middleware/authorization"
+import { MCP_CLIENT_PATH, MCP_CLIENT_TICKET_QUERY } from "@zonecode/protocol/groups/mcp"
 import {
   isWebSocketUpgrade,
   MACHINE_FILE_READ_PATH,
   MACHINE_FILE_TICKET_QUERY,
   MACHINE_LINK_PATH,
-} from "@opencode/protocol/groups/machine"
-import { PAIRING_CONNECT_PATH } from "@opencode/protocol/groups/server"
+} from "@zonecode/protocol/groups/machine"
+import { PAIRING_CONNECT_PATH } from "@zonecode/protocol/groups/server"
 import { Effect, Layer, Redacted } from "effect"
 import { Base64 } from "effect/encoding"
 import { HttpEffect, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -129,7 +129,7 @@ export const authorizationLayer = Layer.effect(
             return yield* effect
         }
         // Browser stream tunnel upgrades authenticate with a short-lived, single-use attachment-bound ticket
-        // in the x-opencode-browser-ticket header, consumed atomically by the handler.
+        // in the x-zonecode-browser-ticket header, consumed atomically by the handler.
           if (yield* authorizedRequest(request, config)) return yield* effect
         if (challengeRequest(request))
           yield* HttpEffect.appendPreResponseHandler((_request, response) =>

@@ -13,19 +13,19 @@ import {
 import { createStore } from "solid-js/store"
 import { Dynamic } from "solid-js/web"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
-import { PreviewControls } from "@opencode/ui/preview-controls"
-import { useDialog } from "@opencode/ui/context/dialog"
-import { FileIcon } from "@opencode/ui/file-icon"
-import { Icon } from "@opencode/ui/icon"
-import { IconButton } from "@opencode/ui/icon-button"
-import { ImagePreview } from "@opencode/ui/image-preview"
-import { Loader } from "@opencode/ui/loader"
-import { showToast } from "@opencode/ui/toast"
-import { Markdown } from "@opencode/session-ui/markdown"
-import { MarkdownProvider, useMarkdown } from "@opencode/session-ui/context/markdown"
-import { artifactKind } from "@opencode/util/artifact"
-import { getDirectory, getFilename } from "@opencode/util/path"
-import { createKeyed, usePlugin, type FileContent, type MountedSession, type SessionScreen } from "@opencode/plugin/gui"
+import { PreviewControls } from "@zonecode/ui/preview-controls"
+import { useDialog } from "@zonecode/ui/context/dialog"
+import { FileIcon } from "@zonecode/ui/file-icon"
+import { Icon } from "@zonecode/ui/icon"
+import { IconButton } from "@zonecode/ui/icon-button"
+import { ImagePreview } from "@zonecode/ui/image-preview"
+import { Loader } from "@zonecode/ui/loader"
+import { showToast } from "@zonecode/ui/toast"
+import { Markdown } from "@zonecode/session-ui/markdown"
+import { MarkdownProvider, useMarkdown } from "@zonecode/session-ui/context/markdown"
+import { artifactKind } from "@zonecode/util/artifact"
+import { getDirectory, getFilename } from "@zonecode/util/path"
+import { createKeyed, usePlugin, type FileContent, type MountedSession, type SessionScreen } from "@zonecode/plugin/gui"
 import {
   blobUrlFromContent,
   bytesFromContent,
@@ -35,8 +35,8 @@ import {
   splitFrontmatter,
   type FrontmatterProperty,
 } from "./artifact"
-import { FileViewer } from "@opencode/plugin/gui/file"
-import { uuid } from "@opencode/util/uuid"
+import { FileViewer } from "@zonecode/plugin/gui/file"
+import { uuid } from "@zonecode/util/uuid"
 import { ArtifactToolbar } from "./artifact-toolbar"
 import { findableHtml } from "./find"
 import {

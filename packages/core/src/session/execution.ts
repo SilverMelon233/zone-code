@@ -7,7 +7,7 @@ import { Database } from "../database/database.js"
 import { Job } from "../job.js"
 import { Instance } from "../instance/service.js"
 import { SessionBackground } from "./background.js"
-import { makeGlobalNode } from "@opencode/util/effect/app-node"
+import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { SessionDoorbell } from "./doorbell.js"
 import { SessionEvent } from "./event.js"
 import { SessionInbox } from "./inbox.js"
@@ -75,7 +75,7 @@ export interface Interface {
 }
 
 /** Routes execution from a Session ID to its selected instance's runner. */
-export class Service extends Context.Service<Service, Interface>()("@opencode/SessionExecution") {}
+export class Service extends Context.Service<Service, Interface>()("@zonecode/SessionExecution") {}
 
 type InterruptReason = "user" | "shutdown"
 

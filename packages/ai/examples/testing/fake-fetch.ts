@@ -1,5 +1,5 @@
-import { AI } from "@opencode/ai"
-import { openai } from "@opencode/ai/providers"
+import { AI } from "@zonecode/ai"
+import { openai } from "@zonecode/ai/providers"
 
 // The Promise API has no scripted test double: test it with a `fetch` that answers the provider's HTTP requests.
 export async function main() {

@@ -7,23 +7,23 @@ import { Duration, Effect, Fiber, Layer, PlatformError, Sink, Stream } from "eff
 import { ChildProcessSpawner } from "effect/process"
 import { ExitCode, makeHandle, ProcessId } from "effect/process/ChildProcessSpawner"
 import { TestClock } from "effect/testing"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Bus } from "@opencode/core/bus"
-import { Worktree } from "@opencode/schema/worktree"
-import { Database } from "@opencode/core/database/database"
-import { WorkspaceConnector } from "@opencode/core/environment/workspace-connector"
-import { Location } from "@opencode/core/location"
-import { Project } from "@opencode/core/project"
-import { ProjectSchema } from "@opencode/core/project/schema"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { AbsolutePath, RelativePath } from "@opencode/core/schema"
-import { Session } from "@opencode/core/session"
-import { SessionProjector } from "@opencode/core/session/projector"
-import { SessionTable } from "@opencode/core/session/sql"
-import { Workspace } from "@opencode/core/workspace"
-import { Global } from "@opencode/util/global"
-import { Hash } from "@opencode/util/hash"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { Bus } from "@zonecode/core/bus"
+import { Worktree } from "@zonecode/schema/worktree"
+import { Database } from "@zonecode/core/database/database"
+import { WorkspaceConnector } from "@zonecode/core/environment/workspace-connector"
+import { Location } from "@zonecode/core/location"
+import { Project } from "@zonecode/core/project"
+import { ProjectSchema } from "@zonecode/core/project/schema"
+import { ProjectTable } from "@zonecode/core/project/sql"
+import { AbsolutePath, RelativePath } from "@zonecode/core/schema"
+import { Session } from "@zonecode/core/session"
+import { SessionProjector } from "@zonecode/core/session/projector"
+import { SessionTable } from "@zonecode/core/session/sql"
+import { Workspace } from "@zonecode/core/workspace"
+import { Global } from "@zonecode/util/global"
+import { Hash } from "@zonecode/util/hash"
 import { initGit } from "./fixture/git"
 import { countingSpawner } from "./fixture/spawn"
 import { tmpdirScoped } from "./fixture/tmpdir"
@@ -264,19 +264,19 @@ describe("Project archiving", () => {
         .values([
           {
             id: Project.ID.make("updated"),
-            worktree: abs("/opencode-missing-updated"),
+            worktree: abs("/zonecode-missing-updated"),
             sandboxes: [],
             time_active: old,
           },
           {
             id: Project.ID.make("active"),
-            worktree: abs("/opencode-missing-active"),
+            worktree: abs("/zonecode-missing-active"),
             sandboxes: [],
             time_updated: old,
           },
           {
             id: Project.ID.make("idle"),
-            worktree: abs("/opencode-missing-idle"),
+            worktree: abs("/zonecode-missing-idle"),
             sandboxes: [],
             time_updated: old,
             time_active: old,
@@ -301,7 +301,7 @@ describe("Project archiving", () => {
         .insert(ProjectTable)
         .values({
           id: Project.ID.global,
-          worktree: abs("/opencode-missing-global"),
+          worktree: abs("/zonecode-missing-global"),
           sandboxes: [],
           time_updated: 1,
           time_active: 1,
@@ -510,7 +510,7 @@ describe("Project.resolve", () => {
     Effect.gen(function* () {
       const tmp = yield* tmpdirScoped()
       yield* Effect.promise(() => initRepo(tmp.path, { commit: true }))
-      yield* Effect.promise(() => Bun.write(path.join(tmp.path, ".git", "opencode"), "\u0000".repeat(40)))
+      yield* Effect.promise(() => Bun.write(path.join(tmp.path, ".git", "zonecode"), "\u0000".repeat(40)))
       const project = yield* Project.Service
 
       const result = yield* project.resolve(abs(tmp.path))
@@ -570,7 +570,7 @@ describe("Project.resolve", () => {
     Effect.gen(function* () {
       const tmp = yield* tmpdirScoped()
       yield* Effect.promise(() => initRepo(tmp.path, { commit: true, remote: "git@github.com:owner/repo.git" }))
-      yield* Effect.promise(() => Bun.write(path.join(tmp.path, ".git", "opencode"), "old-id"))
+      yield* Effect.promise(() => Bun.write(path.join(tmp.path, ".git", "zonecode"), "old-id"))
       const project = yield* Project.Service
 
       const result = yield* project.resolve(abs(tmp.path))
@@ -588,7 +588,7 @@ describe("Project.resolve", () => {
 
       yield* project.resolve(abs(tmp.path))
 
-      expect(yield* Effect.promise(() => Bun.file(path.join(tmp.path, ".git", "opencode")).exists())).toBe(false)
+      expect(yield* Effect.promise(() => Bun.file(path.join(tmp.path, ".git", "zonecode")).exists())).toBe(false)
     }),
   )
 
@@ -664,7 +664,7 @@ describe("Project.resolve", () => {
         Effect.promise(() => $`rm -rf ${worktree}`.quiet().nothrow()).pipe(Effect.ignore),
       )
       yield* Effect.promise(() => initRepo(tmp.path, { commit: true, remote: "git@github.com:owner/repo.git" }))
-      yield* Effect.promise(() => Bun.write(path.join(tmp.path, ".git", "opencode"), "old-id"))
+      yield* Effect.promise(() => Bun.write(path.join(tmp.path, ".git", "zonecode"), "old-id"))
       yield* Effect.promise(() => $`git worktree add ${worktree} -b test-${Date.now()}`.cwd(tmp.path).quiet())
       const project = yield* Project.Service
       const db = (yield* Database.Service).db
@@ -772,7 +772,7 @@ describe("Project.resolve", () => {
         const expected = yield* real(tmp.path)
         expect((yield* project.resolve(abs(tmp.path))).id).toBe(Project.ID.make(Hash.fast(`directory:${expected}`)))
         yield* Effect.promise(() =>
-          $`git -c user.name=Test -c user.email=test@opencode.test -c commit.gpgsign=false commit --allow-empty -qm root`
+          $`git -c user.name=Test -c user.email=test@zonecode.test -c commit.gpgsign=false commit --allow-empty -qm root`
             .cwd(tmp.path)
             .quiet(),
         )
@@ -928,16 +928,16 @@ describe("Project.resolve", () => {
       }),
   )
 
-  it.live("adopts both legacy mixed-case and .git/opencode ids without breaking unborn or v1-only adoption", () =>
+  it.live("adopts both legacy mixed-case and .git/zonecode ids without breaking unborn or v1-only adoption", () =>
     Effect.gen(function* () {
       const both = yield* tmpdirScoped()
       const v1Only = yield* tmpdirScoped()
       const unborn = yield* tmpdirScoped()
       yield* Effect.promise(async () => {
         await initRepo(both.path, { commit: true, remote: "git@github.com:Acme/App.git" })
-        await Bun.write(path.join(both.path, ".git", "opencode"), "v1-cached-id")
+        await Bun.write(path.join(both.path, ".git", "zonecode"), "v1-cached-id")
         await initRepo(v1Only.path, { commit: true, remote: "git@github.com:Beta/App.git" })
-        await Bun.write(path.join(v1Only.path, ".git", "opencode"), "v1-only-id")
+        await Bun.write(path.join(v1Only.path, ".git", "zonecode"), "v1-only-id")
         await initRepo(unborn.path)
       })
       const bothRoot = yield* real(both.path)
@@ -952,7 +952,7 @@ describe("Project.resolve", () => {
         Effect.forkScoped({ startImmediately: true }),
       )
 
-      // Both .git/opencode and an existing legacy mixed-case row: adopt both.
+      // Both .git/zonecode and an existing legacy mixed-case row: adopt both.
       const legacyAcme = remoteID("github.com/Acme/App")
       const normalizedAcme = remoteID("github.com/acme/app")
       yield* db.insert(ProjectTable).values({ id: legacyAcme, worktree: bothRoot, vcs: "git", sandboxes: [] }).run()
@@ -960,7 +960,7 @@ describe("Project.resolve", () => {
       expect(bothResolved.id).toBe(normalizedAcme)
       expect(bothResolved.previous).toBe(Project.ID.make("v1-cached-id"))
 
-      // Only .git/opencode (no legacy mixed-case row in DB): preserve .git/opencode as previous.
+      // Only .git/zonecode (no legacy mixed-case row in DB): preserve .git/zonecode as previous.
       const v1Resolved = yield* project.resolve(v1Root)
       expect(v1Resolved.id).toBe(remoteID("github.com/beta/app"))
       expect(v1Resolved.previous).toBe(Project.ID.make("v1-only-id"))

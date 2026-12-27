@@ -38,6 +38,6 @@ describe("inlineCodeKind", () => {
   })
 
   test("detects http urls", () => {
-    expect(inlineCodeKind("https://opencode.ai/docs")).toBe("url")
+    expect(inlineCodeKind("https://zonecode.ai/docs")).toBe("url")
   })
 })

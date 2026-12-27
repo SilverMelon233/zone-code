@@ -12,7 +12,7 @@ if (mode === "record-start") {
   process.exit(1)
 }
 if (mode === "environment") {
-  await writeFile(registration + ".environment", process.env.OPENCODE_SERVICE_ENV_TEST ?? "")
+  await writeFile(registration + ".environment", process.env.ZONECODE_SERVICE_ENV_TEST ?? "")
 }
 if (mode === "signal") process.kill(process.pid, process.platform === "win32" ? "SIGTERM" : "SIGKILL")
 
@@ -67,19 +67,19 @@ const server = Bun.serve({
     }
     if (mode === "starting" && !(await Bun.file(registration + ".release").exists()))
       return Response.json(
-        { version, pid: process.pid, urls: [server.url.toString()], paths: { tmp: "/tmp/opencode" } },
+        { version, pid: process.pid, urls: [server.url.toString()], paths: { tmp: "/tmp/zonecode" } },
         { status: 503 },
       )
     if (mode === "failed-owner")
       return Response.json(
-        { version, pid: process.pid, urls: [server.url.toString()], paths: { tmp: "/tmp/opencode" } },
+        { version, pid: process.pid, urls: [server.url.toString()], paths: { tmp: "/tmp/zonecode" } },
         { status: 500 },
       )
     return Response.json({
       version,
       pid: process.pid,
       urls: [server.url.toString()],
-      paths: { tmp: "/tmp/opencode" },
+      paths: { tmp: "/tmp/zonecode" },
     })
   },
 })

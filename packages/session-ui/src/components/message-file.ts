@@ -1,5 +1,5 @@
-import { getFilename } from "@opencode/util/path"
-import type { PromptAttachment } from "@opencode/client/promise"
+import { getFilename } from "@zonecode/util/path"
+import type { PromptAttachment } from "@zonecode/client/promise"
 
 export function attached(file: PromptAttachment) {
   const source = file.source

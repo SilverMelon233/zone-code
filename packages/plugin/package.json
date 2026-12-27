@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
-  "name": "@opencode/plugin",
+  "name": "@zonecode/plugin",
   "version": "2.6.7",
   "type": "module",
   "license": "MIT",
@@ -28,7 +28,7 @@
     "./gui/*": null,
     "./gui-experimental/tsconfig.json": "./gui-experimental/tsconfig.json",
     "./gui-experimental/plugin.schema.json": "./gui-experimental/plugin.schema.json",
-    "./gui-experimental/opencode.d.ts": "./gui-experimental/opencode.d.ts",
+    "./gui-experimental/zonecode.d.ts": "./gui-experimental/zonecode.d.ts",
     "./gui-experimental/types/*": "./gui-experimental/types/*",
     "./*": "./src/*.ts"
   },
@@ -45,11 +45,11 @@
   ],
   "dependencies": {
     "@ai-sdk/provider": "3.0.19",
-    "@opencode/ai": "workspace:*",
-    "@opencode/client": "workspace:*",
-    "@opencode/protocol": "workspace:*",
-    "@opencode/schema": "workspace:*",
-    "@opencode/util": "workspace:*",
+    "@zonecode/ai": "workspace:*",
+    "@zonecode/client": "workspace:*",
+    "@zonecode/protocol": "workspace:*",
+    "@zonecode/schema": "workspace:*",
+    "@zonecode/util": "workspace:*",
     "effect": "catalog:"
   },
   "peerDependencies": {
@@ -73,7 +73,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anomalyco/opencode.git",
+    "url": "git+https://github.com/anomalyco/zonecode.git",
     "directory": "packages/plugin"
   }
 }

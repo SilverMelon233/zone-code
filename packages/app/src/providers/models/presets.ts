@@ -65,7 +65,7 @@ export type Promotion = { readonly factor: number; readonly until: string }
 /** What a model is on offer at: free, or a share of its price off, until a day when that ends. */
 export type Offer = { readonly free: boolean; readonly off: number; readonly until?: string }
 
-/** A model's offer: free for good (OpenCode's free models), or a promotion models.dev lists for it. */
+/** A model's offer: free for good (ZoneCode's free models), or a promotion models.dev lists for it. */
 export function offerOf(model: {
   readonly provider: { readonly id: string }
   readonly cost?: { readonly input: number }
@@ -181,7 +181,7 @@ export function sameModels<M extends CatalogModel>(model: M, catalog: readonly M
 }
 
 /**
- * Who pays for a model: Go's allowance, Console credits, nobody (OpenCode's free models), a subscription to another
+ * Who pays for a model: Go's allowance, Console credits, nobody (ZoneCode's free models), a subscription to another
  * product, or the provider billing a key per token.
  */
 export type Payer = "go" | "console" | "free" | "plan" | "key"
@@ -194,11 +194,11 @@ export function payerOf(
   /** Providers signed in to with a subscription rather than a key, such as OpenAI with a ChatGPT plan. */
   plans: ReadonlySet<string>,
 ): Payer {
-  if (model.provider.id === "opencode-go") return "go"
+  if (model.provider.id === "zonecode-go") return "go"
 
   if (isFreeModel(model)) return "free"
 
-  if (model.provider.integrationID === "opencode") return "console"
+  if (model.provider.integrationID === "zonecode") return "console"
 
   if (
     plans.has(model.provider.id) ||
@@ -214,8 +214,8 @@ export function payerOf(
 const NO_PLANS = new Set<string>()
 
 /**
- * Who a model is paid to, which is how the menu groups models: OpenCode Go's allowance, OpenCode Console's credits
- * whichever provider serves the model, nobody for OpenCode's free models, else the provider itself.
+ * Who a model is paid to, which is how the menu groups models: ZoneCode Go's allowance, ZoneCode Console's credits
+ * whichever provider serves the model, nobody for ZoneCode's free models, else the provider itself.
  */
 export function accountOf(model: Parameters<typeof payerOf>[0]) {
   const payer = payerOf(model, NO_PLANS)

@@ -1,8 +1,8 @@
 export * as SessionSearchTools from "./session-search.js"
 
-import { ToolFailure } from "@opencode/ai/effect"
-import type { Context } from "@opencode/plugin/effect/plugin"
-import { Session } from "@opencode/schema/session"
+import { ToolFailure } from "@zonecode/ai/effect"
+import type { Context } from "@zonecode/plugin/effect/plugin"
+import { Session } from "@zonecode/schema/session"
 import { Effect, Schema } from "effect"
 import { Flag } from "../../flag.js"
 import { SessionMessage } from "../../session/message.js"
@@ -59,7 +59,7 @@ export const ReadInput = Schema.Struct({
 })
 
 export const Plugin = {
-  id: "opencode.tool.session-search",
+  id: "zonecode.tool.session-search",
   effect: Effect.fn("SessionSearchTools.Plugin")(function* (ctx: Context) {
     const search = yield* SessionSearch.Service
     const flags = yield* Flag.Service
@@ -72,10 +72,10 @@ export const Plugin = {
         editor.add({
           name: "search",
           description:
-            'Search or list past sessions (titles, user and assistant messages, compaction summaries). Matches messages containing all query words; supports "exact phrase" and prefix*. Omit query to list newest first. Read hits with opencode.session.read({ sessionID, messageID }).',
+            'Search or list past sessions (titles, user and assistant messages, compaction summaries). Matches messages containing all query words; supports "exact phrase" and prefix*. Omit query to list newest first. Read hits with zonecode.session.read({ sessionID, messageID }).',
           input: SearchInput,
           output: SessionSearch.SearchOutput,
-          options: { namespace: "opencode.session", codemode: { idempotent: true } },
+          options: { namespace: "zonecode.session", codemode: { idempotent: true } },
           execute: (input) =>
             search
               .search({ ...input, projectID: input.scope === "project" ? ctx.location.project.id : undefined })
@@ -87,10 +87,10 @@ export const Plugin = {
         editor.add({
           name: "read",
           description:
-            'Read messages from one session, including history from before compaction. With messageID (from opencode.session.search), returns messages around it; direction "before" or "after" reads only one side. Without messageID, reads the newest messages, or the oldest with direction "after". Tool calls are one-line summaries in calls unless full is true. To keep reading, pass older as messageID with direction "before", or newer with direction "after"; pages never repeat.',
+            'Read messages from one session, including history from before compaction. With messageID (from zonecode.session.search), returns messages around it; direction "before" or "after" reads only one side. Without messageID, reads the newest messages, or the oldest with direction "after". Tool calls are one-line summaries in calls unless full is true. To keep reading, pass older as messageID with direction "before", or newer with direction "after"; pages never repeat.',
           input: ReadInput,
           output: SessionSearch.ReadOutput,
-          options: { namespace: "opencode.session", codemode: { idempotent: true } },
+          options: { namespace: "zonecode.session", codemode: { idempotent: true } },
           execute: (input) =>
             search.read(input).pipe(
               Effect.map((output) => ({ output })),

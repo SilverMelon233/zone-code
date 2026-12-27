@@ -1,5 +1,5 @@
-import { useFilteredList } from "@opencode/ui/hooks"
-import { Switch } from "@opencode/ui/switch"
+import { useFilteredList } from "@zonecode/ui/hooks"
+import { Switch } from "@zonecode/ui/switch"
 import {
   batch,
   type Component,

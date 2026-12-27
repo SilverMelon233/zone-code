@@ -1,36 +1,36 @@
 import { expect, test } from "bun:test"
-import { TestLLM } from "@opencode/ai/testing"
-import { ChatCompletions } from "@opencode/ai/apis"
-import { LayerNodePlatform } from "@opencode/core/effect/app-node-platform"
-import { SessionRunnerModel } from "@opencode/core/session/runner/model"
-import { Automation } from "@opencode/core/automation"
-import { AutomationEvent } from "@opencode/core/automation/event"
-import { AutomationTable } from "@opencode/core/automation/sql"
-import { Agent } from "@opencode/core/agent"
-import { Bus } from "@opencode/core/bus"
-import { Config } from "@opencode/core/config"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
-import { LocationLifecycle } from "@opencode/core/location-lifecycle"
-import { LocationActivity } from "@opencode/core/location-activity"
-import { Mcp } from "@opencode/core/mcp/index"
-import { McpClient } from "@opencode/core/mcp/client"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { PluginSupervisor } from "@opencode/core/plugin/supervisor"
-import { Session } from "@opencode/core/session"
-import { SessionExecution } from "@opencode/core/session/execution"
-import { SessionProjector } from "@opencode/core/session/projector"
-import { SessionMessage } from "@opencode/core/session/message"
-import { Permission } from "@opencode/core/permission"
-import { SessionInboxTable, SessionTable } from "@opencode/core/session/sql"
-import { AbsolutePath } from "@opencode/schema/schema"
-import { Tool } from "@opencode/schema/tool"
-import { Tool as ToolRegistry } from "@opencode/core/tool"
-import { Document, Info } from "@opencode/schema/config"
-import { ConfigExperimental } from "@opencode/schema/config/experimental"
-import { LayerNode } from "@opencode/util/effect/layer-node"
+import { TestLLM } from "@zonecode/ai/testing"
+import { ChatCompletions } from "@zonecode/ai/apis"
+import { LayerNodePlatform } from "@zonecode/core/effect/app-node-platform"
+import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
+import { Automation } from "@zonecode/core/automation"
+import { AutomationEvent } from "@zonecode/core/automation/event"
+import { AutomationTable } from "@zonecode/core/automation/sql"
+import { Agent } from "@zonecode/core/agent"
+import { Bus } from "@zonecode/core/bus"
+import { Config } from "@zonecode/core/config"
+import { Database } from "@zonecode/core/database/database"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { LocationServiceMap } from "@zonecode/core/location-service-map"
+import { LocationLifecycle } from "@zonecode/core/location-lifecycle"
+import { LocationActivity } from "@zonecode/core/location-activity"
+import { Mcp } from "@zonecode/core/mcp/index"
+import { McpClient } from "@zonecode/core/mcp/client"
+import { Plugin } from "@zonecode/core/plugin"
+import { PluginHooks } from "@zonecode/core/plugin/hooks"
+import { PluginSupervisor } from "@zonecode/core/plugin/supervisor"
+import { Session } from "@zonecode/core/session"
+import { SessionExecution } from "@zonecode/core/session/execution"
+import { SessionProjector } from "@zonecode/core/session/projector"
+import { SessionMessage } from "@zonecode/core/session/message"
+import { Permission } from "@zonecode/core/permission"
+import { SessionInboxTable, SessionTable } from "@zonecode/core/session/sql"
+import { AbsolutePath } from "@zonecode/schema/schema"
+import { Tool } from "@zonecode/schema/tool"
+import { Tool as ToolRegistry } from "@zonecode/core/tool"
+import { Document, Info } from "@zonecode/schema/config"
+import { ConfigExperimental } from "@zonecode/schema/config/experimental"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Clock, Context, Duration, Effect, Fiber, Latch, Layer, Schedule, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { eq } from "drizzle-orm"
@@ -835,7 +835,7 @@ it.effect("validates permission, supported delivery and arguments before creatin
       sessionID,
       permissions: [
         {
-          action: "opencode_watch_mcp_event",
+          action: "zonecode_watch_mcp_event",
           resource: "ci",
           effect: "deny",
         },
@@ -1093,7 +1093,7 @@ for (const stop of ["terminated", "permission revoked", "expired"]) {
             sessionID,
             permissions: [
               {
-                action: "opencode_watch_mcp_event",
+                action: "zonecode_watch_mcp_event",
                 resource: "ci",
                 effect: "deny",
               },

@@ -1,23 +1,23 @@
 import { describe, expect, test } from "bun:test"
 import { SqliteClient } from "@effect/sql-sqlite-bun"
-import { EffectDrizzleSqlite } from "@opencode/core/database/drizzle"
-import { Database } from "@opencode/core/database/database"
-import { DatabaseMigration } from "@opencode/core/database/migration"
-import { migrations } from "@opencode/core/database/migration.gen"
-import { V1Migration } from "@opencode/core/database/v1-migration"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionSchema } from "@opencode/core/session/schema"
-import { SessionTable } from "@opencode/core/session/sql"
+import { EffectDrizzleSqlite } from "@zonecode/core/database/drizzle"
+import { Database } from "@zonecode/core/database/database"
+import { DatabaseMigration } from "@zonecode/core/database/migration"
+import { migrations } from "@zonecode/core/database/migration.gen"
+import { V1Migration } from "@zonecode/core/database/v1-migration"
+import { SessionMessage } from "@zonecode/core/session/message"
+import { SessionSchema } from "@zonecode/core/session/schema"
+import { SessionTable } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
-import { SessionHistory } from "@opencode/core/session/history"
-import { Project } from "@opencode/core/project"
-import { Agent } from "@opencode/schema/agent"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { AbsolutePath } from "@opencode/core/schema"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { FSUtil } from "@opencode/util/fs-util"
-import { Global } from "@opencode/util/global"
+import { SessionHistory } from "@zonecode/core/session/history"
+import { Project } from "@zonecode/core/project"
+import { Agent } from "@zonecode/schema/agent"
+import { ProjectTable } from "@zonecode/core/project/sql"
+import { AbsolutePath } from "@zonecode/core/schema"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { FSUtil } from "@zonecode/util/fs-util"
+import { Global } from "@zonecode/util/global"
 import { Effect, Fiber, Layer, Logger, Schedule, Schema, Scope } from "effect"
 import { eq, sql } from "drizzle-orm"
 import type { SqlClient } from "effect/sql/SqlClient"
@@ -950,7 +950,7 @@ describe("V1Migration database workflow", () => {
           VALUES ('msg_stale', 'ses_old', 'user', 0, 1, 1, '{"text":"stale","time":{"created":1}}')
         `)
           yield* DatabaseMigration.apply(db)
-          // opencode-next.db can populate the same session before V1's rows are imported.
+          // zonecode-next.db can populate the same session before V1's rows are imported.
           if (scenario === "overlap") {
             yield* db.run(sql`
               INSERT INTO session_v2 (id, project_id, slug, directory, title, version, time_created, time_updated)
@@ -1037,7 +1037,7 @@ describe("V1Migration database workflow", () => {
 
   test("imports previous V2 sessions and messages containing apostrophes", async () => {
     await using tmp = await tmpdir()
-    const filename = path.join(tmp.path, "opencode-next.db")
+    const filename = path.join(tmp.path, "zonecode-next.db")
     const sqlite = await import("bun:sqlite")
     const source = new sqlite.Database(filename)
     source.run(`
@@ -1155,7 +1155,7 @@ describe("V1Migration database workflow", () => {
 
   test("imports previous V2 databases missing newer nullable columns", async () => {
     await using tmp = await tmpdir()
-    const filename = path.join(tmp.path, "opencode-next.db")
+    const filename = path.join(tmp.path, "zonecode-next.db")
     const sqlite = await import("bun:sqlite")
     const source = new sqlite.Database(filename)
     source.run(`

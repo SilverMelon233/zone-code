@@ -1,22 +1,22 @@
 import { describe, expect } from "bun:test"
-import { Agent } from "@opencode/core/agent"
-import { Bus } from "@opencode/core/bus"
-import { Permission } from "@opencode/core/permission"
-import { Flag } from "@opencode/core/flag"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Image } from "@opencode/core/image"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { Session } from "@opencode/core/session"
-import { SessionEvent } from "@opencode/core/session/event"
-import { SessionMessage } from "@opencode/core/session/message"
-import { State } from "@opencode/core/state"
-import { CodeModeJob } from "@opencode/core/codemode/job"
-import { CodeModeSnapshotFile } from "@opencode/core/codemode/snapshot-file"
-import { CodeModeSnapshots } from "@opencode/core/codemode/snapshots"
-import { CodeModeTool } from "@opencode/core/codemode/tool"
-import { Tool } from "@opencode/core/tool"
-import { durable, type Info } from "@opencode/schema/tool"
-import { LayerNode } from "@opencode/util/effect/layer-node"
+import { Agent } from "@zonecode/core/agent"
+import { Bus } from "@zonecode/core/bus"
+import { Permission } from "@zonecode/core/permission"
+import { Flag } from "@zonecode/core/flag"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { Image } from "@zonecode/core/image"
+import { PluginHooks } from "@zonecode/core/plugin/hooks"
+import { Session } from "@zonecode/core/session"
+import { SessionEvent } from "@zonecode/core/session/event"
+import { SessionMessage } from "@zonecode/core/session/message"
+import { State } from "@zonecode/core/state"
+import { CodeModeJob } from "@zonecode/core/codemode/job"
+import { CodeModeSnapshotFile } from "@zonecode/core/codemode/snapshot-file"
+import { CodeModeSnapshots } from "@zonecode/core/codemode/snapshots"
+import { CodeModeTool } from "@zonecode/core/codemode/tool"
+import { Tool } from "@zonecode/core/tool"
+import { durable, type Info } from "@zonecode/schema/tool"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { codeModeListings, executeTool, toolDefinitions, toolNodeReplacements } from "./lib/tool"
 import {
   Deferred,
@@ -1106,18 +1106,18 @@ describe("Tool", () => {
   it.effect("denies a nested-namespace tool by its flattened name in Code Mode and as a direct tool", () =>
     Effect.gen(function* () {
       const service = yield* Tool.Service
-      yield* transform(service, { move: make(), rename: make() }, { namespace: "opencode.session" })
-      const deny = Permission.Policy.fromRules([{ action: "opencode_session_move", resource: "*", effect: "deny" }])
+      yield* transform(service, { move: make(), rename: make() }, { namespace: "zonecode.session" })
+      const deny = Permission.Policy.fromRules([{ action: "zonecode_session_move", resource: "*", effect: "deny" }])
 
       const codeMode = yield* service.snapshot(deny)
       const paths = codeModeListings(codeMode.codeModeCatalog!).map((entry) => entry.path)
-      expect(paths).toContain("opencode.session.rename")
-      expect(paths).not.toContain("opencode.session.move")
+      expect(paths).toContain("zonecode.session.rename")
+      expect(paths).not.toContain("zonecode.session.move")
 
       const direct = yield* service.snapshot(
         Permission.Policy.override(deny, [{ action: "execute", resource: "*", effect: "deny" }]),
       )
-      expect(direct.definitions.map((tool) => tool.name)).toEqual(["opencode_session_rename"])
+      expect(direct.definitions.map((tool) => tool.name)).toEqual(["zonecode_session_rename"])
     }),
   )
 

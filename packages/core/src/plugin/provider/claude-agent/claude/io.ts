@@ -3,7 +3,7 @@ export * as ClaudeIO from "./io.js"
 import type { Options, SpawnedProcess, SpawnOptions } from "@anthropic-ai/claude-agent-sdk"
 import type { Transport } from "@modelcontextprotocol/client"
 import type { StdioServerParameters } from "@modelcontextprotocol/client/stdio"
-import { CrossSpawnSpawner } from "@opencode/util/cross-spawn-spawner"
+import { CrossSpawnSpawner } from "@zonecode/util/cross-spawn-spawner"
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
 import { readdir, readFile, realpath, stat } from "node:fs/promises"
@@ -12,7 +12,7 @@ import { which } from "../../../../util/which.js"
 import { ClaudeFork } from "./fork.js"
 import { ClaudeSDK } from "./sdk.js"
 
-// Everything that reaches outside opencode. Tests swap it for a fake `claude`.
+// Everything that reaches outside zonecode. Tests swap it for a fake `claude`.
 export interface Interface {
   // Undefined uses the SDK's own spawn (or spawnFor on Windows batch launchers)
   readonly spawn?: Options["spawnClaudeCodeProcess"]
@@ -32,7 +32,7 @@ export interface Interface {
 const BATCH_EXT = /\.(?:cmd|bat)$/i
 
 export const real: Interface = {
-  which: () => process.env.OPENCODE_CLAUDE_PATH || which("claude") || undefined,
+  which: () => process.env.ZONECODE_CLAUDE_PATH || which("claude") || undefined,
   stamp: async (executable) => {
     const target = await realpath(executable).catch(() => undefined)
     if (!target) return undefined

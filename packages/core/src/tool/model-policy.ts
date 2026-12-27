@@ -1,4 +1,4 @@
-import type { Model } from "@opencode/schema/model"
+import type { Model } from "@zonecode/schema/model"
 
 const fullCodeModeHidden = ["glob", "grep"] as const
 

@@ -1,23 +1,23 @@
 import { describe, expect } from "bun:test"
-import { ChatCompletions } from "@opencode/ai/apis"
+import { ChatCompletions } from "@zonecode/ai/apis"
 import { Cause, Effect, Exit, Fiber, Layer, Ref, Stream } from "effect"
-import { Integration } from "@opencode/core/integration"
-import { Credential } from "@opencode/core/credential"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Bus } from "@opencode/core/bus"
-import { Location } from "@opencode/core/location"
-import { Model } from "@opencode/core/model"
-import { ModelResolver } from "@opencode/core/model-resolver"
-import { Provider } from "@opencode/core/provider"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { AbsolutePath } from "@opencode/core/schema"
-import { State } from "@opencode/core/state"
-import { SessionTable } from "@opencode/core/session/sql"
-import { Project } from "@opencode/schema/project"
-import { Session } from "@opencode/schema/session"
-import { Money } from "@opencode/schema/money"
+import { Integration } from "@zonecode/core/integration"
+import { Credential } from "@zonecode/core/credential"
+import { Database } from "@zonecode/core/database/database"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { Bus } from "@zonecode/core/bus"
+import { Location } from "@zonecode/core/location"
+import { Model } from "@zonecode/core/model"
+import { ModelResolver } from "@zonecode/core/model-resolver"
+import { Provider } from "@zonecode/core/provider"
+import { ProjectTable } from "@zonecode/core/project/sql"
+import { AbsolutePath } from "@zonecode/core/schema"
+import { State } from "@zonecode/core/state"
+import { SessionTable } from "@zonecode/core/session/sql"
+import { Project } from "@zonecode/schema/project"
+import { Session } from "@zonecode/schema/session"
+import { Money } from "@zonecode/schema/money"
 import { withEnv } from "./fixture/env"
 import { location } from "./fixture/location"
 import { testEffect } from "./lib/effect"
@@ -49,7 +49,7 @@ describe("Provider and Model", () => {
         yield* providers.transform((editor) => editor.update(providerID, () => {}))
         yield* models.transform((editor) =>
           editor.update(providerID, modelID, (model) => {
-            model.package = path === "aisdk" ? Provider.aisdk("@ai-sdk/fixture") : "@opencode/ai/providers/openai"
+            model.package = path === "aisdk" ? Provider.aisdk("@ai-sdk/fixture") : "@zonecode/ai/providers/openai"
             model.settings = {
               apiKey: path === "empty-key" ? "" : "fixture-key",
               baseURL: "https://fixture.example/v1",
@@ -578,12 +578,12 @@ describe("Provider and Model", () => {
       })
 
       expect(required(yield* providers.get(providerID))).toMatchObject({
-        package: "@opencode/ai/providers/amazon-bedrock",
+        package: "@zonecode/ai/providers/amazon-bedrock",
         settings: { region: "us-east-1" },
         body: { tag: "provider" },
       })
       const model = required(yield* models.get(providerID, modelID))
-      expect(model.package).toBe("@opencode/ai/providers/amazon-bedrock")
+      expect(model.package).toBe("@zonecode/ai/providers/amazon-bedrock")
       expect(model.settings).not.toHaveProperty("reasoningConfig")
       expect(model.body).toMatchObject({
         additionalModelRequestFields: { thinking: { type: "adaptive" }, output_config: { effort: "high" } },
@@ -660,15 +660,15 @@ describe("Provider and Model", () => {
     }),
   )
 
-  it.effect("defaults to big-pickle when only free OpenCode models are available", () =>
+  it.effect("defaults to big-pickle when only free ZoneCode models are available", () =>
     Effect.gen(function* () {
       const providers = yield* Provider.Service
       const models = yield* Model.Service
       yield* providers.transform((editor) => {
-        editor.update(Provider.ID.opencode, () => {})
+        editor.update(Provider.ID.zonecode, () => {})
         ;["muse-spark-1.3-contributor-free", "new-free", "deepseek-v4.1-flash-free", "big-pickle"].forEach(
           (id, index) =>
-            editor.models.update(Provider.ID.opencode, Model.ID.make(id), (model) => {
+            editor.models.update(Provider.ID.zonecode, Model.ID.make(id), (model) => {
               model.time.released = 4000 - index * 1000
             }),
         )
@@ -689,11 +689,11 @@ describe("Provider and Model", () => {
       const providers = yield* Provider.Service
       const models = yield* Model.Service
       yield* providers.transform((editor) => {
-        editor.update(Provider.ID.opencode, () => {})
-        editor.models.update(Provider.ID.opencode, Model.ID.make("big-pickle"), (model) => {
+        editor.update(Provider.ID.zonecode, () => {})
+        editor.models.update(Provider.ID.zonecode, Model.ID.make("big-pickle"), (model) => {
           model.time.released = 1000
         })
-        editor.models.update(Provider.ID.opencode, Model.ID.make("paid"), (model) => {
+        editor.models.update(Provider.ID.zonecode, Model.ID.make("paid"), (model) => {
           model.time.released = 2000
           model.cost = [
             {

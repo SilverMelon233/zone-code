@@ -16,8 +16,8 @@ import {
 } from "solid-js"
 import { createMediaQuery } from "@solid-primitives/media"
 import { useData } from "../context"
-import { useDialog } from "@opencode/ui/context/dialog"
-import { useI18n } from "@opencode/ui/context/i18n"
+import { useDialog } from "@zonecode/ui/context/dialog"
+import { useI18n } from "@zonecode/ui/context/i18n"
 import { Markdown } from "../components/markdown"
 import { linkSegments } from "../components/link-segments"
 import { LinkedText } from "../components/linked-text"
@@ -32,22 +32,22 @@ import { SourcesChip } from "../sources/sources-chip"
 import { TurnMediaGallery } from "../media/turn-gallery"
 import type { TurnMediaFiles } from "../media/turn-media"
 import type { TurnSources } from "../sources/sources"
-import { ImagePreview } from "@opencode/ui/image-preview"
-import { getFilename } from "@opencode/util/path"
+import { ImagePreview } from "@zonecode/ui/image-preview"
+import { getFilename } from "@zonecode/util/path"
 import { AttachmentCard } from "./attachment-card"
 import { UserMessageQuotes } from "./user-message-quotes"
 import { TimelineSeparator } from "../components/timeline-separator"
-import { Tooltip } from "@opencode/ui/tooltip"
-import { IconButton } from "@opencode/ui/icon-button"
-import { Menu } from "@opencode/ui/menu"
-import { Icon } from "@opencode/ui/icon"
-import { TextReveal } from "@opencode/ui/text-reveal"
-import { TextShimmer } from "@opencode/ui/text-shimmer"
+import { Tooltip } from "@zonecode/ui/tooltip"
+import { IconButton } from "@zonecode/ui/icon-button"
+import { Menu } from "@zonecode/ui/menu"
+import { Icon } from "@zonecode/ui/icon"
+import { TextReveal } from "@zonecode/ui/text-reveal"
+import { TextShimmer } from "@zonecode/ui/text-shimmer"
 import { BasicTool } from "../components/basic-tool"
 import { createDisclosure } from "../components/disclosure"
 import { reasoningHeading } from "../timeline/projection"
-import { Card } from "@opencode/ui/card"
-import { springStyle } from "@opencode/ui/motion/solid"
+import { Card } from "@zonecode/ui/card"
+import { springStyle } from "@zonecode/ui/motion/solid"
 import { userRunSpring, type UserRun } from "../timeline/user-runs"
 import type {
   PromptAgentAttachment,
@@ -56,7 +56,7 @@ import type {
   SessionMessageAssistantReasoning,
   SessionMessageCompaction,
   SessionMessageUser,
-} from "@opencode/client/promise"
+} from "@zonecode/client/promise"
 import type { SessionUserActions, SessionUserAttachmentReference, SessionUserComment } from "../actions"
 import { agentLabel } from "./agent-label"
 import { relativeAge, useNow } from "./relative-time"
@@ -719,7 +719,7 @@ export function CurrentUserMessageDisplay(props: {
   )
 }
 
-// The OpenCode iOS app's fold (UserBubbleFold): a message past 12 lines shows its first 8, so a fold always hides at
+// The ZoneCode iOS app's fold (UserBubbleFold): a message past 12 lines shows its first 8, so a fold always hides at
 // least 5 lines and a message just past the limit never folds away a line or two.
 const USER_MESSAGE_FOLD = { over: 12, show: 8 }
 

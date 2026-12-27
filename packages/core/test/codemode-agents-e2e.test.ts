@@ -1,50 +1,50 @@
-import { SubagentTool } from "@opencode/core/tool/plugin/subagent"
+import { SubagentTool } from "@zonecode/core/tool/plugin/subagent"
 import { describe, expect } from "bun:test"
 import path from "path"
-import { AI, AIError, StreamEvent, SystemPart } from "@opencode/ai/effect"
-import type { LLMRequest } from "@opencode/ai/effect"
-import { ChatCompletions } from "@opencode/ai/apis"
-import { TestLLM } from "@opencode/ai/testing"
-import { Agent } from "@opencode/core/agent"
-import { App } from "@opencode/core/app"
-import { Bus } from "@opencode/core/bus"
-import { CodeModeAgents } from "@opencode/core/codemode/agents"
-import { CodeModeRepl } from "@opencode/core/codemode/repl"
-import { Config } from "@opencode/core/config"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNodePlatform } from "@opencode/core/effect/app-node-platform"
-import { Environment } from "@opencode/core/environment/index"
-import { FileAccess } from "@opencode/core/file-access"
-import { Flag } from "@opencode/core/flag"
-import { Job } from "@opencode/core/job"
-import { KV } from "@opencode/core/kv"
-import { Location } from "@opencode/core/location"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
-import { Model } from "@opencode/core/model"
-import { Permission } from "@opencode/core/permission"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { PluginSupervisor } from "@opencode/core/plugin/supervisor"
-import { Provider } from "@opencode/core/provider"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Session } from "@opencode/core/session"
-import { NotFoundError as SessionNotFoundError } from "@opencode/core/session/error"
-import { SessionContext } from "@opencode/core/session/context"
-import { SessionExecution } from "@opencode/core/session/execution"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionRestart } from "@opencode/core/session/execution/restart"
-import { SessionRunnerModel } from "@opencode/core/session/runner/model"
-import { SessionStore } from "@opencode/core/session/store"
-import { SubagentJob } from "@opencode/core/session/subagent-job"
-import { Skill } from "@opencode/core/skill"
-import { Tool } from "@opencode/core/tool"
-import { CodeModeAgentsPlugin } from "@opencode/core/tool/plugin/codemode-agents"
-import { VideoID } from "@opencode/schema/generate"
-import { CallID } from "@opencode/schema/tool"
-import { makeLocationNode } from "@opencode/util/effect/app-node"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Global } from "@opencode/util/global"
+import { AI, AIError, StreamEvent, SystemPart } from "@zonecode/ai/effect"
+import type { LLMRequest } from "@zonecode/ai/effect"
+import { ChatCompletions } from "@zonecode/ai/apis"
+import { TestLLM } from "@zonecode/ai/testing"
+import { Agent } from "@zonecode/core/agent"
+import { App } from "@zonecode/core/app"
+import { Bus } from "@zonecode/core/bus"
+import { CodeModeAgents } from "@zonecode/core/codemode/agents"
+import { CodeModeRepl } from "@zonecode/core/codemode/repl"
+import { Config } from "@zonecode/core/config"
+import { Database } from "@zonecode/core/database/database"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { LayerNodePlatform } from "@zonecode/core/effect/app-node-platform"
+import { Environment } from "@zonecode/core/environment/index"
+import { FileAccess } from "@zonecode/core/file-access"
+import { Flag } from "@zonecode/core/flag"
+import { Job } from "@zonecode/core/job"
+import { KV } from "@zonecode/core/kv"
+import { Location } from "@zonecode/core/location"
+import { LocationServiceMap } from "@zonecode/core/location-service-map"
+import { Model } from "@zonecode/core/model"
+import { Permission } from "@zonecode/core/permission"
+import { Plugin } from "@zonecode/core/plugin"
+import { PluginHooks } from "@zonecode/core/plugin/hooks"
+import { PluginSupervisor } from "@zonecode/core/plugin/supervisor"
+import { Provider } from "@zonecode/core/provider"
+import { AbsolutePath } from "@zonecode/core/schema"
+import { Session } from "@zonecode/core/session"
+import { NotFoundError as SessionNotFoundError } from "@zonecode/core/session/error"
+import { SessionContext } from "@zonecode/core/session/context"
+import { SessionExecution } from "@zonecode/core/session/execution"
+import { SessionMessage } from "@zonecode/core/session/message"
+import { SessionRestart } from "@zonecode/core/session/execution/restart"
+import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
+import { SessionStore } from "@zonecode/core/session/store"
+import { SubagentJob } from "@zonecode/core/session/subagent-job"
+import { Skill } from "@zonecode/core/skill"
+import { Tool } from "@zonecode/core/tool"
+import { CodeModeAgentsPlugin } from "@zonecode/core/tool/plugin/codemode-agents"
+import { VideoID } from "@zonecode/schema/generate"
+import { CallID } from "@zonecode/schema/tool"
+import { makeLocationNode } from "@zonecode/util/effect/app-node"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { Global } from "@zonecode/util/global"
 import { Cause, Context, Deferred, Effect, Exit, Fiber, Layer, Queue, Ref, Result, Schema, Stream } from "effect"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
@@ -145,7 +145,7 @@ const harness = Effect.fnUntraced(function* (
   const dir = yield* tmpdirScoped()
   yield* Effect.promise(() =>
     Bun.write(
-      path.join(dir.path, "opencode.json"),
+      path.join(dir.path, "zonecode.json"),
       JSON.stringify({
         experimental: {
           codemode_agents: true,
@@ -712,7 +712,7 @@ describe("agent()", () => {
       const data = yield* implementation.agent.start(input, execution)
       yield* Deferred.await(started)
 
-      // Interrupting the child (as opencode.session.interrupt does) must reject this agent() call, not interrupt the
+      // Interrupting the child (as zonecode.session.interrupt does) must reject this agent() call, not interrupt the
       // wait and with it the Code Mode run and every sibling lane.
       const waitFiber = yield* Effect.forkChild(implementation.agent.wait(data, input, execution))
       // Let the wait join the child's run first.
@@ -752,7 +752,7 @@ describe("llm()", () => {
       expect(calls).toHaveLength(2)
       expect(calls[0]?.system.map((part) => part.text)).toEqual(["Classify the issue."])
       expect(calls[1]?.system).toEqual([])
-      const ids = calls.map((call) => call.http?.headers?.["x-opencode-session"])
+      const ids = calls.map((call) => call.http?.headers?.["x-zonecode-session"])
       expect(ids).not.toContain(h.parent.id)
       expect(ids[0]).not.toBe(ids[1])
       for (const call of calls) {
@@ -760,10 +760,10 @@ describe("llm()", () => {
         expect(call.tools).toEqual([])
         expect(call.affinity).toBeUndefined()
         expect(call.http?.headers?.["User-Agent"]).toBe(App.useragent(App.make()))
-        expect(call.http?.headers?.["x-opencode-project"]).toBe(h.parent.projectID)
-        expect(call.http?.headers?.["x-opencode-client"]).toBe("opencode")
-        expect(call.http?.headers?.["x-opencode-session-id"]).toBeUndefined()
-        expect(call.http?.headers?.["x-opencode-session"]).toStartWith("ses_")
+        expect(call.http?.headers?.["x-zonecode-project"]).toBe(h.parent.projectID)
+        expect(call.http?.headers?.["x-zonecode-client"]).toBe("zonecode")
+        expect(call.http?.headers?.["x-zonecode-session-id"]).toBeUndefined()
+        expect(call.http?.headers?.["x-zonecode-session"]).toStartWith("ses_")
       }
       expect((yield* h.sessions.get(h.parent.id)).tokens.input).toBe(42)
     }),

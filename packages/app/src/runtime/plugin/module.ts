@@ -4,22 +4,22 @@ import {
   mainOnlyModule,
   type PluginModule,
   type Entry,
-} from "@opencode/plugin/gui/host"
+} from "@zonecode/plugin/gui/host"
 
 // Plugin bundles share the host's module instances, so tokens, contexts and schemas they import are the same objects
 // the host checks against. In a window, the main SDK's name resolves to the window SDK.
 const modules = {
   effect: () => import("effect"),
-  "@opencode/plugin/gui": () => import("@opencode/plugin/gui"),
-  "@opencode/plugin/gui/main": () => import("@opencode/plugin/gui"),
-  "@opencode/plugin/gui/file": () => import("@opencode/plugin/gui/file"),
-  "@opencode/plugin/gui/review": () => import("@opencode/plugin/gui/review"),
-  "@opencode/plugin/gui/browser": () => import("@opencode/plugin/gui/browser"),
-  "@opencode/plugin/rpc": () => import("@opencode/plugin/rpc"),
-  "@opencode/schema/rpc": () => import("@opencode/schema/rpc"),
-  "@opencode/client": () => import("@opencode/client"),
-  "@opencode/client/effect": () => import("@opencode/client/effect"),
-  "@opencode/client/solid": () => import("@opencode/client/solid"),
+  "@zonecode/plugin/gui": () => import("@zonecode/plugin/gui"),
+  "@zonecode/plugin/gui/main": () => import("@zonecode/plugin/gui"),
+  "@zonecode/plugin/gui/file": () => import("@zonecode/plugin/gui/file"),
+  "@zonecode/plugin/gui/review": () => import("@zonecode/plugin/gui/review"),
+  "@zonecode/plugin/gui/browser": () => import("@zonecode/plugin/gui/browser"),
+  "@zonecode/plugin/rpc": () => import("@zonecode/plugin/rpc"),
+  "@zonecode/schema/rpc": () => import("@zonecode/schema/rpc"),
+  "@zonecode/client": () => import("@zonecode/client"),
+  "@zonecode/client/effect": () => import("@zonecode/client/effect"),
+  "@zonecode/client/solid": () => import("@zonecode/client/solid"),
   "solid-js": () => import("solid-js"),
   "solid-js/web": () => import("solid-js/web"),
   "solid-js/store": () => import("solid-js/store"),

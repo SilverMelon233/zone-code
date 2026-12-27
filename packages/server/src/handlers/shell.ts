@@ -1,9 +1,9 @@
-import { FileAccess } from "@opencode/core/file-access"
-import { Shell } from "@opencode/core/shell"
-import { Location } from "@opencode/core/location"
+import { FileAccess } from "@zonecode/core/file-access"
+import { Shell } from "@zonecode/core/shell"
+import { Location } from "@zonecode/core/location"
 import { Effect } from "effect"
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
-import { ServiceUnavailableError, ShellNotFoundError } from "@opencode/protocol/errors"
+import { ServiceUnavailableError, ShellNotFoundError } from "@zonecode/protocol/errors"
 import { Api } from "../api"
 import { response } from "../location"
 

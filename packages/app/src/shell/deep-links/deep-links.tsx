@@ -1,8 +1,8 @@
 import { Show, createEffect, createMemo, onCleanup, untrack } from "solid-js"
-import { Button } from "@opencode/ui/button"
-import { useDialog } from "@opencode/ui/context/dialog"
-import { Dialog, DialogFooter, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
-import { getFilename } from "@opencode/util/path"
+import { Button } from "@zonecode/ui/button"
+import { useDialog } from "@zonecode/ui/context/dialog"
+import { Dialog, DialogFooter, DialogHeader, DialogTitleGroup } from "@zonecode/ui/dialog"
+import { getFilename } from "@zonecode/util/path"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { usePluginServers } from "@/runtime/plugin/servers"
@@ -21,7 +21,7 @@ import {
 import { promptPreview } from "./prompt-preview"
 import { findSession } from "./session"
 
-/** Opens the `opencode://` links the desktop app receives, for as long as the shell lives. */
+/** Opens the `zonecode://` links the desktop app receives, for as long as the shell lives. */
 export function useDeepLinks() {
   const platform = usePlatform()
   const servers = useServers()

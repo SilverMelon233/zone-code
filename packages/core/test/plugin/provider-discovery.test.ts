@@ -1,20 +1,20 @@
-import { AI } from "@opencode/ai/effect"
-import { Bus } from "@opencode/core/bus"
-import { Config } from "@opencode/core/config"
-import { ConfigIdentityPlugin } from "@opencode/core/config/plugin/identity"
-import { ConfigProviderPlugin } from "@opencode/core/config/plugin/provider"
-import { Credential } from "@opencode/core/credential"
-import { AIHttpClient } from "@opencode/core/effect/app-node-platform"
-import { Identity } from "@opencode/core/identity"
-import { Integration } from "@opencode/core/integration"
-import { Model } from "@opencode/core/model"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHost } from "@opencode/core/plugin/host"
-import { GatewayDiscoveryPlugin } from "@opencode/core/plugin/provider/discovery"
-import { LiteLLMPlugin } from "@opencode/core/plugin/provider/litellm"
-import { Provider } from "@opencode/core/provider"
-import { Document, Event, Info } from "@opencode/schema/config"
-import { Money } from "@opencode/schema/money"
+import { AI } from "@zonecode/ai/effect"
+import { Bus } from "@zonecode/core/bus"
+import { Config } from "@zonecode/core/config"
+import { ConfigIdentityPlugin } from "@zonecode/core/config/plugin/identity"
+import { ConfigProviderPlugin } from "@zonecode/core/config/plugin/provider"
+import { Credential } from "@zonecode/core/credential"
+import { AIHttpClient } from "@zonecode/core/effect/app-node-platform"
+import { Identity } from "@zonecode/core/identity"
+import { Integration } from "@zonecode/core/integration"
+import { Model } from "@zonecode/core/model"
+import { Plugin } from "@zonecode/core/plugin"
+import { PluginHost } from "@zonecode/core/plugin/host"
+import { GatewayDiscoveryPlugin } from "@zonecode/core/plugin/provider/discovery"
+import { LiteLLMPlugin } from "@zonecode/core/plugin/provider/litellm"
+import { Provider } from "@zonecode/core/provider"
+import { Document, Event, Info } from "@zonecode/schema/config"
+import { Money } from "@zonecode/schema/money"
 import { describe, expect } from "bun:test"
 import { Effect, Schema } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
@@ -74,7 +74,7 @@ const catalog = Effect.fn(function* () {
   })
   yield* host.provider.transform((editor) => {
     editor.add({
-      info: { ...Provider.Info.empty(Provider.ID.make("openai")), package: "@opencode/ai/providers/openai" },
+      info: { ...Provider.Info.empty(Provider.ID.make("openai")), package: "@zonecode/ai/providers/openai" },
       models: [
         model("openai", "gpt-6-astra", {
           name: "GPT-6 Astra",
@@ -88,7 +88,7 @@ const catalog = Effect.fn(function* () {
       ],
     })
     editor.add({
-      info: { ...Provider.Info.empty(Provider.ID.make("deepseek")), package: "@opencode/ai/providers/deepseek" },
+      info: { ...Provider.Info.empty(Provider.ID.make("deepseek")), package: "@zonecode/ai/providers/deepseek" },
       models: [
         model("deepseek", "deepseek-v4-pro", {
           variants: ["none", "low", "high", "max"].map((id) => ({ id: Model.VariantID.make(id) })),
@@ -96,7 +96,7 @@ const catalog = Effect.fn(function* () {
       ],
     })
     editor.add({
-      info: { ...Provider.Info.empty(Provider.ID.make("anthropic")), package: "@opencode/ai/providers/anthropic" },
+      info: { ...Provider.Info.empty(Provider.ID.make("anthropic")), package: "@zonecode/ai/providers/anthropic" },
       models: [
         model("anthropic", "claude-sonnet-5-5", {
           name: "Claude Sonnet 5.5",
@@ -110,7 +110,7 @@ const catalog = Effect.fn(function* () {
 
 const acme = (origin: string, patch: Record<string, unknown> = {}) => ({
   name: "Acme AI",
-  package: "@opencode/ai/providers/openai-compatible",
+  package: "@zonecode/ai/providers/openai-compatible",
   settings: { baseURL: `${origin}/v1` },
   discovery: { format: "openai", path: "/v1/models" },
   ...patch,
@@ -257,7 +257,7 @@ describe("GatewayDiscoveryPlugin", () => {
       const acmeGateway = yield* gateway
       const credentials = yield* Credential.Service
       const integrations = yield* Integration.Service
-      const identity = { issuer: "https://sso.acme.test", client_id: "opencode" }
+      const identity = { issuer: "https://sso.acme.test", client_id: "zonecode" }
       yield* configure({
         identities: { acme: { type: "oidc", name: "Acme SSO", ...identity } },
         providers: {
@@ -420,7 +420,7 @@ describe("GatewayDiscoveryPlugin", () => {
       yield* configure({
         providers: {
           "acme-ai": acme(acmeGateway.origin, {
-            package: "@opencode/ai/providers/openrouter",
+            package: "@zonecode/ai/providers/openrouter",
             discovery: { format: "openrouter" },
             models: { pinned: { capabilities: { reasoning: { supported: true, effort: ["low"] } } } },
           }),

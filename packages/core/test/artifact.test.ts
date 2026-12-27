@@ -3,31 +3,31 @@ import path from "node:path"
 import { describe, expect } from "bun:test"
 import { sql } from "drizzle-orm"
 import { Cause, Effect, Exit, Layer, Stream } from "effect"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Artifact } from "@opencode/core/artifact"
-import { ArtifactTable } from "@opencode/core/artifact/sql"
-import { Config } from "@opencode/core/config"
-import { Database } from "@opencode/core/database/database"
-import { DatabaseMigration } from "@opencode/core/database/migration"
-import { Environment } from "@opencode/core/environment/index"
-import { FileAccess } from "@opencode/core/file-access"
-import artifactMigration from "@opencode/core/database/migration/20261125001949_artifact"
-import providerMigration from "@opencode/core/database/migration/20261125002931_artifact-provider"
-import { Flag } from "@opencode/core/flag"
-import { Image } from "@opencode/core/image"
-import { KV } from "@opencode/core/kv"
-import { Location } from "@opencode/core/location"
-import { Permission } from "@opencode/core/permission"
-import { PluginHost } from "@opencode/core/plugin/host"
-import { Session } from "@opencode/core/session"
-import { Tool } from "@opencode/core/tool"
-import { ArtifactTools } from "@opencode/core/tool/plugin/artifact"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { FSUtil } from "@opencode/util/fs-util"
-import { Global } from "@opencode/util/global"
-import { Document, Info } from "@opencode/schema/config"
-import { ConfigExperimental } from "@opencode/schema/config/experimental"
-import { AbsolutePath } from "@opencode/schema/schema"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { Artifact } from "@zonecode/core/artifact"
+import { ArtifactTable } from "@zonecode/core/artifact/sql"
+import { Config } from "@zonecode/core/config"
+import { Database } from "@zonecode/core/database/database"
+import { DatabaseMigration } from "@zonecode/core/database/migration"
+import { Environment } from "@zonecode/core/environment/index"
+import { FileAccess } from "@zonecode/core/file-access"
+import artifactMigration from "@zonecode/core/database/migration/20261125001949_artifact"
+import providerMigration from "@zonecode/core/database/migration/20261125002931_artifact-provider"
+import { Flag } from "@zonecode/core/flag"
+import { Image } from "@zonecode/core/image"
+import { KV } from "@zonecode/core/kv"
+import { Location } from "@zonecode/core/location"
+import { Permission } from "@zonecode/core/permission"
+import { PluginHost } from "@zonecode/core/plugin/host"
+import { Session } from "@zonecode/core/session"
+import { Tool } from "@zonecode/core/tool"
+import { ArtifactTools } from "@zonecode/core/tool/plugin/artifact"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { FSUtil } from "@zonecode/util/fs-util"
+import { Global } from "@zonecode/util/global"
+import { Document, Info } from "@zonecode/schema/config"
+import { ConfigExperimental } from "@zonecode/schema/config/experimental"
+import { AbsolutePath } from "@zonecode/schema/schema"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 import { ArtifactConformance } from "./lib/artifact-conformance"
@@ -36,10 +36,10 @@ import { permissionLayer } from "./lib/permission"
 import { codeModeListings, executeTool, registerToolPlugin, toolIdentity } from "./lib/tool"
 
 const toolPaths = [
-  "opencode.artifact_create",
-  "opencode.artifact_read",
-  "opencode.artifact_update",
-  "opencode.artifact_delete",
+  "zonecode.artifact_create",
+  "zonecode.artifact_read",
+  "zonecode.artifact_update",
+  "zonecode.artifact_delete",
 ]
 
 const buildLayer = (
@@ -106,7 +106,7 @@ const runCodeMode = (registry: Tool.Interface, sessionID: Session.ID, name: stri
       type: "tool-call",
       id: `call-${name}`,
       name: "execute",
-      input: { code: `return await tools.opencode.${name}(${JSON.stringify(input)})` },
+      input: { code: `return await tools.zonecode.${name}(${JSON.stringify(input)})` },
     },
   })
 
@@ -134,7 +134,7 @@ const assetBytes = (input: { readonly assets: Readonly<Record<string, { readonly
 describe("experimental.artifacts service and tools", () => {
   it.live("stays disabled and hides artifact tools when experimental.artifacts is unset", () =>
     Effect.gen(function* () {
-      const dir = (yield* tmpdirScoped("opencode-artifact-off-")).path
+      const dir = (yield* tmpdirScoped("zonecode-artifact-off-")).path
       yield* Effect.gen(function* () {
         const artifacts = yield* Artifact.Service
         const registry = yield* Tool.Service
@@ -157,7 +157,7 @@ describe("experimental.artifacts service and tools", () => {
 
   it.live("registers custom providers, routes overrides, and runs the 4 CRUD tools", () =>
     Effect.gen(function* () {
-      const dir = (yield* tmpdirScoped("opencode-artifact-on-")).path
+      const dir = (yield* tmpdirScoped("zonecode-artifact-on-")).path
 
       yield* Effect.gen(function* () {
         const artifacts = yield* Artifact.Service
@@ -203,7 +203,7 @@ describe("experimental.artifacts service and tools", () => {
         const listings = snap.codeModeCatalog ? codeModeListings(snap.codeModeCatalog) : []
         expect(listings.map((item) => item.path)).toEqual(expect.arrayContaining(toolPaths))
         const rawTools = yield* registry.list()
-        const createTool = rawTools.find((item) => item.id === "opencode_artifact_create")
+        const createTool = rawTools.find((item) => item.id === "zonecode_artifact_create")
         expect(createTool?.description).toContain(
           "Default provider (cloudflare [static, server-code, sqlite, durable-objects; public]): Artifacts deploy to Cloudflare with SQLite and Durable Objects.",
         )
@@ -251,13 +251,13 @@ describe("experimental.artifacts service and tools", () => {
         const read = yield* executeTool(registry, {
           sessionID: session.id,
           ...toolIdentity,
-          call: { type: "tool-call", id: "call-read", name: "opencode_artifact_read", input: { id: large.id } },
+          call: { type: "tool-call", id: "call-read", name: "zonecode_artifact_read", input: { id: large.id } },
         })
         expect(read.content?.[0]).toEqual({
           type: "text",
           text: `Large (${large.id} · 1 files); omitted: data.json (66560 bytes)`,
         })
-        expect(rawTools.find((item) => item.id === "opencode_artifact_update")?.description).toContain(
+        expect(rawTools.find((item) => item.id === "zonecode_artifact_update")?.description).toContain(
           "Files a read listed in omitted are kept unless you send that path",
         )
 
@@ -285,7 +285,7 @@ describe("experimental.artifacts service and tools", () => {
 
   it.live("applies concurrent updates of the same artifact without racing on rename", () =>
     Effect.gen(function* () {
-      const dir = (yield* tmpdirScoped("opencode-artifact-race-")).path
+      const dir = (yield* tmpdirScoped("zonecode-artifact-race-")).path
       yield* Effect.gen(function* () {
         const artifacts = yield* Artifact.Service
         const created = yield* artifacts.create({
@@ -316,7 +316,7 @@ describe("experimental.artifacts service and tools", () => {
 
   it.live("saves the last published files and reads them when the host has no live copy", () =>
     Effect.gen(function* () {
-      const dir = (yield* tmpdirScoped("opencode-artifact-snapshot-")).path
+      const dir = (yield* tmpdirScoped("zonecode-artifact-snapshot-")).path
 
       yield* Effect.gen(function* () {
         const artifacts = yield* Artifact.Service
@@ -406,7 +406,7 @@ describe("experimental.artifacts service and tools", () => {
 
   it.live("lists this project's artifacts, newest update first, and locates any by ID", () =>
     Effect.gen(function* () {
-      const dir = (yield* tmpdirScoped("opencode-artifact-list-")).path
+      const dir = (yield* tmpdirScoped("zonecode-artifact-list-")).path
 
       yield* Effect.gen(function* () {
         const artifacts = yield* Artifact.Service
@@ -444,7 +444,7 @@ describe("experimental.artifacts service and tools", () => {
 
   it.live("keeps the artifacts a previous release saved in KV", () =>
     Effect.gen(function* () {
-      const dir = (yield* tmpdirScoped("opencode-artifact-upgrade-")).path
+      const dir = (yield* tmpdirScoped("zonecode-artifact-upgrade-")).path
 
       yield* Effect.gen(function* () {
         const artifacts = yield* Artifact.Service
@@ -468,11 +468,11 @@ describe("experimental.artifacts service and tools", () => {
           directory: dir,
           projectID: location.project.id,
         })
-        const consoleStorage = PluginHost.storage(kv, "opencode.provider.opencode")
+        const consoleStorage = PluginHost.storage(kv, "zonecode.provider.zonecode")
         yield* kv.set(`artifact:item:${local}`, legacy(local, "local", `/api/experimental/artifacts/${local}/view/`))
         yield* kv.set(
           `artifact:item:${shared}`,
-          legacy(shared, "console", "https://opencode.ai/console/artifacts/shared"),
+          legacy(shared, "console", "https://zonecode.ai/console/artifacts/shared"),
         )
         yield* consoleStorage.set(`artifact-slug:${shared}`, "console-page-abc123")
         yield* Effect.promise(async () => {
@@ -494,7 +494,7 @@ describe("experimental.artifacts service and tools", () => {
             {
               id: shared,
               provider: "console",
-              url: "https://opencode.ai/console/artifacts/shared",
+              url: "https://zonecode.ai/console/artifacts/shared",
               visibility: "private" as const,
             },
             {
@@ -530,7 +530,7 @@ describe("experimental.artifacts service and tools", () => {
   )
   it.live("meets the local provider's pinned conformance matrix", () =>
     Effect.gen(function* () {
-      const dir = (yield* tmpdirScoped("opencode-artifact-local-conformance-")).path
+      const dir = (yield* tmpdirScoped("zonecode-artifact-local-conformance-")).path
       yield* Effect.gen(function* () {
         const artifacts = yield* Artifact.Service
         yield* ArtifactConformance.run(
@@ -551,7 +551,7 @@ describe("experimental.artifacts service and tools", () => {
 
   it.live("publishes only an artifact.json's assets, sends its server files privately, and keeps its audience", () =>
     Effect.gen(function* () {
-      const dir = (yield* tmpdirScoped("opencode-artifact-manifest-")).path
+      const dir = (yield* tmpdirScoped("zonecode-artifact-manifest-")).path
       yield* Effect.gen(function* () {
         const artifacts = yield* Artifact.Service
         const inputs = new Array<Parameters<Artifact.ProviderImplementation["create"]>[0]>()
@@ -667,7 +667,7 @@ describe("experimental.artifacts service and tools", () => {
 
   it.live("carries over only the public files a read left out, and only into the same layout", () =>
     Effect.gen(function* () {
-      const dir = (yield* tmpdirScoped("opencode-artifact-carry-")).path
+      const dir = (yield* tmpdirScoped("zonecode-artifact-carry-")).path
       yield* Effect.gen(function* () {
         const artifacts = yield* Artifact.Service
         const inputs = new Array<Parameters<Artifact.ProviderImplementation["create"]>[0]>()
@@ -711,8 +711,8 @@ describe("experimental.artifacts service and tools", () => {
 
   it.live("publishes a folder through the tools, asking before it publishes past this server", () =>
     Effect.gen(function* () {
-      const dir = (yield* tmpdirScoped("opencode-artifact-folder-")).path
-      const outside = (yield* tmpdirScoped("opencode-artifact-elsewhere-")).path
+      const dir = (yield* tmpdirScoped("zonecode-artifact-folder-")).path
+      const outside = (yield* tmpdirScoped("zonecode-artifact-elsewhere-")).path
       const elsewhere = yield* Effect.promise(() => fs.realpath(outside))
       const asserted: Permission.AssertInput[] = []
       const site = path.join(dir, "site")

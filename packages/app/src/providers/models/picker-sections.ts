@@ -5,12 +5,12 @@ type Model = { id: string; provider: { id: string }; cost?: { input: number } }
 
 type Group<M> = { category: string; items: M[] }
 
-/** The free models' group, when paid OpenCode models are listed too, so the two keep their own collapsed states. */
-export const FREE_GROUP_KEY = "free:opencode"
+/** The free models' group, when paid ZoneCode models are listed too, so the two keep their own collapsed states. */
+export const FREE_GROUP_KEY = "free:zonecode"
 
 /**
- * Takes the free models out of their provider into a group of their own, which lists last. When OpenCode has no paid
- * models listed, the group keeps OpenCode's own key, so its collapsed state and a reveal of OpenCode still find it.
+ * Takes the free models out of their provider into a group of their own, which lists last. When ZoneCode has no paid
+ * models listed, the group keeps ZoneCode's own key, so its collapsed state and a reveal of ZoneCode still find it.
  */
 export function splitFreeModels<M extends Parameters<typeof isFreeModel>[0]>(groups: readonly Group<M>[]) {
   const paid = groups.flatMap((group) => {
@@ -25,7 +25,7 @@ export function splitFreeModels<M extends Parameters<typeof isFreeModel>[0]>(gro
     groups: paid,
     free:
       items.length > 0
-        ? { category: paid.some((group) => group.category === "opencode") ? FREE_GROUP_KEY : "opencode", items }
+        ? { category: paid.some((group) => group.category === "zonecode") ? FREE_GROUP_KEY : "zonecode", items }
         : undefined,
   }
 }
@@ -75,15 +75,15 @@ export function pickerSections<M extends Model>(input: {
 }
 
 /**
- * The section that carries OpenCode's account switcher and Go meter: the first provider section of OpenCode's own models
+ * The section that carries ZoneCode's account switcher and Go meter: the first provider section of ZoneCode's own models
  * or Go's, so the header stays when Favorites, Recent, Free or a search empties one of them.
  */
 export function accountSection<M>(sections: readonly PickerSection<M>[]) {
-  return sections.find((section) => !section.list && (section.key === "opencode" || section.key === "opencode-go"))?.key
+  return sections.find((section) => !section.list && (section.key === "zonecode" || section.key === "zonecode-go"))?.key
 }
 
 /**
- * The picker's OpenCode accounts: its sign-in accounts, the active one first. API keys stay in Settings, so an active
+ * The picker's ZoneCode accounts: its sign-in accounts, the active one first. API keys stay in Settings, so an active
  * key lists none.
  */
 export function signInAccounts(accounts: readonly ProviderAccount[]) {

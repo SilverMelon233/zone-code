@@ -1,3 +1,3 @@
-# @opencode/core
+# @zonecode/core
 
-Core runtime services for OpenCode.
+Core runtime services for ZoneCode.

@@ -1,31 +1,31 @@
 import { expect, test } from "bun:test"
 import { Schema } from "effect"
-import { Agent } from "@opencode/core/agent"
-import { Session } from "@opencode/core/session"
-import { SessionStore } from "@opencode/core/session/store"
-import { Location } from "@opencode/schema/location"
-import { Model } from "@opencode/schema/model"
-import { Provider } from "@opencode/schema/provider"
-import { Project } from "@opencode/schema/project"
-import { Worktree } from "@opencode/schema/worktree"
-import { Prompt } from "@opencode/schema/prompt"
-import { SessionInbox } from "@opencode/schema/session-inbox"
-import { SessionMessage } from "@opencode/schema/session-message"
-import { Workspace } from "@opencode/schema/workspace"
-import { Command } from "@opencode/schema/command"
-import { Connection } from "@opencode/schema/connection"
-import { Credential } from "@opencode/schema/credential"
-import { FileSystem } from "@opencode/schema/filesystem"
-import { Integration } from "@opencode/schema/integration"
-import { LLM } from "@opencode/schema/llm"
-import { Permission } from "@opencode/schema/permission"
-import { Reference } from "@opencode/schema/reference"
-import { Skill } from "@opencode/schema/skill"
-import { AbsolutePath, optional, statics } from "@opencode/schema/schema"
+import { Agent } from "@zonecode/core/agent"
+import { Session } from "@zonecode/core/session"
+import { SessionStore } from "@zonecode/core/session/store"
+import { Location } from "@zonecode/schema/location"
+import { Model } from "@zonecode/schema/model"
+import { Provider } from "@zonecode/schema/provider"
+import { Project } from "@zonecode/schema/project"
+import { Worktree } from "@zonecode/schema/worktree"
+import { Prompt } from "@zonecode/schema/prompt"
+import { SessionInbox } from "@zonecode/schema/session-inbox"
+import { SessionMessage } from "@zonecode/schema/session-message"
+import { Workspace } from "@zonecode/schema/workspace"
+import { Command } from "@zonecode/schema/command"
+import { Connection } from "@zonecode/schema/connection"
+import { Credential } from "@zonecode/schema/credential"
+import { FileSystem } from "@zonecode/schema/filesystem"
+import { Integration } from "@zonecode/schema/integration"
+import { LLM } from "@zonecode/schema/llm"
+import { Permission } from "@zonecode/schema/permission"
+import { Reference } from "@zonecode/schema/reference"
+import { Skill } from "@zonecode/schema/skill"
+import { AbsolutePath, optional, statics } from "@zonecode/schema/schema"
 
 test("Core reuses the canonical shared schemas", async () => {
-  const schemaAgent = await import("@opencode/schema/agent")
-  const schemaSession = await import("@opencode/schema/session")
+  const schemaAgent = await import("@zonecode/schema/agent")
+  const schemaSession = await import("@zonecode/schema/session")
   const [
     coreCommand,
     coreConnection,
@@ -46,24 +46,24 @@ test("Core reuses the canonical shared schemas", async () => {
     coreSchema,
     coreWorkspace,
   ] = await Promise.all([
-    import("@opencode/core/command"),
-    import("@opencode/core/integration/connection"),
-    import("@opencode/core/credential"),
-    import("@opencode/core/filesystem"),
-    import("@opencode/core/integration"),
-    import("@opencode/core/location"),
-    import("@opencode/ai/effect"),
-    import("@opencode/core/model"),
-    import("@opencode/core/permission"),
-    import("@opencode/core/worktree"),
-    import("@opencode/core/project/schema"),
-    import("@opencode/core/provider"),
-    import("@opencode/core/reference"),
-    import("@opencode/core/session/inbox"),
-    import("@opencode/core/session/message"),
-    import("@opencode/core/skill"),
-    import("@opencode/core/schema"),
-    import("@opencode/core/workspace"),
+    import("@zonecode/core/command"),
+    import("@zonecode/core/integration/connection"),
+    import("@zonecode/core/credential"),
+    import("@zonecode/core/filesystem"),
+    import("@zonecode/core/integration"),
+    import("@zonecode/core/location"),
+    import("@zonecode/ai/effect"),
+    import("@zonecode/core/model"),
+    import("@zonecode/core/permission"),
+    import("@zonecode/core/worktree"),
+    import("@zonecode/core/project/schema"),
+    import("@zonecode/core/provider"),
+    import("@zonecode/core/reference"),
+    import("@zonecode/core/session/inbox"),
+    import("@zonecode/core/session/message"),
+    import("@zonecode/core/skill"),
+    import("@zonecode/core/schema"),
+    import("@zonecode/core/workspace"),
   ])
 
   const schemas = [

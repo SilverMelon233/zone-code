@@ -1,21 +1,21 @@
 export * as CodeModeApi from "./api.js"
 
-import { makeGlobalNode } from "@opencode/util/effect/app-node"
+import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { Context, Effect, Layer } from "effect"
 
 export interface Interface {
   readonly fetch: (request: Request) => Effect.Effect<Response, Error>
 }
 
-/** Sends a Code Mode `opencode://` request to this process's OpenCode API. The server provides the real one. */
-export class Service extends Context.Service<Service, Interface>()("@opencode/CodeModeApi") {}
+/** Sends a Code Mode `zonecode://` request to this process's ZoneCode API. The server provides the real one. */
+export class Service extends Context.Service<Service, Interface>()("@zonecode/CodeModeApi") {}
 
 const failing = (message: string): Interface => ({ fetch: () => Effect.fail(new Error(message)) })
 
-export const unavailable = failing("opencode:// URLs are unavailable in this environment.")
+export const unavailable = failing("zonecode:// URLs are unavailable in this environment.")
 
 export const disabled = failing(
-  'opencode:// URLs are off. In a local or dev build, enable them with OPENCODE_FLAGS=opencode_api or "experimental": { "opencode_api": true }.',
+  'zonecode:// URLs are off. In a local or dev build, enable them with ZONECODE_FLAGS=zonecode_api or "experimental": { "zonecode_api": true }.',
 )
 
 export const node = makeGlobalNode({
@@ -24,10 +24,10 @@ export const node = makeGlobalNode({
   deps: [],
 })
 
-export const origin = "http://opencode.local"
+export const origin = "http://zonecode.local"
 
 /**
- * Curated OpenCode API endpoints exposed to `opencode://` and documented in `skill://opencode/api.md`, as
+ * Curated ZoneCode API endpoints exposed to `zonecode://` and documented in `skill://zonecode/api.md`, as
  * `METHOD /path`. A trailing `*` matches the path itself or any child segment; `/*` matches only child segments.
  * Anything not listed, including new routes, stays out until it is added here.
  */
@@ -88,7 +88,7 @@ export const allowed = [
 ] as const
 
 // HEAD and OPTIONS are intentionally omitted: no OpenAPI route declares them, and HttpRouter auto-routes HEAD to GET,
-// which would bypass `opencode api get ...` permission deny rules.
+// which would bypass `zonecode api get ...` permission deny rules.
 const allowedMethods = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"])
 
 const parsedAllowed = allowed.map((pattern) => {
@@ -128,7 +128,7 @@ function matches(method: string, target: string, template: boolean) {
 }
 
 export function disallowed(method: string, route: string) {
-  return `opencode:// does not expose ${method} ${route}. It only exposes a curated subset of the OpenCode API (see skill://opencode/api.md); use a built-in tool or the \`opencode api\` CLI instead.`
+  return `zonecode:// does not expose ${method} ${route}. It only exposes a curated subset of the ZoneCode API (see skill://zonecode/api.md); use a built-in tool or the \`zonecode api\` CLI instead.`
 }
 
 // RFC 3986 unreserved characters (`A-Z`, `a-z`, `0-9`, `-`, `.`, `_`, `~`). `encodeURIComponent` never encodes them,
@@ -157,20 +157,20 @@ const safePathSubDelims = new Set([
 ])
 
 /**
- * The canonical API path and query an `opencode:///api/...` URL names.
- * Only that form is accepted: no host (which keeps `opencode://<host>/` free for reaching another server later),
+ * The canonical API path and query an `zonecode:///api/...` URL names.
+ * Only that form is accepted: no host (which keeps `zonecode://<host>/` free for reaching another server later),
  * nothing outside `/api/`, and no non-canonical syntax the router would fold differently from permission rules.
  */
 export function path(raw: string) {
-  const rest = raw.slice("opencode://".length)
+  const rest = raw.slice("zonecode://".length)
   const rawPath = rest.split(/[?#]/, 1)[0]!
-  // Parse under `http:` so normalization matches the `Request` sent to the server: `opencode:` is non-special in
+  // Parse under `http:` so normalization matches the `Request` sent to the server: `zonecode:` is non-special in
   // WHATWG URL and keeps `\` literal, while `http:` turns `\` into `/` and collapses `..`. Reject `\` and `;` in the
   // path (not the query, which may hold Windows paths; the router splits query strings on `;`), and prepend `origin` so
-  // `opencode:////...` cannot supply a host.
-  const parsed = raw.startsWith("opencode:///") && !/[\\;]/.test(rawPath) ? URL.parse(`${origin}${rest}`) : null
+  // `zonecode:////...` cannot supply a host.
+  const parsed = raw.startsWith("zonecode:///") && !/[\\;]/.test(rawPath) ? URL.parse(`${origin}${rest}`) : null
   const invalid = () =>
-    new TypeError(`Invalid opencode URI "${raw}": use opencode:///api/..., for example "opencode:///api/session".`)
+    new TypeError(`Invalid zonecode URI "${raw}": use zonecode:///api/..., for example "zonecode:///api/session".`)
   if (
     !parsed ||
     parsed.origin !== origin ||

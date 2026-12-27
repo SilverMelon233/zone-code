@@ -3,25 +3,25 @@ import fs from "fs/promises"
 import path from "path"
 import { Deferred, Duration, Effect, Fiber, Layer, Logger, Schedule } from "effect"
 import { TestClock } from "effect/testing"
-import { define } from "@opencode/plugin/effect/plugin"
-import { Event } from "@opencode/schema/config"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Config } from "@opencode/core/config"
-import { Integration } from "@opencode/core/integration"
-import { Global } from "@opencode/util/global"
-import { Npm } from "@opencode/util/npm"
-import { Bus } from "@opencode/core/bus"
-import { Command } from "@opencode/core/command"
-import { Database } from "@opencode/core/database/database"
-import { Watcher } from "@opencode/core/filesystem/watcher"
-import { Instance } from "@opencode/core/instance"
-import { LocationServiceMap } from "@opencode/core/location-services"
-import { Location } from "@opencode/core/location"
-import { Plugin } from "@opencode/core/plugin"
-import { Rpc } from "@opencode/core/rpc"
-import { SdkPlugins } from "@opencode/core/plugin/sdk"
-import { AbsolutePath } from "@opencode/core/schema"
+import { define } from "@zonecode/plugin/effect/plugin"
+import { Event } from "@zonecode/schema/config"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { Config } from "@zonecode/core/config"
+import { Integration } from "@zonecode/core/integration"
+import { Global } from "@zonecode/util/global"
+import { Npm } from "@zonecode/util/npm"
+import { Bus } from "@zonecode/core/bus"
+import { Command } from "@zonecode/core/command"
+import { Database } from "@zonecode/core/database/database"
+import { Watcher } from "@zonecode/core/filesystem/watcher"
+import { Instance } from "@zonecode/core/instance"
+import { LocationServiceMap } from "@zonecode/core/location-services"
+import { Location } from "@zonecode/core/location"
+import { Plugin } from "@zonecode/core/plugin"
+import { Rpc } from "@zonecode/core/rpc"
+import { SdkPlugins } from "@zonecode/core/plugin/sdk"
+import { AbsolutePath } from "@zonecode/core/schema"
 import { git, initRepo } from "../fixture/git"
 import { tempGlobalLayer } from "../fixture/global"
 import { organizationPolicy } from "../fixture/policy"
@@ -155,7 +155,7 @@ describe("PluginSupervisor reload", () => {
         yield* Effect.promise(async () => {
           await Bun.write(file, entry)
           await Bun.write(helper, source(1))
-          await Bun.write(path.join(directory.path, ".opencode/opencode.json"), JSON.stringify({ plugins: [root] }))
+          await Bun.write(path.join(directory.path, ".zonecode/zonecode.json"), JSON.stringify({ plugins: [root] }))
         })
         const watcher = yield* Watcher.Test
         const locations = yield* LocationServiceMap.Service
@@ -210,14 +210,14 @@ describe("PluginSupervisor reload", () => {
         const directory = yield* tmpdirScoped()
         const file = path.join(
           directory.path,
-          mode === "discovered" ? ".opencode/plugins/greeter.ts" : "external/greeter/index.ts",
+          mode === "discovered" ? ".zonecode/plugins/greeter.ts" : "external/greeter/index.ts",
         )
         yield* Effect.promise(async () => {
           await Bun.write(file, greeter("greet-v1"))
           await fs.utimes(file, new Date(0), new Date(0))
           if (mode === "configured") {
             await Bun.write(
-              path.join(directory.path, ".opencode/opencode.json"),
+              path.join(directory.path, ".zonecode/zonecode.json"),
               JSON.stringify({ plugins: [path.dirname(file)] }),
             )
           }
@@ -262,7 +262,7 @@ describe("PluginSupervisor reload", () => {
   it.live("keeps the running generation when an updated local plugin fails to import", () =>
     Effect.gen(function* () {
       const directory = yield* tmpdirScoped()
-      const file = path.join(directory.path, ".opencode/plugins/greeter.ts")
+      const file = path.join(directory.path, ".zonecode/plugins/greeter.ts")
       // Local plugin revisions key on mtime, so give each rewrite a distinct timestamp.
       const write = (content: string, mtime: Date) =>
         Effect.promise(async () => {
@@ -323,7 +323,7 @@ describe("PluginSupervisor reload", () => {
         for (const file of ["package.json", "server.js", "gui/plugin.toml"])
           await fs.utimes(path.join(plugin, file), old, old)
         await Bun.write(
-          path.join(directory.path, ".opencode/opencode.json"),
+          path.join(directory.path, ".zonecode/zonecode.json"),
           JSON.stringify({ plugins: ["../gui-plugin"] }),
         )
       })
@@ -363,7 +363,7 @@ describe("PluginSupervisor reload", () => {
       const directory = yield* tmpdirScoped()
       const v1 = path.join(directory.path, "store/v1")
       const v2 = path.join(directory.path, "store/v2")
-      const link = path.join(directory.path, ".opencode/plugins/greeter")
+      const link = path.join(directory.path, ".zonecode/plugins/greeter")
       // Match Nix store timestamps so the reload cannot rely on a newer mtime.
       const epoch = new Date(1000)
       yield* Effect.promise(async () => {
@@ -436,7 +436,7 @@ describe("PluginSupervisor reload", () => {
     Effect.gen(function* () {
       const linkType = process.platform === "win32" ? "junction" : "dir"
       const directory = yield* tmpdirScoped()
-      const plugin = path.join(directory.path, ".opencode/plugins/escaped")
+      const plugin = path.join(directory.path, ".zonecode/plugins/escaped")
       const outside = path.join(directory.path, "outside")
       yield* Effect.promise(async () => {
         await Bun.write(
@@ -476,7 +476,7 @@ describe("PluginSupervisor reload", () => {
       )
       yield* Effect.promise(() => Bun.write(path.join(npm.directory, "server.ts"), greeter("greet-pkg")))
       yield* Effect.promise(() =>
-        Bun.write(path.join(directory.path, ".opencode/opencode.json"), JSON.stringify({ plugins: ["fixture-pkg"] })),
+        Bun.write(path.join(directory.path, ".zonecode/zonecode.json"), JSON.stringify({ plugins: ["fixture-pkg"] })),
       )
       const bus = yield* Bus.Service
       const locations = yield* LocationServiceMap.Service
@@ -521,27 +521,27 @@ describe("PluginSupervisor reload", () => {
       const repo = path.join(directory.path, "repo")
       const worktree = path.join(repo, "sessions/dev")
       const sub = path.join(worktree, "sub")
-      const worktreeDemo = path.join(worktree, ".opencode/plugin/demo.ts")
+      const worktreeDemo = path.join(worktree, ".zonecode/plugin/demo.ts")
       yield* Effect.promise(async () => {
-        await Bun.write(path.join(directory.path, ".opencode/plugin/demo.ts"), plugin("acme.parent", "parent-demo"))
+        await Bun.write(path.join(directory.path, ".zonecode/plugin/demo.ts"), plugin("acme.parent", "parent-demo"))
         await fs.mkdir(repo, { recursive: true })
         await initRepo(repo)
-        await Bun.write(path.join(repo, ".opencode/plugin/demo.ts"), plugin("acme.demo", "demo-canonical"))
-        await git(repo, "add", ".opencode/plugin/demo.ts")
+        await Bun.write(path.join(repo, ".zonecode/plugin/demo.ts"), plugin("acme.demo", "demo-canonical"))
+        await git(repo, "add", ".zonecode/plugin/demo.ts")
         await git(repo, "commit", "-m", "add demo plugin")
         await Bun.write(
-          path.join(repo, ".opencode/plugin/only-canonical.ts"),
+          path.join(repo, ".zonecode/plugin/only-canonical.ts"),
           plugin("acme.canonical", "canonical-only"),
         )
         await Bun.write(
-          path.join(repo, ".opencode/plugins/empty-pkg/index.ts"),
+          path.join(repo, ".zonecode/plugins/empty-pkg/index.ts"),
           plugin("acme.empty", "empty-canonical"),
         )
         await Bun.write(path.join(repo, "explicit-plugin/index.ts"), plugin("acme.explicit", "explicit-cmd"))
-        await Bun.write(path.join(repo, ".opencode/opencode.json"), JSON.stringify({ plugins: ["../explicit-plugin"] }))
+        await Bun.write(path.join(repo, ".zonecode/zonecode.json"), JSON.stringify({ plugins: ["../explicit-plugin"] }))
         await git(repo, "worktree", "add", "sessions/dev", "-b", "dev")
         await Bun.write(worktreeDemo, plugin("acme.demo", "demo-worktree"))
-        await Bun.write(path.join(sub, ".opencode/plugin/demo.ts"), plugin("acme.sub", "sub-demo"))
+        await Bun.write(path.join(sub, ".zonecode/plugin/demo.ts"), plugin("acme.sub", "sub-demo"))
       })
       const locations = yield* LocationServiceMap.Service
       yield* Effect.gen(function* () {
@@ -578,7 +578,7 @@ it.live("applies organization integration changes to running external plugins", 
     const directory = yield* tmpdirScoped()
     const root = path.join(directory.path, "external/policy-fixture")
     const entered = path.join(directory.path, "entered")
-    const configuration = path.join(directory.path, ".opencode/opencode.json")
+    const configuration = path.join(directory.path, ".zonecode/zonecode.json")
     yield* Effect.promise(async () => {
       await Bun.write(
         path.join(root, "index.ts"),
@@ -609,7 +609,7 @@ it.live("applies organization integration changes to running external plugins", 
       )
       expect(yield* Effect.promise(() => Bun.file(entered).exists())).toBe(true)
       yield* config.integration?.(
-        Integration.ID.make("opencode"),
+        Integration.ID.make("zonecode"),
         organizationPolicy([{ action: "plugin.use", resource: root, effect: "deny" }]),
       ) ?? Effect.void
       yield* commands.get("policy-greet").pipe(
@@ -618,7 +618,7 @@ it.live("applies organization integration changes to running external plugins", 
       )
       yield* plugins.awaitActivation
       expect((yield* plugins.list()).some((plugin) => plugin.id === "greeter")).toBe(false)
-      yield* config.integration?.(Integration.ID.make("opencode"), undefined) ?? Effect.void
+      yield* config.integration?.(Integration.ID.make("zonecode"), undefined) ?? Effect.void
       yield* commands.get("policy-greet").pipe(
         Effect.flatMap((command) => (command ? Effect.void : Effect.fail("pending"))),
         Effect.retry({ times: 200, schedule: Schedule.spaced("10 millis") }),

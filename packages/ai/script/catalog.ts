@@ -1,32 +1,32 @@
 #!/usr/bin/env bun
 /**
  * Writes each provider's bundled models (`src/providers/catalog/<provider>.json`) from the models.dev v2 catalog
- * and syncs the byte-identical Rust copies in `packages/ai-rs/crates/opencode-ai/catalog/`.
+ * and syncs the byte-identical Rust copies in `packages/ai-rs/crates/zonecode-ai/catalog/`.
  *
  *   bun run catalog [path-or-url]
  *   bun script/catalog.ts [path-or-url]
  *
  * A file holds a provider's chat models grouped by the API they default to, one model per line. A model's API is its
- * `recommended_api` when the provider serves it, else the first one it serves; the `sdk.opencodeai` entrypoint names
+ * `recommended_api` when the provider serves it, else the first one it serves; the `sdk.zonecodeai` entrypoint names
  * the provider's API. APIs the provider doesn't serve at its own base URL are skipped.
  */
 import path from "node:path"
 import { syncCatalogs } from "../../ai-rs/script/sync-catalog.ts"
 
-// models.dev provider -> `sdk.opencodeai` entrypoint -> [API name, base URL the provider sends that API to].
+// models.dev provider -> `sdk.zonecodeai` entrypoint -> [API name, base URL the provider sends that API to].
 const PROVIDERS: Record<string, Record<string, readonly [string, string]>> = {
-  anthropic: { "@opencode/ai/providers/anthropic": ["messages", "https://api.anthropic.com/v1"] },
+  anthropic: { "@zonecode/ai/providers/anthropic": ["messages", "https://api.anthropic.com/v1"] },
   openai: {
-    "@opencode/ai/providers/openai/responses": ["responses", "https://api.openai.com/v1"],
-    "@opencode/ai/providers/openai/chat": ["chat-completions", "https://api.openai.com/v1"],
+    "@zonecode/ai/providers/openai/responses": ["responses", "https://api.openai.com/v1"],
+    "@zonecode/ai/providers/openai/chat": ["chat-completions", "https://api.openai.com/v1"],
   },
-  opencode: {
-    "@opencode/ai/providers/openai-compatible": ["chat-completions", "https://opencode.ai/inference/openai/v1"],
-    "@opencode/ai/providers/anthropic": ["messages", "https://opencode.ai/inference/anthropic/v1"],
-    "@opencode/ai/providers/openai/responses": ["responses", "https://opencode.ai/inference/openai/v1"],
-    "@opencode/ai/providers/google": ["generate-content", "https://opencode.ai/inference/google/v1beta"],
-    "@opencode/ai/providers/google/interactions": ["interactions", "https://opencode.ai/inference/google/v1beta"],
-    "@opencode/ai/providers/mistral": ["mistral-chat", "https://opencode.ai/inference/openai/v1"],
+  zonecode: {
+    "@zonecode/ai/providers/openai-compatible": ["chat-completions", "https://zonecode.ai/inference/openai/v1"],
+    "@zonecode/ai/providers/anthropic": ["messages", "https://zonecode.ai/inference/anthropic/v1"],
+    "@zonecode/ai/providers/openai/responses": ["responses", "https://zonecode.ai/inference/openai/v1"],
+    "@zonecode/ai/providers/google": ["generate-content", "https://zonecode.ai/inference/google/v1beta"],
+    "@zonecode/ai/providers/google/interactions": ["interactions", "https://zonecode.ai/inference/google/v1beta"],
+    "@zonecode/ai/providers/mistral": ["mistral-chat", "https://zonecode.ai/inference/openai/v1"],
   },
 }
 
@@ -113,7 +113,7 @@ function parseModel(raw: unknown): { ok: true; model: ParsedModel } | { ok: fals
       {
         protocol,
         entry: {
-          sdk: isRecord(entry.sdk) && typeof entry.sdk.opencodeai === "string" ? entry.sdk.opencodeai : undefined,
+          sdk: isRecord(entry.sdk) && typeof entry.sdk.zonecodeai === "string" ? entry.sdk.zonecodeai : undefined,
           baseUrl: typeof entry.base_url === "string" ? entry.base_url : undefined,
           capabilities: parseCapabilities(entry.capabilities),
           compatibility: {

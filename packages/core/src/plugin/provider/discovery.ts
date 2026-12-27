@@ -1,6 +1,6 @@
-import { AI } from "@opencode/ai/effect"
-import { define } from "@opencode/plugin/effect/plugin"
-import type { ConfigProvider } from "@opencode/schema/config/provider"
+import { AI } from "@zonecode/ai/effect"
+import { define } from "@zonecode/plugin/effect/plugin"
+import type { ConfigProvider } from "@zonecode/schema/config/provider"
 import { Effect, FiberHandle, Option, Result, Schema, Stream } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { isDeepStrictEqual } from "node:util"
@@ -141,7 +141,7 @@ const decodeLiteLLMListed = Schema.decodeUnknownOption(
 )
 
 export const GatewayDiscoveryPlugin = define({
-  id: "opencode.provider.discovery",
+  id: "zonecode.provider.discovery",
   effect: Effect.fn(function* (ctx) {
     const config = yield* Config.Service
     const bus = yield* Bus.Service

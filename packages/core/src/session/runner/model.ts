@@ -1,10 +1,10 @@
 export * as SessionRunnerModel from "./model.js"
 
-import { makeLocationNode } from "@opencode/util/effect/app-node"
-import type { LanguageModel } from "@opencode/ai/effect"
-import { Model } from "@opencode/schema/model"
+import { makeLocationNode } from "@zonecode/util/effect/app-node"
+import type { LanguageModel } from "@zonecode/ai/effect"
+import { Model } from "@zonecode/schema/model"
 import { Context, Effect, Layer, Schema } from "effect"
-import type { SessionRequestKind } from "@opencode/plugin/effect/session"
+import type { SessionRequestKind } from "@zonecode/plugin/effect/session"
 import { Agent } from "../../agent.js"
 import { Identity } from "../../identity.js"
 import { Integration } from "../../integration.js"
@@ -54,7 +54,7 @@ export interface Interface {
   ) => Effect.Effect<Resolved, Error>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/SessionRunnerModel") {}
+export class Service extends Context.Service<Service, Interface>()("@zonecode/SessionRunnerModel") {}
 
 /** Per pre-hook route (provider/model/baseURL), so state learned on one Session is shared by every Session on it. */
 export const routeKey = (resolved: Resolved) =>

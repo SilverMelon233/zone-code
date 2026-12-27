@@ -1,5 +1,5 @@
 import { NodeFileSystem } from "@effect/platform-node"
-import { compile, emitEffectImported, emitEffectShape, emitPromise, write } from "@opencode/httpapi-codegen"
+import { compile, emitEffectImported, emitEffectShape, emitPromise, write } from "@zonecode/httpapi-codegen"
 import {
   ClientApi,
   clientNamespace,
@@ -7,54 +7,54 @@ import {
   effectOmitEndpoints,
   groupNames,
   promiseOmitEndpoints,
-} from "@opencode/protocol/client"
-import { Agent } from "@opencode/schema/agent"
-import { Artifact } from "@opencode/schema/artifact"
-import { Automation } from "@opencode/schema/automation"
-import { BlobStore } from "@opencode/schema/blob-store"
-import { Command } from "@opencode/schema/command"
-import { Config } from "@opencode/schema/config"
-import { Credential } from "@opencode/schema/credential"
-import { EnvSecret } from "@opencode/schema/env-secret"
-import { Event } from "@opencode/schema/event"
-import { EventLog } from "@opencode/schema/event-log"
-import { FileDiff } from "@opencode/schema/file-diff"
-import { FileSystem } from "@opencode/schema/filesystem"
-import { Form } from "@opencode/schema/form"
-import { Generate } from "@opencode/schema/generate"
-import { Instruction } from "@opencode/schema/instruction"
-import { InstructionEntry } from "@opencode/schema/instruction-entry"
-import { Integration } from "@opencode/schema/integration"
-import { Job } from "@opencode/schema/job"
-import { Location } from "@opencode/schema/location"
-import { Mcp } from "@opencode/schema/mcp"
-import { Model } from "@opencode/schema/model"
-import { Money } from "@opencode/schema/money"
-import { Permission } from "@opencode/schema/permission"
-import { PermissionSaved } from "@opencode/schema/permission-saved"
-import { Plugin } from "@opencode/schema/plugin"
-import { Project } from "@opencode/schema/project"
-import { Worktree } from "@opencode/schema/worktree"
-import { AgentAttachment, FileAttachment, Prompt, PromptMention } from "@opencode/schema/prompt"
-import { PromptInput } from "@opencode/schema/prompt-input"
-import { Provider } from "@opencode/schema/provider"
-import { Push } from "@opencode/schema/push"
-import { ConnectTicket } from "@opencode/schema/connect-ticket"
-import { Question } from "@opencode/schema/question"
-import { Reference } from "@opencode/schema/reference"
-import { AbsolutePath, RelativePath } from "@opencode/schema/schema"
-import { Session } from "@opencode/schema/session"
-import { SessionAsset } from "@opencode/schema/session-asset"
-import { SessionContextUsage } from "@opencode/schema/session-context-usage"
-import { SessionMessage } from "@opencode/schema/session-message"
-import { SessionInbox } from "@opencode/schema/session-inbox"
-import { Shell } from "@opencode/schema/shell"
-import { Skill } from "@opencode/schema/skill"
-import { Snapshot } from "@opencode/schema/snapshot"
-import { UsageLimits } from "@opencode/schema/usage-limits"
-import { Vcs } from "@opencode/schema/vcs"
-import { WebSearch } from "@opencode/schema/websearch"
-import { Workspace } from "@opencode/schema/workspace"
+} from "@zonecode/protocol/client"
+import { Agent } from "@zonecode/schema/agent"
+import { Artifact } from "@zonecode/schema/artifact"
+import { Automation } from "@zonecode/schema/automation"
+import { BlobStore } from "@zonecode/schema/blob-store"
+import { Command } from "@zonecode/schema/command"
+import { Config } from "@zonecode/schema/config"
+import { Credential } from "@zonecode/schema/credential"
+import { EnvSecret } from "@zonecode/schema/env-secret"
+import { Event } from "@zonecode/schema/event"
+import { EventLog } from "@zonecode/schema/event-log"
+import { FileDiff } from "@zonecode/schema/file-diff"
+import { FileSystem } from "@zonecode/schema/filesystem"
+import { Form } from "@zonecode/schema/form"
+import { Generate } from "@zonecode/schema/generate"
+import { Instruction } from "@zonecode/schema/instruction"
+import { InstructionEntry } from "@zonecode/schema/instruction-entry"
+import { Integration } from "@zonecode/schema/integration"
+import { Job } from "@zonecode/schema/job"
+import { Location } from "@zonecode/schema/location"
+import { Mcp } from "@zonecode/schema/mcp"
+import { Model } from "@zonecode/schema/model"
+import { Money } from "@zonecode/schema/money"
+import { Permission } from "@zonecode/schema/permission"
+import { PermissionSaved } from "@zonecode/schema/permission-saved"
+import { Plugin } from "@zonecode/schema/plugin"
+import { Project } from "@zonecode/schema/project"
+import { Worktree } from "@zonecode/schema/worktree"
+import { AgentAttachment, FileAttachment, Prompt, PromptMention } from "@zonecode/schema/prompt"
+import { PromptInput } from "@zonecode/schema/prompt-input"
+import { Provider } from "@zonecode/schema/provider"
+import { Push } from "@zonecode/schema/push"
+import { ConnectTicket } from "@zonecode/schema/connect-ticket"
+import { Question } from "@zonecode/schema/question"
+import { Reference } from "@zonecode/schema/reference"
+import { AbsolutePath, RelativePath } from "@zonecode/schema/schema"
+import { Session } from "@zonecode/schema/session"
+import { SessionAsset } from "@zonecode/schema/session-asset"
+import { SessionContextUsage } from "@zonecode/schema/session-context-usage"
+import { SessionMessage } from "@zonecode/schema/session-message"
+import { SessionInbox } from "@zonecode/schema/session-inbox"
+import { Shell } from "@zonecode/schema/shell"
+import { Skill } from "@zonecode/schema/skill"
+import { Snapshot } from "@zonecode/schema/snapshot"
+import { UsageLimits } from "@zonecode/schema/usage-limits"
+import { Vcs } from "@zonecode/schema/vcs"
+import { WebSearch } from "@zonecode/schema/websearch"
+import { Workspace } from "@zonecode/schema/workspace"
 import { Effect, Schema } from "effect"
 import { fileURLToPath } from "url"
 
@@ -71,58 +71,58 @@ const effectContract = compile(ClientApi, {
   aliases: deprecatedClientPaths,
 })
 const effectTypeReferences = [
-  ...namespaceTypes("Agent", "@opencode/schema/agent", Agent),
-  ...namespaceTypes("Artifact", "@opencode/schema/artifact", Artifact),
-  ...namespaceTypes("BlobStore", "@opencode/schema/blob-store", BlobStore),
-  ...namespaceTypes("Automation", "@opencode/schema/automation", Automation),
-  ...namespaceTypes("Command", "@opencode/schema/command", Command),
-  ...namespaceTypes("Config", "@opencode/schema/config", Config),
-  ...namespaceTypes("Credential", "@opencode/schema/credential", Credential),
-  ...namespaceTypes("EnvSecret", "@opencode/schema/env-secret", EnvSecret),
-  ...namespaceTypes("Event", "@opencode/schema/event", Event),
-  ...namespaceTypes("EventLog", "@opencode/schema/event-log", EventLog),
-  ...namespaceTypes("FileDiff", "@opencode/schema/file-diff", FileDiff),
-  ...namespaceTypes("FileSystem", "@opencode/schema/filesystem", FileSystem),
-  ...namespaceTypes("Form", "@opencode/schema/form", Form),
-  ...namespaceTypes("Generate", "@opencode/schema/generate", Generate),
-  ...namespaceTypes("Instruction", "@opencode/schema/instruction", Instruction),
-  ...namespaceTypes("InstructionEntry", "@opencode/schema/instruction-entry", InstructionEntry),
-  ...namespaceTypes("Integration", "@opencode/schema/integration", Integration),
-  ...namespaceTypes("Job", "@opencode/schema/job", Job),
-  typeReference("Location.PublicRef", "@opencode/schema/location", Location.PublicRef),
-  typeReference("Location.PublicInfo", "@opencode/schema/location", Location.PublicInfo),
-  ...namespaceTypes("Mcp", "@opencode/schema/mcp", Mcp),
-  ...namespaceTypes("Model", "@opencode/schema/model", Model),
-  ...namespaceTypes("Money", "@opencode/schema/money", Money),
-  ...namespaceTypes("Permission", "@opencode/schema/permission", Permission),
-  ...namespaceTypes("PermissionSaved", "@opencode/schema/permission-saved", PermissionSaved),
-  ...namespaceTypes("Plugin", "@opencode/schema/plugin", Plugin),
-  ...namespaceTypes("Project", "@opencode/schema/project", Project),
-  ...namespaceTypes("Worktree", "@opencode/schema/worktree", Worktree),
-  ...namespaceTypes("PromptInput", "@opencode/schema/prompt-input", PromptInput),
-  ...namespaceTypes("Provider", "@opencode/schema/provider", Provider),
-  ...namespaceTypes("Push", "@opencode/schema/push", Push),
-  ...namespaceTypes("ConnectTicket", "@opencode/schema/connect-ticket", ConnectTicket),
-  ...namespaceTypes("Question", "@opencode/schema/question", Question),
-  ...namespaceTypes("Reference", "@opencode/schema/reference", Reference),
-  ...namespaceTypes("Session", "@opencode/schema/session", Session),
-  ...namespaceTypes("SessionAsset", "@opencode/schema/session-asset", SessionAsset),
-  ...namespaceTypes("SessionContextUsage", "@opencode/schema/session-context-usage", SessionContextUsage),
-  ...namespaceTypes("SessionMessage", "@opencode/schema/session-message", SessionMessage),
-  ...namespaceTypes("SessionInbox", "@opencode/schema/session-inbox", SessionInbox),
-  ...namespaceTypes("Shell", "@opencode/schema/shell", Shell),
-  ...namespaceTypes("Skill", "@opencode/schema/skill", Skill),
-  ...namespaceTypes("Snapshot", "@opencode/schema/snapshot", Snapshot),
-  ...namespaceTypes("UsageLimits", "@opencode/schema/usage-limits", UsageLimits),
-  ...namespaceTypes("Vcs", "@opencode/schema/vcs", Vcs),
-  ...namespaceTypes("WebSearch", "@opencode/schema/websearch", WebSearch),
-  ...namespaceTypes("Workspace", "@opencode/schema/workspace", Workspace),
-  typeReference("Prompt", "@opencode/schema/prompt", Prompt),
-  typeReference("PromptMention", "@opencode/schema/prompt", PromptMention),
-  typeReference("FileAttachment", "@opencode/schema/prompt", FileAttachment),
-  typeReference("AgentAttachment", "@opencode/schema/prompt", AgentAttachment),
-  typeReference("AbsolutePath", "@opencode/schema/schema", AbsolutePath),
-  typeReference("RelativePath", "@opencode/schema/schema", RelativePath),
+  ...namespaceTypes("Agent", "@zonecode/schema/agent", Agent),
+  ...namespaceTypes("Artifact", "@zonecode/schema/artifact", Artifact),
+  ...namespaceTypes("BlobStore", "@zonecode/schema/blob-store", BlobStore),
+  ...namespaceTypes("Automation", "@zonecode/schema/automation", Automation),
+  ...namespaceTypes("Command", "@zonecode/schema/command", Command),
+  ...namespaceTypes("Config", "@zonecode/schema/config", Config),
+  ...namespaceTypes("Credential", "@zonecode/schema/credential", Credential),
+  ...namespaceTypes("EnvSecret", "@zonecode/schema/env-secret", EnvSecret),
+  ...namespaceTypes("Event", "@zonecode/schema/event", Event),
+  ...namespaceTypes("EventLog", "@zonecode/schema/event-log", EventLog),
+  ...namespaceTypes("FileDiff", "@zonecode/schema/file-diff", FileDiff),
+  ...namespaceTypes("FileSystem", "@zonecode/schema/filesystem", FileSystem),
+  ...namespaceTypes("Form", "@zonecode/schema/form", Form),
+  ...namespaceTypes("Generate", "@zonecode/schema/generate", Generate),
+  ...namespaceTypes("Instruction", "@zonecode/schema/instruction", Instruction),
+  ...namespaceTypes("InstructionEntry", "@zonecode/schema/instruction-entry", InstructionEntry),
+  ...namespaceTypes("Integration", "@zonecode/schema/integration", Integration),
+  ...namespaceTypes("Job", "@zonecode/schema/job", Job),
+  typeReference("Location.PublicRef", "@zonecode/schema/location", Location.PublicRef),
+  typeReference("Location.PublicInfo", "@zonecode/schema/location", Location.PublicInfo),
+  ...namespaceTypes("Mcp", "@zonecode/schema/mcp", Mcp),
+  ...namespaceTypes("Model", "@zonecode/schema/model", Model),
+  ...namespaceTypes("Money", "@zonecode/schema/money", Money),
+  ...namespaceTypes("Permission", "@zonecode/schema/permission", Permission),
+  ...namespaceTypes("PermissionSaved", "@zonecode/schema/permission-saved", PermissionSaved),
+  ...namespaceTypes("Plugin", "@zonecode/schema/plugin", Plugin),
+  ...namespaceTypes("Project", "@zonecode/schema/project", Project),
+  ...namespaceTypes("Worktree", "@zonecode/schema/worktree", Worktree),
+  ...namespaceTypes("PromptInput", "@zonecode/schema/prompt-input", PromptInput),
+  ...namespaceTypes("Provider", "@zonecode/schema/provider", Provider),
+  ...namespaceTypes("Push", "@zonecode/schema/push", Push),
+  ...namespaceTypes("ConnectTicket", "@zonecode/schema/connect-ticket", ConnectTicket),
+  ...namespaceTypes("Question", "@zonecode/schema/question", Question),
+  ...namespaceTypes("Reference", "@zonecode/schema/reference", Reference),
+  ...namespaceTypes("Session", "@zonecode/schema/session", Session),
+  ...namespaceTypes("SessionAsset", "@zonecode/schema/session-asset", SessionAsset),
+  ...namespaceTypes("SessionContextUsage", "@zonecode/schema/session-context-usage", SessionContextUsage),
+  ...namespaceTypes("SessionMessage", "@zonecode/schema/session-message", SessionMessage),
+  ...namespaceTypes("SessionInbox", "@zonecode/schema/session-inbox", SessionInbox),
+  ...namespaceTypes("Shell", "@zonecode/schema/shell", Shell),
+  ...namespaceTypes("Skill", "@zonecode/schema/skill", Skill),
+  ...namespaceTypes("Snapshot", "@zonecode/schema/snapshot", Snapshot),
+  ...namespaceTypes("UsageLimits", "@zonecode/schema/usage-limits", UsageLimits),
+  ...namespaceTypes("Vcs", "@zonecode/schema/vcs", Vcs),
+  ...namespaceTypes("WebSearch", "@zonecode/schema/websearch", WebSearch),
+  ...namespaceTypes("Workspace", "@zonecode/schema/workspace", Workspace),
+  typeReference("Prompt", "@zonecode/schema/prompt", Prompt),
+  typeReference("PromptMention", "@zonecode/schema/prompt", PromptMention),
+  typeReference("FileAttachment", "@zonecode/schema/prompt", FileAttachment),
+  typeReference("AgentAttachment", "@zonecode/schema/prompt", AgentAttachment),
+  typeReference("AbsolutePath", "@zonecode/schema/schema", AbsolutePath),
+  typeReference("RelativePath", "@zonecode/schema/schema", RelativePath),
 ]
 
 await Effect.runPromise(
@@ -147,8 +147,8 @@ await Effect.runPromise(
           typeReferences: effectTypeReferences,
           outputTypes: {
             "event.subscribe": {
-              name: "OpenCodeEvent",
-              import: 'import type { OpenCodeEvent } from "@opencode/protocol/groups/event"',
+              name: "ZoneCodeEvent",
+              import: 'import type { ZoneCodeEvent } from "@zonecode/protocol/groups/event"',
             },
           },
         }),

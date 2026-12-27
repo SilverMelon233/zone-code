@@ -12,76 +12,76 @@ import {
   ToolFailure,
   type UserMessage,
   TextPart,
-} from "@opencode/ai/effect"
-import { ChatCompletions, Messages } from "@opencode/ai/apis"
-import { openai } from "@opencode/ai/providers/openai"
-import { TestLLM, compileRequest } from "@opencode/ai/testing"
-import type { SessionHooks } from "@opencode/plugin/effect/session"
-import { Database } from "@opencode/core/database/database"
-import { makeLocationNode } from "@opencode/util/effect/app-node"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNodePlatform } from "@opencode/core/effect/app-node-platform"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Bus } from "@opencode/core/bus"
-import { Event } from "@opencode/schema/event"
-import { App } from "@opencode/core/app"
-import { Permission } from "@opencode/core/permission"
-import { EventTable } from "@opencode/core/event/sql"
-import { Project } from "@opencode/core/project"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { Form } from "@opencode/core/form"
-import { Job } from "@opencode/core/job"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Session } from "@opencode/core/session"
-import { Snapshot } from "@opencode/core/snapshot"
-import { StepFailedError } from "@opencode/core/session/error"
-import { SessionEvent } from "@opencode/core/session/event"
-import { SessionCompaction } from "@opencode/core/session/compaction"
-import { SessionInbox } from "@opencode/core/session/inbox"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionModelTransport } from "@opencode/core/session/model-transport"
-import { Money } from "@opencode/schema/money"
-import { SessionProjector } from "@opencode/core/session/projector"
-import { SessionExecution } from "@opencode/core/session/execution"
-import { SessionRunCoordinator } from "@opencode/core/session/run-coordinator"
-import { SessionRunner } from "@opencode/core/session/runner/index"
-import { SessionRunnerLLM } from "@opencode/core/session/runner/llm"
-import { SessionRunnerModel } from "@opencode/core/session/runner/model"
-import { SessionUsage } from "@opencode/core/session/usage"
-import { PluginSupervisor } from "@opencode/core/plugin/supervisor"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { PluginPromise } from "@opencode/core/plugin/promise"
-import { OptimizePlugin } from "@opencode/core/plugin/optimize"
-import { IdentityPlugin } from "@opencode/core/plugin/identity"
-import { QuestionTool } from "@opencode/core/tool/plugin/question"
-import { Agent } from "@opencode/core/agent"
-import { Config } from "@opencode/core/config"
-import { Document, Info } from "@opencode/schema/config"
-import { ConfigCompaction } from "@opencode/schema/config/compaction"
-import { ConfigExperimental } from "@opencode/schema/config/experimental"
-import { Tool } from "@opencode/core/tool"
-import type { Info as ToolInfo } from "@opencode/schema/tool"
+} from "@zonecode/ai/effect"
+import { ChatCompletions, Messages } from "@zonecode/ai/apis"
+import { openai } from "@zonecode/ai/providers/openai"
+import { TestLLM, compileRequest } from "@zonecode/ai/testing"
+import type { SessionHooks } from "@zonecode/plugin/effect/session"
+import { Database } from "@zonecode/core/database/database"
+import { makeLocationNode } from "@zonecode/util/effect/app-node"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { LayerNodePlatform } from "@zonecode/core/effect/app-node-platform"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { Bus } from "@zonecode/core/bus"
+import { Event } from "@zonecode/schema/event"
+import { App } from "@zonecode/core/app"
+import { Permission } from "@zonecode/core/permission"
+import { EventTable } from "@zonecode/core/event/sql"
+import { Project } from "@zonecode/core/project"
+import { ProjectTable } from "@zonecode/core/project/sql"
+import { Form } from "@zonecode/core/form"
+import { Job } from "@zonecode/core/job"
+import { AbsolutePath } from "@zonecode/core/schema"
+import { Session } from "@zonecode/core/session"
+import { Snapshot } from "@zonecode/core/snapshot"
+import { StepFailedError } from "@zonecode/core/session/error"
+import { SessionEvent } from "@zonecode/core/session/event"
+import { SessionCompaction } from "@zonecode/core/session/compaction"
+import { SessionInbox } from "@zonecode/core/session/inbox"
+import { SessionMessage } from "@zonecode/core/session/message"
+import { SessionModelTransport } from "@zonecode/core/session/model-transport"
+import { Money } from "@zonecode/schema/money"
+import { SessionProjector } from "@zonecode/core/session/projector"
+import { SessionExecution } from "@zonecode/core/session/execution"
+import { SessionRunCoordinator } from "@zonecode/core/session/run-coordinator"
+import { SessionRunner } from "@zonecode/core/session/runner/index"
+import { SessionRunnerLLM } from "@zonecode/core/session/runner/llm"
+import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
+import { SessionUsage } from "@zonecode/core/session/usage"
+import { PluginSupervisor } from "@zonecode/core/plugin/supervisor"
+import { Plugin } from "@zonecode/core/plugin"
+import { PluginHooks } from "@zonecode/core/plugin/hooks"
+import { PluginPromise } from "@zonecode/core/plugin/promise"
+import { OptimizePlugin } from "@zonecode/core/plugin/optimize"
+import { IdentityPlugin } from "@zonecode/core/plugin/identity"
+import { QuestionTool } from "@zonecode/core/tool/plugin/question"
+import { Agent } from "@zonecode/core/agent"
+import { Config } from "@zonecode/core/config"
+import { Document, Info } from "@zonecode/schema/config"
+import { ConfigCompaction } from "@zonecode/schema/config/compaction"
+import { ConfigExperimental } from "@zonecode/schema/config/experimental"
+import { Tool } from "@zonecode/core/tool"
+import type { Info as ToolInfo } from "@zonecode/schema/tool"
 import {
   InstructionStateTable,
   SessionInboxTable,
   SessionPartTable,
   SessionTable,
-} from "@opencode/core/session/sql"
+} from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
-import { InstructionEntry } from "@opencode/core/session/instruction-entry"
-import { SessionStore } from "@opencode/core/session/store"
-import { Instructions } from "@opencode/core/instructions/index"
-import { InstructionBuiltIns } from "@opencode/core/instructions/builtins"
-import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
-import { SkillInstructions } from "@opencode/core/skill/instructions"
-import { ReferenceInstructions } from "@opencode/core/reference/instructions"
-import { McpInstructions } from "@opencode/core/mcp/instructions"
-import { SessionSystemPrompt } from "@opencode/core/session/system-prompt"
-import { ID, Model } from "@opencode/core/model"
-import { Credential } from "@opencode/schema/credential"
-import { Location } from "@opencode/core/location"
-import { Provider } from "@opencode/core/provider"
+import { InstructionEntry } from "@zonecode/core/session/instruction-entry"
+import { SessionStore } from "@zonecode/core/session/store"
+import { Instructions } from "@zonecode/core/instructions/index"
+import { InstructionBuiltIns } from "@zonecode/core/instructions/builtins"
+import { InstructionDiscovery } from "@zonecode/core/instruction-discovery"
+import { SkillInstructions } from "@zonecode/core/skill/instructions"
+import { ReferenceInstructions } from "@zonecode/core/reference/instructions"
+import { McpInstructions } from "@zonecode/core/mcp/instructions"
+import { SessionSystemPrompt } from "@zonecode/core/session/system-prompt"
+import { ID, Model } from "@zonecode/core/model"
+import { Credential } from "@zonecode/schema/credential"
+import { Location } from "@zonecode/core/location"
+import { Provider } from "@zonecode/core/provider"
 import {
   Cause,
   Context,
@@ -103,13 +103,13 @@ import { TestDatabase } from "./lib/database"
 import { testEffect } from "./lib/effect"
 import { promptLocationNode } from "./fixture/prompt-location"
 import { httpFailure } from "./fixture/provider-failure"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
+import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { Expected } from "./lib/session-message"
 import { permissionLayer } from "./lib/permission"
 import { agentHost, modelHost, host, noProviders } from "./plugin/host"
-import { CodeModeAgents } from "@opencode/core/codemode/agents"
-import { CodeModeCatalog } from "@opencode/core/codemode/catalog"
-import { CodeModeInstructions } from "@opencode/core/codemode/instructions"
+import { CodeModeAgents } from "@zonecode/core/codemode/agents"
+import { CodeModeCatalog } from "@zonecode/core/codemode/catalog"
+import { CodeModeInstructions } from "@zonecode/core/codemode/instructions"
 import { languageModel } from "../../ai/test/lib/model"
 
 const emptyCodeMode = `${CodeModeInstructions.render(CodeModeCatalog.build({ tools: [] }))}\n\n`
@@ -6153,13 +6153,13 @@ describe("SessionRunnerLLM", () => {
     yield* s.runPrompt("Run correlated request")
 
     expect(s.requests[0]?.http?.headers).toEqual({
-      "x-opencode-session-id": sessionID,
+      "x-zonecode-session-id": sessionID,
       "x-session-affinity": sessionID,
       "X-Session-Id": sessionID,
       "User-Agent": App.useragent(App.make()),
-      "x-opencode-project": Project.ID.global,
-      "x-opencode-session": sessionID,
-      "x-opencode-client": "opencode",
+      "x-zonecode-project": Project.ID.global,
+      "x-zonecode-session": sessionID,
+      "x-zonecode-client": "zonecode",
     })
   })
 
@@ -6175,12 +6175,12 @@ describe("SessionRunnerLLM", () => {
     yield* s.runPrompt("Run child request")
 
     expect(s.requests[0]?.http?.headers).toMatchObject({
-      "x-opencode-session-id": sessionID,
-      "x-opencode-parent-session-id": parentID,
+      "x-zonecode-session-id": sessionID,
+      "x-zonecode-parent-session-id": parentID,
       "x-session-affinity": parentID,
       "X-Session-Id": parentID,
       "x-parent-session-id": parentID,
-      "x-opencode-session": parentID,
+      "x-zonecode-session": parentID,
     })
     expect(s.requests[0]?.affinity).toBe(parentID)
   })
@@ -7526,7 +7526,7 @@ describe("SessionRunnerLLM", () => {
           .filter((span) => span.name === "SessionStep.attempt")
           .map((span) => ({
             error: span.attributes.get("error.type"),
-            attempt: span.attributes.get("opencode.retry.attempt"),
+            attempt: span.attributes.get("zonecode.retry.attempt"),
           })),
       ).toEqual([
         { error: "Transport", attempt: undefined },
@@ -8172,7 +8172,7 @@ describe("SessionRunnerLLM", () => {
     expect(yield* recordedEventTypes(sessionID)).not.toContain("session.retry.scheduled.1")
   })
 
-  scenario("records OpenCode Console's Go usage limit 429 as a typed step failure without retrying", function* (s) {
+  scenario("records ZoneCode Console's Go usage limit 429 as a typed step failure without retrying", function* (s) {
     // The exact refusal Console sends a Go subscriber at a limit.
     const body = JSON.stringify({
       type: "error",
@@ -8180,7 +8180,7 @@ describe("SessionRunnerLLM", () => {
       metadata: { workspace: "wrk_go_limit", limitName: "5 hour" },
     })
     const failure = yield* httpFailure({
-      baseURL: "https://opencode.ai/inference/go/openai/v1",
+      baseURL: "https://zonecode.ai/inference/go/openai/v1",
       status: 429,
       headers: { "retry-after": "3600" },
       body,
@@ -8199,7 +8199,7 @@ describe("SessionRunnerLLM", () => {
           error: {
             type: "provider.go-limit",
             message:
-              "OpenCode Go 5 hour usage limit reached. Switch to a free model, or turn on Extra Usage on the Go page in OpenCode Console to keep going.",
+              "ZoneCode Go 5 hour usage limit reached. Switch to a free model, or turn on Extra Usage on the Go page in ZoneCode Console to keep going.",
             status: 429,
             response: { body },
             retryAfterMs: 3_600_000,

@@ -3,30 +3,30 @@ import path from "path"
 import { Clock, Deferred, Duration, Effect, Layer, Schema, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import type { LanguageModelV3 } from "@ai-sdk/provider"
-import { define } from "@opencode/plugin/effect/plugin"
-import { Directory, Document, Info } from "@opencode/schema/config"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Global } from "@opencode/util/global"
-import { Npm } from "@opencode/util/npm"
-import { AISDK } from "@opencode/core/aisdk"
-import { Command } from "@opencode/core/command"
-import { Config } from "@opencode/core/config"
-import { ConfigPluginSource } from "@opencode/core/config/plugin/source"
-import { Instance } from "@opencode/core/instance"
-import { LocationServiceMap } from "@opencode/core/location-services"
-import { Location } from "@opencode/core/location"
-import { Model } from "@opencode/core/model"
-import { Plugin } from "@opencode/core/plugin"
-import { Provider } from "@opencode/core/provider"
-import { SdkPlugins } from "@opencode/core/plugin/sdk"
-import { PluginUpdate } from "@opencode/core/plugin/update"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Skill } from "@opencode/core/skill"
+import { define } from "@zonecode/plugin/effect/plugin"
+import { Directory, Document, Info } from "@zonecode/schema/config"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { Global } from "@zonecode/util/global"
+import { Npm } from "@zonecode/util/npm"
+import { AISDK } from "@zonecode/core/aisdk"
+import { Command } from "@zonecode/core/command"
+import { Config } from "@zonecode/core/config"
+import { ConfigPluginSource } from "@zonecode/core/config/plugin/source"
+import { Instance } from "@zonecode/core/instance"
+import { LocationServiceMap } from "@zonecode/core/location-services"
+import { Location } from "@zonecode/core/location"
+import { Model } from "@zonecode/core/model"
+import { Plugin } from "@zonecode/core/plugin"
+import { Provider } from "@zonecode/core/provider"
+import { SdkPlugins } from "@zonecode/core/plugin/sdk"
+import { PluginUpdate } from "@zonecode/core/plugin/update"
+import { AbsolutePath } from "@zonecode/core/schema"
+import { Skill } from "@zonecode/core/skill"
 import { Database } from "../../src/database/database"
 import { Bus } from "../../src/bus"
 import { tempGlobalLayer } from "../fixture/global"
-import { Watcher } from "@opencode/core/filesystem/watcher"
+import { Watcher } from "@zonecode/core/filesystem/watcher"
 import { offlineModels } from "../fixture/models"
 import { tmpdirScoped } from "../fixture/tmpdir"
 import { advance, drain } from "../lib/clock"
@@ -171,7 +171,7 @@ describe("PluginSupervisor", () => {
       expect(state.instance).toBeUndefined()
       // Builtins stay active: the duplicate is a plugin failure, not a generation defect.
       expect(
-        state.inventory.some((plugin) => plugin.id?.startsWith("opencode.") && plugin.state.status === "active"),
+        state.inventory.some((plugin) => plugin.id?.startsWith("zonecode.") && plugin.state.status === "active"),
       ).toBe(true)
     }),
   )
@@ -349,7 +349,7 @@ describe("PluginSupervisor", () => {
     }),
   )
 
-  for (const targets of [["opencode.config.policy", "opencode.provider.opencode", "opencode.config.agent"], ["*"]]) {
+  for (const targets of [["zonecode.config.policy", "zonecode.provider.zonecode", "zonecode.config.agent"], ["*"]]) {
     it.effect(`keeps policy enforcement and the Console connection through plugin removals: ${targets}`, () =>
       Effect.gen(function* () {
         source.operations = targets.map((target) => ({ type: "remove", target }))
@@ -364,10 +364,10 @@ describe("PluginSupervisor", () => {
           Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory.path) }))),
         )
         const status = (id: string) => inventory.find((plugin) => plugin.id === id)?.state.status
-        expect(status("opencode.config.policy")).toBe("active")
-        expect(status("opencode.provider.opencode")).toBe("active")
+        expect(status("zonecode.config.policy")).toBe("active")
+        expect(status("zonecode.provider.zonecode")).toBe("active")
         // Removals still apply to everything else, including instance and builtin plugins.
-        expect(status("opencode.config.agent")).toBeUndefined()
+        expect(status("zonecode.config.agent")).toBeUndefined()
         expect(inventory.some((plugin) => plugin.id === id)).toBe(targets[0] !== "*")
       }).pipe(
         Effect.ensuring(
@@ -466,7 +466,7 @@ describe("PluginSupervisor", () => {
               .hook(
                 "sdk",
                 (evt) => {
-                  if (evt.package !== "agents/models/opencode") return Effect.void
+                  if (evt.package !== "agents/models/zonecode") return Effect.void
                   evt.sdk = { languageModel: () => fakeLanguageModel }
                   return Effect.void
                 },
@@ -485,7 +485,7 @@ describe("PluginSupervisor", () => {
           Model.Info.make({
             ...Model.Info.default(providerID, Model.ID.make("workers-ai")),
             modelID: Model.ID.make("workers-ai"),
-            package: "aisdk:agents/models/opencode",
+            package: "aisdk:agents/models/zonecode",
           }),
         )
       }).pipe(
@@ -499,15 +499,15 @@ describe("PluginSupervisor", () => {
   it.live("runs plugin skill transforms after disk and MCP skills and before policy", () =>
     Effect.gen(function* () {
       const directory = yield* tmpdirScoped()
-      const opencode = path.join(directory.path, ".opencode")
+      const zonecode = path.join(directory.path, ".zonecode")
       const agents = path.join(directory.path, ".agents")
       const pluginFile = path.join(directory.path, "skill-scope.ts")
       const markdown = (name: string, description: string) =>
         `---\nname: ${name}\ndescription: ${description}\n---\n# ${name}\n`
       yield* Effect.promise(() =>
         Promise.all([
-          Bun.write(path.join(opencode, "skills/disk-skill/SKILL.md"), markdown("disk-skill", "From .opencode")),
-          Bun.write(path.join(opencode, "skills/browser/SKILL.md"), markdown("browser", "Custom browser")),
+          Bun.write(path.join(zonecode, "skills/disk-skill/SKILL.md"), markdown("disk-skill", "From .zonecode")),
+          Bun.write(path.join(zonecode, "skills/browser/SKILL.md"), markdown("browser", "Custom browser")),
           Bun.write(path.join(agents, "skills/compat-skill/SKILL.md"), markdown("compat-skill", "From .agents")),
           Bun.write(
             pluginFile,
@@ -536,7 +536,7 @@ describe("PluginSupervisor", () => {
       )
       config.layer = Config.testLayer(
         [
-          new Directory({ type: "directory", path: AbsolutePath.make(opencode) }),
+          new Directory({ type: "directory", path: AbsolutePath.make(zonecode) }),
           new Document({
             type: "document",
             info: Schema.decodeUnknownSync(Info)({
@@ -584,15 +584,15 @@ describe("PluginSupervisor", () => {
       expect(result.initial.denied).toBeUndefined()
 
       const index = (name: string) => result.order.indexOf(Plugin.ID.make(name))
-      expect(index("opencode.skill")).toBeGreaterThanOrEqual(0)
-      expect(index("opencode.skill")).toBeLessThan(index("opencode.config.compatibility"))
-      expect(index("opencode.config.compatibility")).toBeLessThan(index("opencode.config.skill"))
-      expect(index("opencode.config.skill")).toBeLessThan(index("opencode.mcp.skill"))
-      expect(index("opencode.mcp.skill")).toBeLessThan(index(id))
+      expect(index("zonecode.skill")).toBeGreaterThanOrEqual(0)
+      expect(index("zonecode.skill")).toBeLessThan(index("zonecode.config.compatibility"))
+      expect(index("zonecode.config.compatibility")).toBeLessThan(index("zonecode.config.skill"))
+      expect(index("zonecode.config.skill")).toBeLessThan(index("zonecode.mcp.skill"))
+      expect(index("zonecode.mcp.skill")).toBeLessThan(index(id))
       expect(index(id)).toBeLessThan(index("skill-scope"))
-      expect(index("skill-scope")).toBeLessThan(index("opencode.config.policy"))
-      expect(index("opencode.config.agent")).toBeGreaterThanOrEqual(0)
-      expect(index("opencode.config.agent")).toBeLessThan(index("opencode.browser"))
+      expect(index("skill-scope")).toBeLessThan(index("zonecode.config.policy"))
+      expect(index("zonecode.config.agent")).toBeGreaterThanOrEqual(0)
+      expect(index("zonecode.config.agent")).toBeLessThan(index("zonecode.browser"))
     }),
   )
 })

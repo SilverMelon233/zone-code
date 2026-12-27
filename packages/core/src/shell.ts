@@ -20,13 +20,13 @@ import {
 } from "effect"
 import { ChildProcess } from "effect/process"
 import { produce } from "immer"
-import { Shell } from "@opencode/schema/shell"
-import { AppProcess } from "@opencode/util/process"
-import { CrossSpawnSpawner } from "@opencode/util/cross-spawn-spawner"
-import { makeGlobalNode, makeLocationNode } from "@opencode/util/effect/app-node"
-import { FSUtil } from "@opencode/util/fs-util"
-import { Global } from "@opencode/util/global"
-import type { ShellCreateBefore } from "@opencode/plugin/effect/shell"
+import { Shell } from "@zonecode/schema/shell"
+import { AppProcess } from "@zonecode/util/process"
+import { CrossSpawnSpawner } from "@zonecode/util/cross-spawn-spawner"
+import { makeGlobalNode, makeLocationNode } from "@zonecode/util/effect/app-node"
+import { FSUtil } from "@zonecode/util/fs-util"
+import { Global } from "@zonecode/util/global"
+import type { ShellCreateBefore } from "@zonecode/plugin/effect/shell"
 import { Bus } from "./bus.js"
 import { Config } from "./config.js"
 import { EnvironmentHost } from "./environment/host.js"
@@ -57,7 +57,7 @@ export const DIRECTORY = "shell"
 const SPAN_COMMAND_LIMIT = 200
 const STOP_GRACE = Duration.seconds(3)
 
-export const StopGrace = Context.Reference<Duration.Input>("@opencode/Shell/StopGrace", {
+export const StopGrace = Context.Reference<Duration.Input>("@zonecode/Shell/StopGrace", {
   defaultValue: () => STOP_GRACE,
 })
 // Bounds the reads a result needs when the daemon did not report the line count, so stopping a call stays quick.
@@ -79,7 +79,7 @@ const NON_INTERACTIVE_ENV = {
   CARGO_TERM_PROGRESS_WHEN: "never",
   PIP_NO_INPUT: "1",
   PIP_PROGRESS_BAR: "off",
-  OPENCODE_TERMINAL: "1",
+  ZONECODE_TERMINAL: "1",
 } as const
 
 type Info = Shell.Info
@@ -172,7 +172,7 @@ export interface Interface {
   readonly watch: (effect: Effect.Effect<void, unknown>) => Effect.Effect<void>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/Shell") {}
+export class Service extends Context.Service<Service, Interface>()("@zonecode/Shell") {}
 
 export const cleanup = Effect.fn("Shell.cleanup")(function* () {
   const fs = yield* FSUtil.Service
@@ -968,11 +968,11 @@ function annotate(info: Info) {
       ? info.command.toWellFormed()
       : `${info.command.slice(0, SPAN_COMMAND_LIMIT).toWellFormed()}…`
   return Effect.annotateCurrentSpan({
-    "opencode.shell.id": info.id,
-    "opencode.shell.command": command,
+    "zonecode.shell.id": info.id,
+    "zonecode.shell.command": command,
     ...(typeof sessionID === "string" ? { "session.id": sessionID } : {}),
-    ...(info.metadata.background === true ? { "opencode.shell.background": true } : {}),
-    ...(info.status === "running" ? {} : { "opencode.shell.status": info.status }),
+    ...(info.metadata.background === true ? { "zonecode.shell.background": true } : {}),
+    ...(info.status === "running" ? {} : { "zonecode.shell.status": info.status }),
     ...(info.exit === undefined ? {} : { "process.exit.code": info.exit }),
   })
 }

@@ -1526,7 +1526,7 @@ export function make(options: ClientOptions) {
                 method: "POST",
                 path: `/api/experimental/client-mcp/token`,
                 query: { location: input["location"], name: input["name"] },
-                headers: { "x-opencode-ticket": input["x-opencode-ticket"] },
+                headers: { "x-zonecode-ticket": input["x-zonecode-ticket"] },
                 successStatus: 200,
                 declaredStatuses: [400, 401, 403, 404],
                 empty: false,

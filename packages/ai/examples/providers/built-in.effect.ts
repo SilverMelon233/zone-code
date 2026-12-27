@@ -1,7 +1,7 @@
 import { Effect } from "effect"
-import { AI, ai, Secret } from "@opencode/ai/effect"
-import { anthropic, google, openai } from "@opencode/ai/providers"
-import { model as responses } from "@opencode/ai/providers/openai/responses"
+import { AI, ai, Secret } from "@zonecode/ai/effect"
+import { anthropic, google, openai } from "@zonecode/ai/providers"
+import { model as responses } from "@zonecode/ai/providers/openai/responses"
 
 // #region providers
 const provider = openai()

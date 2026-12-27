@@ -1,4 +1,4 @@
-import type { PromptAttachment } from "@opencode/client/promise"
+import type { PromptAttachment } from "@zonecode/client/promise"
 
 export type SessionUserComment =
   | {

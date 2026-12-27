@@ -1,7 +1,7 @@
 import { afterEach, expect, jest, test } from "bun:test"
 import { createRoot } from "solid-js"
 import { createClientConnection } from "../src/solid"
-import { OpenCode, type OpenCodeEvent } from "../src/promise"
+import { ZoneCode, type ZoneCodeEvent } from "../src/promise"
 import { turn, until } from "./fixture/turn"
 
 const connected = { id: "evt_connected", created: 1, type: "server.connected", data: {} }
@@ -16,8 +16,8 @@ function server() {
     error: (reason: Error) => void
     aborted: boolean
   }[] = []
-  const api = OpenCode.make({
-    baseUrl: "http://opencode.local",
+  const api = ZoneCode.make({
+    baseUrl: "http://zonecode.local",
     fetch: async (input, init) => {
       const request = input instanceof Request ? input : new Request(input, init)
       let controller!: ReadableStreamDefaultController<Uint8Array>
@@ -48,7 +48,7 @@ function server() {
 }
 
 function setup(input: ReturnType<typeof server>, idleTimeout: number) {
-  const events: OpenCodeEvent[] = []
+  const events: ZoneCodeEvent[] = []
   return createRoot((dispose) => ({
     events,
     dispose,

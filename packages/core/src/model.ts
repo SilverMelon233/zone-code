@@ -1,11 +1,11 @@
-import { Model } from "@opencode/schema/model"
+import { Model } from "@zonecode/schema/model"
 import { inheritedSettings } from "./model/inherit.js"
 import { Provider } from "./provider.js"
 import { ProviderPackages, type PackageKind } from "./provider-packages.js"
 import type { DeepMutable } from "./schema.js"
 import { Context, Effect, Layer, Schema, Stream } from "effect"
 import { and, desc, isNotNull, isNull } from "drizzle-orm"
-import { makeLocationNode } from "@opencode/util/effect/app-node"
+import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { Bus } from "./bus.js"
 import { State } from "./state.js"
 import { Location } from "./location.js"
@@ -69,7 +69,7 @@ export type RuntimeInfo = Omit<Info, "settings"> & { readonly settings?: Provide
 
 export type MutableInfo = DeepMutable<Info>
 
-export { Event } from "@opencode/schema/model"
+export { Event } from "@zonecode/schema/model"
 
 export interface Editor {
   /** Includes disabled candidates so later transforms can re-enable them. */
@@ -97,7 +97,7 @@ export interface Interface extends State.Transformable<Editor> {
   readonly small: (providerID: Provider.ID) => Effect.Effect<Info | undefined>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/Model") {}
+export class Service extends Context.Service<Service, Interface>()("@zonecode/Model") {}
 
 export class ResolveRefError extends Schema.TaggedError<ResolveRefError>()("Model.ResolveRefError", {
   reason: Schema.String,
@@ -149,7 +149,7 @@ const layer = Layer.effect(
     const bus = yield* Bus.Service
     const location = yield* Location.Service
     const { db } = yield* Database.Service
-    const disableFree = ["1", "true"].includes(process.env.OPENCODE_DISABLE_FREE_MODELS?.toLowerCase() ?? "")
+    const disableFree = ["1", "true"].includes(process.env.ZONECODE_DISABLE_FREE_MODELS?.toLowerCase() ?? "")
     let input: Provider.Snapshot | undefined
     const state: State.Interface<Data, Editor> = State.create<Data, Editor>({
       name: "model",
@@ -305,7 +305,7 @@ const layer = Layer.effect(
           }),
         )
         if (disableFree)
-          for (const providerID of [Provider.ID.opencode, Provider.ID.make("opencode-go")])
+          for (const providerID of [Provider.ID.zonecode, Provider.ID.make("zonecode-go")])
             byProvider.get(providerID)?.forEach((model, id, models) => {
               if (!model.cost.some((cost) => cost.input > 0)) models.delete(id)
             })
@@ -429,13 +429,13 @@ export const node = makeLocationNode({
   deps: [Provider.node, Bus.node, Location.node, Database.node],
 })
 
-// Signed out, only free OpenCode models are enabled. Clients default to the first available model, so keep
+// Signed out, only free ZoneCode models are enabled. Clients default to the first available model, so keep
 // these free models ahead of each new free launch instead of letting release order pick the default.
 const PREFERRED_FREE = ["big-pickle", "deepseek-v4.1-flash-free", "muse-spark-1.3-contributor-free"]
 
 function preferFree(models: Info[]) {
   const freeOnly = models.every(
-    (model) => model.providerID === Provider.ID.opencode && !model.cost.some((cost) => cost.input > 0),
+    (model) => model.providerID === Provider.ID.zonecode && !model.cost.some((cost) => cost.input > 0),
   )
   if (!freeOnly) return models
   const picks = PREFERRED_FREE.flatMap((id) => models.find((model) => model.id === id) ?? [])
@@ -473,15 +473,15 @@ export function parse(input: string): { providerID: Provider.ID; modelID: ID } {
 
 export * as Model from "./model.js"
 
-const OPENAI_COMPATIBLE = "@opencode/ai/providers/openai-compatible"
+const OPENAI_COMPATIBLE = "@zonecode/ai/providers/openai-compatible"
 
 const OPENAI_COMPATIBLE_BY_TYPE: Partial<Record<Model.Type, string>> = {
   chat: OPENAI_COMPATIBLE,
-  decision: "@opencode/ai/providers/openai-compatible/decisions",
-  embedding: "@opencode/ai/providers/openai-compatible/embeddings",
-  image: "@opencode/ai/providers/openai-compatible/images",
-  speech: "@opencode/ai/providers/openai-compatible/speech",
-  transcription: "@opencode/ai/providers/openai-compatible/transcriptions",
+  decision: "@zonecode/ai/providers/openai-compatible/decisions",
+  embedding: "@zonecode/ai/providers/openai-compatible/embeddings",
+  image: "@zonecode/ai/providers/openai-compatible/images",
+  speech: "@zonecode/ai/providers/openai-compatible/speech",
+  transcription: "@zonecode/ai/providers/openai-compatible/transcriptions",
 }
 
 const EXPECTED_KIND: Partial<Record<Model.Type, PackageKind>> = {

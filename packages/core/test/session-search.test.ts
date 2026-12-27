@@ -2,22 +2,22 @@ import { describe, expect } from "bun:test"
 import { eq } from "drizzle-orm"
 import { DateTime, Effect, Schema } from "effect"
 import { TestClock } from "effect/testing"
-import { Agent } from "@opencode/core/agent"
-import { Database } from "@opencode/core/database/database"
-import { KVTable } from "@opencode/core/kv/sql"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Model } from "@opencode/core/model"
-import { Project } from "@opencode/core/project"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { Provider } from "@opencode/core/provider"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Session } from "@opencode/core/session"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionSearch } from "@opencode/core/session/search"
-import { SessionSearchIndex } from "@opencode/core/session/search-index"
-import { SessionPartTable, SessionTable } from "@opencode/core/session/sql"
+import { Agent } from "@zonecode/core/agent"
+import { Database } from "@zonecode/core/database/database"
+import { KVTable } from "@zonecode/core/kv/sql"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { Model } from "@zonecode/core/model"
+import { Project } from "@zonecode/core/project"
+import { ProjectTable } from "@zonecode/core/project/sql"
+import { Provider } from "@zonecode/core/provider"
+import { AbsolutePath } from "@zonecode/core/schema"
+import { Session } from "@zonecode/core/session"
+import { SessionMessage } from "@zonecode/core/session/message"
+import { SessionSearch } from "@zonecode/core/session/search"
+import { SessionSearchIndex } from "@zonecode/core/session/search-index"
+import { SessionPartTable, SessionTable } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
-import { LayerNode } from "@opencode/util/effect/layer-node"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { testEffect } from "./lib/effect"
 
 const it = testEffect(AppNodeBuilder.build(LayerNode.group([Database.node, SessionSearch.node])))
@@ -329,7 +329,7 @@ describe("SessionSearch", () => {
     Effect.gen(function* () {
       const { search, addSession, buildIndex } = yield* setup
       // 79 bytes, well past Durable Objects SQLite's 50-byte LIKE pattern limit.
-      const longDir = "/home/dev/.local/share/opencode/worktree/abc123/feature-directory-prefix-search"
+      const longDir = "/home/dev/.local/share/zonecode/worktree/abc123/feature-directory-prefix-search"
       const posix = [
         { id: "root", directory: "/" },
         { id: "app", directory: "/work/app" },

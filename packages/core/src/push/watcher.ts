@@ -1,12 +1,12 @@
 export * as PushWatcher from "./watcher.js"
 
 import { Context, Effect, Exit, Layer, Option, Schema, Scope, Stream } from "effect"
-import { Form } from "@opencode/schema/form"
-import { Permission } from "@opencode/schema/permission"
-import { SessionError } from "@opencode/schema/session-error"
-import { SessionEvent } from "@opencode/schema/session-event"
-import { SessionMessage } from "@opencode/schema/session-message"
-import { makeGlobalNode } from "@opencode/util/effect/app-node"
+import { Form } from "@zonecode/schema/form"
+import { Permission } from "@zonecode/schema/permission"
+import { SessionError } from "@zonecode/schema/session-error"
+import { SessionEvent } from "@zonecode/schema/session-event"
+import { SessionMessage } from "@zonecode/schema/session-message"
+import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { Bus } from "../bus.js"
 import { Job } from "../job.js"
 import { LocationServiceMap } from "../location-service-map.js"
@@ -72,7 +72,7 @@ const layer = Layer.effectDiscard(
         ...fields,
         sessionID: session.id,
         directory: session.location.directory,
-        title: session.title || "OpenCode",
+        title: session.title || "ZoneCode",
       }
       const borrow = yield* Scope.make()
       const services = yield* locations.contextEffectOption(session.location).pipe(

@@ -1,12 +1,12 @@
-import { FileSystem } from "@opencode/core/filesystem";
-import { Location } from "@opencode/core/location";
-import { LocationServiceMap } from "@opencode/core/location-service-map";
-import { AbsolutePath } from "@opencode/core/schema";
-import { Session } from "@opencode/core/session";
+import { FileSystem } from "@zonecode/core/filesystem";
+import { Location } from "@zonecode/core/location";
+import { LocationServiceMap } from "@zonecode/core/location-service-map";
+import { AbsolutePath } from "@zonecode/core/schema";
+import { Session } from "@zonecode/core/session";
 import {
   LocationNotFoundError,
   InvalidRequestError,
-} from "@opencode/protocol/errors";
+} from "@zonecode/protocol/errors";
 import { Effect, Layer, Schema } from "effect";
 import { HttpServerRequest } from "effect/http";
 import { HttpApiMiddleware } from "effect/http-api";
@@ -19,7 +19,7 @@ export type LocationServices = Layer.Success<
 export class LocationMiddleware extends HttpApiMiddleware.Service<
   LocationMiddleware,
   { provides: LocationServices }
->()("@opencode/HttpApiLocation", { error: [LocationNotFoundError] }) {}
+>()("@zonecode/HttpApiLocation", { error: [LocationNotFoundError] }) {}
 
 export function locationErrors<A, E, R>(effect: Effect.Effect<A, E, R>) {
   return effect.pipe(
@@ -74,7 +74,7 @@ export const sessionInfo = Effect.fnUntraced(function* (
 /**
  * Parse the Location a request targets. Host (no workspace / zone) locations are not
  * supported by this server: every location must name a zone workspace, either through
- * `location[workspaceID]` / `x-opencode-workspace` or `location[zone]`, and the
+ * `location[workspaceID]` / `x-zonecode-workspace` or `location[zone]`, and the
  * directory must stay inside that zone's /home/<zone>.
  */
 export class ZoneLocationError extends Schema.TaggedError<ZoneLocationError>()("ZoneLocationError", {
@@ -110,13 +110,13 @@ export function requestRef(
   fallback = process.cwd(),
 ): Location.Ref {
   const query = new URL(request.url, "http://localhost").searchParams;
-  const header = request.headers["x-opencode-directory"]
-    ? decode(request.headers["x-opencode-directory"])
+  const header = request.headers["x-zonecode-directory"]
+    ? decode(request.headers["x-zonecode-directory"])
     : undefined;
   const directory = query.get("location[directory]") || header || fallback;
   const zoneParam = query.get("location[zone]") || query.get("zone") || undefined;
-  const workspaceHeader = request.headers["x-opencode-workspace"]
-    ? decode(request.headers["x-opencode-workspace"])
+  const workspaceHeader = request.headers["x-zonecode-workspace"]
+    ? decode(request.headers["x-zonecode-workspace"])
     : undefined;
   const workspaceRaw =
     query.get("location[workspaceID]") ||

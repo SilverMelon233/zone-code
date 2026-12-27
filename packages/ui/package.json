@@ -1,11 +1,11 @@
 {
-  "name": "@opencode/ui",
+  "name": "@zonecode/ui",
   "version": "2.6.7",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anomalyco/opencode.git",
+    "url": "git+https://github.com/anomalyco/zonecode.git",
     "directory": "packages/ui"
   },
   "publishConfig": {
@@ -133,7 +133,7 @@
   "dependencies": {
     "@kitlangton/solid-motion": "0.2.2",
     "@kobalte/core": "catalog:",
-    "@opencode/util": "workspace:*",
+    "@zonecode/util": "workspace:*",
     "@pierre/diffs": "catalog:",
     "@pierre/highlights": "catalog:",
     "@solid-primitives/event-listener": "catalog:",

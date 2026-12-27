@@ -1,31 +1,31 @@
 import { expect, test } from "bun:test"
 import { Cause, Deferred, Effect, Exit, Fiber } from "effect"
 import { eq } from "drizzle-orm"
-import { StreamEvent } from "@opencode/ai/effect"
-import { Money } from "@opencode/schema/money"
-import { Bus } from "@opencode/core/bus"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { EventTable } from "@opencode/core/event/sql"
-import { Event } from "@opencode/schema/event"
-import { Agent } from "@opencode/core/agent"
-import { SessionEvent } from "@opencode/core/session/event"
-import { SessionMessage } from "@opencode/core/session/message"
-import { Session } from "@opencode/core/session"
-import { SessionProjector } from "@opencode/core/session/projector"
-import { SessionTable } from "@opencode/core/session/sql"
+import { StreamEvent } from "@zonecode/ai/effect"
+import { Money } from "@zonecode/schema/money"
+import { Bus } from "@zonecode/core/bus"
+import { Database } from "@zonecode/core/database/database"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { EventTable } from "@zonecode/core/event/sql"
+import { Event } from "@zonecode/schema/event"
+import { Agent } from "@zonecode/core/agent"
+import { SessionEvent } from "@zonecode/core/session/event"
+import { SessionMessage } from "@zonecode/core/session/message"
+import { Session } from "@zonecode/core/session"
+import { SessionProjector } from "@zonecode/core/session/projector"
+import { SessionTable } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
-import { SessionHistory } from "@opencode/core/session/history"
-import { Project } from "@opencode/core/project"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { Model } from "@opencode/core/model"
-import { Provider } from "@opencode/core/provider"
-import { AbsolutePath, RelativePath } from "@opencode/core/schema"
-import { Snapshot } from "@opencode/core/snapshot"
-import { createStreamEventPublisher } from "@opencode/core/session/runner/publish-stream-event"
-import { HOSTED_JSON_RESULT_KEY } from "@opencode/core/session/runner/to-llm-message"
-import { SessionUsage } from "@opencode/core/session/usage"
-import { LayerNode } from "@opencode/util/effect/layer-node"
+import { SessionHistory } from "@zonecode/core/session/history"
+import { Project } from "@zonecode/core/project"
+import { ProjectTable } from "@zonecode/core/project/sql"
+import { Model } from "@zonecode/core/model"
+import { Provider } from "@zonecode/core/provider"
+import { AbsolutePath, RelativePath } from "@zonecode/core/schema"
+import { Snapshot } from "@zonecode/core/snapshot"
+import { createStreamEventPublisher } from "@zonecode/core/session/runner/publish-stream-event"
+import { HOSTED_JSON_RESULT_KEY } from "@zonecode/core/session/runner/to-llm-message"
+import { SessionUsage } from "@zonecode/core/session/usage"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { it, testEffect } from "./lib/effect"
 import { TestClock } from "effect/testing"
 
@@ -65,7 +65,7 @@ const capture = (
       agent: Agent.ID.make("build"),
       model: {
         id: Model.ID.make("model"),
-        providerID: Provider.ID.opencode,
+        providerID: Provider.ID.zonecode,
       },
       metadataKey,
       pendingSnapshot: options?.pendingSnapshot,
@@ -266,7 +266,7 @@ testEffect(
         sessionID,
         assistantMessageID,
         agent: Agent.defaultID,
-        model: { id: Model.ID.make("test-model"), providerID: Provider.ID.opencode },
+        model: { id: Model.ID.make("test-model"), providerID: Provider.ID.zonecode },
         metadataKey: "openai",
         started: 0,
       },

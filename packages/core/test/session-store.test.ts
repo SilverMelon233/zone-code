@@ -1,28 +1,28 @@
 import { describe, expect } from "bun:test"
 import { asc, eq } from "drizzle-orm"
 import { DateTime, Effect } from "effect"
-import { Bus } from "@opencode/core/bus"
-import { Config } from "@opencode/core/config"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { SessionProjector } from "@opencode/core/session/projector"
-import { SessionHistory } from "@opencode/core/session/history"
-import { SessionPartTable, SessionTable } from "@opencode/core/session/sql"
+import { Bus } from "@zonecode/core/bus"
+import { Config } from "@zonecode/core/config"
+import { Database } from "@zonecode/core/database/database"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { ProjectTable } from "@zonecode/core/project/sql"
+import { SessionProjector } from "@zonecode/core/session/projector"
+import { SessionHistory } from "@zonecode/core/session/history"
+import { SessionPartTable, SessionTable } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
-import { SessionStore } from "@opencode/core/session/store"
-import { Agent } from "@opencode/schema/agent"
-import { Document, Info } from "@opencode/schema/config"
-import { ConfigExperimental } from "@opencode/schema/config/experimental"
-import { Event } from "@opencode/schema/event"
-import { Model } from "@opencode/schema/model"
-import { Project } from "@opencode/schema/project"
-import { Provider } from "@opencode/schema/provider"
-import { AbsolutePath, RelativePath } from "@opencode/schema/schema"
-import { Session } from "@opencode/schema/session"
-import { SessionEvent } from "@opencode/schema/session-event"
-import { SessionMessage } from "@opencode/schema/session-message"
-import { LayerNode } from "@opencode/util/effect/layer-node"
+import { SessionStore } from "@zonecode/core/session/store"
+import { Agent } from "@zonecode/schema/agent"
+import { Document, Info } from "@zonecode/schema/config"
+import { ConfigExperimental } from "@zonecode/schema/config/experimental"
+import { Event } from "@zonecode/schema/event"
+import { Model } from "@zonecode/schema/model"
+import { Project } from "@zonecode/schema/project"
+import { Provider } from "@zonecode/schema/provider"
+import { AbsolutePath, RelativePath } from "@zonecode/schema/schema"
+import { Session } from "@zonecode/schema/session"
+import { SessionEvent } from "@zonecode/schema/session-event"
+import { SessionMessage } from "@zonecode/schema/session-message"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { testEffect } from "./lib/effect"
 
 const it = testEffect(
@@ -238,7 +238,7 @@ describe("SessionStore", () => {
     Effect.gen(function* () {
       yield* seedSessions([
         { id: "ses_cyrillic", updated: 10, title: "Тестова сесия" },
-        { id: "ses_ascii", updated: 20, title: "OpenCode notes" },
+        { id: "ses_ascii", updated: 20, title: "ZoneCode notes" },
         { id: "ses_percent", updated: 30, title: "100% done" },
         { id: "ses_underscore", updated: 40, title: "file_name [draft]" },
       ])
@@ -248,8 +248,8 @@ describe("SessionStore", () => {
 
       expect(yield* search("тестова")).toEqual(["ses_cyrillic"])
       expect(yield* search("ТЕСТОВА СЕСИЯ")).toEqual(["ses_cyrillic"])
-      expect(yield* search("opencode")).toEqual(["ses_ascii"])
-      expect(yield* search("OPENCODE")).toEqual(["ses_ascii"])
+      expect(yield* search("zonecode")).toEqual(["ses_ascii"])
+      expect(yield* search("ZONECODE")).toEqual(["ses_ascii"])
       expect(yield* search("тест%сия")).toEqual(["ses_cyrillic"])
       expect(yield* search("OP_NCODE")).toEqual(["ses_ascii"])
       expect(yield* search("100%")).toEqual(["ses_percent"])

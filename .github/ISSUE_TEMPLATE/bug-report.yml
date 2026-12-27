@@ -19,11 +19,11 @@ body:
       required: false
 
   - type: input
-    id: opencode-version
+    id: zonecode-version
     attributes:
-      label: OpenCode version
-      description: What version of OpenCode are you using?
-      placeholder: e.g., 2.6.7 (run opencode --version)
+      label: ZoneCode version
+      description: What version of ZoneCode are you using?
+      placeholder: e.g., 2.6.7 (run zonecode --version)
     validations:
       required: true
 

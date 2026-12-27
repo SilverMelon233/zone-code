@@ -1,57 +1,57 @@
-import { Database } from "@opencode/core/database/database"
-import { V1Migration } from "@opencode/core/database/v1-migration"
-import { App } from "@opencode/core/app"
-import { CodeModeApi } from "@opencode/core/codemode/api"
-import { CodeModeSnapshotFile } from "@opencode/core/codemode/snapshot-file"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Node } from "@opencode/util/effect/app-node"
-import { fetchLayer, httpClient, httpFetch } from "@opencode/util/effect/app-node-platform"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Bus } from "@opencode/core/bus"
-import { EventLogger } from "@opencode/core/event-logger"
-import { FileSystemSearch } from "@opencode/core/filesystem/search"
-import { Credential } from "@opencode/core/credential"
-import { EnvSecret } from "@opencode/core/env-secret"
-import { Config } from "@opencode/core/config"
-import { PermissionSaved } from "@opencode/core/permission/saved"
-import { ConnectTicket } from "@opencode/core/connect-ticket"
-import { Project } from "@opencode/core/project"
-import { BlobStore } from "@opencode/core/blob-store"
-import { VideoGeneration } from "@opencode/core/video-generation"
-import { Worktree } from "@opencode/core/worktree"
-import { Session } from "@opencode/core/session"
-import { Instance } from "@opencode/core/instance/service"
-import { SessionAsset } from "@opencode/core/session/asset"
-import { SessionTransfer } from "@opencode/core/session/transfer"
-import { InstructionEntry } from "@opencode/core/session/instruction-entry"
-import { ShellSelect } from "@opencode/core/shell/select"
-import { Job } from "@opencode/core/job"
-import { KV } from "@opencode/core/kv"
-import { Mcp } from "@opencode/core/mcp/index"
-import { Global } from "@opencode/util/global"
-import { FSUtil } from "@opencode/util/fs-util"
-import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
-import { LocationActivity } from "@opencode/core/location-activity"
-import { Identity } from "@opencode/core/machine/identity"
-import { Machines } from "@opencode/core/machine/machines"
-import { SessionSearchBuild } from "@opencode/core/session/search-build"
-import { ModelsDev } from "@opencode/core/models-dev"
-import { SessionRestart } from "@opencode/core/session/execution/restart"
-import { Automation } from "@opencode/core/automation"
-import { PluginUpdate } from "@opencode/core/plugin/update"
-import { SdkPlugins } from "@opencode/core/plugin/sdk"
-import { WellKnown } from "@opencode/core/wellknown"
-import { PushList } from "@opencode/core/push/list"
-import { PushSender } from "@opencode/core/push/sender"
-import { PushWatcher } from "@opencode/core/push/watcher"
-import { Workspace } from "@opencode/core/workspace"
-import { WorkspaceProvider } from "@opencode/core/workspace/provider"
-import { ZoneWorkspace } from "@opencode/core/workspace/zone"
-import { Environments } from "@opencode/core/environments"
-import { WorkspaceConnector } from "@opencode/core/environment/workspace-connector"
-import { Watcher } from "@opencode/core/filesystem/watcher"
-import { FileWatch } from "@opencode/core/filesystem/file-watch"
+import { Database } from "@zonecode/core/database/database"
+import { V1Migration } from "@zonecode/core/database/v1-migration"
+import { App } from "@zonecode/core/app"
+import { CodeModeApi } from "@zonecode/core/codemode/api"
+import { CodeModeSnapshotFile } from "@zonecode/core/codemode/snapshot-file"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { Node } from "@zonecode/util/effect/app-node"
+import { fetchLayer, httpClient, httpFetch } from "@zonecode/util/effect/app-node-platform"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { Bus } from "@zonecode/core/bus"
+import { EventLogger } from "@zonecode/core/event-logger"
+import { FileSystemSearch } from "@zonecode/core/filesystem/search"
+import { Credential } from "@zonecode/core/credential"
+import { EnvSecret } from "@zonecode/core/env-secret"
+import { Config } from "@zonecode/core/config"
+import { PermissionSaved } from "@zonecode/core/permission/saved"
+import { ConnectTicket } from "@zonecode/core/connect-ticket"
+import { Project } from "@zonecode/core/project"
+import { BlobStore } from "@zonecode/core/blob-store"
+import { VideoGeneration } from "@zonecode/core/video-generation"
+import { Worktree } from "@zonecode/core/worktree"
+import { Session } from "@zonecode/core/session"
+import { Instance } from "@zonecode/core/instance/service"
+import { SessionAsset } from "@zonecode/core/session/asset"
+import { SessionTransfer } from "@zonecode/core/session/transfer"
+import { InstructionEntry } from "@zonecode/core/session/instruction-entry"
+import { ShellSelect } from "@zonecode/core/shell/select"
+import { Job } from "@zonecode/core/job"
+import { KV } from "@zonecode/core/kv"
+import { Mcp } from "@zonecode/core/mcp/index"
+import { Global } from "@zonecode/util/global"
+import { FSUtil } from "@zonecode/util/fs-util"
+import { InstructionDiscovery } from "@zonecode/core/instruction-discovery"
+import { LocationServiceMap } from "@zonecode/core/location-service-map"
+import { LocationActivity } from "@zonecode/core/location-activity"
+import { Identity } from "@zonecode/core/machine/identity"
+import { Machines } from "@zonecode/core/machine/machines"
+import { SessionSearchBuild } from "@zonecode/core/session/search-build"
+import { ModelsDev } from "@zonecode/core/models-dev"
+import { SessionRestart } from "@zonecode/core/session/execution/restart"
+import { Automation } from "@zonecode/core/automation"
+import { PluginUpdate } from "@zonecode/core/plugin/update"
+import { SdkPlugins } from "@zonecode/core/plugin/sdk"
+import { WellKnown } from "@zonecode/core/wellknown"
+import { PushList } from "@zonecode/core/push/list"
+import { PushSender } from "@zonecode/core/push/sender"
+import { PushWatcher } from "@zonecode/core/push/watcher"
+import { Workspace } from "@zonecode/core/workspace"
+import { WorkspaceProvider } from "@zonecode/core/workspace/provider"
+import { ZoneWorkspace } from "@zonecode/core/workspace/zone"
+import { Environments } from "@zonecode/core/environments"
+import { WorkspaceConnector } from "@zonecode/core/environment/workspace-connector"
+import { Watcher } from "@zonecode/core/filesystem/watcher"
+import { FileWatch } from "@zonecode/core/filesystem/file-watch"
 import { HttpEffect, HttpRouter, HttpServerRequest, HttpServerResponse, UrlParams } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 import { Context, Effect, Layer, Option } from "effect"
@@ -163,9 +163,9 @@ function makeRoutes(
   overrides: LayerNode.Replacements,
 ) {
   const auth = ServerAuth.Config.configLayer({ password })
-  // Code Mode `opencode://` fetches go straight to this router, set once the router below is built. They carry the
+  // Code Mode `zonecode://` fetches go straight to this router, set once the router below is built. They carry the
   // server's own credential, added here after the script handed the request over, so the script never sees it.
-  const credential = Option.map(password, (value) => `Basic ${Base64.encode(`opencode:${value}`)}`)
+  const credential = Option.map(password, (value) => `Basic ${Base64.encode(`zonecode:${value}`)}`)
   let internal: ((request: Request) => Promise<Response>) | undefined
   const standard: LayerNode.Replacements = [
     CodeModeApi.node.replace(
@@ -175,7 +175,7 @@ function makeRoutes(
           fetch: (request) =>
             Effect.suspend(() => {
               const handle = internal
-              if (!handle) return Effect.fail(new Error("The OpenCode API is not ready yet."))
+              if (!handle) return Effect.fail(new Error("The ZoneCode API is not ready yet."))
               if (Option.isSome(credential)) request.headers.set("authorization", credential.value)
               return Effect.tryPromise({
                 try: (signal) => {
@@ -224,7 +224,7 @@ function makeRoutes(
     Mcp.node.replace(
       Mcp.configured({
         clientInfo: {
-          name: "opencode",
+          name: "zonecode",
           version: options.app?.version ?? "unknown",
         },
       }),
@@ -281,11 +281,11 @@ function makeRoutes(
   )
 }
 
-const InternalRequest = Context.Reference<boolean>("@opencode/server/InternalRequest", {
+const InternalRequest = Context.Reference<boolean>("@zonecode/server/InternalRequest", {
   defaultValue: () => false,
 })
 
-// Authoritative gate for Code Mode `opencode://` requests, checked against the route HttpRouter actually resolved so
+// Authoritative gate for Code Mode `zonecode://` requests, checked against the route HttpRouter actually resolved so
 // router normalization (case folding, trailing/duplicate slashes, `;`, percent-decoding, HEAD -> GET) cannot bypass it.
 // External HTTP callers never set InternalRequest and are unaffected.
 const internalAllowlist = HttpRouter.middleware((effect) =>

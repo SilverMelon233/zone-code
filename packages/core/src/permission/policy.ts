@@ -1,8 +1,8 @@
 export * as PermissionPolicy from "./policy.js"
 
-import { Machine } from "@opencode/schema/machine"
-import type { Permission } from "@opencode/schema/permission"
-import { Workspace } from "@opencode/schema/workspace"
+import { Machine } from "@zonecode/schema/machine"
+import type { Permission } from "@zonecode/schema/permission"
+import { Workspace } from "@zonecode/schema/workspace"
 import { Data, Schema } from "effect"
 import { Wildcard } from "../util/wildcard.js"
 
@@ -18,7 +18,7 @@ export interface EvaluateOptions {
   readonly aliases?: (resource: string) => readonly string[]
 }
 
-/** macOS and Windows volumes ignore case by default, so `.OPENCODE/x` opens `.opencode/x`; rules for file paths must match it too. */
+/** macOS and Windows volumes ignore case by default, so `.ZONECODE/x` opens `.zonecode/x`; rules for file paths must match it too. */
 export function ignoresCase(action: string, resource?: string, options?: EvaluateOptions) {
   if (!pathActions.some((item) => item === action)) return process.platform === "win32"
   if (resource !== undefined) {

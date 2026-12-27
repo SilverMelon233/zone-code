@@ -1,7 +1,7 @@
 export * as CodeModeFetch from "./fetch.js"
 
-import { Extension, Host } from "@opencode/codemode"
-import { isRecord } from "@opencode/util/record"
+import { Extension, Host } from "@zonecode/codemode"
+import { isRecord } from "@zonecode/util/record"
 import { Effect, Option, Schema } from "effect"
 import { Location } from "../location.js"
 import { Permission } from "../permission.js"
@@ -46,12 +46,12 @@ const fetch = (input: string | URL, given: Init = {}) =>
     // matching.
     const url = String(input).split("#")[0]
     const parsed = URL.parse(url)
-    if (parsed?.protocol === "opencode:" || /^opencode:/i.test(url.replace(/[\t\n\r]/g, "").trim())) {
+    if (parsed?.protocol === "zonecode:" || /^zonecode:/i.test(url.replace(/[\t\n\r]/g, "").trim())) {
       if (given.signal !== undefined && given.signal !== null && !(given.signal instanceof AbortSignal))
         return yield* Effect.fail(new TypeError("fetch signal must be an AbortSignal."))
       if (parsed?.username || parsed?.password)
         return yield* Effect.fail(new TypeError("fetch cannot be used with credentials in the URL."))
-      return yield* fetchOpencode(url, given)
+      return yield* fetchZonecode(url, given)
     }
     const init: Init = { ...given, body: yield* resolveBody(given.body) }
     if (init.signal !== undefined && init.signal !== null && !(init.signal instanceof AbortSignal))
@@ -151,11 +151,11 @@ const rejectSessionPermissions = (body: NonNullable<Init["body"]>) =>
           : new TextDecoder().decode(body)
     const parsed = parseJson(text)
     if (Option.isSome(parsed) && isRecord(parsed.value) && Object.hasOwn(parsed.value, "permissions"))
-      return yield* Effect.fail(new Error("opencode:// cannot set session permissions."))
+      return yield* Effect.fail(new Error("zonecode:// cannot set session permissions."))
   })
 
 // No timeout: the request runs in this process and ends with the execute call.
-const fetchOpencode = (url: string, init: Init) =>
+const fetchZonecode = (url: string, init: Init) =>
   Effect.gen(function* () {
     const execution = yield* CodeModeExecution.Service
     const permission = yield* Permission.Service
@@ -163,11 +163,11 @@ const fetchOpencode = (url: string, init: Init) =>
     const target = new URL(`${CodeModeApi.origin}${path}`)
     // The server lets `?auth_token=` override the injected `authorization` header.
     if (target.searchParams.has("auth_token"))
-      return yield* Effect.fail(new TypeError("opencode:// URLs cannot include the auth_token query parameter."))
+      return yield* Effect.fail(new TypeError("zonecode:// URLs cannot include the auth_token query parameter."))
     const method = typeof init.method === "string" ? init.method.toUpperCase() : init.method === undefined ? "GET" : ""
-    // Match `opencode api`'s methods: wildcards would widen the saved rule, and Bun's Request turns unknown methods into GET.
+    // Match `zonecode api`'s methods: wildcards would widen the saved rule, and Bun's Request turns unknown methods into GET.
     if (!apiMethods.has(method))
-      return yield* Effect.fail(new TypeError(`Unsupported HTTP method "${String(init.method)}" for opencode:// URLs.`))
+      return yield* Effect.fail(new TypeError(`Unsupported HTTP method "${String(init.method)}" for zonecode:// URLs.`))
     const api = Option.getOrElse(yield* Effect.serviceOption(CodeModeApi.Service), () => CodeModeApi.unavailable)
     if (api === CodeModeApi.unavailable || api === CodeModeApi.disabled)
       return streamingResponse(yield* api.fetch(new Request(target.href)), false)
@@ -186,12 +186,12 @@ const fetchOpencode = (url: string, init: Init) =>
     const body = method === "GET" || method === "HEAD" ? undefined : yield* resolveBody(init.body)
     if (body !== undefined && body !== null && isSessionWrite(method, target.pathname))
       yield* rejectSessionPermissions(body)
-    // The call is checked as the `opencode api` command that would make it, so shell rules for that command cover it
+    // The call is checked as the `zonecode api` command that would make it, so shell rules for that command cover it
     // too, and saving approval saves what the shell tool saves for it.
     yield* ask(permission, url, {
       action: "shell",
-      resources: [`opencode api ${method.toLowerCase()} ${path}`],
-      save: [`opencode api ${method.toLowerCase()} *`],
+      resources: [`zonecode api ${method.toLowerCase()} ${path}`],
+      save: [`zonecode api ${method.toLowerCase()} *`],
       metadata: display([url, init]),
       ...Permission.invocation(execution),
     })
@@ -201,10 +201,10 @@ const fetchOpencode = (url: string, init: Init) =>
     const location = yield* Effect.serviceOption(Location.Service)
     if (
       Option.isSome(location) &&
-      !headers.get("x-opencode-directory") &&
+      !headers.get("x-zonecode-directory") &&
       !target.searchParams.get("location[directory]")
     )
-      headers.set("x-opencode-directory", encodeURIComponent(location.value.directory))
+      headers.set("x-zonecode-directory", encodeURIComponent(location.value.directory))
     const response = yield* api.fetch(
       new Request(target.href, {
         method,

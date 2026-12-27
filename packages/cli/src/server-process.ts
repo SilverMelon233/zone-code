@@ -1,10 +1,10 @@
 export * as ServerProcess from "./server-process"
 
 import { NodeServices } from "@effect/platform-node"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Global } from "@opencode/util/global"
-import { OPENCODE_ARTIFACT, OPENCODE_CHANNEL, OPENCODE_VERSION } from "./version"
-import { AppProcess } from "@opencode/util/process"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { Global } from "@zonecode/util/global"
+import { ZONECODE_ARTIFACT, ZONECODE_CHANNEL, ZONECODE_VERSION } from "./version"
+import { AppProcess } from "@zonecode/util/process"
 import { randomBytes } from "node:crypto"
 import { Effect, Redacted } from "effect"
 import { HttpServer } from "effect/http"
@@ -25,7 +25,7 @@ export const run = Effect.fnUntraced(function* (options: Options) {
       LayerNode.compile(LayerNode.group([Global.node, AppProcess.node]), {
         replacements: [
           Global.node.replace(
-            Global.layerWith(process.env.OPENCODE_CONFIG_DIR ? { config: process.env.OPENCODE_CONFIG_DIR } : {}),
+            Global.layerWith(process.env.ZONECODE_CONFIG_DIR ? { config: process.env.ZONECODE_CONFIG_DIR } : {}),
           ),
         ],
       }),
@@ -39,7 +39,7 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
   return yield* Effect.scoped(
     Effect.gen(function* () {
       const hostname = options.hostname ?? "127.0.0.1"
-      const { start } = yield* Effect.promise(() => import("@opencode/server/process"))
+      const { start } = yield* Effect.promise(() => import("@zonecode/server/process"))
       const environmentPassword = yield* Env.password
       const password = environmentPassword ? Redacted.value(environmentPassword) : randomBytes(32).toString("base64url")
       if (!password) return yield* Effect.fail(new Error("Missing server password"))
@@ -47,9 +47,9 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
       const launch = start(
         {
           app: {
-            name: process.env.OPENCODE_CLIENT ?? OPENCODE_ARTIFACT,
-            version: OPENCODE_VERSION,
-            channel: OPENCODE_CHANNEL,
+            name: process.env.ZONECODE_CLIENT ?? ZONECODE_ARTIFACT,
+            version: ZONECODE_VERSION,
+            channel: ZONECODE_CHANNEL,
           },
           hostname,
           port: options.port,
@@ -59,39 +59,39 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
             path: databasePath(global.data),
           },
           models: {
-            url: process.env.OPENCODE_MODELS_URL,
-            file: process.env.OPENCODE_MODELS_PATH,
-            fetch: !truthy(process.env.OPENCODE_DISABLE_MODELS_FETCH),
+            url: process.env.ZONECODE_MODELS_URL,
+            file: process.env.ZONECODE_MODELS_PATH,
+            fetch: !truthy(process.env.ZONECODE_DISABLE_MODELS_FETCH),
           },
           config: {
-            directory: process.env.OPENCODE_CONFIG_DIR,
+            directory: process.env.ZONECODE_CONFIG_DIR,
             project: !truthy(
-              process.env.OPENCODE_CONFIG_PROJECT_DISABLE ?? process.env.OPENCODE_DISABLE_PROJECT_CONFIG,
+              process.env.ZONECODE_CONFIG_PROJECT_DISABLE ?? process.env.ZONECODE_DISABLE_PROJECT_CONFIG,
             ),
             // Config reads .claude only for skills; CLAUDE.md is gated under instructions.
             claude: !(
-              truthy(process.env.OPENCODE_DISABLE_CLAUDE_CODE) ||
-              truthy(process.env.OPENCODE_DISABLE_CLAUDE_CODE_SKILLS)
+              truthy(process.env.ZONECODE_DISABLE_CLAUDE_CODE) ||
+              truthy(process.env.ZONECODE_DISABLE_CLAUDE_CODE_SKILLS)
             ),
-            file: process.env.OPENCODE_CONFIG,
-            content: process.env.OPENCODE_CONFIG_CONTENT,
+            file: process.env.ZONECODE_CONFIG,
+            content: process.env.ZONECODE_CONFIG_CONTENT,
           },
           instructions: {
             claude: !(
-              truthy(process.env.OPENCODE_DISABLE_CLAUDE_CODE) ||
-              truthy(process.env.OPENCODE_DISABLE_CLAUDE_CODE_PROMPT)
+              truthy(process.env.ZONECODE_DISABLE_CLAUDE_CODE) ||
+              truthy(process.env.ZONECODE_DISABLE_CLAUDE_CODE_PROMPT)
             ),
           },
           fs: {
             filewatcher: !truthy(
-              process.env.OPENCODE_FILEWATCHER_DISABLE ??
-                process.env.OPENCODE_DISABLE_FILEWATCHER ??
-                process.env.OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER,
+              process.env.ZONECODE_FILEWATCHER_DISABLE ??
+                process.env.ZONECODE_DISABLE_FILEWATCHER ??
+                process.env.ZONECODE_EXPERIMENTAL_DISABLE_FILEWATCHER,
             ),
             fff:
-              process.env.OPENCODE_DISABLE_FFF === undefined
+              process.env.ZONECODE_DISABLE_FFF === undefined
                 ? process.platform !== "win32"
-                : !truthy(process.env.OPENCODE_DISABLE_FFF),
+                : !truthy(process.env.ZONECODE_DISABLE_FFF),
           },
         },
         undefined,

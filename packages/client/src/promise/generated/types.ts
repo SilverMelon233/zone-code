@@ -3024,7 +3024,7 @@ export type ConfigEntry =
           machines?: boolean
           home_memory?: boolean
           project_overlay?: boolean
-          opencode_api?: boolean
+          zonecode_api?: boolean
           sqlite_fts?: boolean
           portkey?: boolean
           bifrost?: boolean
@@ -4892,7 +4892,7 @@ export type ExperimentalMcpAppCallOutput = { location: LocationPublicRef; data: 
 export type ExperimentalMcpClientTokenInput = {
   readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
   readonly name: string
-  readonly "x-opencode-ticket"?: string | undefined
+  readonly "x-zonecode-ticket"?: string | undefined
 }
 
 export type ExperimentalMcpClientTokenOutput = { location: LocationPublicRef; data: ConnectTicketConnectToken }

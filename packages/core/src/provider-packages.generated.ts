@@ -13,932 +13,932 @@ export interface GeneratedProviderPackage {
 }
 
 export const GENERATED_PROVIDER_PACKAGES: Readonly<Record<string, GeneratedProviderPackage>> = {
-  "@opencode/ai/providers/alibaba": {
-    load: () => import("@opencode/ai/providers/alibaba"),
+  "@zonecode/ai/providers/alibaba": {
+    load: () => import("@zonecode/ai/providers/alibaba"),
     provider: "alibaba",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/alibaba/chat": {
-    load: () => import("@opencode/ai/providers/alibaba/chat"),
+  "@zonecode/ai/providers/alibaba/chat": {
+    load: () => import("@zonecode/ai/providers/alibaba/chat"),
     provider: "alibaba",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/alibaba/embeddings": {
-    load: () => import("@opencode/ai/providers/alibaba/embeddings"),
+  "@zonecode/ai/providers/alibaba/embeddings": {
+    load: () => import("@zonecode/ai/providers/alibaba/embeddings"),
     provider: "alibaba",
     api: "openai-embeddings",
     kind: "embedding",
     auth: "api-key",
   },
-  "@opencode/ai/providers/alibaba/images": {
-    load: () => import("@opencode/ai/providers/alibaba/images"),
+  "@zonecode/ai/providers/alibaba/images": {
+    load: () => import("@zonecode/ai/providers/alibaba/images"),
     provider: "alibaba",
     api: "alibaba-images",
     kind: "image",
     auth: "api-key",
   },
-  "@opencode/ai/providers/alibaba/messages": {
-    load: () => import("@opencode/ai/providers/alibaba/messages"),
+  "@zonecode/ai/providers/alibaba/messages": {
+    load: () => import("@zonecode/ai/providers/alibaba/messages"),
     provider: "alibaba",
     api: "messages",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/alibaba/responses": {
-    load: () => import("@opencode/ai/providers/alibaba/responses"),
+  "@zonecode/ai/providers/alibaba/responses": {
+    load: () => import("@zonecode/ai/providers/alibaba/responses"),
     provider: "alibaba",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/amazon-bedrock": {
-    load: () => import("@opencode/ai/providers/amazon-bedrock"),
+  "@zonecode/ai/providers/amazon-bedrock": {
+    load: () => import("@zonecode/ai/providers/amazon-bedrock"),
     provider: "amazon-bedrock",
     api: "converse",
     kind: "language",
     auth: "sigv4",
   },
-  "@opencode/ai/providers/amazon-bedrock/mantle": {
-    load: () => import("@opencode/ai/providers/amazon-bedrock/mantle"),
+  "@zonecode/ai/providers/amazon-bedrock/mantle": {
+    load: () => import("@zonecode/ai/providers/amazon-bedrock/mantle"),
     provider: "amazon-bedrock",
     api: "responses",
     kind: "language",
     auth: "sigv4",
   },
-  "@opencode/ai/providers/amazon-bedrock/mantle/chat": {
-    load: () => import("@opencode/ai/providers/amazon-bedrock/mantle/chat"),
+  "@zonecode/ai/providers/amazon-bedrock/mantle/chat": {
+    load: () => import("@zonecode/ai/providers/amazon-bedrock/mantle/chat"),
     provider: "amazon-bedrock",
     api: "chat-completions",
     kind: "language",
     auth: "sigv4",
   },
-  "@opencode/ai/providers/amazon-bedrock/mantle/messages": {
-    load: () => import("@opencode/ai/providers/amazon-bedrock/mantle/messages"),
+  "@zonecode/ai/providers/amazon-bedrock/mantle/messages": {
+    load: () => import("@zonecode/ai/providers/amazon-bedrock/mantle/messages"),
     provider: "amazon-bedrock",
     api: "messages",
     kind: "language",
     auth: "sigv4",
   },
-  "@opencode/ai/providers/amazon-bedrock/mantle/responses": {
-    load: () => import("@opencode/ai/providers/amazon-bedrock/mantle/responses"),
+  "@zonecode/ai/providers/amazon-bedrock/mantle/responses": {
+    load: () => import("@zonecode/ai/providers/amazon-bedrock/mantle/responses"),
     provider: "amazon-bedrock",
     api: "responses",
     kind: "language",
     auth: "sigv4",
   },
-  "@opencode/ai/providers/anthropic": {
-    load: () => import("@opencode/ai/providers/anthropic"),
+  "@zonecode/ai/providers/anthropic": {
+    load: () => import("@zonecode/ai/providers/anthropic"),
     provider: "anthropic",
     api: "messages",
     kind: "language",
     auth: "auth-token",
   },
-  "@opencode/ai/providers/anthropic-compatible": {
-    load: () => import("@opencode/ai/providers/anthropic-compatible"),
+  "@zonecode/ai/providers/anthropic-compatible": {
+    load: () => import("@zonecode/ai/providers/anthropic-compatible"),
     provider: "anthropic-compatible",
     api: "messages",
     kind: "language",
     auth: "auth-token",
   },
-  "@opencode/ai/providers/azure": {
-    load: () => import("@opencode/ai/providers/azure"),
+  "@zonecode/ai/providers/azure": {
+    load: () => import("@zonecode/ai/providers/azure"),
     provider: "azure",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/azure/chat": {
-    load: () => import("@opencode/ai/providers/azure/chat"),
+  "@zonecode/ai/providers/azure/chat": {
+    load: () => import("@zonecode/ai/providers/azure/chat"),
     provider: "azure",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/azure/decisions": {
-    load: () => import("@opencode/ai/providers/azure/decisions"),
+  "@zonecode/ai/providers/azure/decisions": {
+    load: () => import("@zonecode/ai/providers/azure/decisions"),
     provider: "azure",
     api: "openai-decisions",
     kind: "decision",
     auth: "api-key",
   },
-  "@opencode/ai/providers/azure/embeddings": {
-    load: () => import("@opencode/ai/providers/azure/embeddings"),
+  "@zonecode/ai/providers/azure/embeddings": {
+    load: () => import("@zonecode/ai/providers/azure/embeddings"),
     provider: "azure",
     api: "openai-embeddings",
     kind: "embedding",
     auth: "api-key",
   },
-  "@opencode/ai/providers/azure/images": {
-    load: () => import("@opencode/ai/providers/azure/images"),
+  "@zonecode/ai/providers/azure/images": {
+    load: () => import("@zonecode/ai/providers/azure/images"),
     provider: "azure",
     api: "openai-images",
     kind: "image",
     auth: "api-key",
   },
-  "@opencode/ai/providers/azure/messages": {
-    load: () => import("@opencode/ai/providers/azure/messages"),
+  "@zonecode/ai/providers/azure/messages": {
+    load: () => import("@zonecode/ai/providers/azure/messages"),
     provider: "azure",
     api: "messages",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/azure/responses": {
-    load: () => import("@opencode/ai/providers/azure/responses"),
+  "@zonecode/ai/providers/azure/responses": {
+    load: () => import("@zonecode/ai/providers/azure/responses"),
     provider: "azure",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/baseten": {
-    load: () => import("@opencode/ai/providers/baseten"),
+  "@zonecode/ai/providers/baseten": {
+    load: () => import("@zonecode/ai/providers/baseten"),
     provider: "baseten",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/baseten/decisions": {
-    load: () => import("@opencode/ai/providers/baseten/decisions"),
+  "@zonecode/ai/providers/baseten/decisions": {
+    load: () => import("@zonecode/ai/providers/baseten/decisions"),
     provider: "baseten",
     api: "baseten-system-one",
     kind: "decision",
     auth: "api-key",
   },
-  "@opencode/ai/providers/byteplus/videos": {
-    load: () => import("@opencode/ai/providers/byteplus/videos"),
+  "@zonecode/ai/providers/byteplus/videos": {
+    load: () => import("@zonecode/ai/providers/byteplus/videos"),
     provider: "byteplus",
     api: "seedance-video",
     kind: "video",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cerebras": {
-    load: () => import("@opencode/ai/providers/cerebras"),
+  "@zonecode/ai/providers/cerebras": {
+    load: () => import("@zonecode/ai/providers/cerebras"),
     provider: "cerebras",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cloudflare-ai-gateway": {
-    load: () => import("@opencode/ai/providers/cloudflare-ai-gateway"),
+  "@zonecode/ai/providers/cloudflare-ai-gateway": {
+    load: () => import("@zonecode/ai/providers/cloudflare-ai-gateway"),
     provider: "cloudflare-ai-gateway",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cloudflare-ai-gateway/decisions": {
-    load: () => import("@opencode/ai/providers/cloudflare-ai-gateway/decisions"),
+  "@zonecode/ai/providers/cloudflare-ai-gateway/decisions": {
+    load: () => import("@zonecode/ai/providers/cloudflare-ai-gateway/decisions"),
     provider: "cloudflare-ai-gateway",
     api: "cloudflare-run-decisions",
     kind: "decision",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cloudflare-workers-ai": {
-    load: () => import("@opencode/ai/providers/cloudflare-workers-ai"),
+  "@zonecode/ai/providers/cloudflare-workers-ai": {
+    load: () => import("@zonecode/ai/providers/cloudflare-workers-ai"),
     provider: "cloudflare-workers-ai",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cloudflare-workers-ai/decisions": {
-    load: () => import("@opencode/ai/providers/cloudflare-workers-ai/decisions"),
+  "@zonecode/ai/providers/cloudflare-workers-ai/decisions": {
+    load: () => import("@zonecode/ai/providers/cloudflare-workers-ai/decisions"),
     provider: "cloudflare-workers-ai",
     api: "cloudflare-run-decisions",
     kind: "decision",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cloudflare-workers-ai/images": {
-    load: () => import("@opencode/ai/providers/cloudflare-workers-ai/images"),
+  "@zonecode/ai/providers/cloudflare-workers-ai/images": {
+    load: () => import("@zonecode/ai/providers/cloudflare-workers-ai/images"),
     provider: "cloudflare-workers-ai",
     api: "cloudflare-workers-ai-images",
     kind: "image",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cohere": {
-    load: () => import("@opencode/ai/providers/cohere"),
+  "@zonecode/ai/providers/cohere": {
+    load: () => import("@zonecode/ai/providers/cohere"),
     provider: "cohere",
     api: "cohere-chat",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cohere/chat": {
-    load: () => import("@opencode/ai/providers/cohere/chat"),
+  "@zonecode/ai/providers/cohere/chat": {
+    load: () => import("@zonecode/ai/providers/cohere/chat"),
     provider: "cohere",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cohere/embeddings": {
-    load: () => import("@opencode/ai/providers/cohere/embeddings"),
+  "@zonecode/ai/providers/cohere/embeddings": {
+    load: () => import("@zonecode/ai/providers/cohere/embeddings"),
     provider: "cohere",
     api: "openai-embeddings",
     kind: "embedding",
     auth: "api-key",
   },
-  "@opencode/ai/providers/deepgram/transcriptions": {
-    load: () => import("@opencode/ai/providers/deepgram/transcriptions"),
+  "@zonecode/ai/providers/deepgram/transcriptions": {
+    load: () => import("@zonecode/ai/providers/deepgram/transcriptions"),
     provider: "deepgram",
     api: "deepgram-transcription",
     kind: "transcription",
     auth: "api-key",
   },
-  "@opencode/ai/providers/deepinfra": {
-    load: () => import("@opencode/ai/providers/deepinfra"),
+  "@zonecode/ai/providers/deepinfra": {
+    load: () => import("@zonecode/ai/providers/deepinfra"),
     provider: "deepinfra",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/deepinfra/embeddings": {
-    load: () => import("@opencode/ai/providers/deepinfra/embeddings"),
+  "@zonecode/ai/providers/deepinfra/embeddings": {
+    load: () => import("@zonecode/ai/providers/deepinfra/embeddings"),
     provider: "deepinfra",
     api: "openai-embeddings",
     kind: "embedding",
     auth: "api-key",
   },
-  "@opencode/ai/providers/deepinfra/images": {
-    load: () => import("@opencode/ai/providers/deepinfra/images"),
+  "@zonecode/ai/providers/deepinfra/images": {
+    load: () => import("@zonecode/ai/providers/deepinfra/images"),
     provider: "deepinfra",
     api: "openai-images",
     kind: "image",
     auth: "api-key",
   },
-  "@opencode/ai/providers/deepseek": {
-    load: () => import("@opencode/ai/providers/deepseek"),
+  "@zonecode/ai/providers/deepseek": {
+    load: () => import("@zonecode/ai/providers/deepseek"),
     provider: "deepseek",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/digitalocean": {
-    load: () => import("@opencode/ai/providers/digitalocean"),
+  "@zonecode/ai/providers/digitalocean": {
+    load: () => import("@zonecode/ai/providers/digitalocean"),
     provider: "digitalocean",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/digitalocean/decisions": {
-    load: () => import("@opencode/ai/providers/digitalocean/decisions"),
+  "@zonecode/ai/providers/digitalocean/decisions": {
+    load: () => import("@zonecode/ai/providers/digitalocean/decisions"),
     provider: "digitalocean",
     api: "system-one",
     kind: "decision",
     auth: "api-key",
   },
-  "@opencode/ai/providers/digitalocean/embeddings": {
-    load: () => import("@opencode/ai/providers/digitalocean/embeddings"),
+  "@zonecode/ai/providers/digitalocean/embeddings": {
+    load: () => import("@zonecode/ai/providers/digitalocean/embeddings"),
     provider: "digitalocean",
     api: "openai-embeddings",
     kind: "embedding",
     auth: "api-key",
   },
-  "@opencode/ai/providers/digitalocean/images": {
-    load: () => import("@opencode/ai/providers/digitalocean/images"),
+  "@zonecode/ai/providers/digitalocean/images": {
+    load: () => import("@zonecode/ai/providers/digitalocean/images"),
     provider: "digitalocean",
     api: "openai-images",
     kind: "image",
     auth: "api-key",
   },
-  "@opencode/ai/providers/digitalocean/responses": {
-    load: () => import("@opencode/ai/providers/digitalocean/responses"),
+  "@zonecode/ai/providers/digitalocean/responses": {
+    load: () => import("@zonecode/ai/providers/digitalocean/responses"),
     provider: "digitalocean",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/fireworks": {
-    load: () => import("@opencode/ai/providers/fireworks"),
+  "@zonecode/ai/providers/fireworks": {
+    load: () => import("@zonecode/ai/providers/fireworks"),
     provider: "fireworks",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/fireworks/embeddings": {
-    load: () => import("@opencode/ai/providers/fireworks/embeddings"),
+  "@zonecode/ai/providers/fireworks/embeddings": {
+    load: () => import("@zonecode/ai/providers/fireworks/embeddings"),
     provider: "fireworks",
     api: "openai-embeddings",
     kind: "embedding",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google": {
-    load: () => import("@opencode/ai/providers/google"),
+  "@zonecode/ai/providers/google": {
+    load: () => import("@zonecode/ai/providers/google"),
     provider: "google",
     api: "generate-content",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google-vertex": {
-    load: () => import("@opencode/ai/providers/google-vertex"),
+  "@zonecode/ai/providers/google-vertex": {
+    load: () => import("@zonecode/ai/providers/google-vertex"),
     provider: "google-vertex",
     api: "generate-content",
     kind: "language",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex-messages": {
-    load: () => import("@opencode/ai/providers/google-vertex-messages"),
+  "@zonecode/ai/providers/google-vertex-messages": {
+    load: () => import("@zonecode/ai/providers/google-vertex-messages"),
     provider: "google-vertex",
     api: "messages",
     kind: "language",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/chat": {
-    load: () => import("@opencode/ai/providers/google-vertex/chat"),
+  "@zonecode/ai/providers/google-vertex/chat": {
+    load: () => import("@zonecode/ai/providers/google-vertex/chat"),
     provider: "google-vertex",
     api: "chat-completions",
     kind: "language",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/decisions": {
-    load: () => import("@opencode/ai/providers/google-vertex/decisions"),
+  "@zonecode/ai/providers/google-vertex/decisions": {
+    load: () => import("@zonecode/ai/providers/google-vertex/decisions"),
     provider: "google-vertex",
     api: "google-decisions",
     kind: "decision",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/embeddings": {
-    load: () => import("@opencode/ai/providers/google-vertex/embeddings"),
+  "@zonecode/ai/providers/google-vertex/embeddings": {
+    load: () => import("@zonecode/ai/providers/google-vertex/embeddings"),
     provider: "google-vertex",
     api: "google-vertex-predict-embeddings",
     kind: "embedding",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/gemini": {
-    load: () => import("@opencode/ai/providers/google-vertex/gemini"),
+  "@zonecode/ai/providers/google-vertex/gemini": {
+    load: () => import("@zonecode/ai/providers/google-vertex/gemini"),
     provider: "google-vertex",
     api: "generate-content",
     kind: "language",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/images": {
-    load: () => import("@opencode/ai/providers/google-vertex/images"),
+  "@zonecode/ai/providers/google-vertex/images": {
+    load: () => import("@zonecode/ai/providers/google-vertex/images"),
     provider: "google-vertex",
     api: "google-images",
     kind: "image",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/interactions": {
-    load: () => import("@opencode/ai/providers/google-vertex/interactions"),
+  "@zonecode/ai/providers/google-vertex/interactions": {
+    load: () => import("@zonecode/ai/providers/google-vertex/interactions"),
     provider: "google-vertex",
     api: "interactions",
     kind: "language",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/interactions-images": {
-    load: () => import("@opencode/ai/providers/google-vertex/interactions-images"),
+  "@zonecode/ai/providers/google-vertex/interactions-images": {
+    load: () => import("@zonecode/ai/providers/google-vertex/interactions-images"),
     provider: "google-vertex",
     api: "interactions-images",
     kind: "image",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/messages": {
-    load: () => import("@opencode/ai/providers/google-vertex/messages"),
+  "@zonecode/ai/providers/google-vertex/messages": {
+    load: () => import("@zonecode/ai/providers/google-vertex/messages"),
     provider: "google-vertex",
     api: "messages",
     kind: "language",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/mistral": {
-    load: () => import("@opencode/ai/providers/google-vertex/mistral"),
+  "@zonecode/ai/providers/google-vertex/mistral": {
+    load: () => import("@zonecode/ai/providers/google-vertex/mistral"),
     provider: "google-vertex",
     api: "mistral-chat",
     kind: "language",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/responses": {
-    load: () => import("@opencode/ai/providers/google-vertex/responses"),
+  "@zonecode/ai/providers/google-vertex/responses": {
+    load: () => import("@zonecode/ai/providers/google-vertex/responses"),
     provider: "google-vertex",
     api: "responses",
     kind: "language",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/speech": {
-    load: () => import("@opencode/ai/providers/google-vertex/speech"),
+  "@zonecode/ai/providers/google-vertex/speech": {
+    load: () => import("@zonecode/ai/providers/google-vertex/speech"),
     provider: "google-vertex",
     api: "google-speech",
     kind: "speech",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/transcriptions": {
-    load: () => import("@opencode/ai/providers/google-vertex/transcriptions"),
+  "@zonecode/ai/providers/google-vertex/transcriptions": {
+    load: () => import("@zonecode/ai/providers/google-vertex/transcriptions"),
     provider: "google-vertex",
     api: "google-transcription",
     kind: "transcription",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google/decisions": {
-    load: () => import("@opencode/ai/providers/google/decisions"),
+  "@zonecode/ai/providers/google/decisions": {
+    load: () => import("@zonecode/ai/providers/google/decisions"),
     provider: "google",
     api: "google-decisions",
     kind: "decision",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google/embeddings": {
-    load: () => import("@opencode/ai/providers/google/embeddings"),
+  "@zonecode/ai/providers/google/embeddings": {
+    load: () => import("@zonecode/ai/providers/google/embeddings"),
     provider: "google",
     api: "google-embed-content",
     kind: "embedding",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google/images": {
-    load: () => import("@opencode/ai/providers/google/images"),
+  "@zonecode/ai/providers/google/images": {
+    load: () => import("@zonecode/ai/providers/google/images"),
     provider: "google",
     api: "google-images",
     kind: "image",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google/interactions": {
-    load: () => import("@opencode/ai/providers/google/interactions"),
+  "@zonecode/ai/providers/google/interactions": {
+    load: () => import("@zonecode/ai/providers/google/interactions"),
     provider: "google",
     api: "interactions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google/interactions-images": {
-    load: () => import("@opencode/ai/providers/google/interactions-images"),
+  "@zonecode/ai/providers/google/interactions-images": {
+    load: () => import("@zonecode/ai/providers/google/interactions-images"),
     provider: "google",
     api: "interactions-images",
     kind: "image",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google/speech": {
-    load: () => import("@opencode/ai/providers/google/speech"),
+  "@zonecode/ai/providers/google/speech": {
+    load: () => import("@zonecode/ai/providers/google/speech"),
     provider: "google",
     api: "google-speech",
     kind: "speech",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google/transcriptions": {
-    load: () => import("@opencode/ai/providers/google/transcriptions"),
+  "@zonecode/ai/providers/google/transcriptions": {
+    load: () => import("@zonecode/ai/providers/google/transcriptions"),
     provider: "google",
     api: "google-transcription",
     kind: "transcription",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google/videos": {
-    load: () => import("@opencode/ai/providers/google/videos"),
+  "@zonecode/ai/providers/google/videos": {
+    load: () => import("@zonecode/ai/providers/google/videos"),
     provider: "google",
     api: "google-interactions-video",
     kind: "video",
     auth: "api-key",
   },
-  "@opencode/ai/providers/groq": {
-    load: () => import("@opencode/ai/providers/groq"),
+  "@zonecode/ai/providers/groq": {
+    load: () => import("@zonecode/ai/providers/groq"),
     provider: "groq",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/meta": {
-    load: () => import("@opencode/ai/providers/meta"),
+  "@zonecode/ai/providers/meta": {
+    load: () => import("@zonecode/ai/providers/meta"),
     provider: "meta",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/meta/chat": {
-    load: () => import("@opencode/ai/providers/meta/chat"),
+  "@zonecode/ai/providers/meta/chat": {
+    load: () => import("@zonecode/ai/providers/meta/chat"),
     provider: "meta",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/meta/images": {
-    load: () => import("@opencode/ai/providers/meta/images"),
+  "@zonecode/ai/providers/meta/images": {
+    load: () => import("@zonecode/ai/providers/meta/images"),
     provider: "meta",
     api: "meta-images",
     kind: "image",
     auth: "api-key",
   },
-  "@opencode/ai/providers/meta/messages": {
-    load: () => import("@opencode/ai/providers/meta/messages"),
+  "@zonecode/ai/providers/meta/messages": {
+    load: () => import("@zonecode/ai/providers/meta/messages"),
     provider: "meta",
     api: "messages",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/meta/responses": {
-    load: () => import("@opencode/ai/providers/meta/responses"),
+  "@zonecode/ai/providers/meta/responses": {
+    load: () => import("@zonecode/ai/providers/meta/responses"),
     provider: "meta",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/meta/videos": {
-    load: () => import("@opencode/ai/providers/meta/videos"),
+  "@zonecode/ai/providers/meta/videos": {
+    load: () => import("@zonecode/ai/providers/meta/videos"),
     provider: "meta",
     api: "meta-video",
     kind: "video",
     auth: "api-key",
   },
-  "@opencode/ai/providers/minimax": {
-    load: () => import("@opencode/ai/providers/minimax"),
+  "@zonecode/ai/providers/minimax": {
+    load: () => import("@zonecode/ai/providers/minimax"),
     provider: "minimax",
     api: "messages",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/minimax/chat": {
-    load: () => import("@opencode/ai/providers/minimax/chat"),
+  "@zonecode/ai/providers/minimax/chat": {
+    load: () => import("@zonecode/ai/providers/minimax/chat"),
     provider: "minimax",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/minimax/images": {
-    load: () => import("@opencode/ai/providers/minimax/images"),
+  "@zonecode/ai/providers/minimax/images": {
+    load: () => import("@zonecode/ai/providers/minimax/images"),
     provider: "minimax",
     api: "minimax-images",
     kind: "image",
     auth: "api-key",
   },
-  "@opencode/ai/providers/minimax/messages": {
-    load: () => import("@opencode/ai/providers/minimax/messages"),
+  "@zonecode/ai/providers/minimax/messages": {
+    load: () => import("@zonecode/ai/providers/minimax/messages"),
     provider: "minimax",
     api: "messages",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/minimax/responses": {
-    load: () => import("@opencode/ai/providers/minimax/responses"),
+  "@zonecode/ai/providers/minimax/responses": {
+    load: () => import("@zonecode/ai/providers/minimax/responses"),
     provider: "minimax",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/minimax/videos": {
-    load: () => import("@opencode/ai/providers/minimax/videos"),
+  "@zonecode/ai/providers/minimax/videos": {
+    load: () => import("@zonecode/ai/providers/minimax/videos"),
     provider: "minimax",
     api: "minimax-video",
     kind: "video",
     auth: "api-key",
   },
-  "@opencode/ai/providers/mistral": {
-    load: () => import("@opencode/ai/providers/mistral"),
+  "@zonecode/ai/providers/mistral": {
+    load: () => import("@zonecode/ai/providers/mistral"),
     provider: "mistral",
     api: "mistral-chat",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/moonshot": {
-    load: () => import("@opencode/ai/providers/moonshot"),
+  "@zonecode/ai/providers/moonshot": {
+    load: () => import("@zonecode/ai/providers/moonshot"),
     provider: "moonshotai",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/moonshot/chat": {
-    load: () => import("@opencode/ai/providers/moonshot/chat"),
+  "@zonecode/ai/providers/moonshot/chat": {
+    load: () => import("@zonecode/ai/providers/moonshot/chat"),
     provider: "moonshotai",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/moonshot/messages": {
-    load: () => import("@opencode/ai/providers/moonshot/messages"),
+  "@zonecode/ai/providers/moonshot/messages": {
+    load: () => import("@zonecode/ai/providers/moonshot/messages"),
     provider: "moonshotai",
     api: "messages",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/moonshot/responses": {
-    load: () => import("@opencode/ai/providers/moonshot/responses"),
+  "@zonecode/ai/providers/moonshot/responses": {
+    load: () => import("@zonecode/ai/providers/moonshot/responses"),
     provider: "moonshotai",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai": {
-    load: () => import("@opencode/ai/providers/openai"),
+  "@zonecode/ai/providers/openai": {
+    load: () => import("@zonecode/ai/providers/openai"),
     provider: "openai",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai-compatible": {
-    load: () => import("@opencode/ai/providers/openai-compatible"),
+  "@zonecode/ai/providers/openai-compatible": {
+    load: () => import("@zonecode/ai/providers/openai-compatible"),
     provider: "openai-compatible",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai-compatible/decisions": {
-    load: () => import("@opencode/ai/providers/openai-compatible/decisions"),
+  "@zonecode/ai/providers/openai-compatible/decisions": {
+    load: () => import("@zonecode/ai/providers/openai-compatible/decisions"),
     provider: "openai-compatible",
     api: "system-one",
     kind: "decision",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai-compatible/embeddings": {
-    load: () => import("@opencode/ai/providers/openai-compatible/embeddings"),
+  "@zonecode/ai/providers/openai-compatible/embeddings": {
+    load: () => import("@zonecode/ai/providers/openai-compatible/embeddings"),
     provider: "openai-compatible",
     api: "openai-embeddings",
     kind: "embedding",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai-compatible/images": {
-    load: () => import("@opencode/ai/providers/openai-compatible/images"),
+  "@zonecode/ai/providers/openai-compatible/images": {
+    load: () => import("@zonecode/ai/providers/openai-compatible/images"),
     provider: "openai-compatible",
     api: "openai-images",
     kind: "image",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai-compatible/responses": {
-    load: () => import("@opencode/ai/providers/openai-compatible/responses"),
+  "@zonecode/ai/providers/openai-compatible/responses": {
+    load: () => import("@zonecode/ai/providers/openai-compatible/responses"),
     provider: "openai-compatible",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai-compatible/speech": {
-    load: () => import("@opencode/ai/providers/openai-compatible/speech"),
+  "@zonecode/ai/providers/openai-compatible/speech": {
+    load: () => import("@zonecode/ai/providers/openai-compatible/speech"),
     provider: "openai-compatible",
     api: "openai-speech",
     kind: "speech",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai-compatible/transcriptions": {
-    load: () => import("@opencode/ai/providers/openai-compatible/transcriptions"),
+  "@zonecode/ai/providers/openai-compatible/transcriptions": {
+    load: () => import("@zonecode/ai/providers/openai-compatible/transcriptions"),
     provider: "openai-compatible",
     api: "openai-transcription",
     kind: "transcription",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai/chat": {
-    load: () => import("@opencode/ai/providers/openai/chat"),
+  "@zonecode/ai/providers/openai/chat": {
+    load: () => import("@zonecode/ai/providers/openai/chat"),
     provider: "openai",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai/decisions": {
-    load: () => import("@opencode/ai/providers/openai/decisions"),
+  "@zonecode/ai/providers/openai/decisions": {
+    load: () => import("@zonecode/ai/providers/openai/decisions"),
     provider: "openai",
     api: "openai-decisions",
     kind: "decision",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai/embeddings": {
-    load: () => import("@opencode/ai/providers/openai/embeddings"),
+  "@zonecode/ai/providers/openai/embeddings": {
+    load: () => import("@zonecode/ai/providers/openai/embeddings"),
     provider: "openai",
     api: "openai-embeddings",
     kind: "embedding",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai/images": {
-    load: () => import("@opencode/ai/providers/openai/images"),
+  "@zonecode/ai/providers/openai/images": {
+    load: () => import("@zonecode/ai/providers/openai/images"),
     provider: "openai",
     api: "openai-images",
     kind: "image",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai/responses": {
-    load: () => import("@opencode/ai/providers/openai/responses"),
+  "@zonecode/ai/providers/openai/responses": {
+    load: () => import("@zonecode/ai/providers/openai/responses"),
     provider: "openai",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai/speech": {
-    load: () => import("@opencode/ai/providers/openai/speech"),
+  "@zonecode/ai/providers/openai/speech": {
+    load: () => import("@zonecode/ai/providers/openai/speech"),
     provider: "openai",
     api: "openai-speech",
     kind: "speech",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai/transcriptions": {
-    load: () => import("@opencode/ai/providers/openai/transcriptions"),
+  "@zonecode/ai/providers/openai/transcriptions": {
+    load: () => import("@zonecode/ai/providers/openai/transcriptions"),
     provider: "openai",
     api: "openai-transcription",
     kind: "transcription",
     auth: "api-key",
   },
-  "@opencode/ai/providers/opencode": {
-    load: () => import("@opencode/ai/providers/opencode"),
-    provider: "opencode",
+  "@zonecode/ai/providers/zonecode": {
+    load: () => import("@zonecode/ai/providers/zonecode"),
+    provider: "zonecode",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/opencode/decisions": {
-    load: () => import("@opencode/ai/providers/opencode/decisions"),
-    provider: "opencode",
+  "@zonecode/ai/providers/zonecode/decisions": {
+    load: () => import("@zonecode/ai/providers/zonecode/decisions"),
+    provider: "zonecode",
     api: "system-one",
     kind: "decision",
     auth: "api-key",
   },
-  "@opencode/ai/providers/opencode/speech": {
-    load: () => import("@opencode/ai/providers/opencode/speech"),
-    provider: "opencode",
+  "@zonecode/ai/providers/zonecode/speech": {
+    load: () => import("@zonecode/ai/providers/zonecode/speech"),
+    provider: "zonecode",
     api: "openai-speech",
     kind: "speech",
     auth: "api-key",
   },
-  "@opencode/ai/providers/opencode/transcriptions": {
-    load: () => import("@opencode/ai/providers/opencode/transcriptions"),
-    provider: "opencode",
+  "@zonecode/ai/providers/zonecode/transcriptions": {
+    load: () => import("@zonecode/ai/providers/zonecode/transcriptions"),
+    provider: "zonecode",
     api: "openai-transcription",
     kind: "transcription",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openrouter": {
-    load: () => import("@opencode/ai/providers/openrouter"),
+  "@zonecode/ai/providers/openrouter": {
+    load: () => import("@zonecode/ai/providers/openrouter"),
     provider: "openrouter",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openrouter/decisions": {
-    load: () => import("@opencode/ai/providers/openrouter/decisions"),
+  "@zonecode/ai/providers/openrouter/decisions": {
+    load: () => import("@zonecode/ai/providers/openrouter/decisions"),
     provider: "openrouter",
     api: "system-one",
     kind: "decision",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openrouter/embeddings": {
-    load: () => import("@opencode/ai/providers/openrouter/embeddings"),
+  "@zonecode/ai/providers/openrouter/embeddings": {
+    load: () => import("@zonecode/ai/providers/openrouter/embeddings"),
     provider: "openrouter",
     api: "openai-embeddings",
     kind: "embedding",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openrouter/images": {
-    load: () => import("@opencode/ai/providers/openrouter/images"),
+  "@zonecode/ai/providers/openrouter/images": {
+    load: () => import("@zonecode/ai/providers/openrouter/images"),
     provider: "openrouter",
     api: "openai-images",
     kind: "image",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openrouter/responses": {
-    load: () => import("@opencode/ai/providers/openrouter/responses"),
+  "@zonecode/ai/providers/openrouter/responses": {
+    load: () => import("@zonecode/ai/providers/openrouter/responses"),
     provider: "openrouter",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openrouter/videos": {
-    load: () => import("@opencode/ai/providers/openrouter/videos"),
+  "@zonecode/ai/providers/openrouter/videos": {
+    load: () => import("@zonecode/ai/providers/openrouter/videos"),
     provider: "openrouter",
     api: "openrouter-video",
     kind: "video",
     auth: "api-key",
   },
-  "@opencode/ai/providers/togetherai": {
-    load: () => import("@opencode/ai/providers/togetherai"),
+  "@zonecode/ai/providers/togetherai": {
+    load: () => import("@zonecode/ai/providers/togetherai"),
     provider: "togetherai",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/typesafe-ai/decisions": {
-    load: () => import("@opencode/ai/providers/typesafe-ai/decisions"),
+  "@zonecode/ai/providers/typesafe-ai/decisions": {
+    load: () => import("@zonecode/ai/providers/typesafe-ai/decisions"),
     provider: "typesafe-ai",
     api: "system-one",
     kind: "decision",
     auth: "api-key",
   },
-  "@opencode/ai/providers/venice": {
-    load: () => import("@opencode/ai/providers/venice"),
+  "@zonecode/ai/providers/venice": {
+    load: () => import("@zonecode/ai/providers/venice"),
     provider: "venice",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/venice/responses": {
-    load: () => import("@opencode/ai/providers/venice/responses"),
+  "@zonecode/ai/providers/venice/responses": {
+    load: () => import("@zonecode/ai/providers/venice/responses"),
     provider: "venice",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/vercel-ai-gateway": {
-    load: () => import("@opencode/ai/providers/vercel-ai-gateway"),
+  "@zonecode/ai/providers/vercel-ai-gateway": {
+    load: () => import("@zonecode/ai/providers/vercel-ai-gateway"),
     provider: "vercel-ai-gateway",
     api: "messages",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/vercel-ai-gateway/chat": {
-    load: () => import("@opencode/ai/providers/vercel-ai-gateway/chat"),
+  "@zonecode/ai/providers/vercel-ai-gateway/chat": {
+    load: () => import("@zonecode/ai/providers/vercel-ai-gateway/chat"),
     provider: "vercel-ai-gateway",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/vercel-ai-gateway/decisions": {
-    load: () => import("@opencode/ai/providers/vercel-ai-gateway/decisions"),
+  "@zonecode/ai/providers/vercel-ai-gateway/decisions": {
+    load: () => import("@zonecode/ai/providers/vercel-ai-gateway/decisions"),
     provider: "vercel-ai-gateway",
     api: "openai-decisions",
     kind: "decision",
     auth: "api-key",
   },
-  "@opencode/ai/providers/vercel-ai-gateway/embeddings": {
-    load: () => import("@opencode/ai/providers/vercel-ai-gateway/embeddings"),
+  "@zonecode/ai/providers/vercel-ai-gateway/embeddings": {
+    load: () => import("@zonecode/ai/providers/vercel-ai-gateway/embeddings"),
     provider: "vercel-ai-gateway",
     api: "openai-embeddings",
     kind: "embedding",
     auth: "api-key",
   },
-  "@opencode/ai/providers/vercel-ai-gateway/images": {
-    load: () => import("@opencode/ai/providers/vercel-ai-gateway/images"),
+  "@zonecode/ai/providers/vercel-ai-gateway/images": {
+    load: () => import("@zonecode/ai/providers/vercel-ai-gateway/images"),
     provider: "vercel-ai-gateway",
     api: "openai-images",
     kind: "image",
     auth: "api-key",
   },
-  "@opencode/ai/providers/vercel-ai-gateway/messages": {
-    load: () => import("@opencode/ai/providers/vercel-ai-gateway/messages"),
+  "@zonecode/ai/providers/vercel-ai-gateway/messages": {
+    load: () => import("@zonecode/ai/providers/vercel-ai-gateway/messages"),
     provider: "vercel-ai-gateway",
     api: "messages",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/vercel-ai-gateway/responses": {
-    load: () => import("@opencode/ai/providers/vercel-ai-gateway/responses"),
+  "@zonecode/ai/providers/vercel-ai-gateway/responses": {
+    load: () => import("@zonecode/ai/providers/vercel-ai-gateway/responses"),
     provider: "vercel-ai-gateway",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/volcengine/videos": {
-    load: () => import("@opencode/ai/providers/volcengine/videos"),
+  "@zonecode/ai/providers/volcengine/videos": {
+    load: () => import("@zonecode/ai/providers/volcengine/videos"),
     provider: "volcengine",
     api: "seedance-video",
     kind: "video",
     auth: "api-key",
   },
-  "@opencode/ai/providers/xai": {
-    load: () => import("@opencode/ai/providers/xai"),
+  "@zonecode/ai/providers/xai": {
+    load: () => import("@zonecode/ai/providers/xai"),
     provider: "xai",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/xai/images": {
-    load: () => import("@opencode/ai/providers/xai/images"),
+  "@zonecode/ai/providers/xai/images": {
+    load: () => import("@zonecode/ai/providers/xai/images"),
     provider: "xai",
     api: "xai-images",
     kind: "image",
     auth: "api-key",
   },
-  "@opencode/ai/providers/xai/speech": {
-    load: () => import("@opencode/ai/providers/xai/speech"),
+  "@zonecode/ai/providers/xai/speech": {
+    load: () => import("@zonecode/ai/providers/xai/speech"),
     provider: "xai",
     api: "xai-speech",
     kind: "speech",
     auth: "api-key",
   },
-  "@opencode/ai/providers/xai/videos": {
-    load: () => import("@opencode/ai/providers/xai/videos"),
+  "@zonecode/ai/providers/xai/videos": {
+    load: () => import("@zonecode/ai/providers/xai/videos"),
     provider: "xai",
     api: "xai-video",
     kind: "video",
     auth: "api-key",
   },
-  "@opencode/ai/providers/zai": {
-    load: () => import("@opencode/ai/providers/zai"),
+  "@zonecode/ai/providers/zai": {
+    load: () => import("@zonecode/ai/providers/zai"),
     provider: "zai",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/zai-coding-plan": {
-    load: () => import("@opencode/ai/providers/zai-coding-plan"),
+  "@zonecode/ai/providers/zai-coding-plan": {
+    load: () => import("@zonecode/ai/providers/zai-coding-plan"),
     provider: "zai-coding-plan",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/zai-coding-plan/chat": {
-    load: () => import("@opencode/ai/providers/zai-coding-plan/chat"),
+  "@zonecode/ai/providers/zai-coding-plan/chat": {
+    load: () => import("@zonecode/ai/providers/zai-coding-plan/chat"),
     provider: "zai-coding-plan",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/zai-coding-plan/messages": {
-    load: () => import("@opencode/ai/providers/zai-coding-plan/messages"),
+  "@zonecode/ai/providers/zai-coding-plan/messages": {
+    load: () => import("@zonecode/ai/providers/zai-coding-plan/messages"),
     provider: "zai-coding-plan",
     api: "messages",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/zai-coding-plan/responses": {
-    load: () => import("@opencode/ai/providers/zai-coding-plan/responses"),
+  "@zonecode/ai/providers/zai-coding-plan/responses": {
+    load: () => import("@zonecode/ai/providers/zai-coding-plan/responses"),
     provider: "zai-coding-plan",
     api: "responses",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/zai/chat": {
-    load: () => import("@opencode/ai/providers/zai/chat"),
+  "@zonecode/ai/providers/zai/chat": {
+    load: () => import("@zonecode/ai/providers/zai/chat"),
     provider: "zai",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@opencode/ai/providers/zai/images": {
-    load: () => import("@opencode/ai/providers/zai/images"),
+  "@zonecode/ai/providers/zai/images": {
+    load: () => import("@zonecode/ai/providers/zai/images"),
     provider: "zai",
     api: "zai-images",
     kind: "image",

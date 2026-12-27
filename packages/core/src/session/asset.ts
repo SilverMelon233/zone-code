@@ -4,7 +4,7 @@ import { createHash } from "node:crypto"
 import { and, asc, desc, eq, inArray, lt, or, sql, type SQL } from "drizzle-orm"
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core"
 import { Cause, Clock, Context, Effect, Layer, Option, Schema, Semaphore, Stream } from "effect"
-import { makeGlobalNode } from "@opencode/util/effect/app-node"
+import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import {
   ASSET_EXTENSIONS,
   assetMime,
@@ -13,9 +13,9 @@ import {
   mentionedAssets,
   networkPath,
   pathFlavor,
-} from "@opencode/util/media"
-import { SessionAsset } from "@opencode/schema/session-asset"
-import type { Session } from "@opencode/schema/session"
+} from "@zonecode/util/media"
+import { SessionAsset } from "@zonecode/schema/session-asset"
+import type { Session } from "@zonecode/schema/session"
 import { BlobV2Table } from "../blob-store/sql.js"
 import { Bus } from "../bus.js"
 import { Database } from "../database/database.js"
@@ -51,7 +51,7 @@ export interface Interface {
   readonly get: (session: Session.Info, assetID: string) => Effect.Effect<SessionAsset.Info | undefined>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/SessionAsset") {}
+export class Service extends Context.Service<Service, Interface>()("@zonecode/SessionAsset") {}
 
 const DEFAULT_LIMIT = 100
 

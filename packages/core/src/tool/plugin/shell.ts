@@ -1,12 +1,12 @@
 export * as ShellTool from "./shell.js"
 
-import { ToolFailure } from "@opencode/ai/effect"
-import type { Context } from "@opencode/plugin/effect/plugin"
-import type { ShellCreateBefore } from "@opencode/plugin/effect/shell"
-import { ID } from "@opencode/schema/shell"
-import type { Shell as ShellSchema } from "@opencode/schema/shell"
-import { ShellPersistent } from "@opencode/schema/shell-persistent"
-import { Tool } from "@opencode/schema/tool"
+import { ToolFailure } from "@zonecode/ai/effect"
+import type { Context } from "@zonecode/plugin/effect/plugin"
+import type { ShellCreateBefore } from "@zonecode/plugin/effect/shell"
+import { ID } from "@zonecode/schema/shell"
+import type { Shell as ShellSchema } from "@zonecode/schema/shell"
+import { ShellPersistent } from "@zonecode/schema/shell-persistent"
+import { Tool } from "@zonecode/schema/tool"
 import path from "path"
 import { Clock, Deferred, Effect, Exit, Fiber, Option, PlatformError, Schema, Stream, Struct } from "effect"
 import { Agent } from "../../agent.js"
@@ -66,7 +66,7 @@ const description = (shell?: string, codeMode = false) =>
           "Background commands return immediately, and you will be notified when they complete.",
         ]),
     ShellPersistent.wording.cleanup,
-    "The current session ID is available in the OPENCODE_SESSION_ID environment variable.",
+    "The current session ID is available in the ZONECODE_SESSION_ID environment variable.",
   ].join(" ")
 
 const withPersistent = <Fields extends Schema.Struct.Fields>(base: Schema.Struct<Fields>) =>
@@ -383,7 +383,7 @@ export const reattach = Effect.fnUntraced(function* (input: {
 })
 
 export const Plugin = {
-  id: "opencode.tool.shell",
+  id: "zonecode.tool.shell",
   effect: Effect.fn("ShellTool.Plugin")(function* (ctx: Context) {
     const sessions = yield* Session.Service
     const agents = yield* Agent.Service
@@ -613,9 +613,9 @@ export const Plugin = {
               (invocation) =>
                 Effect.gen(function* () {
                   invocation.env.AGENT = "1"
-                  invocation.env.OPENCODE = "1"
-                  invocation.env.AI_AGENT ||= "opencode"
-                  invocation.env.OPENCODE_SESSION_ID = context.sessionID
+                  invocation.env.ZONECODE = "1"
+                  invocation.env.AI_AGENT ||= "zonecode"
+                  invocation.env.ZONECODE_SESSION_ID = context.sessionID
                   // Appended, so an rg already on the user's PATH still wins, as it does for the search tools.
                   if (rg) {
                     const key = Object.keys(invocation.env).find((name) => name.toUpperCase() === "PATH") ?? "PATH"
@@ -684,7 +684,7 @@ export const Plugin = {
       ).pipe(
         Effect.annotateSpans({
           "gen_ai.tool.call.id": context.id,
-          ...(background ? { "opencode.shell.background": true } : {}),
+          ...(background ? { "zonecode.shell.background": true } : {}),
         }),
         Effect.mapError(toolFailure(`Unable to execute command: ${input.command}`)),
         Effect.onExit((exit) => (data === undefined || Exit.isSuccess(exit) ? Effect.void : cancel(data))),
@@ -725,7 +725,7 @@ export const Plugin = {
         // Shell spans, including the job that waits for a backgrounded command, name the call that started them.
         Effect.annotateSpans({
           "gen_ai.tool.call.id": context.id,
-          ...(data.background ? { "opencode.shell.background": true } : {}),
+          ...(data.background ? { "zonecode.shell.background": true } : {}),
         }),
         Effect.mapError(toolFailure(`Unable to execute command: ${data.command}`)),
       )

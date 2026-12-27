@@ -1,5 +1,5 @@
-import { define } from "@opencode/plugin/effect/plugin"
-import { Form } from "@opencode/schema/form"
+import { define } from "@zonecode/plugin/effect/plugin"
+import { Form } from "@zonecode/schema/form"
 import { Effect, Option, Result, Schema } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { App } from "../../app.js"
@@ -29,7 +29,7 @@ import { ProviderRefresh } from "./refresh.js"
 
 const providerID = Provider.ID.make("bifrost")
 const integrationID = Integration.ID.make("bifrost")
-const modelPackage = "@opencode/ai/providers/openai-compatible"
+const modelPackage = "@zonecode/ai/providers/openai-compatible"
 const keyEnv = ["BIFROST_API_KEY"]
 const baseURLEnv = "BIFROST_BASE_URL"
 // Bifrost reads a virtual key from `x-bf-vk` before any other header, and only from there when it lacks the `sk-bf-`
@@ -92,7 +92,7 @@ const baseURLField = Form.StringField.make({
 })
 
 export const BifrostPlugin = define({
-  id: "opencode.provider.bifrost",
+  id: "zonecode.provider.bifrost",
   effect: Effect.fn(function* (ctx) {
     if (!(yield* Flag.enabled("bifrost"))) return
     const config = yield* Effect.serviceOption(Config.Service)
@@ -238,7 +238,7 @@ export const BifrostPlugin = define({
     })
 
     // The package sends the key as a bearer token, which Bifrost reads only with the `sk-bf-` prefix. Only a key
-    // OpenCode knows is moved, so an identity's token or one set in the provider's headers is left as it is. Saved keys
+    // ZoneCode knows is moved, so an identity's token or one set in the provider's headers is left as it is. Saved keys
     // other than the active one count too: a session resolved before a switch still sends the key it resolved.
     yield* ctx.session.hook(
       "http.request",
@@ -257,7 +257,7 @@ export const BifrostPlugin = define({
         }),
       { providerID },
     )
-    // Bifrost's own wording points at its headers; these point at what to change in OpenCode.
+    // Bifrost's own wording points at its headers; these point at what to change in ZoneCode.
     yield* ctx.session.hook(
       "http.response",
       Effect.fn(function* (event) {

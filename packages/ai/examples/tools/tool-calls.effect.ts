@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect"
-import { AI, ai, Message, tool } from "@opencode/ai/effect"
-import { openai } from "@opencode/ai/providers"
+import { AI, ai, Message, tool } from "@zonecode/ai/effect"
+import { openai } from "@zonecode/ai/providers"
 
 // #region tool-calls
 const lookup = tool({

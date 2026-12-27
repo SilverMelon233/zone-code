@@ -6,9 +6,9 @@ import { awsErrorType, providerCodes, reportedCode } from "./utils/provider-code
 const patterns = [
   /prompt is too long/i,
   /input is too long for (?:the )?(?:requested|selected) model/i,
-  // OpenCode Go
+  // ZoneCode Go
   /too large for the model'?s configured input limit/i,
-  // Tencent TokenHub codes 400001/400003, which OpenCode Go passes through.
+  // Tencent TokenHub codes 400001/400003, which ZoneCode Go passes through.
   /(?:input tokens(?:\s*\([\d,]+\))?|which) exceeds? the model'?s? context limit/i,
   /\bmodel context limit(?:\s+[\d,]+\s+tokens?)?\s+exceeded\b/i,
   // Cloudflare Workers AI reports this as HTTP 413.
@@ -99,7 +99,7 @@ const isPayloadTooLarge = (message: string) => payloadPatterns.some((pattern) =>
 
 const isMediaLimit = (message: string) => mediaLimitPatterns.some((pattern) => pattern.test(message))
 
-// OpenCode Zen reports account caps as typed 429/402 errors that are not throttles.
+// ZoneCode Zen reports account caps as typed 429/402 errors that are not throttles.
 const QUOTA_CODES = new Set([
   "insufficient_quota",
   "usage_not_included",
@@ -157,7 +157,7 @@ const CONTENT_POLICY_CODES = new Set([
   // NewAPI-based proxies report their word filter as HTTP 500 with this `error.code`.
   "sensitive_words_detected",
 ])
-// OpenCode Zen replaces upstream codes outside its allow-list but keeps the original
+// ZoneCode Zen replaces upstream codes outside its allow-list but keeps the original
 // as a `[code]` label at the start of the rewritten message.
 const GATEWAY_CODE_LABEL = /^[^:\n]+: \[([A-Za-z0-9_.-]+)\]/
 // xAI reports an invalid API key as HTTP 400 with the generic `invalid-argument` code.
@@ -322,7 +322,7 @@ export function classifyProviderFailure(input: ProviderFailure): AIError["reason
     input.status === 409 ||
     (input.status !== undefined && input.status >= 500) ||
     // Server codes and phrasing only decide when no HTTP status contradicts them:
-    // gateways such as OpenCode Zen substitute `server_error` for codes they do
+    // gateways such as ZoneCode Zen substitute `server_error` for codes they do
     // not forward, so a 4xx with a server code is still a rejected request.
     ((input.status === undefined || input.status < 400) &&
       ((!codes.some((code) => INVALID_REQUEST_CODES.has(code)) && SERVER_ERROR_TEXT.test(text)) ||

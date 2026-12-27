@@ -1,6 +1,6 @@
 import { Show } from "solid-js"
-import { Icon } from "@opencode/ui/icon"
-import { Keybind } from "@opencode/ui/keybind"
+import { Icon } from "@zonecode/ui/icon"
+import { Keybind } from "@zonecode/ui/keybind"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useSettings } from "@/settings/model"
 

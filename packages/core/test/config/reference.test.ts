@@ -1,15 +1,15 @@
 import { describe, expect } from "bun:test"
 import path from "path"
 import { Effect, Schema } from "effect"
-import type { ReferenceEditor } from "@opencode/plugin/effect/reference"
-import { Document, Info } from "@opencode/schema/config"
-import { Config } from "@opencode/core/config"
-import { ConfigReferencePlugin } from "@opencode/core/config/plugin/reference"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Location } from "@opencode/core/location"
-import { AbsolutePath } from "@opencode/core/schema"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Global } from "@opencode/util/global"
+import type { ReferenceEditor } from "@zonecode/plugin/effect/reference"
+import { Document, Info } from "@zonecode/schema/config"
+import { Config } from "@zonecode/core/config"
+import { ConfigReferencePlugin } from "@zonecode/core/config/plugin/reference"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { Location } from "@zonecode/core/location"
+import { AbsolutePath } from "@zonecode/core/schema"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { Global } from "@zonecode/util/global"
 import { location } from "../fixture/location"
 import { testEffect } from "../lib/effect"
 import { host } from "../plugin/host"
@@ -47,11 +47,11 @@ describe("ConfigReferencePlugin.Plugin", () => {
         backslash: "C:\\work\\docs",
         forward: "D:/work/docs",
         unc: "\\\\server\\share\\docs",
-        scp: "git@github.com:anomalyco/opencode.git",
-        shorthand: "anomalyco/opencode",
+        scp: "git@github.com:anomalyco/zonecode.git",
+        shorthand: "anomalyco/zonecode",
       })
-      expect(sources.scp).toMatchObject({ type: "git", repository: "git@github.com:anomalyco/opencode.git" })
-      expect(sources.shorthand).toMatchObject({ type: "git", repository: "anomalyco/opencode" })
+      expect(sources.scp).toMatchObject({ type: "git", repository: "git@github.com:anomalyco/zonecode.git" })
+      expect(sources.shorthand).toMatchObject({ type: "git", repository: "anomalyco/zonecode" })
       if (process.platform !== "win32") {
         // On POSIX these are not absolute paths, so `D:/work/docs` keeps its SCP-like reading.
         expect(sources.forward).toMatchObject({ type: "git" })
@@ -93,7 +93,7 @@ function load(references: Record<string, unknown>) {
         Config.testLayer([
           new Document({
             type: "document",
-            path: AbsolutePath.make(path.join(configDirectory, "opencode.json")),
+            path: AbsolutePath.make(path.join(configDirectory, "zonecode.json")),
             info: decode({ references }),
           }),
         ]),

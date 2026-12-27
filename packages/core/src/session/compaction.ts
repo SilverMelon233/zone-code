@@ -1,9 +1,9 @@
 export * as SessionCompaction from "./compaction.js"
 
-import { type ContentPart, type LLMRequest, Message, type ToolEntry } from "@opencode/ai/effect"
-import { Money } from "@opencode/schema/money"
-import type { SessionError } from "@opencode/schema/session-error"
-import { makeLocationNode } from "@opencode/util/effect/app-node"
+import { type ContentPart, type LLMRequest, Message, type ToolEntry } from "@zonecode/ai/effect"
+import { Money } from "@zonecode/schema/money"
+import type { SessionError } from "@zonecode/schema/session-error"
+import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { Context, Effect, Layer } from "effect"
 import { Bus } from "../bus.js"
 import { aiClient } from "../effect/app-node-platform.js"
@@ -66,7 +66,7 @@ export interface Interface extends State.Transformable<Editor> {
   ) => Effect.Effect<void, E>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/SessionCompaction") {}
+export class Service extends Context.Service<Service, Interface>()("@zonecode/SessionCompaction") {}
 
 const RESERVE_MIN = 16_000
 const RESERVE_SHARE = 0.15

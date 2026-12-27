@@ -1,13 +1,13 @@
-import { BlobStore } from "@opencode/core/blob-store"
-import { Session } from "@opencode/core/session"
+import { BlobStore } from "@zonecode/core/blob-store"
+import { Session } from "@zonecode/core/session"
 import {
   BlobNotFoundError,
   ConflictError,
   InvalidCursorError,
   InvalidRequestError,
   ServiceUnavailableError,
-} from "@opencode/protocol/errors"
-import type { CreateQuery, ListQuery, UpdatePayload } from "@opencode/protocol/groups/blob"
+} from "@zonecode/protocol/errors"
+import type { CreateQuery, ListQuery, UpdatePayload } from "@zonecode/protocol/groups/blob"
 import { Effect } from "effect"
 import { type HttpServerRequest, HttpServerResponse } from "effect/http"
 import { ContentHeaders } from "../content-headers"

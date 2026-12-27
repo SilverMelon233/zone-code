@@ -1,12 +1,12 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
   "version": "2.6.7",
-  "name": "@opencode/core",
+  "name": "@zonecode/core",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anomalyco/opencode.git",
+    "url": "git+https://github.com/anomalyco/zonecode.git",
     "directory": "packages/core"
   },
   "publishConfig": {
@@ -126,11 +126,11 @@
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/core": "2.4.0",
     "@modelcontextprotocol/server": "2.4.0",
-    "@opencode/ai": "workspace:*",
-    "@opencode/codemode": "workspace:*",
-    "@opencode/plugin": "workspace:*",
-    "@opencode/schema": "workspace:*",
-    "@opencode/util": "workspace:*",
+    "@zonecode/ai": "workspace:*",
+    "@zonecode/codemode": "workspace:*",
+    "@zonecode/plugin": "workspace:*",
+    "@zonecode/schema": "workspace:*",
+    "@zonecode/util": "workspace:*",
     "@parcel/watcher": "2.5.1",
     "@silvia-odwyer/photon-node": "0.3.4",
     "@standard-schema/spec": "catalog:",

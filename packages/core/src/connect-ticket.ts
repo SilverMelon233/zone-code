@@ -1,9 +1,9 @@
 export * as ConnectTicket from "./connect-ticket.js"
 
-import type { Workspace } from "@opencode/schema/workspace"
-import { ConnectTicket as ConnectTicketSchema } from "@opencode/schema/connect-ticket"
+import type { Workspace } from "@zonecode/schema/workspace"
+import { ConnectTicket as ConnectTicketSchema } from "@zonecode/schema/connect-ticket"
 import { Cache, Context, Duration, Effect, Layer } from "effect"
-import { makeGlobalNode } from "@opencode/util/effect/app-node"
+import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 
 const DEFAULT_TTL = Duration.seconds(60)
 const CAPACITY = 10_000
@@ -27,7 +27,7 @@ export interface Interface {
   consume(input: Scope & { readonly ticket: string }): Effect.Effect<boolean>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/ConnectTicket") {}
+export class Service extends Context.Service<Service, Interface>()("@zonecode/ConnectTicket") {}
 
 function stored(scope: Scope): Stored {
   return {

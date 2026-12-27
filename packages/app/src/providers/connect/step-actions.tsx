@@ -1,5 +1,5 @@
-import { Button } from "@opencode/ui/button"
-import { Spinner } from "@opencode/ui/spinner"
+import { Button } from "@zonecode/ui/button"
+import { Spinner } from "@zonecode/ui/spinner"
 import type { JSX } from "solid-js"
 
 // Secondary actions first, the main action furthest right.

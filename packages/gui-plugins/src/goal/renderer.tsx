@@ -1,8 +1,8 @@
 import { createSignal, Match, onCleanup, Show, Switch, untrack } from "solid-js"
-import { ComposerPill, createKeyed, Style, type ComposerPillProps, type Plugin } from "@opencode/plugin/gui"
-import { Goal } from "@opencode/schema/goal"
-import { Button } from "@opencode/ui/button"
-import { showToast } from "@opencode/ui/toast"
+import { ComposerPill, createKeyed, Style, type ComposerPillProps, type Plugin } from "@zonecode/plugin/gui"
+import { Goal } from "@zonecode/schema/goal"
+import { Button } from "@zonecode/ui/button"
+import { showToast } from "@zonecode/ui/toast"
 import styles from "./goal.css?inline"
 import type GoalDefinition from "./index"
 import {

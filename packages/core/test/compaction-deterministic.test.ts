@@ -8,8 +8,8 @@ import {
   splitScan,
   DefaultContextLimit,
   type FoldEntry,
-} from "@opencode/core/session/compaction-deterministic"
-import { SessionMessage } from "@opencode/schema/session-message"
+} from "@zonecode/core/session/compaction-deterministic"
+import { SessionMessage } from "@zonecode/schema/session-message"
 import { DateTime } from "effect"
 
 const user = (id: string, text: string): SessionMessage.Info => ({

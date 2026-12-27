@@ -1,7 +1,7 @@
-import { Badge } from "@opencode/ui/badge"
-import { useI18n } from "@opencode/ui/context/i18n"
-import { TextShimmer } from "@opencode/ui/text-shimmer"
-import { getFilename } from "@opencode/util/path"
+import { Badge } from "@zonecode/ui/badge"
+import { useI18n } from "@zonecode/ui/context/i18n"
+import { TextShimmer } from "@zonecode/ui/text-shimmer"
+import { getFilename } from "@zonecode/util/path"
 import { Predicate } from "effect"
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 import { BasicTool } from "../../components/basic-tool"
@@ -278,7 +278,7 @@ export function CodeModeSearchTool(props: ToolProps) {
     return Predicate.isString(value) && value.trim() ? value.trim() : undefined
   })
 
-  const marker = "__OPENCODE_LOADED_TOOLS__"
+  const marker = "__ZONECODE_LOADED_TOOLS__"
   const loadedParts = createMemo(() => i18n.t("ui.timeline.codemode.loadedTools", { name: marker }).split(marker))
 
   return (

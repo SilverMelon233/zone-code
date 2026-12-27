@@ -172,13 +172,13 @@ describe("createRequestQueue", () => {
   })
 
   test("never counts the event stream of a server under a path prefix against the budget", async () => {
-    const input = setup({ limit: 1, prefix: "/opencode" })
-    void input.queue.fetch("http://server/opencode/api/session")
-    void input.queue.fetch("http://server/opencode/api/event")
+    const input = setup({ limit: 1, prefix: "/zonecode" })
+    void input.queue.fetch("http://server/zonecode/api/session")
+    void input.queue.fetch("http://server/zonecode/api/event")
     await input.settle()
     expect(input.pending.map((item) => new URL(item.url).pathname).toSorted()).toEqual([
-      "/opencode/api/event",
-      "/opencode/api/session",
+      "/zonecode/api/event",
+      "/zonecode/api/session",
     ])
     expect(input.queue.inflight()).toBe(1)
   })

@@ -1,6 +1,6 @@
-import { containsDirectory, sameDirectory } from "@opencode/util/path"
+import { containsDirectory, sameDirectory } from "@zonecode/util/path"
 import type { WorkspaceDefaultDestination, WorkspaceLastUsed } from "@/settings/model"
-import type { SessionInfo, WorktreeDirectory } from "@opencode/client/promise"
+import type { SessionInfo, WorktreeDirectory } from "@zonecode/client/promise"
 
 type WorkspaceProject = {
   id?: string

@@ -1,10 +1,10 @@
-import { Location } from "@opencode/core/location"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
-import { Mcp } from "@opencode/core/mcp/index"
-import { ConnectTicket } from "@opencode/core/connect-ticket"
-import { McpTool } from "@opencode/core/tool/mcp"
-import { ForbiddenError, McpServerNotFoundError } from "@opencode/protocol/errors"
-import { MCP_CLIENT_TOKEN_HEADER, MCP_CLIENT_TOKEN_HEADER_VALUE } from "@opencode/protocol/groups/mcp"
+import { Location } from "@zonecode/core/location"
+import { LocationServiceMap } from "@zonecode/core/location-service-map"
+import { Mcp } from "@zonecode/core/mcp/index"
+import { ConnectTicket } from "@zonecode/core/connect-ticket"
+import { McpTool } from "@zonecode/core/tool/mcp"
+import { ForbiddenError, McpServerNotFoundError } from "@zonecode/protocol/errors"
+import { MCP_CLIENT_TOKEN_HEADER, MCP_CLIENT_TOKEN_HEADER_VALUE } from "@zonecode/protocol/groups/mcp"
 import { Effect, Queue } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
@@ -157,7 +157,7 @@ export const McpHandler = HttpApiBuilder.group(Api, "server.mcp", (handlers) =>
 
           return yield* Effect.gen(function* () {
             const mcp = yield* Mcp.Service
-            const { McpSocketClient } = yield* Effect.promise(() => import("@opencode/core/mcp/socket-client"))
+            const { McpSocketClient } = yield* Effect.promise(() => import("@zonecode/core/mcp/socket-client"))
             const socket = yield* Effect.orDie(ctx.request.upgrade)
             const outbox = yield* Queue.unbounded<Outbound>()
             yield* holdLocation(outbox)

@@ -1,11 +1,11 @@
-import { Button } from "@opencode/ui/button"
-import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
-import { ErrorDetails } from "@opencode/ui/error-details"
-import { Icon } from "@opencode/ui/icon"
-import { Loader } from "@opencode/ui/loader"
-import { Menu } from "@opencode/ui/menu"
-import { MenuScroll } from "@opencode/ui/menu-scroll"
-import { getFilename } from "@opencode/util/path"
+import { Button } from "@zonecode/ui/button"
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@zonecode/ui/dialog"
+import { ErrorDetails } from "@zonecode/ui/error-details"
+import { Icon } from "@zonecode/ui/icon"
+import { Loader } from "@zonecode/ui/loader"
+import { Menu } from "@zonecode/ui/menu"
+import { MenuScroll } from "@zonecode/ui/menu-scroll"
+import { getFilename } from "@zonecode/util/path"
 import {
   createMemo,
   createRoot,
@@ -24,7 +24,7 @@ import {
   type MountedSession,
   type Project,
   type ServerRef,
-} from "@opencode/plugin/gui"
+} from "@zonecode/plugin/gui"
 import {
   createWorkspaceMoveState,
   transitionWorkspaceMove,

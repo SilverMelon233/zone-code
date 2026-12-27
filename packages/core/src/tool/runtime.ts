@@ -1,6 +1,6 @@
-import { ToolFailure, type ToolDefinition } from "@opencode/ai/effect"
-import { isRecord } from "@opencode/util/record"
-import { Tool } from "@opencode/schema/tool"
+import { ToolFailure, type ToolDefinition } from "@zonecode/ai/effect"
+import { isRecord } from "@zonecode/util/record"
+import { Tool } from "@zonecode/schema/tool"
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "@standard-schema/spec"
 import { Effect, JsonPointer, JsonSchema, Result, Schema, SchemaAST, SchemaIssue, SchemaRepresentation } from "effect"
 import { $ZodType, toJSONSchema } from "zod/v4/core"
@@ -152,7 +152,7 @@ const formatCodeModeIssues = (
   value: unknown,
 ) =>
   Effect.gen(function* () {
-    const codemode = yield* Effect.promise(() => import("@opencode/codemode"))
+    const codemode = yield* Effect.promise(() => import("@zonecode/codemode"))
     return formatInputIssues(
       effectiveName(tool),
       issues,

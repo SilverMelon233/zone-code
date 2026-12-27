@@ -2,11 +2,11 @@ export * as SessionSearch from "./search.js"
 
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, sql, type SQL } from "drizzle-orm"
 import { Context, DateTime, Effect, Layer, Schema } from "effect"
-import { makeGlobalNode } from "@opencode/util/effect/app-node"
-import { optional } from "@opencode/schema/schema"
-import { Project } from "@opencode/schema/project"
-import { Session } from "@opencode/schema/session"
-import type { Tool } from "@opencode/schema/tool"
+import { makeGlobalNode } from "@zonecode/util/effect/app-node"
+import { optional } from "@zonecode/schema/schema"
+import { Project } from "@zonecode/schema/project"
+import { Session } from "@zonecode/schema/session"
+import type { Tool } from "@zonecode/schema/tool"
 import { Database } from "../database/database.js"
 import { SessionHistory } from "./history.js"
 import { SessionMessage } from "./message.js"
@@ -155,7 +155,7 @@ interface Interface {
   readonly read: (input: ReadInput) => Effect.Effect<ReadOutput, SessionNotFoundError | MessageNotFoundError>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/SessionSearch") {}
+export class Service extends Context.Service<Service, Interface>()("@zonecode/SessionSearch") {}
 
 export const layer = Layer.effect(
   Service,

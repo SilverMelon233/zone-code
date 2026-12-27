@@ -2,17 +2,17 @@ export * as SessionStore from "./store.js"
 
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm"
 import { Context, Effect, Layer, Option, Schema } from "effect"
-import { Model } from "@opencode/schema/model"
-import { Project } from "@opencode/schema/project"
-import { Workspace } from "@opencode/schema/workspace"
-import { AbsolutePath, PositiveInt, RelativePath } from "@opencode/schema/schema"
+import { Model } from "@zonecode/schema/model"
+import { Project } from "@zonecode/schema/project"
+import { Workspace } from "@zonecode/schema/workspace"
+import { AbsolutePath, PositiveInt, RelativePath } from "@zonecode/schema/schema"
 import { Database } from "../database/database.js"
 import { ProjectTable } from "../project/sql.js"
-import { makeGlobalNode } from "@opencode/util/effect/app-node"
+import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { SessionHistory } from "./history.js"
 import { MessageDecodeError } from "./error.js"
 import { SessionMessage } from "./message.js"
-import { Session } from "@opencode/schema/session"
+import { Session } from "@zonecode/schema/session"
 import { SessionTable } from "./sql.js"
 import { SessionMessageTable } from "./message-table.js"
 import { JobTable } from "../job/sql.js"
@@ -129,7 +129,7 @@ export interface Interface {
   readonly countResume: (sessionID: Session.ID) => Effect.Effect<number | undefined>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/SessionStore") {}
+export class Service extends Context.Service<Service, Interface>()("@zonecode/SessionStore") {}
 
 const decodeModelRef = Schema.decodeUnknownOption(Schema.fromJsonString(Model.Ref))
 

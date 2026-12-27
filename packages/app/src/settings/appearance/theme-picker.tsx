@@ -1,8 +1,8 @@
 import { Popover } from "@kobalte/core/popover"
 import { Component, For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack } from "solid-js"
-import { Icon } from "@opencode/ui/icon"
-import { MenuScroll } from "@opencode/ui/menu-scroll"
-import type { ThemeSwatchColors } from "@opencode/ui/theme"
+import { Icon } from "@zonecode/ui/icon"
+import { MenuScroll } from "@zonecode/ui/menu-scroll"
+import type { ThemeSwatchColors } from "@zonecode/ui/theme"
 import { useLanguage } from "@/runtime/i18n/language"
 import type { AppearanceSettingsController } from "@/settings/general/controllers"
 import {

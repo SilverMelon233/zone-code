@@ -7,7 +7,7 @@ import type { FileInfo, DirEntry, FilesImpl } from "../environment/files.js"
 import { Failed, NotFound, WrongKind } from "../environment/files.js"
 
 /** Default control socket of zone-daemon (root-only). */
-export const defaultSocket = process.env.OPENCODE_ZONE_SOCKET || "/root/zones/run/zone.sock"
+export const defaultSocket = process.env.ZONECODE_ZONE_SOCKET || "/root/zones/run/zone.sock"
 
 export const zoneIDPrefix = "wrk_zone_"
 

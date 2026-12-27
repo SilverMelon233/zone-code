@@ -1,4 +1,4 @@
-import { Machine } from "@opencode/schema/machine"
+import { Machine } from "@zonecode/schema/machine"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiSchema, OpenApi } from "effect/http-api"
 import {

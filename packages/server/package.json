@@ -1,12 +1,12 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
-  "name": "@opencode/server",
+  "name": "@zonecode/server",
   "version": "2.6.7",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anomalyco/opencode.git",
+    "url": "git+https://github.com/anomalyco/zonecode.git",
     "directory": "packages/server"
   },
   "publishConfig": {
@@ -30,15 +30,15 @@
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/platform-node-shared": "catalog:",
-    "@opencode/core": "workspace:*",
-    "@opencode/protocol": "workspace:*",
-    "@opencode/schema": "workspace:*",
-    "@opencode/util": "workspace:*",
+    "@zonecode/core": "workspace:*",
+    "@zonecode/protocol": "workspace:*",
+    "@zonecode/schema": "workspace:*",
+    "@zonecode/util": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@opencode/client": "workspace:*",
-    "@opencode/plugin": "workspace:*",
+    "@zonecode/client": "workspace:*",
+    "@zonecode/plugin": "workspace:*",
     "@tsconfig/bun": "catalog:",
     "@types/bun": "catalog:",
     "@typescript/native": "catalog:",

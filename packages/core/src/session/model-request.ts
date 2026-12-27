@@ -15,7 +15,7 @@ import {
   UserMessage,
   TextPart,
   type StreamOptions,
-} from "@opencode/ai/effect"
+} from "@zonecode/ai/effect"
 import type {
   SessionCompaction,
   SessionContext,
@@ -23,15 +23,15 @@ import type {
   SessionRequest,
   SessionRequestKind,
   SessionTitle,
-} from "@opencode/plugin/effect/session"
-import type { Agent } from "@opencode/schema/agent"
-import type { Model } from "@opencode/schema/model"
-import type { Content } from "@opencode/schema/tool"
+} from "@zonecode/plugin/effect/session"
+import type { Agent } from "@zonecode/schema/agent"
+import type { Model } from "@zonecode/schema/model"
+import type { Content } from "@zonecode/schema/tool"
 import { Cause, Context, Effect, Layer, Option, Result, Stream } from "effect"
 import { HttpClientRequest, HttpClientResponse } from "effect/http"
-import { makeLocationNode } from "@opencode/util/effect/app-node"
-import { FSUtil } from "@opencode/util/fs-util"
-import { Global } from "@opencode/util/global"
+import { makeLocationNode } from "@zonecode/util/effect/app-node"
+import { FSUtil } from "@zonecode/util/fs-util"
+import { Global } from "@zonecode/util/global"
 import { App } from "../app.js"
 import { Environment } from "../environment/index.js"
 import { Flag } from "../flag.js"
@@ -466,7 +466,7 @@ export interface Interface {
   readonly title: (input: Input) => Effect.Effect<Prepared<SessionTitle>>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/SessionModelRequest") {}
+export class Service extends Context.Service<Service, Interface>()("@zonecode/SessionModelRequest") {}
 
 const replaceCodeModeParallel = (system: Array<SystemPart>): Array<SystemPart> => {
   const first = system[0]
@@ -547,12 +547,12 @@ export const layer = Layer.effect(
         model: model.model,
         http: {
           headers: {
-            "x-opencode-session-id": session.id,
-            ...(session.parentID ? { "x-opencode-parent-session-id": session.parentID } : {}),
+            "x-zonecode-session-id": session.id,
+            ...(session.parentID ? { "x-zonecode-parent-session-id": session.parentID } : {}),
             "x-session-affinity": affinity,
             "X-Session-Id": affinity,
             ...(session.parentID ? { "x-parent-session-id": session.parentID } : {}),
-            "x-opencode-session": affinity,
+            "x-zonecode-session": affinity,
           },
           fetch: model.fetch,
         },
@@ -651,8 +651,8 @@ export const layer = Layer.effect(
         headers: {
           ...base.http?.headers,
           "User-Agent": App.useragent(app),
-          "x-opencode-project": projectID,
-          "x-opencode-client": app.name,
+          "x-zonecode-project": projectID,
+          "x-zonecode-client": app.name,
         },
       })
       const request = {

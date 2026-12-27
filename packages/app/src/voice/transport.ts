@@ -1,5 +1,5 @@
-import type { OpenCodeClient } from "@opencode/client/promise"
-import { uuid } from "@opencode/util/uuid"
+import type { ZoneCodeClient } from "@zonecode/client/promise"
+import { uuid } from "@zonecode/util/uuid"
 import { decodeEvent, type VoiceEvent } from "./protocol"
 import { delegatorInstructions, liveInstructions, tools } from "./spec"
 import {
@@ -53,7 +53,7 @@ export class VoiceTransport {
 
   constructor(
     private readonly inputOptions: {
-      voice: OpenCodeClient["experimental"]["voice"]
+      voice: ZoneCodeClient["experimental"]["voice"]
       event: (event: VoiceEvent) => void
       levels: (input: number, output: number) => void
       dropped: () => void
@@ -261,7 +261,7 @@ export class VoiceTransport {
     }
 
     // OpenAI's own GPT-Live models keep their tuned voice and delegator; other live servers pick their own defaults.
-    const openai = /^(?:opencode\/)?gpt-live/.test(this.model)
+    const openai = /^(?:zonecode\/)?gpt-live/.test(this.model)
     const delegatorModel = this.inputOptions.delegatorModel ?? (openai ? "gpt-6.1-sol" : undefined)
     const outputVoice = this.inputOptions.outputVoice ?? (openai ? "marin" : undefined)
 

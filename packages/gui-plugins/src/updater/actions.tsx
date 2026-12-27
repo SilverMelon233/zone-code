@@ -1,9 +1,9 @@
-import { Button } from "@opencode/ui/button"
-import { Dialog, DialogFooter, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
-import { Icon } from "@opencode/ui/icon"
-import { showToast, toaster } from "@opencode/ui/toast"
-import type { DialogHandle, IpcClient, SetupContext } from "@opencode/plugin/gui"
-import type { Updater } from "@opencode/plugin/gui/updater"
+import { Button } from "@zonecode/ui/button"
+import { Dialog, DialogFooter, DialogHeader, DialogTitleGroup } from "@zonecode/ui/dialog"
+import { Icon } from "@zonecode/ui/icon"
+import { showToast, toaster } from "@zonecode/ui/toast"
+import type { DialogHandle, IpcClient, SetupContext } from "@zonecode/plugin/gui"
+import type { Updater } from "@zonecode/plugin/gui/updater"
 import type definition from "./index"
 
 type Client = IpcClient<typeof Updater.spec>

@@ -1,21 +1,21 @@
 import { TestAI } from "../../ai/src/testing"
 import { expect } from "bun:test"
-import { Agent } from "@opencode/core/agent"
-import { App } from "@opencode/core/app"
-import { Database } from "@opencode/core/database/database"
-import { aiClient } from "@opencode/core/effect/app-node-platform"
-import { Flag } from "@opencode/core/flag"
-import { Image } from "@opencode/core/image"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
-import { Session } from "@opencode/core/session"
-import { BlobStore } from "@opencode/core/blob-store"
-import { SessionRunnerModel } from "@opencode/core/session/runner/model"
-import { BlobV2Table } from "@opencode/core/blob-store/sql"
-import { SessionMessageTable } from "@opencode/core/session/sql"
-import { SessionStored } from "@opencode/core/session/stored"
-import { Location } from "@opencode/schema/location"
-import { AbsolutePath } from "@opencode/schema/schema"
-import { Global } from "@opencode/util/global"
+import { Agent } from "@zonecode/core/agent"
+import { App } from "@zonecode/core/app"
+import { Database } from "@zonecode/core/database/database"
+import { aiClient } from "@zonecode/core/effect/app-node-platform"
+import { Flag } from "@zonecode/core/flag"
+import { Image } from "@zonecode/core/image"
+import { LocationServiceMap } from "@zonecode/core/location-service-map"
+import { Session } from "@zonecode/core/session"
+import { BlobStore } from "@zonecode/core/blob-store"
+import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
+import { BlobV2Table } from "@zonecode/core/blob-store/sql"
+import { SessionMessageTable } from "@zonecode/core/session/sql"
+import { SessionStored } from "@zonecode/core/session/stored"
+import { Location } from "@zonecode/schema/location"
+import { AbsolutePath } from "@zonecode/schema/schema"
+import { Global } from "@zonecode/util/global"
 import { Context, Effect, Layer } from "effect"
 import { HttpServer } from "effect/http"
 import { OpenAIChat } from "../../ai/src/protocols/openai-chat"
@@ -32,7 +32,7 @@ const pngHash = BlobStore.Bytes.of(Buffer.from(pngBase64, "base64")).hash
 
 const runChannel = (channel: "dev" | "latest") =>
   Effect.gen(function* () {
-    const dir = yield* tmpdirScoped(`opencode-flag-channel-${channel}-`)
+    const dir = yield* tmpdirScoped(`zonecode-flag-channel-${channel}-`)
     const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
     const llm = yield* TestLLM.Test.pipe(Effect.provide(TestLLM.layer()))
     const model = SessionRunnerModel.resolved(
@@ -74,7 +74,7 @@ const runChannel = (channel: "dev" | "latest") =>
     const sessions = Context.get(context, Session.Service)
     const locations = Context.get(context, LocationServiceMap.Service)
     const { db } = Context.get(context, Database.Service)
-    expect(Context.get(context, App.Service)).toEqual({ name: "opencode", version: "test", channel })
+    expect(Context.get(context, App.Service)).toEqual({ name: "zonecode", version: "test", channel })
 
     const session = yield* sessions.create({
       title: `channel-${channel}`,
@@ -84,7 +84,7 @@ const runChannel = (channel: "dev" | "latest") =>
     })
 
     expect(yield* App.Service.pipe(Effect.provide(locations.get(session.location)))).toEqual({
-      name: "opencode",
+      name: "zonecode",
       version: "test",
       channel,
     })

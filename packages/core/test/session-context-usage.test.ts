@@ -1,33 +1,33 @@
 import { describe, expect, spyOn } from "bun:test"
-import { SessionContextUsage as SessionContextUsageSchema } from "@opencode/schema/session-context-usage"
-import { Agent } from "@opencode/core/agent"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Instructions } from "@opencode/core/instructions/index"
-import { Location } from "@opencode/core/location"
-import { Project } from "@opencode/core/project"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { AbsolutePath } from "@opencode/core/schema"
-import { BlobStore } from "@opencode/core/blob-store"
-import { SessionBlob } from "@opencode/core/session/blob"
-import { BlobV2Table } from "@opencode/core/blob-store/sql"
-import { SessionCompaction } from "@opencode/core/session/compaction"
-import { SessionContext } from "@opencode/core/session/context"
-import { SessionContextUsage } from "@opencode/core/session/context-usage"
-import { routeSystemUpdate } from "@opencode/core/session/context-usage-classify"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionSchema } from "@opencode/core/session/schema"
+import { SessionContextUsage as SessionContextUsageSchema } from "@zonecode/schema/session-context-usage"
+import { Agent } from "@zonecode/core/agent"
+import { Database } from "@zonecode/core/database/database"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { Instructions } from "@zonecode/core/instructions/index"
+import { Location } from "@zonecode/core/location"
+import { Project } from "@zonecode/core/project"
+import { ProjectTable } from "@zonecode/core/project/sql"
+import { AbsolutePath } from "@zonecode/core/schema"
+import { BlobStore } from "@zonecode/core/blob-store"
+import { SessionBlob } from "@zonecode/core/session/blob"
+import { BlobV2Table } from "@zonecode/core/blob-store/sql"
+import { SessionCompaction } from "@zonecode/core/session/compaction"
+import { SessionContext } from "@zonecode/core/session/context"
+import { SessionContextUsage } from "@zonecode/core/session/context-usage"
+import { routeSystemUpdate } from "@zonecode/core/session/context-usage-classify"
+import { SessionMessage } from "@zonecode/core/session/message"
+import { SessionSchema } from "@zonecode/core/session/schema"
 import {
   BlobRefTable,
   InstructionBlobTable,
   InstructionStateTable,
   SessionTable,
-} from "@opencode/core/session/sql"
+} from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
-import { SessionStored } from "@opencode/core/session/stored"
-import type { Tool } from "@opencode/core/tool"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Global } from "@opencode/util/global"
+import { SessionStored } from "@zonecode/core/session/stored"
+import type { Tool } from "@zonecode/core/tool"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { Global } from "@zonecode/util/global"
 import { DateTime, Effect, Layer, Schema } from "effect"
 import { testEffect } from "./lib/effect"
 
@@ -41,7 +41,7 @@ const t0 = 1_700_000_000_000
 const claudeRef = { providerID: "anthropic", id: "claude-sonnet-4" }
 const mockGlobal = Layer.succeed(Global.Service, {
   home: "/home/dev",
-  config: "/home/dev/.config/opencode",
+  config: "/home/dev/.config/zonecode",
 } as Global.Interface)
 
 const seedSession = (db: Database.Interface["db"], id: SessionSchema.ID) =>
@@ -126,7 +126,7 @@ describe("SessionContextUsage", () => {
 
         // Cold persisted instruction baseline with global + local AGENTS.md files + codemode catalog
         const instFiles = [
-          { path: "/home/dev/.config/opencode/AGENTS.md", content: "Global rules: be concise." },
+          { path: "/home/dev/.config/zonecode/AGENTS.md", content: "Global rules: be concise." },
           { path: "/project/AGENTS.md", content: "Local rules: keep PRs small." },
         ]
         const hInst = Instructions.hash(instFiles)
@@ -394,7 +394,7 @@ describe("SessionContextUsage", () => {
           key: Instructions.Key.make("core/instructions"),
           codec: Schema.toCodecJson(Schema.String),
           read: Effect.succeed(
-            "Instructions from: /home/dev/.config/opencode/AGENTS.md\nGlobal\n\nInstructions from: /project/AGENTS.md\nLocal",
+            "Instructions from: /home/dev/.config/zonecode/AGENTS.md\nGlobal\n\nInstructions from: /project/AGENTS.md\nLocal",
           ),
           render: { initial: (v) => v, changed: (_p, v) => v },
         })

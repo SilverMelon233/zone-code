@@ -1,6 +1,6 @@
-import { useI18n } from "@opencode/ui/context/i18n"
-import { abort } from "@opencode/util/abort"
-import { checksum } from "@opencode/util/encode"
+import { useI18n } from "@zonecode/ui/context/i18n"
+import { abort } from "@zonecode/util/abort"
+import { checksum } from "@zonecode/util/encode"
 import {
   type ComponentProps,
   createComputed,
@@ -16,9 +16,9 @@ import {
   untrack,
 } from "solid-js"
 import { isServer, render } from "solid-js/web"
-import { Icon } from "@opencode/ui/icon"
-import { IconButton } from "@opencode/ui/icon-button"
-import { Tooltip } from "@opencode/ui/tooltip"
+import { Icon } from "@zonecode/ui/icon"
+import { IconButton } from "@zonecode/ui/icon-button"
+import { Tooltip } from "@zonecode/ui/tooltip"
 import { canReusePendingBlock, completedProjection } from "./markdown-projection"
 import type { Block, Projection } from "./markdown-stream"
 import {

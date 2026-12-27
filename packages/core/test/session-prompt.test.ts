@@ -1,53 +1,53 @@
 import { describe, expect } from "bun:test"
-import type { FileSystem } from "@opencode/core/filesystem"
+import type { FileSystem } from "@zonecode/core/filesystem"
 import { DateTime, Effect, Fiber, Layer, Schema, Stream } from "effect"
 import path from "path"
 import { pathToFileURL } from "url"
 import { eq } from "drizzle-orm"
-import { Database } from "@opencode/core/database/database"
-import { Agent } from "@opencode/core/agent"
-import { App } from "@opencode/core/app"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { makeGlobalNode } from "@opencode/util/effect/app-node"
-import { Bus } from "@opencode/core/bus"
-import { EventTable } from "@opencode/core/event/sql"
-import { Location } from "@opencode/schema/location"
-import { SessionEvent } from "@opencode/core/session/event"
-import { Model } from "@opencode/core/model"
-import { Provider } from "@opencode/core/provider"
-import { Project } from "@opencode/core/project"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Session } from "@opencode/core/session"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionProjector } from "@opencode/core/session/projector"
-import { SessionExecution } from "@opencode/core/session/execution"
-import { SessionInbox } from "@opencode/core/session/inbox"
-import { SessionDoorbell } from "@opencode/core/session/doorbell"
-import { SessionInboxTable, SessionTable } from "@opencode/core/session/sql"
+import { Database } from "@zonecode/core/database/database"
+import { Agent } from "@zonecode/core/agent"
+import { App } from "@zonecode/core/app"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { makeGlobalNode } from "@zonecode/util/effect/app-node"
+import { Bus } from "@zonecode/core/bus"
+import { EventTable } from "@zonecode/core/event/sql"
+import { Location } from "@zonecode/schema/location"
+import { SessionEvent } from "@zonecode/core/session/event"
+import { Model } from "@zonecode/core/model"
+import { Provider } from "@zonecode/core/provider"
+import { Project } from "@zonecode/core/project"
+import { ProjectTable } from "@zonecode/core/project/sql"
+import { AbsolutePath } from "@zonecode/core/schema"
+import { Session } from "@zonecode/core/session"
+import { SessionMessage } from "@zonecode/core/session/message"
+import { SessionProjector } from "@zonecode/core/session/projector"
+import { SessionExecution } from "@zonecode/core/session/execution"
+import { SessionInbox } from "@zonecode/core/session/inbox"
+import { SessionDoorbell } from "@zonecode/core/session/doorbell"
+import { SessionInboxTable, SessionTable } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
-import { SessionStore } from "@opencode/core/session/store"
-import { BlobStore } from "@opencode/core/blob-store"
-import { BlobV2Table } from "@opencode/core/blob-store/sql"
+import { SessionStore } from "@zonecode/core/session/store"
+import { BlobStore } from "@zonecode/core/blob-store"
+import { BlobV2Table } from "@zonecode/core/blob-store/sql"
 import { refRows } from "./fixture/blob-refs"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
+import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { makeLocationServiceMap } from "./fixture/location-service-map"
-import type { LocationServices } from "@opencode/core/location-services"
-import { Image } from "@opencode/core/image"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { Snapshot } from "@opencode/core/snapshot"
-import { Skill } from "@opencode/core/skill"
+import type { LocationServices } from "@zonecode/core/location-services"
+import { Image } from "@zonecode/core/image"
+import { Plugin } from "@zonecode/core/plugin"
+import { PluginHooks } from "@zonecode/core/plugin/hooks"
+import { Snapshot } from "@zonecode/core/snapshot"
+import { Skill } from "@zonecode/core/skill"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
-import { Config } from "@opencode/core/config"
-import { Flag } from "@opencode/core/flag"
-import { Document, Info } from "@opencode/schema/config"
-import { ConfigExperimental } from "@opencode/schema/config/experimental"
-import { SessionStored } from "@opencode/core/session/stored"
-import { SessionTransfer } from "@opencode/core/session/transfer"
-import { PromptInput } from "@opencode/schema/prompt-input"
+import { Config } from "@zonecode/core/config"
+import { Flag } from "@zonecode/core/flag"
+import { Document, Info } from "@zonecode/schema/config"
+import { ConfigExperimental } from "@zonecode/schema/config/experimental"
+import { SessionStored } from "@zonecode/core/session/stored"
+import { SessionTransfer } from "@zonecode/core/session/transfer"
+import { PromptInput } from "@zonecode/schema/prompt-input"
 
 const executionCalls: Session.ID[] = []
 const interruptCalls: Session.ID[] = []
@@ -512,7 +512,7 @@ describe("Session.prompt", () => {
     Effect.gen(function* () {
       yield* setup
       const session = yield* Session.Service
-      const directory = yield* tmpdirScoped("opencode-session-prompt-")
+      const directory = yield* tmpdirScoped("zonecode-session-prompt-")
       const source = path.join(directory.path, "image.png")
       const bytes = Buffer.from(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
@@ -544,7 +544,7 @@ describe("Session.prompt", () => {
     Effect.gen(function* () {
       yield* setup
       const session = yield* Session.Service
-      const directory = yield* tmpdirScoped("opencode-session-prompt-")
+      const directory = yield* tmpdirScoped("zonecode-session-prompt-")
       const source = path.join(directory.path, "screenshot.png")
       yield* Effect.promise(() => Bun.write(source, Buffer.from(pngBase64, "base64")))
       const bytes = yield* Effect.promise(() => Bun.file(source).arrayBuffer())

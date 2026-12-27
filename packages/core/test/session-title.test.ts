@@ -1,32 +1,32 @@
-import { TestAI } from "@opencode/ai/testing"
+import { TestAI } from "@zonecode/ai/testing"
 import { beforeEach, expect } from "bun:test"
-import { ai, AI, AIError, StreamEvent, Message, SystemPart, type LLMRequest } from "@opencode/ai/effect"
-import { ChatCompletions } from "@opencode/ai/apis"
-import { openai } from "@opencode/ai/providers/openai"
-import { Agent } from "@opencode/core/agent"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { aiClient } from "@opencode/core/effect/app-node-platform"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Bus } from "@opencode/core/bus"
-import { SessionEvent } from "@opencode/core/session/event"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionProjector } from "@opencode/core/session/projector"
-import { SessionRunnerModel } from "@opencode/core/session/runner/model"
-import { SessionTable } from "@opencode/core/session/sql"
-import { SessionStore } from "@opencode/core/session/store"
-import { SessionTitle } from "@opencode/core/session/title"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { PluginSupervisor } from "@opencode/core/plugin/supervisor"
-import { Location } from "@opencode/core/location"
-import { Session } from "@opencode/core/session"
-import { Project } from "@opencode/core/project"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { App } from "@opencode/core/app"
-import { Model } from "@opencode/core/model"
-import { Provider } from "@opencode/core/provider"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Money } from "@opencode/schema/money"
+import { ai, AI, AIError, StreamEvent, Message, SystemPart, type LLMRequest } from "@zonecode/ai/effect"
+import { ChatCompletions } from "@zonecode/ai/apis"
+import { openai } from "@zonecode/ai/providers/openai"
+import { Agent } from "@zonecode/core/agent"
+import { Database } from "@zonecode/core/database/database"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { aiClient } from "@zonecode/core/effect/app-node-platform"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { Bus } from "@zonecode/core/bus"
+import { SessionEvent } from "@zonecode/core/session/event"
+import { SessionMessage } from "@zonecode/core/session/message"
+import { SessionProjector } from "@zonecode/core/session/projector"
+import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
+import { SessionTable } from "@zonecode/core/session/sql"
+import { SessionStore } from "@zonecode/core/session/store"
+import { SessionTitle } from "@zonecode/core/session/title"
+import { PluginHooks } from "@zonecode/core/plugin/hooks"
+import { PluginSupervisor } from "@zonecode/core/plugin/supervisor"
+import { Location } from "@zonecode/core/location"
+import { Session } from "@zonecode/core/session"
+import { Project } from "@zonecode/core/project"
+import { ProjectTable } from "@zonecode/core/project/sql"
+import { App } from "@zonecode/core/app"
+import { Model } from "@zonecode/core/model"
+import { Provider } from "@zonecode/core/provider"
+import { AbsolutePath } from "@zonecode/core/schema"
+import { Money } from "@zonecode/schema/money"
 import { Deferred, Effect, Fiber, Layer, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { testEffect } from "./lib/effect"
@@ -208,13 +208,13 @@ it.effect("generates a title from the sole user message and renames the session"
 
     expect(requests).toHaveLength(1)
     expect(requests[0]?.http?.headers).toEqual({
-      "x-opencode-session-id": sessionID,
+      "x-zonecode-session-id": sessionID,
       "x-session-affinity": sessionID,
       "X-Session-Id": sessionID,
       "User-Agent": App.useragent(App.make()),
-      "x-opencode-project": Project.ID.global,
-      "x-opencode-session": sessionID,
-      "x-opencode-client": "opencode",
+      "x-zonecode-project": Project.ID.global,
+      "x-zonecode-session": sessionID,
+      "x-zonecode-client": "zonecode",
     })
     expect(requests[0]?.affinity).toBe(sessionID)
     expect(requests[0]?.tools).toEqual([])

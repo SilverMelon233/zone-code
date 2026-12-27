@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test"
-import type { OpenCodeClient } from "@opencode/client/promise"
+import type { ZoneCodeClient } from "@zonecode/client/promise"
 import { CLOSE_TIMEOUT, DISCONNECT_GRACE, JOIN_TIMEOUT } from "./transport-machine"
 import { VoiceFailure, VoiceTransport } from "./transport"
 
@@ -144,7 +144,7 @@ afterEach(() => {
   Object.defineProperty(navigator, "mediaDevices", savedMediaDevices ?? missing)
 })
 
-type Voice = OpenCodeClient["experimental"]["voice"]
+type Voice = ZoneCodeClient["experimental"]["voice"]
 
 const live = {
   model: "gpt-live-1",
@@ -306,7 +306,7 @@ test("negotiation only defaults voice and delegator model for OpenAI's GPT-Live"
     },
   })
 
-  const result = open(() => Promise.resolve({ models: [{ ...live, model: "opencode/jeff-live", provider: "opencode" }] }))
+  const result = open(() => Promise.resolve({ models: [{ ...live, model: "zonecode/jeff-live", provider: "zonecode" }] }))
   void result.transport.join({ id: "ses_1" }, "")
   await settle()
 

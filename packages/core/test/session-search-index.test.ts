@@ -2,29 +2,29 @@ import { describe, expect } from "bun:test"
 import { SqliteClient } from "@effect/sql-sqlite-bun"
 import { DateTime, Effect, Exit, Layer, Schema, SchemaAST } from "effect"
 import { and, eq, sql } from "drizzle-orm"
-import { Agent } from "@opencode/core/agent"
-import { DatabaseMigration } from "@opencode/core/database/migration"
-import { migrations } from "@opencode/core/database/migration.gen"
-import { EffectDrizzleSqlite } from "@opencode/core/database/drizzle"
-import { KVTable } from "@opencode/core/kv/sql"
-import { Model } from "@opencode/core/model"
-import { Project } from "@opencode/core/project"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { Provider } from "@opencode/core/provider"
-import { AbsolutePath } from "@opencode/core/schema"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionSearchIndex } from "@opencode/core/session/search-index"
-import { SessionPartTable, SessionTable } from "@opencode/core/session/sql"
+import { Agent } from "@zonecode/core/agent"
+import { DatabaseMigration } from "@zonecode/core/database/migration"
+import { migrations } from "@zonecode/core/database/migration.gen"
+import { EffectDrizzleSqlite } from "@zonecode/core/database/drizzle"
+import { KVTable } from "@zonecode/core/kv/sql"
+import { Model } from "@zonecode/core/model"
+import { Project } from "@zonecode/core/project"
+import { ProjectTable } from "@zonecode/core/project/sql"
+import { Provider } from "@zonecode/core/provider"
+import { AbsolutePath } from "@zonecode/core/schema"
+import { SessionMessage } from "@zonecode/core/session/message"
+import { SessionSearchIndex } from "@zonecode/core/session/search-index"
+import { SessionPartTable, SessionTable } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
-import { SessionID } from "@opencode/schema/session-id"
-import { Skill } from "@opencode/schema/skill"
-import { Global } from "@opencode/util/global"
+import { SessionID } from "@zonecode/schema/session-id"
+import { Skill } from "@zonecode/schema/skill"
+import { Global } from "@zonecode/util/global"
 import { testEffect } from "./lib/effect"
 
 const it = testEffect(
   Layer.mergeAll(
     SqliteClient.layer({ filename: ":memory:", disableWAL: true }),
-    Layer.succeed(Global.Service, Global.make({ data: "/nonexistent/opencode-session-search" })),
+    Layer.succeed(Global.Service, Global.make({ data: "/nonexistent/zonecode-session-search" })),
   ),
 )
 

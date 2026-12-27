@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { Predicate } from "effect"
-import type { SessionMessageAssistant, SessionMessageAssistantTool, SessionMessageInfo } from "@opencode/client/promise"
+import type { SessionMessageAssistant, SessionMessageAssistantTool, SessionMessageInfo } from "@zonecode/client/promise"
 import { commentaryRuns } from "../lab/current-session-fixtures"
 import { labDocument, labTool } from "../lab/current-session-scenarios"
 import { timelinePresets } from "./detail"
@@ -1566,7 +1566,7 @@ describe("current session timeline rows", () => {
         id: "msg_idle",
         type: "idle",
         outcome: "failed",
-        error: { type: "provider.no-route", message: "Model unavailable: opencode/gpt-5.2" },
+        error: { type: "provider.no-route", message: "Model unavailable: zonecode/gpt-5.2" },
         time: { created: 2 },
       },
       {
@@ -1580,7 +1580,7 @@ describe("current session timeline rows", () => {
     const preStepRows = Timeline.constructSessionMessageRows(preStep, true, { type: "idle" }).rows
     expect(preStepRows.map((row) => row._tag)).toEqual(["UserMessage", "Error", "Notice"])
     expect(preStepRows[1]).toEqual(
-      new TimelineRow.Error({ userMessageID: "msg_user", text: "Model unavailable: opencode/gpt-5.2" }),
+      new TimelineRow.Error({ userMessageID: "msg_user", text: "Model unavailable: zonecode/gpt-5.2" }),
     )
 
     const betweenSteps = [
@@ -1671,7 +1671,7 @@ describe("current session timeline rows", () => {
       id: "msg_assistant",
       type: "assistant",
       agent: "build",
-      model: { id: "big-pickle", providerID: "opencode" },
+      model: { id: "big-pickle", providerID: "zonecode" },
       content: [],
       finish: "error",
       error,
@@ -1749,7 +1749,7 @@ describe("current session timeline rows", () => {
             id: "msg_assistant",
             type: "assistant",
             agent: "build",
-            model: { id: "claude-opus-5", providerID: "opencode" },
+            model: { id: "claude-opus-5", providerID: "zonecode" },
             content: [],
             finish: "error",
             error: body ? { ...error, response: { body } } : error,
@@ -1778,7 +1778,7 @@ describe("current session timeline rows", () => {
     expect(
       refused(
         "provider.budget-limit",
-        '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"Budget reached.","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"BudgetLimitError","domain":"opencode.ai","metadata":{"coverage":"all","resetsAt":"2026-11-01T00:00:00.000Z"}}]}}',
+        '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"Budget reached.","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"BudgetLimitError","domain":"zonecode.ai","metadata":{"coverage":"all","resetsAt":"2026-11-01T00:00:00.000Z"}}]}}',
       ),
     ).toMatchObject({ kind: "budget-limit", resetAt: Date.UTC(2026, 10, 1) })
     expect(refused("provider.budget-limit")).toEqual(
@@ -1786,9 +1786,9 @@ describe("current session timeline rows", () => {
     )
   })
 
-  test("marks OpenCode Go refusing for its standing when Console offers a step", () => {
+  test("marks ZoneCode Go refusing for its standing when Console offers a step", () => {
     const user = { id: "msg_user", type: "user", text: "prompt", time: { created: 1 } } satisfies SessionMessageInfo
-    const message = "An active OpenCode Go subscription is required to use OpenCode Go models."
+    const message = "An active ZoneCode Go subscription is required to use ZoneCode Go models."
 
     const refused = (metadata: {
       workspace: string
@@ -1804,7 +1804,7 @@ describe("current session timeline rows", () => {
             id: "msg_assistant",
             type: "assistant",
             agent: "build",
-            model: { id: "glm-5", providerID: "opencode-go" },
+            model: { id: "glm-5", providerID: "zonecode-go" },
             content: [],
             finish: "error",
             error: {
@@ -1820,7 +1820,7 @@ describe("current session timeline rows", () => {
         { type: "idle" },
       ).rows.at(-1)
 
-    const action = { kind: "renew", url: "https://opencode.ai/console/wrk_go/go?comeback=1" }
+    const action = { kind: "renew", url: "https://zonecode.ai/console/wrk_go/go?comeback=1" }
 
     expect(refused({ workspace: "wrk_go", reason: "ended", action })).toEqual(
       new TimelineRow.Error({
@@ -1828,20 +1828,20 @@ describe("current session timeline rows", () => {
         text: message,
         kind: "go-ended",
         goActionKind: "renew",
-        goActionURL: "https://opencode.ai/console/wrk_go/go?comeback=1",
+        goActionURL: "https://zonecode.ai/console/wrk_go/go?comeback=1",
       }),
     )
-    // The step is kept so the line links it after a reload, but only when it opens OpenCode Console over HTTPS.
+    // The step is kept so the line links it after a reload, but only when it opens ZoneCode Console over HTTPS.
     expect(
       refused({
         workspace: "wrk_go",
         reason: "lapsed",
-        action: { kind: "pay", url: "https://opencode.ai/console/wrk_go/go?pay=next-month" },
+        action: { kind: "pay", url: "https://zonecode.ai/console/wrk_go/go?pay=next-month" },
       }),
     ).toMatchObject({
       kind: "go-lapsed",
       goActionKind: "pay",
-      goActionURL: "https://opencode.ai/console/wrk_go/go?pay=next-month",
+      goActionURL: "https://zonecode.ai/console/wrk_go/go?pay=next-month",
     })
     expect(
       refused({ workspace: "wrk_go", reason: "ended", action: { kind: "renew", url: "https://example.com/go" } }),
@@ -1861,7 +1861,7 @@ describe("current session timeline rows", () => {
         text: message,
         kind: "go-ended",
         goActionKind: "renew",
-        goActionURL: "https://opencode.ai/console/wrk_go/go?comeback=1",
+        goActionURL: "https://zonecode.ai/console/wrk_go/go?comeback=1",
       }),
     )
     expect(
@@ -1873,10 +1873,10 @@ describe("current session timeline rows", () => {
     )
   })
 
-  test("reads OpenCode Console's empty balance as a line with its Add balance step, and other 402s as errors", () => {
+  test("reads ZoneCode Console's empty balance as a line with its Add balance step, and other 402s as errors", () => {
     const user = { id: "msg_user", type: "user", text: "prompt", time: { created: 1 } } satisfies SessionMessageInfo
-    const message = "Your OpenCode Go limit is used up. Use balance is on, but your balance is empty."
-    const billing = "https://opencode.ai/console/wrk_go/billing?credits=1"
+    const message = "Your ZoneCode Go limit is used up. Use balance is on, but your balance is empty."
+    const billing = "https://zonecode.ai/console/wrk_go/billing?credits=1"
 
     const refused = (metadata: { workspace?: string; source?: string; action?: { kind: string; url: string } }) =>
       Timeline.constructSessionMessageRows(
@@ -1886,7 +1886,7 @@ describe("current session timeline rows", () => {
             id: "msg_assistant",
             type: "assistant",
             agent: "build",
-            model: { id: "glm-5", providerID: "opencode-go" },
+            model: { id: "glm-5", providerID: "zonecode-go" },
             content: [],
             finish: "error",
             error: {
@@ -1918,7 +1918,7 @@ describe("current session timeline rows", () => {
     expect(refused({ workspace: "wrk_go", source: "balance" })).toEqual(
       new TimelineRow.Error({ userMessageID: "msg_user", text: message, kind: "balance" }),
     )
-    // A step this client doesn't know, a link off OpenCode Console or a body without Console's metadata stays an error.
+    // A step this client doesn't know, a link off ZoneCode Console or a body without Console's metadata stays an error.
     expect(refused({ workspace: "wrk_go", source: "go_balance", action: { kind: "top_up", url: billing } })).toEqual(
       new TimelineRow.Error({ userMessageID: "msg_user", text: message }),
     )
@@ -1932,7 +1932,7 @@ describe("current session timeline rows", () => {
 
   test("keeps both steps a Go usage limit offers, Use balance and Go Plus, for its line", () => {
     const user = { id: "msg_user", type: "user", text: "prompt", time: { created: 1 } } satisfies SessionMessageInfo
-    const page = "https://opencode.ai/console/wrk_go/go"
+    const page = "https://zonecode.ai/console/wrk_go/go"
 
     const limited = (metadata: {
       workspace: string
@@ -1948,17 +1948,17 @@ describe("current session timeline rows", () => {
             id: "msg_assistant",
             type: "assistant",
             agent: "build",
-            model: { id: "glm-5", providerID: "opencode-go" },
+            model: { id: "glm-5", providerID: "zonecode-go" },
             content: [],
             finish: "error",
             error: {
               type: "provider.go-limit",
-              message: "OpenCode Go usage limit reached",
+              message: "ZoneCode Go usage limit reached",
               status: 429,
               response: {
                 body: JSON.stringify({
                   type: "error",
-                  error: { type: "GoUsageLimitError", message: "OpenCode Go usage limit reached" },
+                  error: { type: "GoUsageLimitError", message: "ZoneCode Go usage limit reached" },
                   metadata,
                 }),
               },

@@ -2,24 +2,24 @@ import { gzipSync } from "node:zlib"
 import { describe, expect, setSystemTime, spyOn, test } from "bun:test"
 import { gen, property } from "@anomaly/tear/pbt"
 import { propTest } from "@anomaly/tear/pbt/bun"
-import { Money } from "@opencode/schema/money"
+import { Money } from "@zonecode/schema/money"
 import { Effect, Exit, Fiber, Layer, Ref, Scope, Stream, Tracer } from "effect"
 import { TestClock } from "effect/testing"
 import { HttpClient, HttpClientResponse } from "effect/http"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNodePlatform } from "@opencode/util/effect/app-node-platform"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Bus } from "@opencode/core/bus"
-import { Database } from "@opencode/core/database/database"
-import { KV } from "@opencode/core/kv"
-import { Location } from "@opencode/core/location"
-import { Model } from "@opencode/core/model"
-import { bodyDigest, ModelsDev } from "@opencode/core/models-dev"
+import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { LayerNodePlatform } from "@zonecode/util/effect/app-node-platform"
+import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { Bus } from "@zonecode/core/bus"
+import { Database } from "@zonecode/core/database/database"
+import { KV } from "@zonecode/core/kv"
+import { Location } from "@zonecode/core/location"
+import { Model } from "@zonecode/core/model"
+import { bodyDigest, ModelsDev } from "@zonecode/core/models-dev"
 import { compileModelsSnapshot } from "../script/models-snapshot"
-import { Provider } from "@opencode/core/provider"
-import { Variant } from "@opencode/core/variant"
-import { AbsolutePath } from "@opencode/core/schema"
-import { SessionUsage } from "@opencode/core/session/usage"
+import { Provider } from "@zonecode/core/provider"
+import { Variant } from "@zonecode/core/variant"
+import { AbsolutePath } from "@zonecode/core/schema"
+import { SessionUsage } from "@zonecode/core/session/usage"
 import { location } from "./fixture/location"
 import { it } from "./lib/effect"
 
@@ -46,7 +46,7 @@ const sourceModel = (id: string, input: Record<string, unknown> = {}) => ({
   api: {
     "chat-completions": {
       base_url: "https://api.example.test/v1",
-      sdk: { aisdk: "@ai-sdk/openai-compatible", opencodeai: "@opencode/ai/providers/openai-compatible" },
+      sdk: { aisdk: "@ai-sdk/openai-compatible", zonecodeai: "@zonecode/ai/providers/openai-compatible" },
     },
   },
   ...input,
@@ -63,7 +63,7 @@ const fixture = {
         api: {
           "chat-completions": {
             base_url: "https://api.acme.test/v1",
-            sdk: { aisdk: "@ai-sdk/openai-compatible", opencodeai: "@opencode/ai/providers/openai-compatible" },
+            sdk: { aisdk: "@ai-sdk/openai-compatible", zonecodeai: "@zonecode/ai/providers/openai-compatible" },
             compatibility: { reasoning_field: "vendor_reasoning" },
           },
         },
@@ -86,7 +86,7 @@ const fixtureSnapshot = [
       id: Provider.ID.make("acme"),
       name: "Acme",
       activation: "auto",
-      package: "@opencode/ai/providers/openai-compatible",
+      package: "@zonecode/ai/providers/openai-compatible",
       settings: { baseURL: "https://api.acme.test/v1" },
     },
     models: [
@@ -137,7 +137,7 @@ const fixture2Snapshot = [
       id: Provider.ID.make("beta"),
       name: "Beta",
       activation: "auto",
-      package: "@opencode/ai/providers/openai-compatible",
+      package: "@zonecode/ai/providers/openai-compatible",
       settings: { baseURL: "https://api.example.test/v1" },
     },
     models: [
@@ -281,10 +281,10 @@ describe("ModelsDev Service", () => {
   it.live("takes each model's package from its first API and skips URLs packages build themselves", () =>
     Effect.gen(function* () {
       const cache = makeCache()
-      const azureAPI = (protocol: string, opencodeai: string) => ({
+      const azureAPI = (protocol: string, zonecodeai: string) => ({
         [protocol]: {
           base_url: "https://${AZURE_RESOURCE_NAME}.openai.azure.com/openai/v1",
-          sdk: { aisdk: "@ai-sdk/azure", opencodeai },
+          sdk: { aisdk: "@ai-sdk/azure", zonecodeai },
         },
       })
       writeCache(cache, {
@@ -297,7 +297,7 @@ describe("ModelsDev Service", () => {
               api: {
                 responses: {
                   base_url: "https://api.acme.test/v1",
-                  sdk: { aisdk: "@ai-sdk/openai", opencodeai: "@opencode/ai/providers/openai/responses" },
+                  sdk: { aisdk: "@ai-sdk/openai", zonecodeai: "@zonecode/ai/providers/openai/responses" },
                   capabilities: {
                     tools: { freeform: ["text", "future-grammar", "lark"] },
                     reasoning: { supported: true, effort: ["high", "disabled"] },
@@ -317,11 +317,11 @@ describe("ModelsDev Service", () => {
               api: {
                 "chat-completions": {
                   base_url: "https://api.acme.test/v1",
-                  sdk: { opencodeai: "@opencode/ai/providers/openai/chat" },
+                  sdk: { zonecodeai: "@zonecode/ai/providers/openai/chat" },
                   capabilities: { reasoning: { supported: true, effort: ["low"] } },
                 },
                 responses: {
-                  sdk: { opencodeai: "@opencode/ai/providers/openai/responses" },
+                  sdk: { zonecodeai: "@zonecode/ai/providers/openai/responses" },
                   capabilities: { reasoning: { supported: true, effort: ["max", "disabled"] } },
                 },
               },
@@ -342,15 +342,15 @@ describe("ModelsDev Service", () => {
           name: "Azure",
           env: ["AZURE_RESOURCE_NAME", "AZURE_API_KEY"],
           models: {
-            "gpt-5": sourceModel("gpt-5", { api: azureAPI("responses", "@opencode/ai/providers/azure/responses") }),
+            "gpt-5": sourceModel("gpt-5", { api: azureAPI("responses", "@zonecode/ai/providers/azure/responses") }),
             "custom-chat": sourceModel("custom-chat", {
-              api: azureAPI("chat-completions", "@opencode/ai/providers/azure/chat"),
+              api: azureAPI("chat-completions", "@zonecode/ai/providers/azure/chat"),
             }),
             claude: sourceModel("claude", {
               api: {
                 messages: {
                   base_url: "https://${AZURE_RESOURCE_NAME}.services.ai.azure.com/anthropic/v1",
-                  sdk: { aisdk: "@ai-sdk/anthropic", opencodeai: "@opencode/ai/providers/anthropic-compatible" },
+                  sdk: { aisdk: "@ai-sdk/anthropic", zonecodeai: "@zonecode/ai/providers/anthropic-compatible" },
                 },
               },
             }),
@@ -364,17 +364,17 @@ describe("ModelsDev Service", () => {
         ModelsDev.Service.use((service) => service.get()),
       )
       const acmeModel = (id: string) => acme?.models.find((model) => model.id === id)
-      expect(acmeModel("acme-responses")?.package).toBe("@opencode/ai/providers/openai/responses")
+      expect(acmeModel("acme-responses")?.package).toBe("@zonecode/ai/providers/openai/responses")
       expect(acmeModel("acme-responses")?.variants.map((variant) => String(variant.id))).toEqual(["high", "persistent"])
       expect(acmeModel("acme-responses")?.variants.at(-1)?.settings?.reasoningEffort).toBe("disabled")
       expect(acmeModel("acme-chat")?.variants.map((variant) => String(variant.id))).toEqual(["low"])
       // All four chat packages appear once, so lexicographical tie-breaking picks `anthropic` and pairs its baseURL.
-      expect(acme?.info.package).toBe("@opencode/ai/providers/anthropic")
+      expect(acme?.info.package).toBe("@zonecode/ai/providers/anthropic")
       expect(acme?.info.settings).toEqual({ baseURL: "https://claude.acme.test/v1" })
       expect(acmeModel("acme-responses")?.settings).toEqual({ baseURL: "https://api.acme.test/v1" })
       expect(acmeModel("acme-responses")?.capabilities.freeform).toEqual(["text", "lark"])
       expect(acmeModel("acme-1")?.capabilities.freeform).toBeUndefined()
-      // Without an opencode package, the AI SDK package maps to the native one as before (inherited from `acme.info`).
+      // Without an zonecode package, the AI SDK package maps to the native one as before (inherited from `acme.info`).
       expect(acmeModel("acme-fallback")?.package).toBeUndefined()
       expect(acmeModel("acme-fallback")?.capabilities.freeform).toEqual([])
       // Only a yes on the model's API is passed on; false leaves the protocol's own detection.
@@ -386,9 +386,9 @@ describe("ModelsDev Service", () => {
       expect(acmeModel("acme-fallback")?.settings).toBeUndefined()
 
       const azureModel = (id: string) => azure?.models.find((model) => model.id === id)
-      expect(azure?.info.package).toBe("@opencode/ai/providers/azure/chat")
+      expect(azure?.info.package).toBe("@zonecode/ai/providers/azure/chat")
       expect(azure?.info.settings).toBeUndefined()
-      expect(azureModel("gpt-5")?.package).toBe("@opencode/ai/providers/azure/responses")
+      expect(azureModel("gpt-5")?.package).toBe("@zonecode/ai/providers/azure/responses")
       expect(azureModel("gpt-5")?.settings).toBeUndefined()
       expect(azureModel("custom-chat")?.package).toBeUndefined()
       expect(azureModel("custom-chat")?.settings).toBeUndefined()
@@ -419,7 +419,7 @@ describe("ModelsDev Service", () => {
                   base_url: "https://api.example.test/v1",
                   sdk: {
                     aisdk: "@acme/ai-sdk-provider",
-                    opencodeai: "@opencode/ai/providers/openai-compatible/images",
+                    zonecodeai: "@zonecode/ai/providers/openai-compatible/images",
                   },
                 },
               },
@@ -446,8 +446,8 @@ describe("ModelsDev Service", () => {
         ["acme-image-fast", "image"],
       ])
       expect(acme?.models[1]?.capabilities).toMatchObject({ input: ["text", "image", "pdf"], output: ["image"] })
-      expect(acme?.models[1]?.package).toBe("@opencode/ai/providers/openai-compatible/images")
-      // Without an opencode package a non-chat model is left out ("acme-sdk-image" above).
+      expect(acme?.models[1]?.package).toBe("@zonecode/ai/providers/openai-compatible/images")
+      // Without an zonecode package a non-chat model is left out ("acme-sdk-image" above).
     }),
   )
 
@@ -535,11 +535,11 @@ describe("ModelsDev Service", () => {
     }),
   )
 
-  it.effect("skips APIs whose opencode entrypoint this build doesn't have", () =>
+  it.effect("skips APIs whose zonecode entrypoint this build doesn't have", () =>
     Effect.gen(function* () {
       const unknown = (path: string) => ({
         base_url: "https://new.acme.test/v1",
-        sdk: { opencodeai: `@opencode/ai/providers/acme/${path}` },
+        sdk: { zonecodeai: `@zonecode/ai/providers/acme/${path}` },
       })
       const image = (id: string, api: Record<string, unknown>) =>
         sourceModel(id, { type: "image", modalities: { input: ["text"], output: ["image/png"] }, api })
@@ -555,7 +555,7 @@ describe("ModelsDev Service", () => {
                 api: {
                   "new-api": {
                     base_url: "https://claude.acme.test/v1",
-                    sdk: { aisdk: "@ai-sdk/anthropic", opencodeai: "@opencode/ai/providers/acme/new-api" },
+                    sdk: { aisdk: "@ai-sdk/anthropic", zonecodeai: "@zonecode/ai/providers/acme/new-api" },
                   },
                 },
               }),
@@ -565,7 +565,7 @@ describe("ModelsDev Service", () => {
                 images: unknown("images"),
                 "openai-images": {
                   base_url: "https://api.acme.test/v1",
-                  sdk: { opencodeai: "@opencode/ai/providers/openai-compatible/images" },
+                  sdk: { zonecodeai: "@zonecode/ai/providers/openai-compatible/images" },
                 },
               }),
             },
@@ -577,11 +577,11 @@ describe("ModelsDev Service", () => {
         ["next", "sdk-fallback", "image-known"].map((id) => Model.ID.make(id)),
       )
       expect(acme?.info).toMatchObject({
-        package: "@opencode/ai/providers/anthropic",
+        package: "@zonecode/ai/providers/anthropic",
         settings: { baseURL: "https://claude.acme.test/v1" },
       })
       expect(model("next")).toMatchObject({
-        package: "@opencode/ai/providers/openai-compatible",
+        package: "@zonecode/ai/providers/openai-compatible",
         settings: { baseURL: "https://api.example.test/v1", provider: "acme" },
       })
       expect(model("sdk-fallback")).toMatchObject({
@@ -589,7 +589,7 @@ describe("ModelsDev Service", () => {
         settings: undefined,
       })
       expect(model("image-known")).toMatchObject({
-        package: "@opencode/ai/providers/openai-compatible/images",
+        package: "@zonecode/ai/providers/openai-compatible/images",
         settings: { baseURL: "https://api.acme.test/v1" },
       })
     }),
@@ -849,7 +849,7 @@ describe("ModelsDev Service", () => {
               api: {
                 converse: {
                   base_url: "https://api.acme.test/v1",
-                  sdk: { opencodeai: "@opencode/ai/providers/amazon-bedrock" },
+                  sdk: { zonecodeai: "@zonecode/ai/providers/amazon-bedrock" },
                 },
               },
               experimental: { modes: { priority: { body: { service_tier: "priority" } } } },
@@ -886,7 +886,7 @@ describe("ModelsDev Service", () => {
           api: {
             "chat-completions": {
               base_url: "https://api.acme.test/v1",
-              sdk: { opencodeai: "@opencode/ai/providers/deepseek" },
+              sdk: { zonecodeai: "@zonecode/ai/providers/deepseek" },
             },
           },
         },
@@ -908,8 +908,8 @@ describe("ModelsDev Service", () => {
 
   it.effect("lists each service tier as a model of its own, marked as a speed of the model", () =>
     Effect.gen(function* () {
-      const api = (protocol: string, opencodeai: string) => ({
-        [protocol]: { base_url: "https://api.acme.test/v1", sdk: { opencodeai } },
+      const api = (protocol: string, zonecodeai: string) => ({
+        [protocol]: { base_url: "https://api.acme.test/v1", sdk: { zonecodeai } },
       })
       const tiers = (input: Record<string, unknown>) => ({
         capabilities: { tools: { supported: true }, reasoning: { supported: false }, ...input },
@@ -943,11 +943,11 @@ describe("ModelsDev Service", () => {
             "acme-2-flex": sourceModel("acme-2-flex"),
             claude: sourceModel("claude", {
               ...tiers({ service_tier: ["fast"] }),
-              api: api("messages", "@opencode/ai/providers/anthropic"),
+              api: api("messages", "@zonecode/ai/providers/anthropic"),
             }),
             nova: sourceModel("nova", {
               ...tiers({ service_tier: ["priority", "ultrafast"] }),
-              api: api("converse", "@opencode/ai/providers/amazon-bedrock"),
+              api: api("converse", "@zonecode/ai/providers/amazon-bedrock"),
             }),
             // No tier list: its mode still says how to ask for the speed.
             kimi: sourceModel("kimi", {
@@ -1020,12 +1020,12 @@ describe("ModelsDev Service", () => {
     }),
   )
 
-  it.effect("skips non-chat models whose only opencode package serves another type", () =>
+  it.effect("skips non-chat models whose only zonecode package serves another type", () =>
     Effect.gen(function* () {
-      const api = (opencodeai: string) => ({
-        "chat-completions": { base_url: "https://api.acme.test/v1", sdk: { opencodeai } },
+      const api = (zonecodeai: string) => ({
+        "chat-completions": { base_url: "https://api.acme.test/v1", sdk: { zonecodeai } },
       })
-      const chatPackage = "@opencode/ai/providers/openai-compatible"
+      const chatPackage = "@zonecode/ai/providers/openai-compatible"
       const [acme] = yield* ModelsDev.decodeSnapshot(
         JSON.stringify({
           acme: {
@@ -1037,17 +1037,17 @@ describe("ModelsDev Service", () => {
                 type: "image",
                 api: {
                   ...api(chatPackage),
-                  images: api("@opencode/ai/providers/openai-compatible/images")["chat-completions"],
+                  images: api("@zonecode/ai/providers/openai-compatible/images")["chat-completions"],
                 },
               }),
               "decision-chat-only": sourceModel("decision-chat-only", { type: "decision", api: api(chatPackage) }),
               "decision-image-only": sourceModel("decision-image-only", {
                 type: "decision",
-                api: api("@opencode/ai/providers/openrouter/images"),
+                api: api("@zonecode/ai/providers/openrouter/images"),
               }),
               decision: sourceModel("decision", {
                 type: "decision",
-                api: api("@opencode/ai/providers/openrouter/decisions"),
+                api: api("@zonecode/ai/providers/openrouter/decisions"),
               }),
             },
           },
@@ -1055,8 +1055,8 @@ describe("ModelsDev Service", () => {
       )
       expect(acme?.models.map((item) => [item.id, item.type, item.package ?? acme.info.package])).toEqual([
         [Model.ID.make("chat"), "chat", chatPackage],
-        [Model.ID.make("image"), "image", "@opencode/ai/providers/openai-compatible/images"],
-        [Model.ID.make("decision"), "decision", "@opencode/ai/providers/openrouter/decisions"],
+        [Model.ID.make("image"), "image", "@zonecode/ai/providers/openai-compatible/images"],
+        [Model.ID.make("decision"), "decision", "@zonecode/ai/providers/openrouter/decisions"],
       ])
     }),
   )
@@ -1077,7 +1077,7 @@ describe("ModelsDev Service", () => {
                 api: {
                   interactions: {
                     base_url: "https://generativelanguage.googleapis.com/v1beta",
-                    sdk: { opencodeai: "@opencode/ai/providers/google/interactions-images" },
+                    sdk: { zonecodeai: "@zonecode/ai/providers/google/interactions-images" },
                   },
                 },
               }),
@@ -1087,11 +1087,11 @@ describe("ModelsDev Service", () => {
                 api: {
                   images: {
                     base_url: "https://generativelanguage.googleapis.com/v1beta",
-                    sdk: { opencodeai: "@opencode/ai/providers/google/images" },
+                    sdk: { zonecodeai: "@zonecode/ai/providers/google/images" },
                   },
                   interactions: {
                     base_url: "https://generativelanguage.googleapis.com/v1beta",
-                    sdk: { opencodeai: "@opencode/ai/providers/google/interactions-images" },
+                    sdk: { zonecodeai: "@zonecode/ai/providers/google/interactions-images" },
                   },
                 },
               }),
@@ -1102,11 +1102,11 @@ describe("ModelsDev Service", () => {
                 api: {
                   images: {
                     base_url: "https://generativelanguage.googleapis.com/v1beta",
-                    sdk: { opencodeai: "@opencode/ai/providers/google/images" },
+                    sdk: { zonecodeai: "@zonecode/ai/providers/google/images" },
                   },
                   interactions: {
                     base_url: "https://generativelanguage.googleapis.com/v1beta",
-                    sdk: { opencodeai: "@opencode/ai/providers/google/interactions-images" },
+                    sdk: { zonecodeai: "@zonecode/ai/providers/google/interactions-images" },
                   },
                 },
               }),
@@ -1125,7 +1125,7 @@ describe("ModelsDev Service", () => {
                   interactions: {
                     base_url:
                       "https://${GOOGLE_VERTEX_ENDPOINT}/v1beta1/projects/${GOOGLE_VERTEX_PROJECT}/locations/${GOOGLE_VERTEX_LOCATION}",
-                    sdk: { opencodeai: "@opencode/ai/providers/google-vertex/interactions-images" },
+                    sdk: { zonecodeai: "@zonecode/ai/providers/google-vertex/interactions-images" },
                   },
                 },
               }),
@@ -1136,12 +1136,12 @@ describe("ModelsDev Service", () => {
       const google = snapshots.find((s) => s.info.id === Provider.ID.make("google"))
       const vertex = snapshots.find((s) => s.info.id === Provider.ID.googleVertex)
       expect(google?.models.map((item) => [item.id, item.type, item.package ?? google.info.package])).toEqual([
-        [Model.ID.make("paper-volcano-eap"), "image", "@opencode/ai/providers/google/interactions-images"],
-        [Model.ID.make("gemini-nano-banana-3"), "image", "@opencode/ai/providers/google/images"],
-        [Model.ID.make("gemini-nano-banana-explicit"), "image", "@opencode/ai/providers/google/interactions-images"],
+        [Model.ID.make("paper-volcano-eap"), "image", "@zonecode/ai/providers/google/interactions-images"],
+        [Model.ID.make("gemini-nano-banana-3"), "image", "@zonecode/ai/providers/google/images"],
+        [Model.ID.make("gemini-nano-banana-explicit"), "image", "@zonecode/ai/providers/google/interactions-images"],
       ])
       expect(vertex?.models[0]?.package ?? vertex?.info.package).toBe(
-        "@opencode/ai/providers/google-vertex/interactions-images",
+        "@zonecode/ai/providers/google-vertex/interactions-images",
       )
       expect(vertex?.info.settings?.baseURL).toBeUndefined()
       expect(vertex?.models[0]?.settings?.baseURL).toBeUndefined()
@@ -1155,7 +1155,7 @@ describe("ModelsDev Service", () => {
           type: "realtime",
           release_date: "2026-09-10",
           modalities: { input: ["audio/pcm"], output: ["text", "audio/pcm"] },
-          api: { live: { base_url: "https://api.acme.test/v1", sdk: { opencodeai: "none" } } },
+          api: { live: { base_url: "https://api.acme.test/v1", sdk: { zonecodeai: "none" } } },
           ...input,
         })
       const [acme] = yield* ModelsDev.decodeSnapshot(
@@ -1182,7 +1182,7 @@ describe("ModelsDev Service", () => {
         ["streaming", "realtime", undefined, "https://api.acme.test/v1"],
         ["retired", "realtime", undefined, "https://api.acme.test/v1"],
       ])
-      expect(acme?.info.package).toBe("@opencode/ai/providers/openai-compatible")
+      expect(acme?.info.package).toBe("@zonecode/ai/providers/openai-compatible")
       expect(acme?.voices).toEqual([{ id: "voice", name: "Voice 1", api: "live", releaseDate: "2026-09-10" }])
     }),
   )
@@ -1200,7 +1200,7 @@ describe("ModelsDev Service", () => {
                 api: {
                   embeddings: {
                     base_url: "https://api.acme.test/v1",
-                    sdk: { opencodeai: "@opencode/ai/providers/openai-compatible/embeddings" },
+                    sdk: { zonecodeai: "@zonecode/ai/providers/openai-compatible/embeddings" },
                   },
                 },
               }),
@@ -1209,7 +1209,7 @@ describe("ModelsDev Service", () => {
                 api: {
                   transcriptions: {
                     base_url: "https://api.acme.test/v1",
-                    sdk: { opencodeai: "@opencode/ai/providers/openai-compatible/transcriptions" },
+                    sdk: { zonecodeai: "@zonecode/ai/providers/openai-compatible/transcriptions" },
                   },
                 },
               }),
@@ -1220,7 +1220,7 @@ describe("ModelsDev Service", () => {
                 api: {
                   "chat-completions": {
                     base_url: "https://api.acme.test/v1",
-                    sdk: { opencodeai: "@opencode/ai/providers/alibaba/chat" },
+                    sdk: { zonecodeai: "@zonecode/ai/providers/alibaba/chat" },
                   },
                 },
               }),
@@ -1230,11 +1230,11 @@ describe("ModelsDev Service", () => {
                 api: {
                   "chat-completions": {
                     base_url: "https://api.acme.test/v1",
-                    sdk: { opencodeai: "@opencode/ai/providers/openai-compatible" },
+                    sdk: { zonecodeai: "@zonecode/ai/providers/openai-compatible" },
                   },
                   transcriptions: {
                     base_url: "https://api.acme.test/v1",
-                    sdk: { opencodeai: "@opencode/ai/providers/openai/transcriptions" },
+                    sdk: { zonecodeai: "@zonecode/ai/providers/openai/transcriptions" },
                   },
                 },
               }),
@@ -1244,7 +1244,7 @@ describe("ModelsDev Service", () => {
                 api: {
                   realtime: {
                     base_url: "wss://api.acme.test/v1",
-                    sdk: { opencodeai: "@opencode/ai/providers/openai/transcriptions" },
+                    sdk: { zonecodeai: "@zonecode/ai/providers/openai/transcriptions" },
                   },
                 },
               }),
@@ -1254,11 +1254,11 @@ describe("ModelsDev Service", () => {
                 api: {
                   transcriptions: {
                     base_url: "https://api.acme.test/v1",
-                    sdk: { opencodeai: "@opencode/ai/providers/elevenlabs" },
+                    sdk: { zonecodeai: "@zonecode/ai/providers/elevenlabs" },
                   },
                 },
               }),
-              // No OpenCode protocol for this API, so nothing can call it.
+              // No ZoneCode protocol for this API, so nothing can call it.
               "transcribe-unknown": sourceModel("transcribe-unknown", {
                 type: "transcription",
                 api: { transcriptions: { base_url: "https://api.acme.test/v1", sdk: {} } },
@@ -1269,19 +1269,19 @@ describe("ModelsDev Service", () => {
       )
       expect(acme?.models.map((item) => [item.id, item.type, item.package])).toEqual([
         ["chat", "chat", undefined],
-        ["embed", "embedding", "@opencode/ai/providers/openai-compatible/embeddings"],
-        ["transcribe", "transcription", "@opencode/ai/providers/openai-compatible/transcriptions"],
-        ["transcribe-chat", "transcription", "@opencode/ai/providers/alibaba/chat"],
-        ["transcribe-both", "transcription", "@opencode/ai/providers/openai/transcriptions"],
+        ["embed", "embedding", "@zonecode/ai/providers/openai-compatible/embeddings"],
+        ["transcribe", "transcription", "@zonecode/ai/providers/openai-compatible/transcriptions"],
+        ["transcribe-chat", "transcription", "@zonecode/ai/providers/alibaba/chat"],
+        ["transcribe-both", "transcription", "@zonecode/ai/providers/openai/transcriptions"],
       ])
     }),
   )
 
-  it.live("drops model types opencode doesn't keep", () =>
+  it.live("drops model types zonecode doesn't keep", () =>
     Effect.gen(function* () {
       const cache = makeCache()
       const api = {
-        images: { base_url: "https://api.acme.test/v1", sdk: { opencodeai: "@opencode/ai/providers/openai/images" } },
+        images: { base_url: "https://api.acme.test/v1", sdk: { zonecodeai: "@zonecode/ai/providers/openai/images" } },
       }
       const model = (id: string, type: string) => ({
         id,
@@ -1330,7 +1330,7 @@ describe("ModelsDev Service", () => {
                 future: { url: 42 },
                 "chat-completions": {
                   base_url: "https://api.acme.test/v1",
-                  sdk: { opencodeai: "@opencode/ai/providers/openai-compatible" },
+                  sdk: { zonecodeai: "@zonecode/ai/providers/openai-compatible" },
                 },
               },
               experimental: {
@@ -1347,7 +1347,7 @@ describe("ModelsDev Service", () => {
         ModelsDev.Service.use((service) => service.get()),
       )
       expect(acme?.info).toMatchObject({
-        package: "@opencode/ai/providers/openai-compatible",
+        package: "@zonecode/ai/providers/openai-compatible",
         settings: { baseURL: "https://api.acme.test/v1" },
       })
       expect(acme?.models.map((model) => model.id)).toEqual([Model.ID.make("acme-1"), Model.ID.make("acme-1-fast")])
@@ -1391,7 +1391,7 @@ describe("ModelsDev Service", () => {
         ModelsDev.Service.use((service) => service.get()),
       )
       expect(acme?.info).toMatchObject({
-        package: "@opencode/ai/providers/openai-compatible",
+        package: "@zonecode/ai/providers/openai-compatible",
         settings: { baseURL: "https://api.acme.test/v1" },
       })
       expect(acme?.models[0]).toMatchObject({
@@ -1558,7 +1558,7 @@ describe("ModelsDev Service", () => {
         Effect.provide(buildLayer(state, cache, { url: "", fetch: true, snapshot: false })),
       )
       expect((yield* Ref.get(state)).calls[0]?.url).toBe(
-        "https://models.opencode.ai/experimental/v2.0/api.json?type=chat,decision,image,video,realtime,embedding,transcription,speech&include=openai-codex,openai-chatgpt",
+        "https://models.zonecode.ai/experimental/v2.0/api.json?type=chat,decision,image,video,realtime,embedding,transcription,speech&include=openai-codex,openai-chatgpt",
       )
     }),
   )
@@ -1625,7 +1625,7 @@ describe("ModelsDev Service", () => {
       const final = yield* Ref.get(state)
       expect(final.calls.length).toBe(1)
       expect(final.calls[0].url).toContain(ModelsDev.catalogPath)
-      expect(final.calls[0].userAgent).toContain("/opencode")
+      expect(final.calls[0].userAgent).toContain("/zonecode")
     }),
   )
 

@@ -25,7 +25,7 @@ export function createMcpAppsController() {
       await context.sdk.api.location.reload()
       const flags = await context.sdk.api.experimental.flag.get()
 
-      // OPENCODE_FLAGS and a project's config outrank the global config, so the flag can keep its value.
+      // ZONECODE_FLAGS and a project's config outrank the global config, so the flag can keep its value.
       if ((flags.data.mcp_apps === true) !== value)
         throw new Error(language.t("settings.experimental.row.mcpApps.overridden"))
     },

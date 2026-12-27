@@ -1,8 +1,8 @@
 // #region docs
-import { ai } from "@opencode/ai"
-import { openai } from "@opencode/ai/providers"
+import { ai } from "@zonecode/ai"
+import { openai } from "@zonecode/ai/providers"
 // #endregion
-import { AI } from "@opencode/ai"
+import { AI } from "@zonecode/ai"
 
 export async function main(fetch?: typeof globalThis.fetch) {
   const client = fetch ? AI.make({ fetch }) : ai

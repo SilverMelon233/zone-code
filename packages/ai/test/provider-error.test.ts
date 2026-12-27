@@ -32,7 +32,7 @@ describe("provider error classification", () => {
     expect(messages.every(isContextOverflowMessage)).toBe(true)
   })
 
-  test("classifies Tencent's 400003 passed through OpenCode Go as context overflow", () => {
+  test("classifies Tencent's 400003 passed through ZoneCode Go as context overflow", () => {
     const go = {
       error: {
         type: "server_error",
@@ -410,7 +410,7 @@ describe("provider error classification", () => {
     ).toEqual(["ContentFilter", "ContentFilter"])
   })
 
-  test("recovers policy codes that OpenCode Zen preserves only in its message label", () => {
+  test("recovers policy codes that ZoneCode Zen preserves only in its message label", () => {
     // Zen drops upstream codes outside its allow-list and replaces the type, but
     // `Protocol.errorMessage` keeps the original code as a `[code]` prefix.
     const zen = {
@@ -482,7 +482,7 @@ describe("provider error classification", () => {
     expect(classifyProviderFailure({ message: "Payment Required", status: 402 })._tag).toBe("QuotaExceeded")
   })
 
-  test("classifies OpenCode Zen account limits as quota rather than throttling", () => {
+  test("classifies ZoneCode Zen account limits as quota rather than throttling", () => {
     const typed = (type: string, message: string) => ({ type: "error", error: { type, message } })
     const substituted = (message: string) => ({
       error: { type: "server_error", message: `Upstream request failed: ${message}` },
@@ -502,7 +502,7 @@ describe("provider error classification", () => {
               {
                 "@type": "type.googleapis.com/google.rpc.ErrorInfo",
                 reason: "BudgetLimitError",
-                domain: "opencode.ai",
+                domain: "zonecode.ai",
                 metadata: { coverage: "models", resetsAt: "2026-11-01T00:00:00.000Z" },
               },
             ],
@@ -1048,7 +1048,7 @@ describe("AIError reason", () => {
           message: "Free usage limit reached.",
           body,
           http: new HttpContext({
-            url: "https://opencode.ai/inference/openai/v1/chat/completions",
+            url: "https://zonecode.ai/inference/openai/v1/chat/completions",
             status: 429,
             headers: { "x-should-retry": "true" },
           }),

@@ -1,7 +1,7 @@
 export * as AISDK from "./aisdk.js"
 
-import { makeLocationNode } from "@opencode/util/effect/app-node"
-import { httpFetch } from "@opencode/util/effect/app-node-platform"
+import { makeLocationNode } from "@zonecode/util/effect/app-node"
+import { httpFetch } from "@zonecode/util/effect/app-node-platform"
 import { APICallError } from "@ai-sdk/provider"
 import type {
   JSONSchema7,
@@ -16,7 +16,7 @@ import type {
   LanguageModelV3ToolChoice,
   SharedV3ProviderOptions,
 } from "@ai-sdk/provider"
-import { Api } from "@opencode/ai"
+import { Api } from "@zonecode/ai"
 import {
   FinishReason,
   StreamEvent,
@@ -31,8 +31,8 @@ import {
   type ToolDefinition,
   type ToolMessage,
   type UsageInput,
-} from "@opencode/ai/effect"
-import { isRecord } from "@opencode/util/record"
+} from "@zonecode/ai/effect"
+import { isRecord } from "@zonecode/util/record"
 import { Cause, Context, Effect, Layer, Option, Schema, Scope, Struct } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { AsyncLocalStorage } from "node:async_hooks"
@@ -72,7 +72,7 @@ export interface LanguageEvent {
  * wherever it sends its key (a header, a query parameter); the transport removes it there and sends the identity's
  * bearer token from the model's headers.
  */
-export const IDENTITY_KEY = "opencode-identity-bearer"
+export const IDENTITY_KEY = "zonecode-identity-bearer"
 
 // Removes the placeholder key from the request and sends the identity's `Authorization` header instead.
 function identityBearer(input: Parameters<typeof fetch>[0], init: RequestInit, authorization: string | undefined) {
@@ -156,7 +156,7 @@ export interface Interface {
   readonly model: (model: RuntimeInfo) => Effect.Effect<LanguageModel, InitError>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/AISDK") {}
+export class Service extends Context.Service<Service, Interface>()("@zonecode/AISDK") {}
 
 export const locationLayer = Layer.effect(
   Service,
@@ -646,7 +646,7 @@ function requestProviderOptions(
   optionKey: string,
 ): SharedV3ProviderOptions | undefined {
   const options = request.native ? jsonObject(request.native) : undefined
-  if (packageName === "@opencode/claude-agent") {
+  if (packageName === "@zonecode/claude-agent") {
     // Capture after all session hooks run, before prompt() flattens request.system and drops part metadata.
     return {
       [optionKey]: {

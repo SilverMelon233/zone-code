@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import type { McpResourceContent } from "@opencode/client/promise"
+import type { McpResourceContent } from "@zonecode/client/promise"
 import { Option } from "effect"
 import {
   createMcpAppBridge,
@@ -107,7 +107,7 @@ describe("MCP App documents", () => {
     expect(mcpAppDocument(view({ mimeType: "image/png" }), URI)).toBeUndefined()
   })
 
-  test("put OpenCode's doctype and CSP ahead of everything the server sent", () => {
+  test("put ZoneCode's doctype and CSP ahead of everything the server sent", () => {
     const head = '<!doctype html><meta http-equiv="Content-Security-Policy" content="x">'
 
     for (const html of [
@@ -178,7 +178,7 @@ describe("MCP App bridge", () => {
       id: 1,
       result: {
         protocolVersion: "2026-01-26",
-        hostInfo: { name: "opencode", version: "1.2.3" },
+        hostInfo: { name: "zonecode", version: "1.2.3" },
         hostCapabilities: {
           serverTools: {},
           serverResources: {},
@@ -219,7 +219,7 @@ describe("MCP App bridge", () => {
     expect(posted.at(-1)).not.toHaveProperty("result.contents.0.type")
   })
 
-  test("open web links, resize the frame and turn down what OpenCode does not support", async () => {
+  test("open web links, resize the frame and turn down what ZoneCode does not support", async () => {
     const { receive, posted, links, heights } = setup()
 
     await receive({ jsonrpc: "2.0", id: 4, method: "ui/open-link", params: { url: "https://example.com/a" } })

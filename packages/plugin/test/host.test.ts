@@ -11,7 +11,7 @@ const source = 'throw new Error("Plugin code must not run during resolution")'
 const name = "@fixture/plugin"
 
 async function fixture(files: Record<string, string>, installed = false) {
-  const root = await realpath(await mkdtemp(path.join(tmpdir(), "opencode-host-")))
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "zonecode-host-")))
   const directory = installed ? path.join(root, "node_modules", name) : root
   await Promise.all(
     Object.entries(files).map(async ([file, content]) => {
@@ -162,7 +162,7 @@ describe("Host.resolve", () => {
   it("resolves a local directory through its package.json exports, as the published package", async () => {
     await using plugin = await fixture({
       "package.json": JSON.stringify({
-        name: "opencode-acme-plugin",
+        name: "zonecode-acme-plugin",
         exports: { ".": "./src/index.ts", "./gui-experimental": "./gui/plugin.toml" },
       }),
       "src/index.ts": source,
@@ -178,10 +178,10 @@ describe("Host.resolve", () => {
   })
 
   it("names a plugin without a server part after its package, or its local directory", async () => {
-    await using named = await fixture({ "package.json": JSON.stringify({ name: "@acme/opencode-gui" }) })
+    await using named = await fixture({ "package.json": JSON.stringify({ name: "@acme/zonecode-gui" }) })
     await using unnamed = await fixture({ "index.ts": source })
     await using published = await fixture({ "package.json": JSON.stringify({ name }) }, true)
-    assert.equal(Host.packageID(named.target), "@acme/opencode-gui")
+    assert.equal(Host.packageID(named.target), "@acme/zonecode-gui")
     assert.equal(Host.packageID(unnamed.target), path.basename(unnamed.target.directory))
     assert.equal(Host.packageID(published.target), name)
   })
@@ -355,7 +355,7 @@ describe("Host.resolve", () => {
     await using root = await fixture({})
     await using v1 = await fixture({
       "package.json": JSON.stringify({
-        name: "opencode-retarget",
+        name: "zonecode-retarget",
         exports: { ".": "./dist/v1.js", "./gui-experimental": "./gui/plugin.toml" },
       }),
       "dist/v1.js": source,
@@ -363,7 +363,7 @@ describe("Host.resolve", () => {
     })
     await using v2 = await fixture({
       "package.json": JSON.stringify({
-        name: "opencode-retarget",
+        name: "zonecode-retarget",
         exports: { ".": "./dist/v2.js", "./gui-experimental": "./gui/plugin.toml" },
       }),
       "dist/v2.js": source,

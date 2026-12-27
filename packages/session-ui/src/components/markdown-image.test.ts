@@ -89,10 +89,10 @@ test.each([
 })
 
 test.each([
-  ["/private/var/T/opencode/", "/private/var/T/opencode/"],
+  ["/private/var/T/zonecode/", "/private/var/T/zonecode/"],
   ["~/shots/", "~/shots/"],
   ["C:\\work\\out\\", "C:/work/out/"],
-  ["/private/var/T/opencode", undefined],
+  ["/private/var/T/zonecode", undefined],
   ["out/", undefined],
   ["/my folder/", undefined],
   ["//host/share/", undefined],

@@ -2,23 +2,23 @@ import { describe, expect, spyOn } from "bun:test"
 import { zstdCompressSync } from "node:zlib"
 import path from "path"
 import { TestClock } from "effect/testing"
-import { CodeMode, Tool } from "@opencode/codemode"
+import { CodeMode, Tool } from "@zonecode/codemode"
 import { Context, Effect, Exit, Fiber, Layer, Option, Result, Schema } from "effect"
-import { CodeModeRepl } from "@opencode/core/codemode/repl"
-import { CodeModeReplBlobRefTable, CodeModeReplBlobTable, CodeModeReplSessionTable } from "@opencode/core/codemode/sql"
-import { CodeModeSnapshots } from "@opencode/core/codemode/snapshots"
-import { CodeModeTool } from "@opencode/core/codemode/tool"
-import { DatabaseBatch } from "@opencode/core/database/batch"
-import { Database } from "@opencode/core/database/database"
-import { sqliteLayer } from "@opencode/core/database/sqlite.workerd"
-import { Project } from "@opencode/core/project"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Session } from "@opencode/core/session"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionTable } from "@opencode/core/session/sql"
+import { CodeModeRepl } from "@zonecode/core/codemode/repl"
+import { CodeModeReplBlobRefTable, CodeModeReplBlobTable, CodeModeReplSessionTable } from "@zonecode/core/codemode/sql"
+import { CodeModeSnapshots } from "@zonecode/core/codemode/snapshots"
+import { CodeModeTool } from "@zonecode/core/codemode/tool"
+import { DatabaseBatch } from "@zonecode/core/database/batch"
+import { Database } from "@zonecode/core/database/database"
+import { sqliteLayer } from "@zonecode/core/database/sqlite.workerd"
+import { Project } from "@zonecode/core/project"
+import { ProjectTable } from "@zonecode/core/project/sql"
+import { AbsolutePath } from "@zonecode/core/schema"
+import { Session } from "@zonecode/core/session"
+import { SessionMessage } from "@zonecode/core/session/message"
+import { SessionTable } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../../src/session/message-table.js"
-import { CallID, durablePhases, idempotent } from "@opencode/schema/tool"
+import { CallID, durablePhases, idempotent } from "@zonecode/schema/tool"
 import { eq } from "drizzle-orm"
 import { makeDurableObjectStorage } from "../fixture/durable-object-storage"
 import { tempGlobalLayer } from "../fixture/global"
@@ -969,7 +969,7 @@ describe("CodeModeRepl", () => {
 
   it.live("restores a trimmed globalThis on the first execute of a cold process, and keeps working warm", () =>
     Effect.gen(function* () {
-      const file = path.join((yield* tmpdirScoped()).path, "opencode.db")
+      const file = path.join((yield* tmpdirScoped()).path, "zonecode.db")
       const setup = yield* makeDb(Database.layer({ path: file }))
       const sid = Session.ID.make("ses_gt_cold")
       yield* setup.insertSession(sid)

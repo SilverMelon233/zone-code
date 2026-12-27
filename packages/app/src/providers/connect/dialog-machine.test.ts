@@ -18,7 +18,7 @@ const oauth: ProviderConnectMethod = { id: "device", type: "oauth", label: "Sign
 
 const external: ProviderConnectMethod = { id: "claude-login", type: "external", label: "Claude Code login" }
 
-// OpenCode's first screen for [oauth, key]: the account sign-in, with the API key as the way out.
+// ZoneCode's first screen for [oauth, key]: the account sign-in, with the API key as the way out.
 const CONSOLE_START = { kind: "console-start", signIn: 0, apiKey: 1 } as const
 
 const none: ProviderAccounts = { count: 0, activeID: undefined, problem: false }
@@ -117,7 +117,7 @@ function waitingOAuth(name: string, methods = [oauth]) {
 
 // Signs in to the Console with OAuth until the catalogs refresh; returns the refresh attempt.
 function refreshingConsole() {
-  const opened = replay([selected("opencode", false)])
+  const opened = replay([selected("zonecode", false)])
   const choosing = replay([loaded(opened.state, [oauth, key])], opened.state)
   const started = replay([{ type: "connect.input", event: { type: "method.selected", index: 0 } }], choosing.state)
   const start = connectEffect(started.effects, "start")
@@ -221,8 +221,8 @@ test("Back from a failed Console refresh returns to the sign-in methods", () => 
   expect(selectProviderDialogView(replay([goBack(failed.state)], failed.state).state).body).toEqual(CONSOLE_START)
 })
 
-test("OpenCode starts on the account sign-in, and its API key step leads back to it", () => {
-  const opened = replay([selected("opencode", false)])
+test("ZoneCode starts on the account sign-in, and its API key step leads back to it", () => {
+  const opened = replay([selected("zonecode", false)])
   const start = replay([loaded(opened.state, [oauth, key])], opened.state)
   expect(selectProviderDialogView(start.state).body).toEqual(CONSOLE_START)
 
@@ -576,7 +576,7 @@ test("confirming a model closes once and keeps the outcome through disposal", ()
     refreshing.state,
   )
 
-  const selection = { providerID: "opencode", modelID: "small" }
+  const selection = { providerID: "zonecode", modelID: "small" }
 
   const confirmed = replay([{ type: "model.confirmed", selection }], models.state)
   expect(confirmed.effects).toEqual([{ type: "dialog.close" }, { type: "model.apply", selection }])
@@ -669,7 +669,7 @@ test("an identity's sign-in leaves no account to add", () => {
 })
 
 test("a standalone dialog has no way back to the provider list", () => {
-  const opened = replay([selected("opencode-go", false)], createProviderDialogState({ standalone: true }))
+  const opened = replay([selected("zonecode-go", false)], createProviderDialogState({ standalone: true }))
   const entering = replay([loaded(opened.state, [key])], opened.state)
 
   expect(selectProviderDialogView(entering.state).crumbs).toEqual([
@@ -709,7 +709,7 @@ test("a provider picked from a group goes back to the group, and the root crumb 
 })
 
 test("the Console sign-in link copy result belongs to its attempt", () => {
-  const opened = replay([selected("opencode", false)])
+  const opened = replay([selected("zonecode", false)])
   const choosing = replay([loaded(opened.state, [oauth, key])], opened.state)
   const started = replay([{ type: "connect.input", event: { type: "method.selected", index: 0 } }], choosing.state)
 

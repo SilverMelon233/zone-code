@@ -1,21 +1,21 @@
-import { Badge } from "@opencode/ui/badge"
-import { Dialog, DialogBody } from "@opencode/ui/dialog"
-import { useDialog } from "@opencode/ui/context/dialog"
-import { Icon } from "@opencode/ui/icon"
-import { Keybind } from "@opencode/ui/keybind"
-import { MenuScroll } from "@opencode/ui/menu-scroll"
+import { Badge } from "@zonecode/ui/badge"
+import { Dialog, DialogBody } from "@zonecode/ui/dialog"
+import { useDialog } from "@zonecode/ui/context/dialog"
+import { Icon } from "@zonecode/ui/icon"
+import { Keybind } from "@zonecode/ui/keybind"
+import { MenuScroll } from "@zonecode/ui/menu-scroll"
 import {
   displayName,
   getProjectAvatarGenerated,
   getProjectAvatarSource,
   getProjectAvatarVariant,
   ProjectAvatar,
-} from "@opencode/ui/project-avatar"
-import { TextInput } from "@opencode/ui/text-input"
-import { Tooltip } from "@opencode/ui/tooltip"
-import { createTypeahead } from "@opencode/ui/typeahead"
+} from "@zonecode/ui/project-avatar"
+import { TextInput } from "@zonecode/ui/text-input"
+import { Tooltip } from "@zonecode/ui/tooltip"
+import { createTypeahead } from "@zonecode/ui/typeahead"
 import { createEventListener } from "@solid-primitives/event-listener"
-import { getFilename, sameDirectory } from "@opencode/util/path"
+import { getFilename, sameDirectory } from "@zonecode/util/path"
 import { createEffect, createMemo, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js"
 import type { PromptProject, PromptProjectController, PromptServer } from "@/new-session/project/selector"
 import type { NewSessionWorkspaceController } from "@/new-session/workspace/controller"
