@@ -5,7 +5,7 @@ import type { UiI18n } from "@zonecode/ui/context/i18n"
 import type { TurnErrorInfo } from "./turn-phase-machine"
 
 /**
- * ZoneCode Go refusing for its subscription's standing, when ZoneCode Console offers a step: ended, waiting for its
+ * OpenCode Go refusing for its subscription's standing, when OpenCode Console offers a step: ended, waiting for its
  * renewal, or paused until `resetAt`. An empty balance reads as the composer's tray does. Anything else stays a plain
  * error.
  */
@@ -19,7 +19,7 @@ export function goAccess(message: Pick<SessionMessageAssistant, "error">) {
 
   if (!refusal) return {}
 
-  // The decoder keeps only an HTTPS link to ZoneCode Console; a usage limit's steps belong to the limit line.
+  // The decoder keeps only an HTTPS link to OpenCode Console; a usage limit's steps belong to the limit line.
   const action = [refusal.action, refusal.secondary].find(
     (item): item is { kind: "renew" | "pay" | "update_payment" | "resume"; url: string } =>
       item?.kind === "renew" || item?.kind === "pay" || item?.kind === "update_payment" || item?.kind === "resume",
@@ -39,7 +39,7 @@ export function goAccess(message: Pick<SessionMessageAssistant, "error">) {
   return {}
 }
 
-// A Go usage limit's window and the steps ZoneCode Console offered: Use balance, and on the Go plan, Go Plus.
+// A Go usage limit's window and the steps OpenCode Console offered: Use balance, and on the Go plan, Go Plus.
 function goLimit(
   body: string | undefined,
 ): Pick<TurnErrorInfo, "goWindow" | "goUseBalance" | "goUpgrade" | "goProduct"> {
@@ -56,7 +56,7 @@ function goLimit(
   }
 }
 
-// ZoneCode Console refusing for an empty balance, behind Go's Use balance or for ZoneCode API billing, with the Add
+// OpenCode Console refusing for an empty balance, behind Go's Use balance or for OpenCode API billing, with the Add
 // balance step it offered. Without one the line says who can take it, unless Console sent a step this client doesn't
 // know, as the composer's tray does.
 function goBalance(body: string | undefined): Pick<TurnErrorInfo, "kind" | "goActionKind" | "goActionURL"> {
@@ -87,12 +87,12 @@ function rawAction(body: string | undefined) {
   return metadata?.action !== undefined || metadata?.secondary !== undefined
 }
 
-// The plan ZoneCode Console names in its refusal when it isn't Go itself, so its line can name it.
+// The plan OpenCode Console names in its refusal when it isn't Go itself, so its line can name it.
 function goPlan(product: string | undefined): TurnErrorInfo["goProduct"] {
   return product === "go-plus" || product === "go-teams" ? product : undefined
 }
 
-/** The plan a Go row names: ZoneCode Go, Go Plus or Go Teams. */
+/** The plan a Go row names: OpenCode Go, Go Plus or Go Teams. */
 export function goProductName(row: Pick<TurnErrorInfo, "goProduct">) {
   return `ZoneCode ${GoRefusal.planName(row.goProduct)}`
 }

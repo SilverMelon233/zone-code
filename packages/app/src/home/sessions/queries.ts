@@ -3,7 +3,6 @@ import { hashKey, queryOptions, skipToken } from "@tanstack/solid-query"
 import type { ServerConnection } from "@/runtime/server/registry"
 import type { ServerCtx } from "@/runtime/server/runtime"
 import type { LocalProject } from "@/shell/state/layout"
-import { workspaceSelectionDirectories } from "@/workspaces/paths"
 import { isSessionNotFoundError } from "@/runtime/server/errors"
 import { looksLikeSessionID } from "@/session/search"
 import { HOME_SESSION_INDEX_LIMIT, loadHomeSessionIndex } from "./index"
@@ -96,7 +95,7 @@ export function homeSessionsQuery(conn: ServerConnection.Any | undefined, ctx: S
 }
 
 export function projectSessionDirectories(project: LocalProject) {
-  return [project.worktree, ...workspaceSelectionDirectories(project, [])]
+  return [project.worktree]
 }
 
 export async function lookupHomeSession(ctx: ServerCtx, sessionID: string, signal?: AbortSignal) {

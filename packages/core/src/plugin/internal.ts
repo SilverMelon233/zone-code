@@ -124,7 +124,7 @@ import { ProviderPlugins } from "./provider.js"
 import { ProviderRefresh } from "./provider/refresh.js"
 import { GatewayDiscoveryPlugin } from "./provider/discovery.js"
 import { DynamicProviderPlugin } from "./provider/dynamic.js"
-import { ZonecodePlugin } from "./provider/zonecode.js"
+import { OpencodePlugin } from "./provider/opencode.js"
 import { ClaudeWebSearch } from "./provider/claude-agent/claude/websearch.js"
 import { WebSearchPlugins } from "./websearch/index.js"
 import { SkillPlugin } from "./skill.js"
@@ -302,7 +302,7 @@ const post = [
 
 // Repository config must not switch off policy enforcement or the Console connection that delivers
 // organization statements, so plugin remove operations skip these IDs.
-export const guarded: ReadonlySet<string> = new Set([ZonecodePlugin.id, ConfigPolicyPlugin.Plugin.id])
+export const guarded: ReadonlySet<string> = new Set([OpencodePlugin.id, ConfigPolicyPlugin.Plugin.id])
 
 export const list = Effect.fn("PluginInternal.list")(function* () {
   // Capture only services; activation supplies the child Scope and batching context.

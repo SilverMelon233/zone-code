@@ -12,7 +12,7 @@ import { limitResetAt } from "../usage-exceeded-dialogs"
 
 const GO_URL = "https://zonecode.ai/go"
 
-// ZoneCode Zen always says when free usage resets; this covers a refusal that doesn't, or a delay out of range.
+// OpenCode Zen always says when free usage resets; this covers a refusal that doesn't, or a delay out of range.
 const FALLBACK_RESET_MS = 3_600_000
 
 const FreeLimitState = Persistence.struct({ resetAt: Schema.NullOr(Schema.Finite) })
@@ -87,7 +87,7 @@ export function SessionFreeLimitPanel(props: { resetAt: number | null; selection
 
   const subscribe = () => {
     platform.openExternal(GO_URL)
-    connect("zonecode")
+    connect("opencode")
   }
 
   return (

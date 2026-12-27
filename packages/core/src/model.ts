@@ -149,7 +149,7 @@ const layer = Layer.effect(
     const bus = yield* Bus.Service
     const location = yield* Location.Service
     const { db } = yield* Database.Service
-    const disableFree = ["1", "true"].includes(process.env.ZONECODE_DISABLE_FREE_MODELS?.toLowerCase() ?? "")
+    const disableFree = ["1", "true"].includes(process.env.OPENCODE_DISABLE_FREE_MODELS?.toLowerCase() ?? "")
     let input: Provider.Snapshot | undefined
     const state: State.Interface<Data, Editor> = State.create<Data, Editor>({
       name: "model",
@@ -305,7 +305,7 @@ const layer = Layer.effect(
           }),
         )
         if (disableFree)
-          for (const providerID of [Provider.ID.zonecode, Provider.ID.make("zonecode-go")])
+          for (const providerID of [Provider.ID.opencode, Provider.ID.make("opencode-go")])
             byProvider.get(providerID)?.forEach((model, id, models) => {
               if (!model.cost.some((cost) => cost.input > 0)) models.delete(id)
             })
@@ -435,7 +435,7 @@ const PREFERRED_FREE = ["big-pickle", "deepseek-v4.1-flash-free", "muse-spark-1.
 
 function preferFree(models: Info[]) {
   const freeOnly = models.every(
-    (model) => model.providerID === Provider.ID.zonecode && !model.cost.some((cost) => cost.input > 0),
+    (model) => model.providerID === Provider.ID.opencode && !model.cost.some((cost) => cost.input > 0),
   )
   if (!freeOnly) return models
   const picks = PREFERRED_FREE.flatMap((id) => models.find((model) => model.id === id) ?? [])

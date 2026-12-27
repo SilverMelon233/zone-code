@@ -27,7 +27,6 @@ import type { TimelineFollow } from "./follow"
 import { createTimelineVirtualizer, type TimelineRouteReveal } from "./virtualizer"
 import { createSelectedEffect } from "./selected-effect"
 import { containsDirectory } from "@zonecode/util/path"
-import { isWorkspaceDirectory } from "@/workspaces/paths"
 import { parseCommentNote, readPromptPresentation } from "@/composer/comment-note"
 import { parseVoiceDelegation } from "./voice-delegation"
 import { useCommand } from "@/shell/commands/command"
@@ -185,8 +184,6 @@ function MessageTimelineView(
       : projects.find((item) => containsDirectory(item.worktree, sessionDirectory()))
   })
 
-  const workspaceSession = createMemo(() => isWorkspaceDirectory(project(), sessionDirectory()))
-
   const headerProject = createMemo(() => {
     const session = props.session.data.info()
 
@@ -206,7 +203,7 @@ function MessageTimelineView(
     },
   )
   const turnPadding = () => "px-4 md:px-6"
-  const showHeader = createMemo(() => !props.hideHeader && (props.data.showHeader() || workspaceSession()))
+  const showHeader = createMemo(() => !props.hideHeader && props.data.showHeader())
   const messageByID = projection.messageByID
 
   const laneSpacing = createMemo(() => {

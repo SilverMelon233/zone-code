@@ -21,7 +21,7 @@ export class UnavailableError extends Schema.TaggedError<UnavailableError>()("Us
 }) {}
 
 export interface Interface {
-  /** The usage limits of the ZoneCode Console workspace this location is signed in to, if it is. */
+  /** The usage limits of the OpenCode Console workspace this location is signed in to, if it is. */
   readonly get: () => Effect.Effect<Info | undefined, UnavailableError>
 }
 
@@ -42,11 +42,11 @@ export const layer = Layer.effect(
       const last = announced.get(workspaceID)
       if (last !== undefined && now - last < Duration.toMillis(Duration.minutes(1))) return
       announced.set(workspaceID, now)
-      yield* refreshes.request("zonecode")
+      yield* refreshes.request("opencode")
     })
 
     const get = Effect.fn("UsageLimits.get")(function* () {
-      const connection = yield* integrations.connection.active(Integration.ID.make("zonecode"))
+      const connection = yield* integrations.connection.active(Integration.ID.make("opencode"))
       if (!connection) return undefined
       const credential = yield* integrations.connection
         .resolve(connection)
@@ -61,7 +61,7 @@ export const layer = Layer.effect(
       ).pipe(
         Effect.timeoutOrElse({
           duration: Duration.seconds(15),
-          orElse: () => Effect.fail(new UnavailableError({ message: "ZoneCode Console usage limits timed out" })),
+          orElse: () => Effect.fail(new UnavailableError({ message: "OpenCode Console usage limits timed out" })),
         }),
       )
       if (go !== undefined) yield* announce(workspaceID)
@@ -154,7 +154,7 @@ function readBudgets(http: HttpClient.HttpClient, server: string, credential: Cr
     ),
     Effect.scoped,
     Effect.mapError(
-      (error) => new UnavailableError({ message: `ZoneCode Console budgets are unavailable: ${error.message}` }),
+      (error) => new UnavailableError({ message: `OpenCode Console budgets are unavailable: ${error.message}` }),
     ),
   )
 }
@@ -192,7 +192,7 @@ function readGo(
       ),
       Effect.scoped,
       Effect.mapError(
-        (error) => new UnavailableError({ message: `ZoneCode Go usage is unavailable: ${error.message}` }),
+        (error) => new UnavailableError({ message: `OpenCode Go usage is unavailable: ${error.message}` }),
       ),
     )
 }

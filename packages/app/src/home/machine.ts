@@ -26,17 +26,6 @@ export type HomeEnvSnapshot = {
   readonly servers: readonly HomeServerSnapshot[]
 }
 
-/** The worktree inventory demand of the selected project, once per connected server and project. */
-export type HomeWorktreeSync =
-  | { readonly status: "idle" }
-  | {
-      readonly status: "listing"
-      readonly attempt: number
-      readonly server: ServerConnection.Key
-      readonly projectID: string
-    }
-  | { readonly status: "listed"; readonly server: ServerConnection.Key; readonly projectID: string }
-
 type HomeSelectionBase = {
   readonly issued: number
   /** The selection storage holds, as last read or written. */
@@ -44,7 +33,6 @@ type HomeSelectionBase = {
   readonly servers: readonly HomeServerSnapshot[]
   /** A project add whose result selects the project, unless the user selects something else first. */
   readonly adding: { readonly attempt: number; readonly server: ServerConnection.Key } | undefined
-  readonly worktrees: HomeWorktreeSync
 }
 
 /**
@@ -75,7 +63,6 @@ export type HomeSelectionEvent =
   | { readonly type: "project.toggled"; readonly server: ServerConnection.Key; readonly directory: string }
   | { readonly type: "project.add"; readonly server: ServerConnection.Key; readonly directories: readonly string[] }
   | { readonly type: "project.added"; readonly attempt: number; readonly project: HomeProjectItem | undefined }
-  | { readonly type: "worktrees.listed"; readonly attempt: number }
   | { readonly type: "disposed" }
 
 export type HomeSelectionEffect =
@@ -86,13 +73,6 @@ export type HomeSelectionEffect =
       readonly server: ServerConnection.Key
       readonly directories: readonly string[]
     }
-  | {
-      readonly type: "worktrees.list"
-      readonly attempt: number
-      readonly server: ServerConnection.Key
-      readonly projectID: string
-    }
-  | { readonly type: "worktrees.refresh"; readonly server: ServerConnection.Key; readonly projectID: string }
 
 export type HomeSelectionTransition = {
   readonly state: HomeSelectionState
@@ -100,8 +80,6 @@ export type HomeSelectionTransition = {
 }
 
 type LiveState = Exclude<HomeSelectionState, { status: "disposed" }>
-
-const IDLE: HomeWorktreeSync = Object.freeze({ status: "idle" })
 
 const DISPOSED: HomeSelectionState = Object.freeze({ status: "disposed" })
 
@@ -113,7 +91,6 @@ export const INITIAL_HOME_SELECTION_STATE: HomeSelectionState = Object.freeze({
   stored: Object.freeze({}),
   servers: Object.freeze([]),
   adding: undefined,
-  worktrees: IDLE,
   override: undefined,
 })
 
@@ -153,14 +130,7 @@ export function transitionHomeSelection(state: HomeSelectionState, event: HomeSe
     return choose(state, { server: state.adding.server, directory: event.project.worktree })
   }
 
-  const sync = state.worktrees
-
-  if (sync.status !== "listing" || sync.attempt !== event.attempt) return { state, effects: NONE }
-
-  return {
-    state: { ...state, worktrees: { status: "listed", server: sync.server, projectID: sync.projectID } },
-    effects: [{ type: "worktrees.refresh", server: sync.server, projectID: sync.projectID }],
-  }
+  return { state, effects: NONE }
 }
 
 /** What Home shows as selected: always a listed server while there is one, and a used project's own path. */
@@ -193,7 +163,7 @@ function synced(state: LiveState, env: HomeEnvSnapshot): HomeSelectionTransition
     const next = { ...state, servers, stored: selection(env.stored.server, env.stored.directory) }
 
     // Until everything loaded, the stored server may be missing only because its source has not reported yet.
-    if (!env.hydrated) return finish(state, next, NONE)
+    if (!env.hydrated) return finish(next, NONE)
 
     return place(state, next, state.override ?? next.stored)
   }
@@ -214,7 +184,7 @@ function synced(state: LiveState, env: HomeEnvSnapshot): HomeSelectionTransition
 // A selection the user made: it wins over a project add still running.
 function choose(state: LiveState, target: HomeProjectSelection): HomeSelectionTransition {
   if (state.status === "hydrating")
-    return finish(state, { ...state, adding: undefined, override: selection(target.server, target.directory) }, NONE)
+    return finish({ ...state, adding: undefined, override: selection(target.server, target.directory) }, NONE)
 
   return place(state, { ...state, adding: undefined }, target)
 }
@@ -226,14 +196,13 @@ function place(prev: LiveState, base: HomeSelectionBase, target: HomeProjectSele
     stored: base.stored,
     servers: base.servers,
     adding: base.adding,
-    worktrees: base.worktrees,
   }
 
   const entry = base.servers.find((server) => server.key === target.server)
   const first = base.servers[0]
 
   // Home always lists a server; without one the selection stays as it is rather than being cleared.
-  if (!first) return finish(prev, { ...prev, ...fields }, NONE)
+  if (!first) return finish({ ...prev, ...fields }, NONE)
 
   const next: LiveState = (() => {
     // The selected server is gone: its directory belonged to it, so only the first server is kept.
@@ -248,65 +217,13 @@ function place(prev: LiveState, base: HomeSelectionBase, target: HomeProjectSele
 
   const persisted = selectHomeSelection(next)
 
-  if (sameHomeSelection(persisted, base.stored)) return finish(prev, next, NONE)
+  if (sameHomeSelection(persisted, base.stored)) return finish(next, NONE)
 
-  return finish(prev, { ...next, stored: persisted }, [{ type: "selection.persist", selection: persisted }])
+  return finish({ ...next, stored: persisted }, [{ type: "selection.persist", selection: persisted }])
 }
 
-// Starts the worktree demand when the selected used project changes or its server connects, and drops it otherwise.
-function finish(prev: LiveState, next: LiveState, effects: readonly HomeSelectionEffect[]): HomeSelectionTransition {
-  const target = worktreeTarget(next)
-  const sync = next.worktrees
-
-  const kept = target
-    ? sync.status !== "idle" && sync.server === target.server && sync.projectID === target.projectID
-    : sync.status === "idle"
-
-  if (kept)
-    return effects.length === 0 && sameState(prev, next) ? { state: prev, effects: NONE } : { state: next, effects }
-
-  if (!target) return { state: { ...next, worktrees: IDLE }, effects }
-
-  const attempt = next.issued + 1
-
-  return {
-    state: { ...next, issued: attempt, worktrees: { status: "listing", attempt, ...target } },
-    effects: [...effects, { type: "worktrees.list", attempt, ...target }],
-  }
-}
-
-function worktreeTarget(state: LiveState) {
-  const current = selectHomeSelection(state)
-  const entry = state.servers.find((server) => server.key === current.server)
-
-  if (!entry?.connected || !current.directory) return
-  const project = findProject(entry, current.directory)
-
-  if (!project) return
-
-  return { server: entry.key, projectID: project.id }
-}
-
-function sameState(a: LiveState, b: LiveState) {
-  if (
-    a.status !== b.status ||
-    a.issued !== b.issued ||
-    a.servers !== b.servers ||
-    a.adding !== b.adding ||
-    a.worktrees !== b.worktrees ||
-    !sameHomeSelection(a.stored, b.stored)
-  )
-    return false
-
-  if (a.status === "hydrating" && b.status === "hydrating")
-    return a.override === b.override || (!!a.override && !!b.override && sameHomeSelection(a.override, b.override))
-
-  if (a.status === "verifying" && b.status === "verifying") return a.server === b.server && a.directory === b.directory
-
-  if (a.status === "ready" && b.status === "ready")
-    return a.server === b.server && a.project?.id === b.project?.id && a.project?.worktree === b.project?.worktree
-
-  return false
+function finish(_next: LiveState, effects: readonly HomeSelectionEffect[]): HomeSelectionTransition {
+  return { state: _next, effects }
 }
 
 function sameServers(a: readonly HomeServerSnapshot[], b: readonly HomeServerSnapshot[]) {

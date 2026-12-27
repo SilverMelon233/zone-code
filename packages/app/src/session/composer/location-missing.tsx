@@ -4,11 +4,9 @@ import { DockShell, DockTray } from "@zonecode/ui/dock-surface"
 import { Icon } from "@zonecode/ui/icon"
 import { Loader } from "@zonecode/ui/loader"
 import { createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, Show, untrack } from "solid-js"
-import { useWorktreeDialog } from "@/new-session/location/dialog"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useData, useServer } from "@/runtime/server/current"
 import { showToast } from "@/shell/notifications/toast"
-import { createWorktree } from "@/workspaces/create"
 import { useDirectoryPicker } from "@/workspaces/selection/picker"
 import {
   createLocationMissingState,
@@ -26,9 +24,7 @@ export function SessionLocationMissing(props: { sessionID: string; projectID: st
   const data = useData()
   const dialog = useDialog()
   const pickDirectory = useDirectoryPicker()
-  const project = () => data.project.get(props.projectID)
 
-  const openWorktrees = useWorktreeDialog()
   const [machine, setMachine] = createSignal(createLocationMissingState())
   const view = createMemo(() => selectLocationMissingView(machine()))
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -56,7 +52,6 @@ export function SessionLocationMissing(props: { sessionID: string; projectID: st
       })
 
     if (effect.type === "move.run") {
-      // Creating the worktree is not aborted on unmount: cutting it off kills the project's setup script midway.
       void moveSession(effect.directory).then(
         () => dispatch({ type: "move.succeeded", attempt: effect.attempt }),
         (error) => dispatch({ type: "move.failed", attempt: effect.attempt, error, dialogOpen: !!dialog.active }),
@@ -92,22 +87,8 @@ export function SessionLocationMissing(props: { sessionID: string; projectID: st
   }
 
   const moveSession = async (directory: string | undefined) => {
-    // The missing worktree cannot resolve its own Location, so create from the project's saved checkout.
-    const current = project()
-
-    const destination =
-      directory ??
-      (current &&
-        (await createWorktree({
-          api: server.ctx.sdk.api,
-          data,
-          directory: current.canonical,
-          project: { id: current.id, canonical: current.canonical, directory: current.canonical },
-        })))
-
-    // The project has not loaded yet, so there is no checkout to create the worktree from.
-    if (!destination) throw new Error(language.t("common.requestFailed"))
-    await server.ctx.sdk.api.session.move({ sessionID: props.sessionID, directory: destination })
+    if (!directory) throw new Error(language.t("common.requestFailed"))
+    await server.ctx.sdk.api.session.move({ sessionID: props.sessionID, directory })
     // Read the moved session now, so the notice gives way even when the server's event lags.
     await data.session.sync(props.sessionID).catch(() => undefined)
   }
@@ -122,21 +103,6 @@ export function SessionLocationMissing(props: { sessionID: string; projectID: st
   onCleanup(() => dispatch({ type: "disposed" }))
 
   const id = createUniqueId()
-
-  const chooseWorktree = () => {
-    const current = project()
-
-    if (!current) return
-    openWorktrees({
-      project: { ...current, worktree: current.canonical, worktrees: server.ctx.sync.worktrees.cached(current.id) },
-      omit: props.directory,
-      onSelect: (value) => {
-        // "create" moves into a new worktree; "main" is the project's own checkout.
-        if (value === "create") return dispatch({ type: "move.worktree" })
-        dispatch({ type: "move.worktree", directory: value === "main" ? current.canonical : value })
-      },
-    })
-  }
 
   return (
     <div data-component="session-location-missing">
@@ -162,19 +128,6 @@ export function SessionLocationMissing(props: { sessionID: string; projectID: st
         </div>
       </DockShell>
       <DockTray data-slot="location-footer">
-        <Show when={project()?.vcs === "git"}>
-          <Button
-            variant={view().pendingWorktree ? "loading" : "neutral"}
-            size="large"
-            onClick={chooseWorktree}
-            disabled={view().disabled}
-          >
-            <Show when={view().pendingWorktree}>
-              <Loader />
-            </Show>
-            {language.t(view().pendingWorktree ? "session.location.moving" : "session.location.worktree")}
-          </Button>
-        </Show>
         <Button
           ref={button}
           variant={view().pendingDirectory ? "loading" : "submit"}

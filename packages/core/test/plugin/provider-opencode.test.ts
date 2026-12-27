@@ -27,7 +27,7 @@ import { Plugin } from "@zonecode/core/plugin"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
 import { PluginHost } from "@zonecode/core/plugin/host"
 import { OpenAIPlugin } from "@zonecode/core/plugin/provider/openai"
-import { ZonecodePlugin } from "@zonecode/core/plugin/provider/zonecode"
+import { OpencodePlugin } from "@zonecode/core/plugin/provider/opencode"
 import { Provider } from "@zonecode/core/provider"
 import { UsageLimits } from "@zonecode/core/usage-limits"
 import { Session } from "@zonecode/core/session"
@@ -44,7 +44,7 @@ const it = testEffect(PluginTestLayer)
 const addPlugin = Effect.fn(function* () {
   const plugin = yield* Plugin.Service
   const host = yield* PluginHost.make(plugin, "test")
-  yield* ZonecodePlugin.effect(host)
+  yield* OpencodePlugin.effect(host)
 })
 
 // The Console's config merges as an integration document; its policies are what organization policy the member gets.
@@ -56,7 +56,7 @@ const consoleDocument = (config: Config.Interface) =>
         entries.find((entry): entry is ConfigIntegration.Document => entry instanceof ConfigIntegration.Document),
       ),
     )
-const consoleSearch = { id: WebSearch.ID.make("zonecode"), name: "ZoneCode Web Search" }
+const consoleSearch = { id: WebSearch.ID.make("opencode"), name: "OpenCode Web Search" }
 // A Console skill archive as the plugin downloads it: the version's files, with SKILL.md carrying the frontmatter.
 const skillBundle = {
   slug: "deploy",
@@ -94,7 +94,7 @@ function consoleServer(orgID: string | null | undefined, unavailable = false) {
       requests.push(path)
       agents.push(request.headers.get("user-agent"))
       if (path === "/auth/device/code") {
-        expect(await request.json()).toEqual({ client_id: "zonecode-cli", supports_org_scope: true })
+        expect(await request.json()).toEqual({ client_id: "opencode-cli", supports_org_scope: true })
         return Response.json({
           device_code: "device",
           user_code: "user",
@@ -128,7 +128,7 @@ function consoleServer(orgID: string | null | undefined, unavailable = false) {
 }
 
 // Console's config answer while the workspace has instructions and skills.
-const withLists = { headers: { "x-zonecode-instructions-skills": "1" } }
+const withLists = { headers: { "x-opencode-instructions-skills": "1" } }
 
 function required<T>(value: T | undefined): T {
   if (value === undefined) throw new Error("Expected value")
@@ -146,18 +146,18 @@ const cost = (input: number, output = 0) => [
   },
 ]
 
-describe("ZonecodePlugin", () => {
+describe("OpencodePlugin", () => {
   it.effect("registers account and service account methods", () =>
     Effect.gen(function* () {
       yield* addPlugin()
       const integrations = yield* Integration.Service
-      expect((yield* integrations.get(Integration.ID.make("zonecode")))?.methods).toEqual([
+      expect((yield* integrations.get(Integration.ID.make("opencode")))?.methods).toEqual([
         {
           id: Integration.MethodID.make("device"),
           type: "oauth",
-          label: "ZoneCode account",
+          label: "OpenCode account",
           form: [
-            { key: "server", type: "string", format: "uri", hidden: true, default: "https://zonecode.ai/console" },
+            { key: "server", type: "string", format: "uri", hidden: true, default: "https://opencode.ai/console" },
           ],
         },
         { type: "key", label: "API key (service account)" },
@@ -178,7 +178,7 @@ describe("ZonecodePlugin", () => {
               return Response.json({
                 device_code: "device",
                 user_code: "user",
-                verification_uri_complete: "/console/device?user_code=user&client_id=zonecode-cli",
+                verification_uri_complete: "/console/device?user_code=user&client_id=opencode-cli",
                 expires_in: 60,
                 interval: 0,
               })
@@ -197,13 +197,13 @@ describe("ZonecodePlugin", () => {
         Effect.gen(function* () {
           yield* addPlugin()
           const integrations = yield* Integration.Service
-          const integrationID = Integration.ID.make("zonecode")
+          const integrationID = Integration.ID.make("opencode")
           const attempt = yield* integrations.oauth.connect({
             integrationID,
             methodID: Integration.MethodID.make("device"),
             answer: { server: `${server.url.origin}/console///?ignored=true#ignored` },
           })
-          expect(attempt.url).toBe(`${server.url.origin}/console/device?user_code=user&client_id=zonecode-cli`)
+          expect(attempt.url).toBe(`${server.url.origin}/console/device?user_code=user&client_id=opencode-cli`)
           yield* eventually(
             integrations.oauth.status({ integrationID, attemptID: attempt.attemptID }),
             (status) => status.status === "complete",
@@ -214,7 +214,7 @@ describe("ZonecodePlugin", () => {
           expect(requests).toContain("GET /console/api/user")
           expect(requests).toContain("GET /console/api/orgs")
           const credentials = yield* Credential.Service
-          expect((yield* credentials.list(Integration.ID.make("zonecode")))[0]?.value).toMatchObject({
+          expect((yield* credentials.list(Integration.ID.make("opencode")))[0]?.value).toMatchObject({
             metadata: { server: `${server.url.origin}/console` },
           })
         }),
@@ -243,7 +243,7 @@ describe("ZonecodePlugin", () => {
           const integrations = yield* Integration.Service
           const error = yield* integrations.oauth
             .connect({
-              integrationID: Integration.ID.make("zonecode"),
+              integrationID: Integration.ID.make("opencode"),
               methodID: Integration.MethodID.make("device"),
               answer: { server: server.url.origin },
             })
@@ -264,7 +264,7 @@ describe("ZonecodePlugin", () => {
             yield* addPlugin()
             const integrations = yield* Integration.Service
             const credentials = yield* Credential.Service
-            const integrationID = Integration.ID.make("zonecode")
+            const integrationID = Integration.ID.make("opencode")
             const attempt = yield* integrations.oauth.connect({
               integrationID,
               methodID: Integration.MethodID.make("device"),
@@ -277,7 +277,7 @@ describe("ZonecodePlugin", () => {
             if (orgID === "org-missing") {
               expect(status).toMatchObject({
                 status: "failed",
-                message: "ZoneCode organization not found: org-missing",
+                message: "OpenCode organization not found: org-missing",
               })
               expect(yield* credentials.list(integrationID)).toEqual([])
               expect(config).toEqual([])
@@ -327,7 +327,7 @@ describe("ZonecodePlugin", () => {
             Effect.gen(function* () {
               const credentials = yield* Credential.Service
               const initial = yield* credentials.create({
-                integrationID: Integration.ID.make("zonecode"),
+                integrationID: Integration.ID.make("opencode"),
                 label: "Custom label",
                 value: Credential.OAuth.make({
                   type: "oauth",
@@ -371,7 +371,7 @@ describe("ZonecodePlugin", () => {
                 "/api/v2/config",
                 ...(scenario.orgID === "org-missing" ? [] : ["/api/v2/instructions", "/api/v2/skills"]),
               ])
-              // The refresh and every Console fetch say which ZoneCode is asking.
+              // The refresh and every Console fetch say which OpenCode is asking.
               expect(agents).toEqual(requests.map(() => "zonecode/beta/1.2.3/test"))
             }).pipe(Effect.provideService(App.Service, App.make({ name: "test", version: "1.2.3", channel: "beta" }))),
           ({ server }) => Effect.promise(() => server.stop(true)),
@@ -379,29 +379,29 @@ describe("ZonecodePlugin", () => {
     )
   }
 
-  it.effect("rejects non-HTTP ZoneCode servers", () =>
+  it.effect("rejects non-HTTP OpenCode servers", () =>
     Effect.gen(function* () {
       yield* addPlugin()
       const integrations = yield* Integration.Service
       const error = yield* integrations.oauth
         .connect({
-          integrationID: Integration.ID.make("zonecode"),
+          integrationID: Integration.ID.make("opencode"),
           methodID: Integration.MethodID.make("device"),
           answer: { server: "ftp://console.example.com" },
         })
         .pipe(Effect.flip)
       expect(error).toBeInstanceOf(Integration.AuthorizationError)
-      expect(String(error.cause)).toContain("Invalid ZoneCode server URL: expected HTTP(S)")
+      expect(String(error.cause)).toContain("Invalid OpenCode server URL: expected HTTP(S)")
     }),
   )
 
-  it.effect("rejects non-string ZoneCode servers", () =>
+  it.effect("rejects non-string OpenCode servers", () =>
     Effect.gen(function* () {
       yield* addPlugin()
       const integrations = yield* Integration.Service
       const error = yield* integrations.oauth
         .connect({
-          integrationID: Integration.ID.make("zonecode"),
+          integrationID: Integration.ID.make("opencode"),
           methodID: Integration.MethodID.make("device"),
           answer: { server: true },
         })
@@ -411,7 +411,7 @@ describe("ZonecodePlugin", () => {
     }),
   )
 
-  it.live("loads native V2 providers and models from the connected ZoneCode server", () =>
+  it.live("loads native V2 providers and models from the connected OpenCode server", () =>
     Effect.acquireUseRelease(
       Effect.sync(() => {
         const authorization: Array<string | null> = []
@@ -508,7 +508,7 @@ describe("ZonecodePlugin", () => {
             editor.models.update(Provider.ID.make("remote"), Model.ID.make("stale"), () => {})
           })
           const initial = yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({
               type: "key",
               key: "secret",
@@ -525,7 +525,7 @@ describe("ZonecodePlugin", () => {
             id: "remote",
             canonical: "openai",
             name: "Remote",
-            integrationID: "zonecode",
+            integrationID: "opencode",
             package: "@zonecode/ai/providers/openai-compatible",
             settings: { baseURL: `${server.url.origin}/v1`, custom: "value" },
             headers: { "x-org-id": "org" },
@@ -582,7 +582,7 @@ describe("ZonecodePlugin", () => {
           expect(authorization).toEqual(["Bearer secret"])
 
           const replacement = yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({
               type: "key",
               key: "replacement",
@@ -599,7 +599,7 @@ describe("ZonecodePlugin", () => {
           yield* credentials.remove(initial.id)
           yield* Effect.yieldNow
           expect(authorization).toEqual(["Bearer secret", "Bearer replacement"])
-          expect((yield* credentials.list(Integration.ID.make("zonecode"))).at(-1)?.id).toBe(replacement.id)
+          expect((yield* credentials.list(Integration.ID.make("opencode"))).at(-1)?.id).toBe(replacement.id)
         }),
       ({ server }) => Effect.promise(() => server.stop(true)),
     ),
@@ -651,7 +651,7 @@ describe("ZonecodePlugin", () => {
           const credentials = yield* Credential.Service
           const models = yield* Model.Service
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: server.url.origin } }),
           })
 
@@ -711,7 +711,7 @@ describe("ZonecodePlugin", () => {
             const origin = new URL(request.url).origin
             return Response.json({
               providers: {
-                zonecode: {
+                opencode: {
                   models: {
                     "gpt-live-1": { disabled: true },
                     "gpt-live-1.1": {
@@ -739,17 +739,17 @@ describe("ZonecodePlugin", () => {
           const models = yield* Model.Service
           // The models.dev catalog lists both voice models, at production's inference.
           yield* providers.transform((editor) => {
-            editor.update(Provider.ID.zonecode, (provider) => {
+            editor.update(Provider.ID.opencode, (provider) => {
               provider.package = "@zonecode/ai/providers/openai-compatible"
             })
             for (const id of ["gpt-live-1", "gpt-live-1.1"])
-              editor.models.update(Provider.ID.zonecode, Model.ID.make(id), (model) => {
+              editor.models.update(Provider.ID.opencode, Model.ID.make(id), (model) => {
                 model.type = "realtime"
-                model.settings = { baseURL: "https://zonecode.ai/inference/openai/v1" }
+                model.settings = { baseURL: "https://opencode.ai/inference/openai/v1" }
               })
           })
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: server.url.origin } }),
           })
 
@@ -761,7 +761,7 @@ describe("ZonecodePlugin", () => {
               .pipe(
                 Effect.map((list) =>
                   list
-                    .filter((model) => model.providerID === "zonecode")
+                    .filter((model) => model.providerID === "opencode")
                     .map((model) => [model.id, model.settings?.baseURL]),
                 ),
               )
@@ -786,7 +786,7 @@ describe("ZonecodePlugin", () => {
             if (state.failing) return new Response("Unavailable", { status: 502 })
             return Response.json({
               providers: {},
-              ...(state.advertised ? { websearch: { provider: "zonecode" } } : {}),
+              ...(state.advertised ? { websearch: { provider: "opencode" } } : {}),
             })
           },
         })
@@ -799,7 +799,7 @@ describe("ZonecodePlugin", () => {
           const websearch = yield* WebSearch.Service
           const rebuilds = { provider: 0, websearch: 0 }
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: server.url.origin } }),
           })
           yield* providers.transform(() => {
@@ -863,7 +863,7 @@ describe("ZonecodePlugin", () => {
         }
         const server = Bun.serve({
           port: 0,
-          fetch: () => Response.json({ providers: { zonecode: {} }, policies: state.policies }),
+          fetch: () => Response.json({ providers: { opencode: {} }, policies: state.policies }),
         })
         return { server, state }
       }),
@@ -875,7 +875,7 @@ describe("ZonecodePlugin", () => {
           const sudo: ConfigPolicy.Info = { action: "tool.use", resource: "shell:sudo *", effect: "deny" }
           const env: ConfigPolicy.Info = { action: "tool.use", resource: "edit:*.env", effect: "deny" }
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({
               type: "key",
               key: "secret",
@@ -896,7 +896,7 @@ describe("ZonecodePlugin", () => {
             yield* TestClock.adjust("6 minutes")
             yield* drain
             expect(yield* consolePolicies(config)).toEqual([sudo])
-            expect(yield* providers.get(Provider.ID.zonecode)).toBeDefined()
+            expect(yield* providers.get(Provider.ID.opencode)).toBeDefined()
           }
 
           state.policies = [env, { action: "tool.use", resource: "shell:*", effect: "future-effect" }]
@@ -908,7 +908,7 @@ describe("ZonecodePlugin", () => {
           yield* TestClock.adjust("6 minutes")
           yield* drain
           expect(yield* consolePolicies(config)).toEqual([])
-          expect(yield* providers.get(Provider.ID.zonecode)).toBeDefined()
+          expect(yield* providers.get(Provider.ID.opencode)).toBeDefined()
 
           state.policies = [{ action: "future.use", effect: { next: true } }, env]
           yield* TestClock.adjust("6 minutes")
@@ -946,11 +946,11 @@ describe("ZonecodePlugin", () => {
           const config = yield* Config.Service
           const status = () =>
             integrations
-              .get(Integration.ID.make("zonecode"))
+              .get(Integration.ID.make("opencode"))
               .pipe(Effect.map((integration) => integration?.connections[0]?.status))
           const sudo: ConfigPolicy.Info = { action: "tool.use", resource: "shell:sudo *", effect: "deny" }
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({
               type: "key",
               key: "secret",
@@ -1002,7 +1002,7 @@ describe("ZonecodePlugin", () => {
           const credentials = yield* Credential.Service
           const hooks = yield* PluginHooks.Service
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({
               type: "key",
               key: "secret",
@@ -1052,7 +1052,7 @@ describe("ZonecodePlugin", () => {
               TestClock.adjust("1 second").pipe(Effect.andThen(rejected(Provider.ID.make("remote")))),
             ),
           ).toEqual(Array.from({ length: 20 }, () => explained))
-          expect(yield* rejected(Provider.ID.zonecode)).toEqual(explained)
+          expect(yield* rejected(Provider.ID.opencode)).toEqual(explained)
           expect(yield* rejected(Provider.ID.anthropic)).toEqual(denied)
           expect(state.requests).toBe(2)
         }),
@@ -1078,7 +1078,7 @@ describe("ZonecodePlugin", () => {
           const credentials = yield* Credential.Service
           const hooks = yield* PluginHooks.Service
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({
               type: "key",
               key: "secret",
@@ -1091,7 +1091,7 @@ describe("ZonecodePlugin", () => {
             type: "error",
             error: {
               type: "FreeLimitGoActiveError",
-              message: "Free usage limit reached. This workspace has ZoneCode Go.",
+              message: "Free usage limit reached. This workspace has OpenCode Go.",
             },
             metadata: { workspace: "wrk_go", reason: "go_active" },
           }
@@ -1100,7 +1100,7 @@ describe("ZonecodePlugin", () => {
               .trigger("session", "http.response", {
                 sessionID: Session.ID.make("ses_console"),
                 agent: Agent.ID.make("build"),
-                model: Model.Ref.make({ providerID: Provider.ID.zonecode, id: Model.ID.make("model") }),
+                model: Model.Ref.make({ providerID: Provider.ID.opencode, id: Model.ID.make("model") }),
                 kind: "primary",
                 request: new Request("https://inference.example/v1/responses"),
                 response: Response.json(body, { status: 429 }),
@@ -1162,7 +1162,7 @@ describe("ZonecodePlugin", () => {
           const credentials = yield* Credential.Service
           const hooks = yield* PluginHooks.Service
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({
               type: "key",
               key: "secret",
@@ -1177,7 +1177,7 @@ describe("ZonecodePlugin", () => {
             type: "error",
             error: {
               type: "FreeLimitGoActiveError",
-              message: "Free usage limit reached. This workspace has ZoneCode Go.",
+              message: "Free usage limit reached. This workspace has OpenCode Go.",
             },
             metadata: { workspace: "wrk_go", reason: "go_active" },
           }
@@ -1186,7 +1186,7 @@ describe("ZonecodePlugin", () => {
               .trigger("session", "http.response", {
                 sessionID: Session.ID.make("ses_console"),
                 agent: Agent.ID.make("build"),
-                model: Model.Ref.make({ providerID: Provider.ID.zonecode, id: Model.ID.make("model") }),
+                model: Model.Ref.make({ providerID: Provider.ID.opencode, id: Model.ID.make("model") }),
                 kind: "primary",
                 request: new Request("https://inference.example/v1/responses"),
                 response: Response.json(refusal, { status: 429 }),
@@ -1251,7 +1251,7 @@ describe("ZonecodePlugin", () => {
           const config = yield* Config.Service
           const sudo: ConfigPolicy.Info = { action: "tool.use", resource: "shell:sudo *", effect: "deny" }
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: server.url.origin } }),
           })
           yield* addPlugin().pipe(inProcess(server))
@@ -1264,7 +1264,7 @@ describe("ZonecodePlugin", () => {
             state.body = body()
             yield* TestClock.adjust("6 minutes")
             yield* drain
-            expect((yield* integrations.get(Integration.ID.make("zonecode")))?.connections[0]?.status).toBeUndefined()
+            expect((yield* integrations.get(Integration.ID.make("opencode")))?.connections[0]?.status).toBeUndefined()
             expect(yield* consolePolicies(config)).toEqual([sudo])
           }
         }),
@@ -1282,7 +1282,7 @@ describe("ZonecodePlugin", () => {
         return Effect.succeed(HttpClientResponse.fromWeb(request, new Response("unavailable", state)))
       })
       yield* credentials.create({
-        integrationID: Integration.ID.make("zonecode"),
+        integrationID: Integration.ID.make("opencode"),
         value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: "https://console.test" } }),
       })
       yield* addPlugin().pipe(Effect.provideService(HttpClient.HttpClient, http))
@@ -1299,7 +1299,7 @@ describe("ZonecodePlugin", () => {
     }),
   )
 
-  it.effect("sends credentials saved with the retired console.zonecode.ai host to the default Console", () =>
+  it.effect("sends credentials saved with the retired console.opencode.ai host to the default Console", () =>
     Effect.gen(function* () {
       const credentials = yield* Credential.Service
       const requests: string[] = []
@@ -1308,13 +1308,13 @@ describe("ZonecodePlugin", () => {
         return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 404 })))
       })
       yield* credentials.create({
-        integrationID: Integration.ID.make("zonecode"),
-        value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: "https://console.zonecode.ai" } }),
+        integrationID: Integration.ID.make("opencode"),
+        value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: "https://console.opencode.ai" } }),
       })
       yield* addPlugin().pipe(Effect.provideService(HttpClient.HttpClient, http))
       yield* drain
 
-      expect(requests).toEqual(["https://zonecode.ai/console/api/v2/config"])
+      expect(requests).toEqual(["https://opencode.ai/console/api/v2/config"])
     }),
   )
 
@@ -1338,7 +1338,7 @@ describe("ZonecodePlugin", () => {
           const credentials = yield* Credential.Service
           const integrations = yield* Integration.Service
           const credential = yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.OAuth.make({
               type: "oauth",
               methodID: Integration.MethodID.make("device"),
@@ -1351,9 +1351,9 @@ describe("ZonecodePlugin", () => {
           yield* addPlugin()
           yield* drain
 
-          expect((yield* integrations.get(Integration.ID.make("zonecode")))?.connections[0]?.status).toEqual({
+          expect((yield* integrations.get(Integration.ID.make("opencode")))?.connections[0]?.status).toEqual({
             status: "needs_auth",
-            message: "Reconnect ZoneCode Console to continue",
+            message: "Reconnect OpenCode Console to continue",
           })
           expect((yield* credentials.get(credential.id))?.value).toMatchObject({ refresh: "revoked" })
         }),
@@ -1380,7 +1380,7 @@ describe("ZonecodePlugin", () => {
           ),
         )
         const credential = yield* credentials.create({
-          integrationID: Integration.ID.make("zonecode"),
+          integrationID: Integration.ID.make("opencode"),
           value: Credential.OAuth.make({
             type: "oauth",
             methodID: Integration.MethodID.make("device"),
@@ -1396,7 +1396,7 @@ describe("ZonecodePlugin", () => {
         expect(revokes).toEqual([
           {
             url: "https://console.example.com/auth/oauth/revoke",
-            body: { token: "stored-refresh", token_type_hint: "refresh_token", client_id: "zonecode-cli" },
+            body: { token: "stored-refresh", token_type_hint: "refresh_token", client_id: "opencode-cli" },
           },
         ])
         expect(yield* credentials.get(credential.id)).toBeUndefined()
@@ -1416,7 +1416,7 @@ describe("ZonecodePlugin", () => {
         },
       }
       yield* credentials.create({
-        integrationID: Integration.ID.make("zonecode"),
+        integrationID: Integration.ID.make("opencode"),
         value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: "https://console.example" } }),
       })
       const activation = yield* addPlugin().pipe(inProcess(hanging), Effect.forkChild({ startImmediately: true }))
@@ -1424,7 +1424,7 @@ describe("ZonecodePlugin", () => {
       yield* TestClock.adjust("1 second").pipe(Effect.repeat({ times: 29 }))
       yield* Fiber.join(activation)
       expect(state.requests).toBe(4)
-      expect((yield* integrations.get(Integration.ID.make("zonecode")))?.connections).toHaveLength(1)
+      expect((yield* integrations.get(Integration.ID.make("opencode")))?.connections).toHaveLength(1)
     }),
   )
 
@@ -1448,7 +1448,7 @@ describe("ZonecodePlugin", () => {
           const credentials = yield* Credential.Service
           const integrations = yield* Integration.Service
           const credential = yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.OAuth.make({
               type: "oauth",
               methodID: Integration.MethodID.make("device"),
@@ -1459,11 +1459,11 @@ describe("ZonecodePlugin", () => {
             }),
           })
           const status = () =>
-            integrations.get(Integration.ID.make("zonecode")).pipe(Effect.map((item) => item?.connections[0]?.status))
+            integrations.get(Integration.ID.make("opencode")).pipe(Effect.map((item) => item?.connections[0]?.status))
           yield* addPlugin().pipe(inProcess(server))
           yield* drain
 
-          expect(yield* status()).toEqual({ status: "needs_auth", message: "Reconnect ZoneCode Console to continue" })
+          expect(yield* status()).toEqual({ status: "needs_auth", message: "Reconnect OpenCode Console to continue" })
           expect((yield* credentials.get(credential.id))?.value).toMatchObject({ access: "revoked" })
 
           state.revoked = false
@@ -1488,7 +1488,7 @@ describe("ZonecodePlugin", () => {
         },
       }
       yield* credentials.create({
-        integrationID: Integration.ID.make("zonecode"),
+        integrationID: Integration.ID.make("opencode"),
         value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: "https://console.test" } }),
       })
       yield* addPlugin().pipe(
@@ -1527,7 +1527,7 @@ describe("ZonecodePlugin", () => {
         const path = new URL(request.url).pathname
         if (path === "/api/v2/config") {
           state.configs++
-          return Response.json({ providers: state.config ? { "zonecode-go": { name: "ZoneCode Go" } } : {} })
+          return Response.json({ providers: state.config ? { "opencode-go": { name: "OpenCode Go" } } : {} })
         }
         if (path === "/zen/go/v1/usage") return state.go ? Response.json(goUsage) : new Response(null, { status: 403 })
         if (path === "/api/policies/current-budgets") return Response.json([])
@@ -1540,7 +1540,7 @@ describe("ZonecodePlugin", () => {
   /** Signs a key in to the fake Console, which is also what usage limits read Go from. */
   const signIn = Effect.fnUntraced(function* () {
     yield* (yield* Credential.Service).create({
-      integrationID: Integration.ID.make("zonecode"),
+      integrationID: Integration.ID.make("opencode"),
       value: Credential.Key.make({
         type: "key",
         key: "secret",
@@ -1599,7 +1599,7 @@ describe("ZonecodePlugin", () => {
     }).pipe(inProcess(server))
   })
 
-  it.live("loads and executes hosted web search from the connected ZoneCode server", () =>
+  it.live("loads and executes hosted web search from the connected OpenCode server", () =>
     Effect.acquireUseRelease(
       Effect.sync(() => {
         const requests: Array<{
@@ -1610,7 +1610,7 @@ describe("ZonecodePlugin", () => {
           body?: unknown
         }> = []
         const gate = Promise.withResolvers<void>()
-        const state = { advertised: true, providerID: "zonecode", waitForConfig: false }
+        const state = { advertised: true, providerID: "opencode", waitForConfig: false }
         const server = Bun.serve({
           port: 0,
           fetch: async (request) => {
@@ -1630,7 +1630,7 @@ describe("ZonecodePlugin", () => {
                 providers: {},
                 ...(state.advertised
                   ? {
-                      websearch: { provider: "zonecode" },
+                      websearch: { provider: "opencode" },
                     }
                   : {}),
               })
@@ -1640,8 +1640,8 @@ describe("ZonecodePlugin", () => {
                 providerID: state.providerID,
                 results: [
                   {
-                    url: "https://github.com/anomalyco/zonecode",
-                    title: "ZoneCode",
+                    url: "https://github.com/anomalyco/opencode",
+                    title: "OpenCode",
                     content: "Open source AI coding agent.",
                     time: { published: 1_700_000_000_000 },
                   },
@@ -1667,23 +1667,23 @@ describe("ZonecodePlugin", () => {
               metadata: { server: serverURL, orgID },
             })
           const initial = yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: account("secret"),
           })
 
           yield* addPlugin()
           expect(yield* websearch.providers()).toContainEqual({
-            id: WebSearch.ID.make("zonecode"),
-            name: "ZoneCode Web Search",
+            id: WebSearch.ID.make("opencode"),
+            name: "OpenCode Web Search",
           })
           expect(yield* websearch.providers()).toContainEqual(consoleSearch)
           expect(yield* websearch.query({ query: "effect web search", providerID: consoleSearch.id })).toEqual(
             new WebSearch.Response({
-              providerID: WebSearch.ID.make("zonecode"),
+              providerID: WebSearch.ID.make("opencode"),
               results: [
                 {
-                  url: "https://github.com/anomalyco/zonecode",
-                  title: "ZoneCode",
+                  url: "https://github.com/anomalyco/opencode",
+                  title: "OpenCode",
                   content: "Open source AI coding agent.",
                   time: { published: 1_700_000_000_000 },
                 },
@@ -1702,7 +1702,7 @@ describe("ZonecodePlugin", () => {
               path: "/api/websearch",
               authorization: "Bearer secret",
               orgID: "org_test",
-              body: { query: "effect web search", providerID: "zonecode" },
+              body: { query: "effect web search", providerID: "opencode" },
             },
           ])
 
@@ -1713,7 +1713,7 @@ describe("ZonecodePlugin", () => {
           expect(requests.at(-1)).toMatchObject({
             method: "POST",
             authorization: "Bearer replacement",
-            body: { query: "fresh credential", providerID: "zonecode" },
+            body: { query: "fresh credential", providerID: "opencode" },
           })
 
           yield* credentials.update(initial.id, {
@@ -1725,7 +1725,7 @@ describe("ZonecodePlugin", () => {
             path: "/other/api/websearch",
             authorization: "Bearer moved",
             orgID: "org_test",
-            body: { query: "updated server", providerID: "zonecode" },
+            body: { query: "updated server", providerID: "opencode" },
           })
           yield* credentials.update(initial.id, {
             value: account("replacement"),
@@ -1740,7 +1740,7 @@ describe("ZonecodePlugin", () => {
           state.waitForConfig = true
           const searchCount = requests.filter((request) => request.path === "/api/websearch").length
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: account("switched", server.url.origin, "org_switched"),
           })
           yield* eventually(
@@ -1753,7 +1753,7 @@ describe("ZonecodePlugin", () => {
           expect(requests.filter((request) => request.path === "/api/websearch")).toHaveLength(searchCount)
           gate.resolve()
           yield* eventually(websearch.providers(), (providers) =>
-            providers.every((provider) => provider.id !== WebSearch.ID.make("zonecode")),
+            providers.every((provider) => provider.id !== WebSearch.ID.make("opencode")),
           )
           expect(requests.at(-1)).toMatchObject({
             method: "GET",
@@ -1776,10 +1776,10 @@ describe("ZonecodePlugin", () => {
             if (new URL(request.url).pathname === "/console/api/v2/config") {
               return Response.json({
                 providers: {},
-                websearch: { provider: "zonecode" },
+                websearch: { provider: "opencode" },
               })
             }
-            return Response.json({ providerID: "zonecode", results: [] })
+            return Response.json({ providerID: "opencode", results: [] })
           },
         }),
       ),
@@ -1790,7 +1790,7 @@ describe("ZonecodePlugin", () => {
           const http = yield* HttpClient.HttpClient
           const requests: string[] = []
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({ type: "key", key: "secret" }),
           })
           yield* addPlugin().pipe(
@@ -1806,11 +1806,11 @@ describe("ZonecodePlugin", () => {
           )
 
           expect(yield* websearch.query({ query: "default Console", providerID: consoleSearch.id })).toEqual(
-            new WebSearch.Response({ providerID: WebSearch.ID.make("zonecode"), results: [] }),
+            new WebSearch.Response({ providerID: WebSearch.ID.make("opencode"), results: [] }),
           )
           expect(requests).toEqual([
-            "https://zonecode.ai/console/api/v2/config",
-            "https://zonecode.ai/console/api/websearch",
+            "https://opencode.ai/console/api/v2/config",
+            "https://opencode.ai/console/api/websearch",
           ])
         }),
       (server) => Effect.promise(() => server.stop(true)),
@@ -1835,7 +1835,7 @@ describe("ZonecodePlugin", () => {
             if (url.pathname === "/console/api/v2/config") {
               return Response.json({
                 providers: {},
-                websearch: { provider: "zonecode" },
+                websearch: { provider: "opencode" },
               })
             }
             if (url.pathname === "/console/api/websearch") {
@@ -1843,7 +1843,7 @@ describe("ZonecodePlugin", () => {
               // A gateway hop keeps the method and body, so the request has to survive it.
               return Response.redirect(`${url.origin}/outside-console`, 307)
             }
-            return Response.json({ providerID: "zonecode", results: [] })
+            return Response.json({ providerID: "opencode", results: [] })
           },
         })
         return { requests, server, state }
@@ -1853,7 +1853,7 @@ describe("ZonecodePlugin", () => {
           const credentials = yield* Credential.Service
           const websearch = yield* WebSearch.Service
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({
               type: "key",
               key: "secret",
@@ -1864,25 +1864,25 @@ describe("ZonecodePlugin", () => {
 
           // A same-origin hop is still the Console, so it keeps the caller's credentials.
           expect(yield* websearch.query({ query: "private search", providerID: consoleSearch.id })).toEqual(
-            new WebSearch.Response({ providerID: WebSearch.ID.make("zonecode"), results: [] }),
+            new WebSearch.Response({ providerID: WebSearch.ID.make("opencode"), results: [] }),
           )
           expect(requests.at(-1)).toEqual({
             path: "/outside-console",
             method: "POST",
             authorization: "Bearer secret",
-            body: { query: "private search", providerID: "zonecode" },
+            body: { query: "private search", providerID: "opencode" },
           })
 
           // Another origin never receives them.
           state.crossOrigin = true
           expect(yield* websearch.query({ query: "private search", providerID: consoleSearch.id })).toEqual(
-            new WebSearch.Response({ providerID: WebSearch.ID.make("zonecode"), results: [] }),
+            new WebSearch.Response({ providerID: WebSearch.ID.make("opencode"), results: [] }),
           )
           expect(requests.at(-1)).toEqual({
             path: "/outside-console",
             method: "POST",
             authorization: null,
-            body: { query: "private search", providerID: "zonecode" },
+            body: { query: "private search", providerID: "opencode" },
           })
         }),
       ({ server }) => Effect.promise(() => server.stop(true)),
@@ -1903,10 +1903,10 @@ describe("ZonecodePlugin", () => {
               authorization: request.headers.get("authorization"),
             })
             if (url.pathname === "/api/v2/config") {
-              return Response.json({ providers: {}, websearch: { provider: "zonecode" } })
+              return Response.json({ providers: {}, websearch: { provider: "opencode" } })
             }
             if (url.pathname === "/api/websearch") return Response.redirect(`${url.origin}/gateway/search`, 302)
-            return Response.json({ providerID: "zonecode", results: [] })
+            return Response.json({ providerID: "opencode", results: [] })
           },
         })
         return { requests, server }
@@ -1916,7 +1916,7 @@ describe("ZonecodePlugin", () => {
           const credentials = yield* Credential.Service
           const websearch = yield* WebSearch.Service
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({
               type: "key",
               key: "secret",
@@ -1926,7 +1926,7 @@ describe("ZonecodePlugin", () => {
           yield* addPlugin()
 
           expect(yield* websearch.query({ query: "gateway search", providerID: consoleSearch.id })).toEqual(
-            new WebSearch.Response({ providerID: WebSearch.ID.make("zonecode"), results: [] }),
+            new WebSearch.Response({ providerID: WebSearch.ID.make("opencode"), results: [] }),
           )
           expect(requests.at(-1)).toEqual({
             path: "/gateway/search",
@@ -1948,7 +1948,7 @@ describe("ZonecodePlugin", () => {
             const url = new URL(request.url)
             requests.push(url.pathname)
             if (url.pathname === "/api/v2/config") {
-              return Response.json({ providers: {}, websearch: { provider: "zonecode" } })
+              return Response.json({ providers: {}, websearch: { provider: "opencode" } })
             }
             if (url.pathname.startsWith("/api/v2/")) return new Response(null, { status: 404 })
             return Response.redirect(`${url.origin}/loop`, 302)
@@ -1961,7 +1961,7 @@ describe("ZonecodePlugin", () => {
           const credentials = yield* Credential.Service
           const websearch = yield* WebSearch.Service
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({
               type: "key",
               key: "secret",
@@ -2012,7 +2012,7 @@ describe("ZonecodePlugin", () => {
           const credentials = yield* Credential.Service
           const skills = yield* Skill.Service
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({
               type: "key",
               key: "secret",
@@ -2057,7 +2057,7 @@ describe("ZonecodePlugin", () => {
         }),
       ])
       yield* credentials.create({
-        integrationID: Integration.ID.make("zonecode"),
+        integrationID: Integration.ID.make("opencode"),
         value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: "https://console.test" } }),
       })
       yield* addPlugin().pipe(
@@ -2077,7 +2077,7 @@ describe("ZonecodePlugin", () => {
             if (path === "/api/v2/config")
               return Response.json(
                 { policies, providers: { remote: { name: "Remote" } } },
-                { headers: { ...withLists.headers, "x-zonecode-event-watches": "1", "x-zonecode-artifacts": "1" } },
+                { headers: { ...withLists.headers, "x-opencode-event-watches": "1", "x-opencode-artifacts": "1" } },
               )
             if (path === "/api/v2/instructions")
               return Response.json({ instructions: [{ id: "style", content: "Use tabs." }] })
@@ -2091,7 +2091,7 @@ describe("ZonecodePlugin", () => {
       expect(yield* catalog.get(Provider.ID.make("remote"))).toBeUndefined()
       const instructions = yield* discovery.list()
       expect(
-        Array.isArray(instructions) ? instructions.filter((file) => file.path.startsWith("ZoneCode Console")) : [],
+        Array.isArray(instructions) ? instructions.filter((file) => file.path.startsWith("OpenCode Console")) : [],
       ).toEqual([])
       expect(yield* skills.get(Skill.ID.make("deploy"))).toBeUndefined()
       expect((yield* tools.list()).some((tool) => tool.id.startsWith("console_watch"))).toBe(false)
@@ -2122,13 +2122,13 @@ describe("ZonecodePlugin", () => {
       const loaded = Effect.all([discovery.list(), skills.get(Skill.ID.make("deploy"))]).pipe(
         Effect.map(([files, skill]) => ({
           instructions: Array.isArray(files)
-            ? files.filter((file) => file.path.startsWith("ZoneCode Console")).map((file) => file.content)
+            ? files.filter((file) => file.path.startsWith("OpenCode Console")).map((file) => file.content)
             : [],
           skill: skill?.description,
         })),
       )
       yield* credentials.create({
-        integrationID: Integration.ID.make("zonecode"),
+        integrationID: Integration.ID.make("opencode"),
         value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: "https://console.test" } }),
       })
       yield* addPlugin().pipe(inProcess(server))
@@ -2182,12 +2182,12 @@ describe("ZonecodePlugin", () => {
           .pipe(
             Effect.map((files) =>
               Array.isArray(files)
-                ? files.filter((file) => file.path.startsWith("ZoneCode Console")).map((file) => file.content)
+                ? files.filter((file) => file.path.startsWith("OpenCode Console")).map((file) => file.content)
                 : [],
             ),
           )
         yield* credentials.create({
-          integrationID: Integration.ID.make("zonecode"),
+          integrationID: Integration.ID.make("opencode"),
           value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: "https://console.test" } }),
         })
 
@@ -2235,7 +2235,7 @@ describe("ZonecodePlugin", () => {
         },
       }
       yield* credentials.create({
-        integrationID: Integration.ID.make("zonecode"),
+        integrationID: Integration.ID.make("opencode"),
         value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: "https://console.test" } }),
       })
       const activation = yield* addPlugin().pipe(inProcess(server), Effect.forkChild({ startImmediately: true }))
@@ -2245,7 +2245,7 @@ describe("ZonecodePlugin", () => {
       const files = yield* discovery.list()
       expect(
         Array.isArray(files)
-          ? files.filter((file) => file.path.startsWith("ZoneCode Console")).map((file) => file.content)
+          ? files.filter((file) => file.path.startsWith("OpenCode Console")).map((file) => file.content)
           : [],
       ).toEqual(["Use tabs."])
     }),
@@ -2274,7 +2274,7 @@ describe("ZonecodePlugin", () => {
           const credentials = yield* Credential.Service
           const skills = yield* Skill.Service
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({
               type: "key",
               key: "secret",
@@ -2301,7 +2301,7 @@ describe("ZonecodePlugin", () => {
             if (url.pathname === "/api/v2/config") {
               return Response.json({
                 providers: {},
-                websearch: { provider: "zonecode" },
+                websearch: { provider: "opencode" },
               })
             }
             if (url.pathname.startsWith("/api/v2/")) return new Response(null, { status: 404 })
@@ -2325,7 +2325,7 @@ describe("ZonecodePlugin", () => {
           const credentials = yield* Credential.Service
           const websearch = yield* WebSearch.Service
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({
               type: "key",
               key: "secret",
@@ -2425,7 +2425,7 @@ describe("ZonecodePlugin", () => {
             key: "secret",
             metadata: { server: server.url.origin },
           })
-          yield* credentials.create({ integrationID: Integration.ID.make("zonecode"), value: credential })
+          yield* credentials.create({ integrationID: Integration.ID.make("opencode"), value: credential })
           yield* addPlugin()
           const model = required(yield* models.get(Provider.ID.make("remote"), Model.ID.make("astra")))
           expect(model.canonical).toBe(Provider.ID.openai)
@@ -2471,17 +2471,17 @@ describe("ZonecodePlugin", () => {
   )
 
   const resolveFromConsole = (server: string, settings: { baseURL: string; encoding?: "none" }) =>
-    withEnv({ ZONECODE_DISABLE_GZIP: undefined }, () =>
+    withEnv({ OPENCODE_DISABLE_GZIP: undefined }, () =>
       Effect.gen(function* () {
         const catalog = yield* Provider.Service
         const models = yield* Model.Service
         const credentials = yield* Credential.Service
         yield* catalog.transform((editor) => {
-          editor.update(Provider.ID.zonecode, (provider) => {
+          editor.update(Provider.ID.opencode, (provider) => {
             provider.activation = "enabled"
             provider.package = "@zonecode/ai/providers/openai-compatible"
           })
-          editor.models.update(Provider.ID.zonecode, Model.ID.make("chat"), (model) => {
+          editor.models.update(Provider.ID.opencode, Model.ID.make("chat"), (model) => {
             model.settings = {}
           })
         })
@@ -2489,21 +2489,21 @@ describe("ZonecodePlugin", () => {
           fetch: (request: Request) =>
             new URL(request.url).pathname === "/api/v2/config"
               ? Response.json({
-                  $schema: "https://zonecode.ai/config.json",
-                  providers: { zonecode: { name: "ZoneCode", settings } },
+                  $schema: "https://opencode.ai/config.json",
+                  providers: { opencode: { name: "OpenCode", settings } },
                 })
               : new Response(null, { status: 404 }),
         }
         yield* credentials.create({
-          integrationID: Integration.ID.make("zonecode"),
+          integrationID: Integration.ID.make("opencode"),
           value: Credential.Key.make({ type: "key", key: "secret", metadata: { server } }),
         })
         const host = yield* PluginHost.make(yield* Plugin.Service, "test")
-        yield* ZonecodePlugin.effect(host).pipe(inProcess(remote))
+        yield* OpencodePlugin.effect(host).pipe(inProcess(remote))
         yield* ConfigProviderPlugin.Plugin.effect(host)
 
-        const provider = required(yield* catalog.get(Provider.ID.zonecode))
-        const item = required(yield* models.get(Provider.ID.zonecode, Model.ID.make("chat")))
+        const provider = required(yield* catalog.get(Provider.ID.opencode))
+        const item = required(yield* models.get(Provider.ID.opencode, Model.ID.make("chat")))
         const runtime = yield* ModelResolver.fromCatalogModel({
           ...item,
           settings: Provider.mergeOverlay(provider.settings, Provider.modelSettings(item.settings)),
@@ -2512,11 +2512,11 @@ describe("ZonecodePlugin", () => {
       }),
     )
 
-  it.effect("defaults to gzip when Console config targets an zonecode.ai host", () =>
+  it.effect("defaults to gzip when Console config targets an opencode.ai host", () =>
     Effect.gen(function* () {
       expect(
-        yield* resolveFromConsole("https://dev.zonecode.ai", {
-          baseURL: "https://dev.zonecode.ai/inference/openai/v1",
+        yield* resolveFromConsole("https://dev.opencode.ai", {
+          baseURL: "https://dev.opencode.ai/inference/openai/v1",
         }),
       ).toBe("gzip")
     }),
@@ -2525,8 +2525,8 @@ describe("ZonecodePlugin", () => {
   it.effect("honors Console remote encoding kill switch", () =>
     Effect.gen(function* () {
       expect(
-        yield* resolveFromConsole("https://dev.zonecode.ai", {
-          baseURL: "https://dev.zonecode.ai/inference/openai/v1",
+        yield* resolveFromConsole("https://dev.opencode.ai", {
+          baseURL: "https://dev.opencode.ai/inference/openai/v1",
           encoding: "none",
         }),
       ).toBe("none")
@@ -2534,137 +2534,137 @@ describe("ZonecodePlugin", () => {
   )
 
   it.effect("uses a public key and disables paid models without credentials", () =>
-    withEnv({ ZONECODE_API_KEY: undefined }, () =>
+    withEnv({ OPENCODE_API_KEY: undefined }, () =>
       Effect.gen(function* () {
         const catalog = yield* Provider.Service
         const models = yield* Model.Service
         yield* catalog.transform((catalog) => {
-          catalog.update(Provider.ID.zonecode, () => {})
-          catalog.models.update(Provider.ID.zonecode, Model.ID.make("paid"), (draft) => {
+          catalog.update(Provider.ID.opencode, () => {})
+          catalog.models.update(Provider.ID.opencode, Model.ID.make("paid"), (draft) => {
             draft.cost = cost(1)
           })
         })
         yield* addPlugin()
-        expect(required(yield* catalog.get(Provider.ID.zonecode)).settings?.apiKey).toBe("public")
-        expect(required(yield* models.get(Provider.ID.zonecode, Model.ID.make("paid"))).enabled).toBe(false)
+        expect(required(yield* catalog.get(Provider.ID.opencode)).settings?.apiKey).toBe("public")
+        expect(required(yield* models.get(Provider.ID.opencode, Model.ID.make("paid"))).enabled).toBe(false)
       }),
     ),
   )
 
   it.effect("keeps free models without credentials", () =>
-    withEnv({ ZONECODE_API_KEY: undefined }, () =>
+    withEnv({ OPENCODE_API_KEY: undefined }, () =>
       Effect.gen(function* () {
         const catalog = yield* Provider.Service
         const models = yield* Model.Service
         yield* catalog.transform((catalog) => {
-          catalog.update(Provider.ID.zonecode, () => {})
-          catalog.models.update(Provider.ID.zonecode, Model.ID.make("free"), (draft) => {
+          catalog.update(Provider.ID.opencode, () => {})
+          catalog.models.update(Provider.ID.opencode, Model.ID.make("free"), (draft) => {
             draft.cost = cost(0)
           })
         })
         yield* addPlugin()
-        expect(required(yield* catalog.get(Provider.ID.zonecode)).settings?.apiKey).toBe("public")
-        expect(required(yield* catalog.get(Provider.ID.zonecode)).activation).toBe("enabled")
-        expect((yield* catalog.available()).map((provider) => provider.id)).toContain(Provider.ID.zonecode)
-        expect(required(yield* models.get(Provider.ID.zonecode, Model.ID.make("free"))).enabled).toBe(true)
+        expect(required(yield* catalog.get(Provider.ID.opencode)).settings?.apiKey).toBe("public")
+        expect(required(yield* catalog.get(Provider.ID.opencode)).activation).toBe("enabled")
+        expect((yield* catalog.available()).map((provider) => provider.id)).toContain(Provider.ID.opencode)
+        expect(required(yield* models.get(Provider.ID.opencode, Model.ID.make("free"))).enabled).toBe(true)
       }),
     ),
   )
 
   it.effect("treats output-only cost as free without credentials", () =>
-    withEnv({ ZONECODE_API_KEY: undefined }, () =>
+    withEnv({ OPENCODE_API_KEY: undefined }, () =>
       Effect.gen(function* () {
         const catalog = yield* Provider.Service
         const models = yield* Model.Service
         yield* catalog.transform((catalog) => {
-          catalog.update(Provider.ID.zonecode, () => {})
-          catalog.models.update(Provider.ID.zonecode, Model.ID.make("output-only"), (draft) => {
+          catalog.update(Provider.ID.opencode, () => {})
+          catalog.models.update(Provider.ID.opencode, Model.ID.make("output-only"), (draft) => {
             draft.cost = cost(0, 1)
           })
         })
         yield* addPlugin()
-        expect(required(yield* catalog.get(Provider.ID.zonecode)).settings?.apiKey).toBe("public")
-        expect(required(yield* models.get(Provider.ID.zonecode, Model.ID.make("output-only"))).enabled).toBe(true)
+        expect(required(yield* catalog.get(Provider.ID.opencode)).settings?.apiKey).toBe("public")
+        expect(required(yield* models.get(Provider.ID.opencode, Model.ID.make("output-only"))).enabled).toBe(true)
       }),
     ),
   )
 
-  it.effect("uses ZONECODE_API_KEY as credentials", () =>
-    withEnv({ ZONECODE_API_KEY: "secret" }, () =>
+  it.effect("uses OPENCODE_API_KEY as credentials", () =>
+    withEnv({ OPENCODE_API_KEY: "secret" }, () =>
       Effect.gen(function* () {
         const catalog = yield* Provider.Service
         const models = yield* Model.Service
         const integrations = yield* Integration.Service
         yield* integrations.transform((editor) =>
           editor.method.update({
-            integrationID: Integration.ID.make("zonecode"),
-            method: { type: "env", names: ["ZONECODE_API_KEY"] },
+            integrationID: Integration.ID.make("opencode"),
+            method: { type: "env", names: ["OPENCODE_API_KEY"] },
           }),
         )
         yield* catalog.transform((catalog) => {
-          catalog.update(Provider.ID.zonecode, () => {})
-          catalog.models.update(Provider.ID.zonecode, Model.ID.make("paid"), (draft) => {
+          catalog.update(Provider.ID.opencode, () => {})
+          catalog.models.update(Provider.ID.opencode, Model.ID.make("paid"), (draft) => {
             draft.cost = cost(1)
           })
         })
         yield* addPlugin().pipe(Effect.provideService(HttpClient.HttpClient, noRemoteConfig))
-        expect(required(yield* catalog.get(Provider.ID.zonecode)).settings?.apiKey).toBeUndefined()
-        expect(required(yield* models.get(Provider.ID.zonecode, Model.ID.make("paid"))).enabled).toBe(true)
+        expect(required(yield* catalog.get(Provider.ID.opencode)).settings?.apiKey).toBeUndefined()
+        expect(required(yield* models.get(Provider.ID.opencode, Model.ID.make("paid"))).enabled).toBe(true)
       }),
     ),
   )
 
   it.effect("uses configured provider env vars as credentials", () =>
-    withEnv({ ZONECODE_API_KEY: undefined, CUSTOM_ZONECODE_API_KEY: "secret" }, () =>
+    withEnv({ OPENCODE_API_KEY: undefined, CUSTOM_OPENCODE_API_KEY: "secret" }, () =>
       Effect.gen(function* () {
         const catalog = yield* Provider.Service
         const models = yield* Model.Service
         const integrations = yield* Integration.Service
         yield* integrations.transform((editor) => {
           editor.method.update({
-            integrationID: Integration.ID.make("zonecode"),
-            method: { type: "env", names: ["CUSTOM_ZONECODE_API_KEY"] },
+            integrationID: Integration.ID.make("opencode"),
+            method: { type: "env", names: ["CUSTOM_OPENCODE_API_KEY"] },
           })
         })
         yield* catalog.transform((catalog) => {
-          catalog.update(Provider.ID.zonecode, () => {})
-          catalog.models.update(Provider.ID.zonecode, Model.ID.make("paid"), (draft) => {
+          catalog.update(Provider.ID.opencode, () => {})
+          catalog.models.update(Provider.ID.opencode, Model.ID.make("paid"), (draft) => {
             draft.cost = cost(1)
           })
         })
         // An env credential has no server metadata, so the plugin would ask the
         // default Console for remote config; answer 404 (no remote config) locally.
         yield* addPlugin().pipe(Effect.provideService(HttpClient.HttpClient, noRemoteConfig))
-        expect(required(yield* catalog.get(Provider.ID.zonecode)).settings?.apiKey).toBeUndefined()
-        expect(required(yield* models.get(Provider.ID.zonecode, Model.ID.make("paid"))).enabled).toBe(true)
+        expect(required(yield* catalog.get(Provider.ID.opencode)).settings?.apiKey).toBeUndefined()
+        expect(required(yield* models.get(Provider.ID.opencode, Model.ID.make("paid"))).enabled).toBe(true)
       }),
     ),
   )
 
   it.effect("uses configured apiKey as credentials", () =>
-    withEnv({ ZONECODE_API_KEY: undefined }, () =>
+    withEnv({ OPENCODE_API_KEY: undefined }, () =>
       Effect.gen(function* () {
         const catalog = yield* Provider.Service
         const models = yield* Model.Service
         yield* catalog.transform((catalog) => {
-          catalog.update(Provider.ID.zonecode, (draft) => {
+          catalog.update(Provider.ID.opencode, (draft) => {
             draft.package = Provider.aisdk("test-provider")
             draft.settings = { apiKey: "configured" }
             draft.activation = "enabled"
           })
-          catalog.models.update(Provider.ID.zonecode, Model.ID.make("paid"), (draft) => {
+          catalog.models.update(Provider.ID.opencode, Model.ID.make("paid"), (draft) => {
             draft.cost = cost(1)
           })
         })
         yield* addPlugin()
-        expect(required(yield* catalog.get(Provider.ID.zonecode)).settings?.apiKey).toBe("configured")
-        expect(required(yield* models.get(Provider.ID.zonecode, Model.ID.make("paid"))).enabled).toBe(true)
+        expect(required(yield* catalog.get(Provider.ID.opencode)).settings?.apiKey).toBe("configured")
+        expect(required(yield* models.get(Provider.ID.opencode, Model.ID.make("paid"))).enabled).toBe(true)
       }),
     ),
   )
 
-  it.effect("ignores non-zonecode providers and models", () =>
-    withEnv({ ZONECODE_API_KEY: undefined }, () =>
+  it.effect("ignores non-opencode providers and models", () =>
+    withEnv({ OPENCODE_API_KEY: undefined }, () =>
       Effect.gen(function* () {
         const catalog = yield* Provider.Service
         const models = yield* Model.Service
@@ -2682,8 +2682,8 @@ describe("ZonecodePlugin", () => {
   )
 })
 
-describe("ZonecodePlugin with a Console config", () => {
-  const $schema = "https://zonecode.ai/config.json"
+describe("OpencodePlugin with a Console config", () => {
+  const $schema = "https://opencode.ai/config.json"
   const deny: ConfigPolicy.Info = { action: "tool.use", resource: "shell:*", effect: "deny" }
 
   it.effect("merges the Console response as config, with its policy named after the organization", () =>
@@ -2699,7 +2699,7 @@ describe("ZonecodePlugin with a Console config", () => {
           const credentials = yield* Credential.Service
           const config = yield* Config.Service
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({
               type: "key",
               key: "secret",
@@ -2707,7 +2707,7 @@ describe("ZonecodePlugin with a Console config", () => {
             }),
           })
           const host = yield* PluginHost.make(yield* Plugin.Service, "test")
-          yield* ZonecodePlugin.effect(host).pipe(inProcess(server))
+          yield* OpencodePlugin.effect(host).pipe(inProcess(server))
           yield* ConfigPolicyPlugin.Plugin.effect(host)
 
           const document = required(yield* consoleDocument(config))
@@ -2753,7 +2753,7 @@ describe("ZonecodePlugin with a Console config", () => {
                   },
                 },
                 policies: [deny],
-                websearch: { provider: "zonecode" },
+                websearch: { provider: "opencode" },
                 plugins: ["file:///tmp/console-plugin"],
                 shell: "/tmp/console-shell",
                 agents: { console: { system: "Console agent", request: { headers: { "x-console": "1" } } } },
@@ -2769,7 +2769,7 @@ describe("ZonecodePlugin with a Console config", () => {
             const credentials = yield* Credential.Service
             const config = yield* Config.Service
             yield* credentials.create({
-              integrationID: Integration.ID.make("zonecode"),
+              integrationID: Integration.ID.make("opencode"),
               value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: server.url.origin } }),
             })
             yield* addPlugin().pipe(inProcess(server))
@@ -2814,7 +2814,7 @@ describe("ZonecodePlugin with a Console config", () => {
           const credentials = yield* Credential.Service
           const config = yield* Config.Service
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: server.url.origin } }),
           })
           yield* addPlugin().pipe(inProcess(server))
@@ -2872,16 +2872,16 @@ describe("ZonecodePlugin with a Console config", () => {
             }),
           ])
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: server.url.origin } }),
           })
           const host = yield* PluginHost.make(yield* Plugin.Service, "test")
-          yield* ZonecodePlugin.effect(host)
+          yield* OpencodePlugin.effect(host)
           yield* ConfigProviderPlugin.Plugin.effect(host)
 
           const provider = required(yield* providers.get(Provider.ID.make("remote")))
           expect(provider.name).toBe("Mine")
-          expect(provider.integrationID).toBe(Integration.ID.make("zonecode"))
+          expect(provider.integrationID).toBe(Integration.ID.make("opencode"))
           expect(provider.headers).toEqual({ "x-org-id": "mine", "x-console": "true" })
           expect(provider.settings).toEqual({
             baseURL: `${server.url.origin}/v1`,
@@ -2922,19 +2922,19 @@ describe("ZonecodePlugin with a Console config", () => {
             }),
           )
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: server.url.origin } }),
           })
           const host = yield* PluginHost.make(yield* Plugin.Service, "test")
-          // Registered in production order: the ZoneCode and OpenAI provider plugins, then config in `post`.
-          yield* ZonecodePlugin.effect(host).pipe(inProcess(server))
+          // Registered in production order: the OpenCode and OpenAI provider plugins, then config in `post`.
+          yield* OpencodePlugin.effect(host).pipe(inProcess(server))
           yield* OpenAIPlugin.effect(host)
           yield* ConfigProviderPlugin.Plugin.effect(host)
 
           expect(required(yield* providers.get(Provider.ID.openai)).settings?.transport).toBe("websocket")
           const consoleOpenAI = required(yield* providers.get(Provider.ID.make("console-openai")))
           expect(consoleOpenAI.name).toBe("Console OpenAI")
-          expect(consoleOpenAI.integrationID).toBe(Integration.ID.make("zonecode"))
+          expect(consoleOpenAI.integrationID).toBe(Integration.ID.make("opencode"))
           expect(consoleOpenAI.settings?.transport).toBeUndefined()
         }),
       (server) => Effect.promise(() => server.stop(true)),
@@ -2953,11 +2953,11 @@ describe("ZonecodePlugin with a Console config", () => {
           new Document({ type: "document", info: Schema.decodeUnknownSync(Info)({ model: userModel }) }),
         ])
       yield* credentials.create({
-        integrationID: Integration.ID.make("zonecode"),
+        integrationID: Integration.ID.make("opencode"),
         value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: "https://console.example" } }),
       })
       const host = yield* PluginHost.make(yield* Plugin.Service, "test")
-      yield* ZonecodePlugin.effect(host).pipe(
+      yield* OpencodePlugin.effect(host).pipe(
         inProcess({
           fetch: () =>
             Response.json({
@@ -3024,8 +3024,8 @@ describe("ZonecodePlugin with a Console config", () => {
           port: 0,
           fetch: (request) => {
             if (new URL(request.url).pathname === "/api/websearch")
-              return Response.json({ providerID: "zonecode", results: [] })
-            return Response.json({ $schema, ...(state.selected ? { websearch: { provider: "zonecode" } } : {}) })
+              return Response.json({ providerID: "opencode", results: [] })
+            return Response.json({ $schema, ...(state.selected ? { websearch: { provider: "opencode" } } : {}) })
           },
         })
         return { server, state }
@@ -3036,9 +3036,9 @@ describe("ZonecodePlugin with a Console config", () => {
           const websearch = yield* WebSearch.Service
           const config = yield* Config.Test
           const bus = yield* Bus.Service
-          const zonecode = { id: WebSearch.ID.make("zonecode"), name: "ZoneCode Web Search" }
+          const opencode = { id: WebSearch.ID.make("opencode"), name: "OpenCode Web Search" }
           // Config.testLayer does not announce integration changes the way config reloads do.
-          const announced = (expected: typeof zonecode | undefined) =>
+          const announced = (expected: typeof opencode | undefined) =>
             bus
               .publish(Event.Updated, {})
               .pipe(Effect.andThen(eventually(websearch.default(), (value) => value?.id === expected?.id)))
@@ -3046,22 +3046,22 @@ describe("ZonecodePlugin with a Console config", () => {
             editor.add({ id: WebSearch.ID.make("mine"), name: "Mine", execute: () => Effect.succeed([]) }),
           )
           yield* credentials.create({
-            integrationID: Integration.ID.make("zonecode"),
+            integrationID: Integration.ID.make("opencode"),
             value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: server.url.origin } }),
           })
           const host = yield* PluginHost.make(yield* Plugin.Service, "test")
-          yield* ZonecodePlugin.effect(host).pipe(inProcess(server))
+          yield* OpencodePlugin.effect(host).pipe(inProcess(server))
           yield* ConfigObservers.websearch.effect(host)
           // A workspace without hosted search, or a member its policy denies, would get only failed searches.
-          expect(yield* websearch.providers()).not.toContainEqual(zonecode)
+          expect(yield* websearch.providers()).not.toContainEqual(opencode)
           expect(yield* websearch.default()).toBeUndefined()
 
           state.selected = true
           yield* TestClock.adjust("6 minutes")
           yield* drain
-          expect(yield* announced(zonecode)).toEqual(zonecode)
-          expect(yield* websearch.providers()).toContainEqual(zonecode)
-          expect((yield* websearch.query({ query: "console" })).providerID).toBe(zonecode.id)
+          expect(yield* announced(opencode)).toEqual(opencode)
+          expect(yield* websearch.providers()).toContainEqual(opencode)
+          expect((yield* websearch.query({ query: "console" })).providerID).toBe(opencode.id)
 
           yield* config.setEntries([
             new Document({
@@ -3090,7 +3090,7 @@ describe("ZonecodePlugin with a Console config", () => {
               providers: { [orgID]: {} },
               mcp: { servers: { [orgID]: { type: "remote", url: `https://${orgID}/mcp` } } },
               policies: [{ action: "tool.use", resource: `shell:${orgID}`, effect: "deny" }],
-              websearch: { provider: "zonecode" },
+              websearch: { provider: "opencode" },
             })
           },
         }),
@@ -3101,7 +3101,7 @@ describe("ZonecodePlugin with a Console config", () => {
           const config = yield* Config.Service
           const account = (orgID: string) =>
             credentials.create({
-              integrationID: Integration.ID.make("zonecode"),
+              integrationID: Integration.ID.make("opencode"),
               value: Credential.Key.make({
                 type: "key",
                 key: orgID,
@@ -3125,7 +3125,7 @@ describe("ZonecodePlugin with a Console config", () => {
             providers: [orgID],
             mcp: [orgID],
             policies: [`shell:${orgID}`],
-            websearch: "zonecode",
+            websearch: "opencode",
           })
           const alpha = yield* account("alpha")
           yield* addPlugin().pipe(inProcess(server))
@@ -3149,7 +3149,7 @@ for (const key of [undefined, "secret"]) {
   testEffect(Layer.empty).effect(
     `disabled free models with ${key ? "an API key" : "a Console login after startup"}`,
     () =>
-      withEnv({ ZONECODE_DISABLE_FREE_MODELS: "true", ZONECODE_API_KEY: key }, () =>
+      withEnv({ OPENCODE_DISABLE_FREE_MODELS: "true", OPENCODE_API_KEY: key }, () =>
         Effect.gen(function* () {
           const catalog = yield* Provider.Service
           const models = yield* Model.Service
@@ -3157,16 +3157,16 @@ for (const key of [undefined, "secret"]) {
           const credentials = yield* Credential.Service
           yield* integrations.transform((editor) =>
             editor.method.update({
-              integrationID: Integration.ID.make("zonecode"),
-              method: { type: "env", names: ["ZONECODE_API_KEY"] },
+              integrationID: Integration.ID.make("opencode"),
+              method: { type: "env", names: ["OPENCODE_API_KEY"] },
             }),
           )
           yield* catalog.transform((editor) => {
-            editor.update(Provider.ID.zonecode, () => {})
-            editor.models.update(Provider.ID.zonecode, Model.ID.make("free"), (model) => {
+            editor.update(Provider.ID.opencode, () => {})
+            editor.models.update(Provider.ID.opencode, Model.ID.make("free"), (model) => {
               model.cost = cost(0)
             })
-            editor.models.update(Provider.ID.zonecode, Model.ID.make("paid"), (model) => {
+            editor.models.update(Provider.ID.opencode, Model.ID.make("paid"), (model) => {
               model.cost = cost(1)
             })
           })
@@ -3175,9 +3175,9 @@ for (const key of [undefined, "secret"]) {
             expect(yield* catalog.available()).toEqual([])
             expect(yield* models.all()).toEqual([])
             expect(yield* models.default()).toBeUndefined()
-            expect((yield* integrations.get(Integration.ID.make("zonecode")))?.methods.length).toBeGreaterThan(0)
+            expect((yield* integrations.get(Integration.ID.make("opencode")))?.methods.length).toBeGreaterThan(0)
             yield* credentials.create({
-              integrationID: Integration.ID.make("zonecode"),
+              integrationID: Integration.ID.make("opencode"),
               value: Credential.OAuth.make({
                 type: "oauth",
                 methodID: Integration.MethodID.make("device"),
@@ -3188,13 +3188,13 @@ for (const key of [undefined, "secret"]) {
             })
           }
           const available = yield* eventually(models.available(), (models) =>
-            models.some((model) => model.providerID === Provider.ID.zonecode),
+            models.some((model) => model.providerID === Provider.ID.opencode),
           )
-          expect((yield* catalog.available()).map((provider) => provider.id)).toContain(Provider.ID.zonecode)
+          expect((yield* catalog.available()).map((provider) => provider.id)).toContain(Provider.ID.opencode)
           expect(available.map((model) => model.id)).toEqual([Model.ID.make("paid")])
           expect(yield* models.all()).toEqual(available)
           expect((yield* models.default())?.id).toBe(Model.ID.make("paid"))
-          expect(yield* models.get(Provider.ID.zonecode, Model.ID.make("free"))).toBeUndefined()
+          expect(yield* models.get(Provider.ID.opencode, Model.ID.make("free"))).toBeUndefined()
         }).pipe(Effect.provide(PluginTestLayer)),
       ),
   )

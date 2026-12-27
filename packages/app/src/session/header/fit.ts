@@ -36,8 +36,7 @@ export function createSessionHeaderFit() {
       const actions = root.querySelector<HTMLElement>(".session-header-actions")
       const trigger = root.querySelector<HTMLElement>('[data-slot="session-location-trigger"]')
       const project = trigger?.querySelector<HTMLElement>('[data-slot="session-location-project"]')
-      const worktree = trigger?.querySelector<HTMLElement>('[data-slot="session-location-worktree"]')
-
+    
       if (!location || !title || !measure || !trigger || !project || !root.clientWidth) return
 
       const gap = Number.parseFloat(getComputedStyle(trigger).columnGap)
@@ -48,8 +47,8 @@ export function createSessionHeaderFit() {
       measured.titleBoxWidth = title.getBoundingClientRect().width
       measured.titleWidth = measureTitleWidth(title, measure)
       measured.projectWidth = project.getBoundingClientRect().width + gap
-      measured.worktreeWidth = worktree ? worktree.getBoundingClientRect().width + gap : 0
-      measured.hasWorktree = !!worktree
+      measured.worktreeWidth = 0
+      measured.hasWorktree = false
       measured.limit =
         max === "none"
           ? Number.POSITIVE_INFINITY

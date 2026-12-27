@@ -23,7 +23,7 @@ import {
 } from "solid-js"
 import { createStore } from "solid-js/store"
 import { PluginSlot } from "@/runtime/plugin/render"
-import { containsDirectory, getFilename, sameDirectory } from "@zonecode/util/path"
+import { sameDirectory } from "@zonecode/util/path"
 import { useServer } from "@/runtime/server/current"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { ServerLabel } from "@/servers/registry/label"
@@ -37,7 +37,7 @@ import { useProjectNavigation } from "@/shell/project-navigation"
 import { tabKey, useTabs } from "@/shell/tabs/tabs"
 import { useSettingsSurface } from "@/settings/surface"
 import { pathKey } from "@/workspaces/path-key"
-import { isProjectDirectory, workspaceDirectories } from "@/workspaces/paths"
+import { isProjectDirectory } from "@/workspaces/paths"
 import { sessionHref } from "@/shell/routes/session"
 import { showToast } from "@/shell/notifications/toast"
 import { sessionTitle } from "./title"
@@ -138,19 +138,9 @@ export function SessionLocation(props: {
     displayName(project() ?? { worktree: props.directory ?? props.project?.worktree ?? "" }),
   )
 
-  const worktree = createMemo(() => {
-    const current = project()
-    const directory = props.directory
-
-    if (!current || !directory) return
-    const root = workspaceDirectories(current).find((item) => containsDirectory(item, directory))
-
-    return root ? getFilename(root) : undefined
-  })
-
   const git = () => !!project()?.vcs
 
-  const label = createMemo(() => [projectName(), worktree()].filter(Boolean).join(" / "))
+  const label = createMemo(() => projectName())
 
   const branch = () =>
     props.directory ? server.ctx.data.location.vcs.info({ directory: props.directory })?.branch.current : undefined
@@ -226,12 +216,6 @@ export function SessionLocation(props: {
     settingsSurface.openProject({ server: ServerConnection.key(server.conn), project: current.worktree })
   }
 
-  const workspace = () => (
-    <SessionLocationDetail icon={worktree() ? "outline-worktree" : "monitor"}>
-      {worktree() ?? language.t("session.new.workspace.local")}
-    </SessionLocationDetail>
-  )
-
   return (
     <>
       {/* The shift lines the card's icons and labels up with the trigger's: 2px card + 8px row padding vs the trigger's 6px. */}
@@ -260,20 +244,6 @@ export function SessionLocation(props: {
             <bdi dir="auto" data-slot="session-location-project" class="session-location-label min-w-0 truncate">
               {projectName()}
             </bdi>
-            <Show when={!props.compact && worktree()}>
-              {(name) => (
-                <>
-                  <SessionHeaderSeparator gap={0} before={0} after={0} />
-                  <Icon
-                    name="outline-worktree"
-                    class="session-location-worktree-icon shrink-0 text-v2-icon-icon-muted"
-                  />
-                  <bdi dir="auto" data-slot="session-location-worktree" class="session-location-label min-w-0 truncate">
-                    {name()}
-                  </bdi>
-                </>
-              )}
-            </Show>
           </Menu.Trigger>
         </Tooltip>
         <Menu.Portal>
@@ -297,33 +267,6 @@ export function SessionLocation(props: {
                 {projectName()}
               </bdi>
             </Menu.Item>
-            <Show when={worktree() || git()}>
-              <Show when={props.context} fallback={workspace()}>
-                {(context) => (
-                  <PluginSlot
-                    at="session.location.workspace"
-                    fallback={workspace()}
-                    input={{
-                      get session() {
-                        return context().session
-                      },
-                      get screen() {
-                        return context().screen
-                      },
-                      get shown() {
-                        return store.open
-                      },
-                      get label() {
-                        return worktree() ?? language.t("session.new.workspace.local")
-                      },
-                      get icon() {
-                        return worktree() ? "outline-worktree" : "monitor"
-                      },
-                    }}
-                  />
-                )}
-              </Show>
-            </Show>
             <Show when={git()}>
               <Show
                 when={branch()}

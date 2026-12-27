@@ -19,9 +19,9 @@ const DASH_HEIGHT = 4
 const HEIGHT = DASH_HEIGHT + 4
 
 /**
- * The ZoneCode Go allowance on the model picker's ZoneCode row: the 5-hour and weekly windows and the highest one in
+ * The OpenCode Go allowance on the model picker's OpenCode row: the 5-hour and weekly windows and the highest one in
  * words, opening every window and the way to the Usage dialog. Settings › Providers shows it too on the connected
- * ZoneCode Go row. It never shows in the composer.
+ * OpenCode Go row. It never shows in the composer.
  */
 export function GoMeter(props: { go: UsageLimitsGo; onViewAll: () => void }) {
   const language = useLanguage()

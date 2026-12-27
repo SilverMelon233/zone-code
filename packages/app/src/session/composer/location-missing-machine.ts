@@ -1,7 +1,7 @@
 /** A move the server accepted waits this long for the session's new Location to unmount the notice. */
 export const LOCATION_MOVE_SETTLE_TIMEOUT_MS = 5_000
 
-export type LocationMissingSource = "worktree" | "directory"
+export type LocationMissingSource = "directory"
 
 /**
  * Recovering a session whose folder is gone. `picking`: the directory picker is open. `moving`: the worktree or move
@@ -27,8 +27,6 @@ export type LocationMissingEvent =
       readonly directory: string | undefined
       readonly dialogOpen: boolean
     }
-  /** Without `directory`, the move first creates a worktree from the project's checkout. */
-  | { readonly type: "move.worktree"; readonly directory?: string }
   | { readonly type: "move.succeeded"; readonly attempt: number }
   | { readonly type: "move.failed"; readonly attempt: number; readonly error: unknown; readonly dialogOpen: boolean }
   | { readonly type: "move.settle-timed-out"; readonly attempt: number }
@@ -37,8 +35,7 @@ export type LocationMissingEvent =
 
 export type LocationMissingEffect =
   | { readonly type: "picker.open"; readonly attempt: number }
-  /** Without `directory`, the move first creates a worktree from the project's checkout. */
-  | { readonly type: "move.run"; readonly attempt: number; readonly directory?: string }
+  | { readonly type: "move.run"; readonly attempt: number; readonly directory: string }
   | { readonly type: "timer.start"; readonly attempt: number }
   | { readonly type: "timer.cancel" }
   | { readonly type: "focus.choose" }
@@ -78,12 +75,6 @@ export function transitionLocationMissing(
     return move(state.issued, "directory", event.directory)
   }
 
-  if (event.type === "move.worktree") {
-    if (state.status !== "idle") return unchanged(state)
-
-    return move(state.issued, "worktree", event.directory)
-  }
-
   if (event.type === "move.succeeded") {
     if (state.status !== "moving" || state.attempt !== event.attempt) return unchanged(state)
 
@@ -114,17 +105,14 @@ export function selectLocationMissingView(state: LocationMissingState) {
   return {
     /** One move at a time: the desktop's native picker leaves the window usable while it is open. */
     disabled: state.status !== "idle",
-    pendingWorktree: pending === "worktree",
     pendingDirectory: pending === "directory",
   }
 }
 
-function move(issued: number, source: LocationMissingSource, directory: string | undefined): LocationMissingTransition {
+function move(issued: number, source: LocationMissingSource, directory: string): LocationMissingTransition {
   const attempt = issued + 1
 
-  return changed({ status: "moving", issued: attempt, attempt, source }, [
-    directory ? { type: "move.run", attempt, directory } : { type: "move.run", attempt },
-  ])
+  return changed({ status: "moving", issued: attempt, attempt, source }, [{ type: "move.run", attempt, directory }])
 }
 
 // Focus returns to Choose directory now, or once the dialog over it closes.

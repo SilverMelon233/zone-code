@@ -36,7 +36,7 @@ const tokenSharingMessages = {
 }
 
 const FREE_USAGE_LIMIT_MESSAGE =
-  "Free usage limit reached. Connect a provider or subscribe to ZoneCode Go to keep going, or switch models."
+  "Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models."
 const BUDGET_LIMIT_MESSAGE = "Workspace usage limit reached. Model use is paused until the limit resets."
 const MODEL_BUDGET_LIMIT_MESSAGE = "You've reached the spend limit for this model. Switch models to keep going."
 const CERTIFICATE_HINT =
@@ -64,7 +64,7 @@ export function toSessionError(cause: unknown): SessionError.Error {
     if (cause.reason.body?.includes("subscription_sharing_workplace_individual_usage_limit_exceeded"))
       return providerError("provider.chatgpt-workspace-limit", cause.reason)
     const reason = cause.reason
-    // ZoneCode Console refuses a lapsed, paused or ended Go subscription with 403 and says why in its metadata, so it
+    // OpenCode Console refuses a lapsed, paused or ended Go subscription with 403 and says why in its metadata, so it
     // reads as Go's standing, not as a credential to replace.
     if (reason._tag === "Authentication" && reason.http?.status === 403) {
       const refusal = GoRefusal.decode(reason.body)
@@ -77,7 +77,7 @@ export function toSessionError(cause: unknown): SessionError.Error {
       if (reason.body?.includes("FreeLimitGoActiveError"))
         return {
           ...providerError("provider.go-active", reason),
-          message: "ZoneCode Go is active. Switch to an ZoneCode Go model to keep going.",
+          message: "OpenCode Go is active. Switch to an OpenCode Go model to keep going.",
         }
       if (reason.body?.includes("FreeUsageLimitError"))
         return { ...providerError("provider.free-limit", reason), message: FREE_USAGE_LIMIT_MESSAGE }
@@ -185,19 +185,19 @@ export function contentFilterError(summary: string, detail: string | undefined):
   return { type: "provider.content-filter", message: detail ? `${summary}: ${detail}` : summary }
 }
 
-// ZoneCode Console names what a refusing budget covers, in its envelope's metadata or, for Google clients, ErrorInfo.
+// OpenCode Console names what a refusing budget covers, in its envelope's metadata or, for Google clients, ErrorInfo.
 function budgetLimit(reason: AIError["reason"]): SessionError.Error {
   if (/"coverage"\s*:\s*"models"/.test(reason.body ?? ""))
     return { ...providerError("provider.model-budget-limit", reason), message: MODEL_BUDGET_LIMIT_MESSAGE }
   return { ...providerError("provider.budget-limit", reason), message: BUDGET_LIMIT_MESSAGE }
 }
 
-// ZoneCode Console names the Go limit that refused the request (5 hour, weekly or monthly) in its envelope's metadata.
+// OpenCode Console names the Go limit that refused the request (5 hour, weekly or monthly) in its envelope's metadata.
 function goLimit(reason: AIError["reason"]): SessionError.Error {
   const name = /"limitName"\s*:\s*"([^"]+)"/.exec(reason.body ?? "")?.[1]
   return {
     ...providerError("provider.go-limit", reason),
-    message: `ZoneCode Go ${name ? `${name} ` : ""}usage limit reached. Switch to a free model, or turn on Extra Usage on the Go page in ZoneCode Console to keep going.`,
+    message: `OpenCode Go ${name ? `${name} ` : ""}usage limit reached. Switch to a free model, or turn on Extra Usage on the Go page in OpenCode Console to keep going.`,
   }
 }
 

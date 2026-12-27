@@ -1631,8 +1631,8 @@ export function createNextTimelineRowRenderer(input: {
     const goUseBalance = () => current().goUseBalance
     const goUpgrade = () => current().goUpgrade
 
-    // ZoneCode Go refusing for its subscription's standing reads as a status line; the composer's tray offers the step
-    // ZoneCode Console sent.
+    // OpenCode Go refusing for its subscription's standing reads as a status line; the composer's tray offers the step
+    // OpenCode Console sent.
     const goAccess = createMemo(() => goAccessLine(current(), i18n))
 
     // The step stays on the line, so a reload or a dismissed tray still leaves a way to act.

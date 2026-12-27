@@ -128,16 +128,6 @@ function ProjectSessions(props: { target: ProjectBrowserTarget; back: () => void
 
   const unavailable = () => !context() || !canUseServer(global.servers.health[props.target.server])
 
-  // Listing worktrees updates the project object, so subscribe to its ID.
-  const projectID = createMemo(() => project().id)
-
-  createEffect(
-    on([context, () => context()?.sdk.connection.status(), projectID], ([ctx, status, id]) => {
-      if (ctx && id && status === "connected")
-        void ctx.sync.worktrees.list(id).then(() => ctx.sync.worktrees.refresh(id))
-    }),
-  )
-
   const [filter, setFilter] = createStore({ text: "", search: "" })
 
   const text = createMemo(() => filter.text.trim())

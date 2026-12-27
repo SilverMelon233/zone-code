@@ -6,7 +6,6 @@ export type SettingsRootTab =
   | "notifications"
   | "shortcuts"
   | "projects"
-  | "workspaces"
   | "providers"
   | "models"
   | "roles"
@@ -24,14 +23,13 @@ export type SettingsPluginTab = string & { readonly [pluginTab]: true }
 /** Root pages that show one server's settings: the selected server, or the default one. */
 export type SettingsServerTab =
   | "projects"
-  | "workspaces"
   | "providers"
   | "models"
   | "roles"
   | "secrets"
   | "extensions"
 
-export type SettingsProjectTab = "general" | "workspaces" | "extensions"
+export type SettingsProjectTab = "general" | "extensions"
 
 type SettingsViewState = {
   target?: string
@@ -60,7 +58,6 @@ const rootTabs: Record<SettingsRootTab, true> = {
   notifications: true,
   shortcuts: true,
   projects: true,
-  workspaces: true,
   providers: true,
   models: true,
   roles: true,
@@ -73,7 +70,6 @@ const rootTabs: Record<SettingsRootTab, true> = {
 
 const projectTabs: Record<SettingsProjectTab, true> = {
   general: true,
-  workspaces: true,
   extensions: true,
 }
 

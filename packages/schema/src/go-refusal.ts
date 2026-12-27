@@ -2,7 +2,7 @@ export * as GoRefusal from "./go-refusal.js"
 
 import { Effect, Option, Schema } from "effect"
 
-/** The next step ZoneCode Console offers on a Go refusal; clients label it by kind and open its URL. */
+/** The next step OpenCode Console offers on a Go refusal; clients label it by kind and open its URL. */
 export const ActionKind = Schema.Literals([
   "renew",
   "pay",
@@ -47,7 +47,7 @@ const decodeBody = Schema.decodeUnknownOption(
   ),
 )
 
-/** What ZoneCode Console's Go refusal says in its envelope's top-level `metadata`, from a provider error body. */
+/** What OpenCode Console's Go refusal says in its envelope's top-level `metadata`, from a provider error body. */
 export function decode(body: string | undefined) {
   if (body === undefined) return undefined
   const metadata = Option.getOrUndefined(decodeBody(body))?.metadata
@@ -62,7 +62,7 @@ export function decode(body: string | undefined) {
   }
 }
 
-// Any provider can send an error body, so only an action that opens ZoneCode Console is offered.
+// Any provider can send an error body, so only an action that opens OpenCode Console is offered.
 function consoleAction(action: Action | undefined) {
   const url = action && URL.parse(action.url)
   if (!url || url.protocol !== "https:" || url.username !== "" || url.password !== "") return undefined
@@ -80,7 +80,7 @@ export function planName(product: string | undefined) {
   return "Go"
 }
 
-/** The workspace's Go page in ZoneCode Console, or Console's own Go page when the refusal names no workspace. */
+/** The workspace's Go page in OpenCode Console, or Console's own Go page when the refusal names no workspace. */
 export function goPage(workspace: string | undefined) {
   return workspace
     ? `https://zonecode.ai/console/${encodeURIComponent(workspace)}/go`

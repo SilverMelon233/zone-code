@@ -45,13 +45,6 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
   },
   {
     tab: "general",
-    label: "settings.workspaces.default.title",
-    target: "settings-workspace-destination",
-    description: "settings.workspaces.default.description",
-    keywords: "worktree workspace default destination",
-  },
-  {
-    tab: "general",
     label: "command.permissions.autoaccept.enable",
     target: "settings-auto-accept-permissions",
     description: "settings.permissions.autoAccept.default.description",
@@ -381,7 +374,6 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
 // Pages showing the selected server, and rows of its card on the Servers page.
 export const serverSettings: Entry<SettingsServerTab | "servers">[] = [
   { tab: "projects", label: "settings.tab.projects" },
-  { tab: "workspaces", label: "settings.tab.workspaces", keywords: "workspaces disk usage cleanup delete" },
   { tab: "providers", label: "settings.providers.title", keywords: "connect api key credentials" },
   { tab: "models", label: "settings.models.title", keywords: "model picker visibility" },
   {
@@ -459,7 +451,6 @@ export const projectSettings: Entry<SettingsProjectTab>[] = [
     target: "settings-project-auto-accept-permissions",
     keywords: "permissions approve allow auto accept",
   },
-  { tab: "workspaces", label: "settings.tab.workspaces", keywords: "workspaces disk usage cleanup delete" },
   { tab: "extensions", label: "settings.tab.extensions" },
   {
     tab: "extensions",

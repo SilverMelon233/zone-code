@@ -119,7 +119,6 @@ describe("settings schema", () => {
       },
       keybinds: {},
       permissions: { autoApprove: false, autoApproveProjects: {} },
-      workspaces: { defaultDestination: "last-used", lastUsed: {} },
       notifications: { agent: false, permissions: true, questions: true, errors: false },
       sounds: {
         agentEnabled: true,
@@ -168,7 +167,6 @@ describe("settings schema", () => {
       },
       appearance: { fontSize: "large", mono: "Custom Mono", tabLayout: "vertical", showProjectName: true },
       permissions: { autoApprove: true, autoApproveProjects: { on: true, off: false, bad: "yes" } },
-      workspaces: { defaultDestination: "new", lastUsed: { good: "workspace", bad: true } },
       keybinds: { good: "ctrl+k", bad: 3 },
       notifications: { agent: false, permissions: "yes", errors: true },
       sounds: { agent: "custom", agentEnabled: false, permissions: 3 },
@@ -193,7 +191,6 @@ describe("settings schema", () => {
       reduceMotion: "system",
     })
     expect(settings.permissions).toEqual({ autoApprove: true, autoApproveProjects: { on: true, off: false } })
-    expect(settings.workspaces).toEqual({ defaultDestination: "new", lastUsed: { good: "workspace" } })
     expect(settings.keybinds).toEqual({ good: "ctrl+k" })
     expect(settings.notifications).toEqual({ agent: false, permissions: true, questions: true, errors: true })
     expect(settings.sounds).toMatchObject({ agent: "custom", agentEnabled: false, permissions: "staplebops-02" })
@@ -210,7 +207,6 @@ describe("settings schema", () => {
           appearance: { fontSize: 18 },
           keybinds: invalid,
           permissions: invalid,
-          workspaces: invalid,
           notifications: invalid,
           sounds: invalid,
         }),

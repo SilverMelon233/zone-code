@@ -66,7 +66,7 @@ describe("home selection machine", () => {
     )
 
     expect(ready.state).toMatchObject({ status: "ready", server: REMOTE, project: REPO })
-    expect(ready.effects).toEqual([{ type: "worktrees.list", attempt: 1, server: REMOTE, projectID: REPO.id }])
+    expect(ready.effects).toEqual([])
   })
 
   test("writes nothing while the layout loads, so its stored selection is not overwritten", () => {
@@ -85,7 +85,7 @@ describe("home selection machine", () => {
     )
 
     expect(loaded.state).toMatchObject({ status: "ready", server: REMOTE, project: REPO })
-    expect(loaded.effects.map((effect) => effect.type)).toEqual(["worktrees.list"])
+    expect(loaded.effects).toEqual([])
   })
 
   test("always shows a listed server, and drops the directory of a server that is gone", () => {
@@ -109,7 +109,7 @@ describe("home selection machine", () => {
 
     const migrated = sync(migrating.state, env({ stored, servers: [server(SIDECAR, { usedProjects: [API] })] }))
     expect(migrated.state).toMatchObject({ status: "ready", project: API })
-    expect(migrated.effects.map((effect) => effect.type)).toEqual(["worktrees.list"])
+    expect(migrated.effects).toEqual([])
   })
 
   test("stores a used project's own path for a directory written another way", () => {
@@ -124,54 +124,7 @@ describe("home selection machine", () => {
     expect(selectHomeSelection(result.state)).toEqual({ server: SIDECAR, directory: APP.worktree })
     expect(result.effects).toEqual([
       { type: "selection.persist", selection: { server: SIDECAR, directory: APP.worktree } },
-      { type: "worktrees.list", attempt: 1, server: SIDECAR, projectID: APP.id },
     ])
-  })
-
-  test("lists the selected project's worktrees once per connected span and refreshes only the current one", () => {
-    const servers = () => [server(SIDECAR, { usedProjects: [{ ...API }, { ...APP }] })]
-    const stored = { server: SIDECAR, directory: API.worktree }
-    const listing = settle(env({ stored, servers: servers() }))
-    expect(listing.status === "ready" && listing.worktrees).toEqual({
-      status: "listing",
-      attempt: 1,
-      server: SIDECAR,
-      projectID: API.id,
-    })
-
-    // A store update rebuilds every project object; the demand does not start again.
-    expect(sync(listing, env({ stored, servers: servers() }))).toEqual({ state: listing, effects: [] })
-    expect(sync(listing, env({ stored, servers: servers() })).state).toBe(listing)
-
-    const listed = transitionHomeSelection(listing, { type: "worktrees.listed", attempt: 1 })
-    expect(listed.effects).toEqual([{ type: "worktrees.refresh", server: SIDECAR, projectID: API.id }])
-    expect(sync(listed.state, env({ stored, servers: servers() })).state).toBe(listed.state)
-
-    // Switching projects while a list runs drops its refresh.
-    const switched = transitionHomeSelection(listing, {
-      type: "project.toggled",
-      server: SIDECAR,
-      directory: APP.worktree,
-    })
-
-    expect(switched.effects).toEqual([
-      { type: "selection.persist", selection: { server: SIDECAR, directory: APP.worktree } },
-      { type: "worktrees.list", attempt: 2, server: SIDECAR, projectID: APP.id },
-    ])
-    const late = transitionHomeSelection(switched.state, { type: "worktrees.listed", attempt: 1 })
-    expect(late.state).toBe(switched.state)
-    expect(late.effects).toEqual([])
-
-    // A disconnect drops the demand; the next connection lists again.
-    const offline = sync(
-      listed.state,
-      env({ stored, servers: [server(SIDECAR, { connected: false, usedProjects: [API] })] }),
-    )
-
-    expect(offline.state.status === "ready" && offline.state.worktrees).toEqual({ status: "idle" })
-    expect(transitionHomeSelection(offline.state, { type: "worktrees.listed", attempt: 1 }).state).toBe(offline.state)
-    const online = sync(offline.state, env({ stored, servers: [server(SIDECAR, { usedProjects: [API] })] }))
-    expect(online.effects).toEqual([{ type: "worktrees.list", attempt: 2, server: SIDECAR, projectID: API.id }])
   })
 
   test("a choice made while loading wins once everything loaded, and is written only then", () => {
@@ -276,10 +229,6 @@ describe("home selection machine", () => {
 
     const disposed = transitionHomeSelection(listing, { type: "disposed" }).state
     expect(disposed.status).toBe("disposed")
-    expect(transitionHomeSelection(disposed, { type: "worktrees.listed", attempt: 1 })).toEqual({
-      state: disposed,
-      effects: [],
-    })
     expect(transitionHomeSelection(disposed, { type: "project.added", attempt: 1, project: API }).state).toBe(disposed)
     expect(sync(disposed, env()).state).toBe(disposed)
   })

@@ -1,14 +1,14 @@
 import { describe, expect } from "bun:test"
 import { Effect } from "effect"
 import { ai } from "../../src/effect.js"
-import { zonecode } from "../../src/providers/zonecode.js"
+import { opencode } from "../../src/providers/opencode.js"
 import { recordedTests } from "../recorded-test.js"
 import { generateResponse } from "../lib/response.js"
 
-const provider = zonecode({ apiKey: process.env.ZONECODE_API_KEY ?? "fixture" })
-const recorded = recordedTests({ prefix: "zonecode", provider: "zonecode", requires: ["ZONECODE_API_KEY"] })
+const provider = opencode({ apiKey: process.env.OPENCODE_API_KEY ?? "fixture" })
+const recorded = recordedTests({ prefix: "opencode", provider: "opencode", requires: ["OPENCODE_API_KEY"] })
 
-// The cheapest model ZoneCode serves in each language format.
+// The cheapest model OpenCode serves in each language format.
 const cases = [
   ["chat-completions", provider.model("deepseek-v4.1-flash")],
   ["responses", provider.model("gpt-5-nano", { api: "responses" })],
@@ -17,7 +17,7 @@ const cases = [
   ["interactions", provider.model("gemini-3.5-flash-lite", { api: "interactions" })],
 ] as const
 
-describe("ZoneCode recorded", () => {
+describe("OpenCode recorded", () => {
   for (const [api, model] of cases) {
     recorded.effect.with(`answers over ${api}`, { protocol: api, metadata: { model: model.id } }, () =>
       Effect.gen(function* () {

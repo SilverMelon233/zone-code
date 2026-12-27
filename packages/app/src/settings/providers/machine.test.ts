@@ -16,7 +16,7 @@ type Item = { readonly id: string }
 
 const openai = { id: "openai" }
 
-const zonecode = { id: "zonecode" }
+const zonecode = { id: "opencode" }
 
 const consoleGoogle = { id: "console-google" }
 
@@ -29,8 +29,8 @@ const disconnectOpenAI: SettingsProvidersEvent<Item> = {
 
 const disconnectConsole: SettingsProvidersEvent<Item> = {
   type: "disconnect.requested",
-  providerIDs: ["zonecode", "console-google"],
-  integrationID: "zonecode",
+  providerIDs: ["opencode", "console-google"],
+  integrationID: "opencode",
   providerName: "ZoneCode",
 }
 
@@ -45,7 +45,7 @@ const transient = [openai]
 
 const activate = (catalog: readonly Item[], account = personal): SettingsProvidersEvent<Item> => ({
   type: "account.activate.requested",
-  integrationID: "zonecode",
+  integrationID: "opencode",
   providerName: "ZoneCode",
   account,
   activeCredentialID: work.id,
@@ -54,7 +54,7 @@ const activate = (catalog: readonly Item[], account = personal): SettingsProvide
 
 const remove = (catalog: readonly Item[]): SettingsProvidersEvent<Item> => ({
   type: "account.remove.requested",
-  integrationID: "zonecode",
+  integrationID: "opencode",
   providerName: "ZoneCode",
   account: work,
   final: false,
@@ -150,7 +150,7 @@ test("reconnecting the Console clears its providers only", () => {
     disconnectConsole,
     { type: "disconnect.succeeded", attempt: 1 },
     disconnectOpenAI,
-    { type: "provider.reconnected", providerID: "zonecode" },
+    { type: "provider.reconnected", providerID: "opencode" },
   ])
 
   expect(connectedProviders(result.state, [zonecode, consoleGoogle, openai])).toEqual([zonecode, consoleGoogle])
@@ -177,7 +177,7 @@ test("the dialog's late catalog refresh does not unfreeze the list while an acco
     {
       type: "account.activate.run",
       attempt: 2,
-      integrationID: "zonecode",
+      integrationID: "opencode",
       providerName: "ZoneCode",
       account: personal,
     },
@@ -244,7 +244,7 @@ test("an account action closes a rename and blocks renames and other account act
     {
       type: "account.remove.run",
       attempt: 2,
-      integrationID: "zonecode",
+      integrationID: "opencode",
       providerName: "ZoneCode",
       account: work,
       final: false,

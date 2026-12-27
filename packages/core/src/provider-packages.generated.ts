@@ -713,30 +713,30 @@ export const GENERATED_PROVIDER_PACKAGES: Readonly<Record<string, GeneratedProvi
     kind: "transcription",
     auth: "api-key",
   },
-  "@zonecode/ai/providers/zonecode": {
-    load: () => import("@zonecode/ai/providers/zonecode"),
-    provider: "zonecode",
+  "@zonecode/ai/providers/opencode": {
+    load: () => import("@zonecode/ai/providers/opencode"),
+    provider: "opencode",
     api: "chat-completions",
     kind: "language",
     auth: "api-key",
   },
-  "@zonecode/ai/providers/zonecode/decisions": {
-    load: () => import("@zonecode/ai/providers/zonecode/decisions"),
-    provider: "zonecode",
+  "@zonecode/ai/providers/opencode/decisions": {
+    load: () => import("@zonecode/ai/providers/opencode/decisions"),
+    provider: "opencode",
     api: "system-one",
     kind: "decision",
     auth: "api-key",
   },
-  "@zonecode/ai/providers/zonecode/speech": {
-    load: () => import("@zonecode/ai/providers/zonecode/speech"),
-    provider: "zonecode",
+  "@zonecode/ai/providers/opencode/speech": {
+    load: () => import("@zonecode/ai/providers/opencode/speech"),
+    provider: "opencode",
     api: "openai-speech",
     kind: "speech",
     auth: "api-key",
   },
-  "@zonecode/ai/providers/zonecode/transcriptions": {
-    load: () => import("@zonecode/ai/providers/zonecode/transcriptions"),
-    provider: "zonecode",
+  "@zonecode/ai/providers/opencode/transcriptions": {
+    load: () => import("@zonecode/ai/providers/opencode/transcriptions"),
+    provider: "opencode",
     api: "openai-transcription",
     kind: "transcription",
     auth: "api-key",

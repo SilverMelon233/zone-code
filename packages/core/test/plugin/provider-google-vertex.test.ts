@@ -27,14 +27,14 @@ describe("GoogleVertexPlugin", () => {
     Effect.gen(function* () {
       const catalog = yield* Provider.Service
       yield* catalog.transform((catalog) =>
-        catalog.update(Provider.ID.zonecode, (provider) => {
+        catalog.update(Provider.ID.opencode, (provider) => {
           provider.package = "@zonecode/ai/providers/openai-compatible"
           provider.settings = { ...provider.settings, baseURL: "https://zonecode.ai/zen/v1" }
         }),
       )
       yield* addPlugin()
 
-      const provider = required(yield* catalog.get(Provider.ID.zonecode))
+      const provider = required(yield* catalog.get(Provider.ID.opencode))
       expect(provider.settings).toEqual({ baseURL: "https://zonecode.ai/zen/v1" })
     }),
   )

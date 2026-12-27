@@ -16,7 +16,7 @@ import type { ModelSelection } from "@/providers/models/selection"
 import { formatLimitReset } from "../usage-exceeded-dialogs"
 import { Grow } from "./spring-height"
 
-// ZoneCode Console names the workspace and the limit (5 hour, weekly or monthly) in its Go usage limit refusal.
+// OpenCode Console names the workspace and the limit (5 hour, weekly or monthly) in its Go usage limit refusal.
 const decodeGoLimitBody = Schema.decodeUnknownOption(
   Schema.fromJsonString(
     Schema.Struct({
@@ -123,7 +123,7 @@ function goLimit(locale: string, event: StepFailure): GoLimit {
   }
 }
 
-// A tray that grows out from under the composer, like the queue panel, when an ZoneCode Go subscriber reaches a usage
+// A tray that grows out from under the composer, like the queue panel, when an OpenCode Go subscriber reaches a usage
 // limit: when Go is back, and how to keep going now.
 export function SessionGoLimitTray(props: {
   sessionID: string | undefined
@@ -138,7 +138,7 @@ export function SessionGoLimitTray(props: {
   const location = useWorkspaceLocation()
   const [limit, setLimit] = createSignal<GoLimit>()
 
-  // A Go refusal, limit or empty balance names what happened and links the steps ZoneCode Console offers in its
+  // A Go refusal, limit or empty balance names what happened and links the steps OpenCode Console offers in its
   // metadata. Console offers no step to a plain member or a service key, so a limit or empty balance then says who can
   // take it; other refusals without a step keep the tray out of the way.
   const next = (event: StepFailure): GoNext | undefined => {
@@ -146,9 +146,9 @@ export function SessionGoLimitTray(props: {
 
     if (!refusal) return
 
-    // Go Plus and Go Teams name themselves. Titles name ZoneCode, as the TUI's notices do.
+    // Go Plus and Go Teams name themselves. Titles name OpenCode, as the TUI's notices do.
     const product = GoRefusal.planName(refusal.product)
-    const plan = `ZoneCode ${product}`
+    const plan = `OpenCode ${product}`
 
     const actions = [refusal.action, refusal.secondary].flatMap((action) =>
       action ? [{ label: language.t(actionKeys[action.kind], { product }), url: action.url }] : [],
@@ -331,7 +331,7 @@ export function SessionGoLimitTray(props: {
       props
         .selection?.()
         ?.list()
-        .filter((model) => model.provider.id === "zonecode-go") ?? []
+        .filter((model) => model.provider.id === "opencode-go") ?? []
 
     // A failed sync leaves the tray in place so the user can try again; it says nothing about the workspace.
     if (!synced) return
@@ -339,11 +339,11 @@ export function SessionGoLimitTray(props: {
     setLimit(undefined)
 
     // The refusal names the workspace that has Go. If this client is signed in to another one, its catalog has no Go
-    // models to pick, so connecting the ZoneCode account is the step that fixes it.
+    // models to pick, so connecting the OpenCode account is the step that fixes it.
     if (models.length === 0) {
       const { DialogConnectProvider, useProviderConnectController } = await import("@/providers/connect/dialog")
       const controller = useProviderConnectController()
-      controller.select("zonecode")
+      controller.select("opencode")
       void dialog.show(() => (
         <DialogConnectProvider
           controller={controller}
@@ -360,7 +360,7 @@ export function SessionGoLimitTray(props: {
 
     const { DialogSelectModel } = await import("@/providers/models/select-dialog")
 
-    void dialog.show(() => <DialogSelectModel provider="zonecode-go" model={props.selection?.()} />)
+    void dialog.show(() => <DialogSelectModel provider="opencode-go" model={props.selection?.()} />)
   }
 
   return (

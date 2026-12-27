@@ -153,7 +153,7 @@ export type ModelUsage = { readonly left: number; readonly reached: boolean; rea
 
 /**
  * What the Console budgets leave for a model, when any covers it. A budget on all spend covers every model the
- * workspace serves; ZoneCode Go bills its own allowance instead.
+ * workspace serves; OpenCode Go bills its own allowance instead.
  */
 export function modelUsage(
   info: UsageLimitsInfo,
@@ -177,11 +177,11 @@ export function modelUsage(
   }
 }
 
-/** ZoneCode Console serves the model, so the workspace's limits can apply; ZoneCode Go bills its own allowance. */
+/** OpenCode Console serves the model, so the workspace's limits can apply; OpenCode Go bills its own allowance. */
 export function servedByConsole(model: {
   readonly provider: { readonly id: string; readonly integrationID?: string }
 }) {
-  return model.provider.integrationID === "zonecode" && model.provider.id !== "zonecode-go"
+  return model.provider.integrationID === "opencode" && model.provider.id !== "opencode-go"
 }
 
 /** A model as the composer reads its limits: its price per 1M input tokens and its context window. */

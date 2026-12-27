@@ -599,7 +599,7 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
     signInAccounts(providerAccounts(integrations.list().find((integration) => integration.id === CONSOLE_INTEGRATION))),
   )
 
-  const go = () => controller.all().some((item) => item.provider.id === "zonecode-go")
+  const go = () => controller.all().some((item) => item.provider.id === "opencode-go")
 
   // Loaded with the budgets above. Only a workspace the member subscribes to Go in has an allowance.
   const goUsage = () => data.location.usage.limits(location().ref)?.go
@@ -695,8 +695,8 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
     void dialog.show(() => <DialogConnectProvider directory={location().directory} selection={props.model} />)
   }
 
-  // Add account signs in to another ZoneCode account; Manage accounts opens ZoneCode's accounts.
-  const connectZoneCode = async (accounts: boolean) => {
+  // Add account signs in to another OpenCode account; Manage accounts opens OpenCode's accounts.
+  const connectOpenCode = async (accounts: boolean) => {
     const { DialogConnectProvider, useProviderConnectController } = await import("@/providers/connect/dialog")
     const controller = useProviderConnectController()
     controller.select(CONSOLE_INTEGRATION)
@@ -1092,7 +1092,7 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
         type="button"
         {...row.attrs}
         // The highlight moves with the arrow keys while the search field keeps focus, so Tab skips the rows and reaches
-        // the controls among them, such as the ZoneCode account menu.
+        // the controls among them, such as the OpenCode account menu.
         tabIndex={-1}
         data-option-key={row.model.id}
         aria-current={selected() ? "true" : undefined}
@@ -1223,7 +1223,7 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
             section={(row) => row.section}
             header={(row) => (
               <span data-slot="model-dialog-header-label" class="flex min-w-0 flex-1 flex-col">
-                {/* ZoneCode's or Go's first section carries the signed-in account and its Go usage. */}
+                {/* OpenCode's or Go's first section carries the signed-in account and its Go usage. */}
                 <Show
                   when={!row.list && row.section === headed()}
                   fallback={
@@ -1246,8 +1246,8 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
                         account,
                       })
                     }
-                    onAdd={() => void connectZoneCode(false)}
-                    onManage={() => void connectZoneCode(true)}
+                    onAdd={() => void connectOpenCode(false)}
+                    onManage={() => void connectOpenCode(true)}
                     onViewUsage={() => void dialog.show(() => <DialogUsage location={location().ref} />)}
                   />
                 </Show>

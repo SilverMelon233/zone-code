@@ -24,7 +24,7 @@ describe("presets", () => {
     expect(samePreset(preset("opus", { variant: "high" }), preset("opus", { variant: "high" }))).toBe(true)
     expect(samePreset(preset("opus", { variant: "high" }), preset("opus", { variant: "max" }))).toBe(false)
     expect(samePreset(preset("opus"), preset("opus", { speed: "fast" }))).toBe(false)
-    expect(samePreset(preset("opus"), { ...preset("opus"), providerID: "zonecode" })).toBe(false)
+    expect(samePreset(preset("opus"), { ...preset("opus"), providerID: "opencode" })).toBe(false)
     expect(samePreset(preset("opus"), undefined)).toBe(false)
   })
 
@@ -35,13 +35,13 @@ describe("presets", () => {
       promotion,
     })
 
-    expect(offerOf(model("zonecode", 0))).toEqual({ free: true, off: 1 })
+    expect(offerOf(model("opencode", 0))).toEqual({ free: true, off: 1 })
     expect(offerOf(model("openai", 6, { factor: 0.5, until: "2027-03-01" }))).toEqual({
       free: false,
       off: 0.5,
       until: "2027-03-01",
     })
-    expect(offerOf(model("zonecode-go", 1, { factor: 0, until: "2026-12-14" }))).toEqual({
+    expect(offerOf(model("opencode-go", 1, { factor: 0, until: "2026-12-14" }))).toEqual({
       free: true,
       off: 1,
       until: "2026-12-14",
@@ -143,18 +143,18 @@ describe("presets", () => {
 
     const none = new Set<string>()
 
-    expect(payerOf(model("zonecode-go", "zonecode"), none)).toBe("go")
-    expect(payerOf(model("zonecode", "zonecode", 0), none)).toBe("free")
-    expect(payerOf(model("zonecode", "zonecode"), none)).toBe("console")
-    expect(payerOf(model("console-anthropic", "zonecode"), none)).toBe("console")
+    expect(payerOf(model("opencode-go", "opencode"), none)).toBe("go")
+    expect(payerOf(model("opencode", "opencode", 0), none)).toBe("free")
+    expect(payerOf(model("opencode", "opencode"), none)).toBe("console")
+    expect(payerOf(model("console-anthropic", "opencode"), none)).toBe("console")
     expect(payerOf(model("claude-agent"), none)).toBe("plan")
     expect(payerOf(model("openai"), none)).toBe("key")
     expect(payerOf(model("openai"), new Set(["openai"]))).toBe("plan")
     // The menu groups by who is paid: one Console account whichever provider serves the model.
-    expect(accountOf(model("console-z-ai", "zonecode"))).toBe("console")
-    expect(accountOf(model("console-fireworks-ai", "zonecode"))).toBe(accountOf(model("zonecode", "zonecode")))
-    expect(accountOf(model("zonecode-go", "zonecode"))).toBe("go")
-    expect(accountOf(model("zonecode", "zonecode", 0))).toBe("free")
+    expect(accountOf(model("console-z-ai", "opencode"))).toBe("console")
+    expect(accountOf(model("console-fireworks-ai", "opencode"))).toBe(accountOf(model("opencode", "opencode")))
+    expect(accountOf(model("opencode-go", "opencode"))).toBe("go")
+    expect(accountOf(model("opencode", "opencode", 0))).toBe("free")
     expect(accountOf(model("claude-agent"))).toBe("claude-agent")
   })
 

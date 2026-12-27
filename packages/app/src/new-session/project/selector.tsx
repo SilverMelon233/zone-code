@@ -20,7 +20,6 @@ export type PromptProject = {
   worktree: string
   vcs?: string
   sandboxes?: string[]
-  worktrees?: { directory: string; strategy?: string }[]
   icon?: { color?: string; url?: string; override?: string }
   time?: { active: number }
   /** This client has used the project on its server. */
@@ -35,8 +34,8 @@ export type PromptProjectControls = {
   directory: string
   projectID?: string
   server?: string
-  /** Moves the draft to a project; `workspace` is "main", "create", or a worktree directory. */
-  select: (directory: string, server?: string, workspace?: string) => void
+  /** Moves the draft to a project. */
+  select: (directory: string, server?: string) => void
   add: (title: string, server?: string) => void
 }
 
@@ -83,9 +82,9 @@ export function createPromptProjectController(input: { controls: Accessor<Prompt
     add(server?: string) {
       input.controls().add(language.t("command.project.open"), server)
     },
-    select(project: PromptProject, workspace?: string) {
+    select(project: PromptProject) {
       if (matches(project, current())) return
-      input.controls().select(project.worktree, project.server?.key, workspace)
+      input.controls().select(project.worktree, project.server?.key)
     },
   }
 }

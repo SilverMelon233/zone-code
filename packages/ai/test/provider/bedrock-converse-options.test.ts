@@ -85,7 +85,7 @@ describe("Bedrock Converse options", () => {
             name: "answer",
             schema: { type: "object", properties: { product: { type: "integer" } } },
           },
-          requestMetadata: { suite: "zonecode-ai" },
+          requestMetadata: { suite: "opencode-ai" },
         }),
       )
 
@@ -111,7 +111,7 @@ describe("Bedrock Converse options", () => {
             },
           },
         },
-        requestMetadata: { suite: "zonecode-ai" },
+        requestMetadata: { suite: "opencode-ai" },
       })
     }),
   )

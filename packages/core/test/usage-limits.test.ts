@@ -55,7 +55,7 @@ const goUsage = {
   usage: { rolling: meter("ok", 42), weekly: meter("ok", 18), monthly: meter("rate-limited", 100) },
 }
 
-/** Usage limits for a location whose active ZoneCode Console connection resolves to `credential`. */
+/** Usage limits for a location whose active OpenCode Console connection resolves to `credential`. */
 const withLimits = <A, E>(
   credential: Credential.Value | undefined,
   respond: (url: string) => Response,
@@ -249,7 +249,7 @@ it.effect("has no Go allowance or budgets to show where Console refuses them", (
   }),
 )
 
-it.effect("has nothing to show for a location that isn't signed in to ZoneCode Console", () =>
+it.effect("has nothing to show for a location that isn't signed in to OpenCode Console", () =>
   Effect.gen(function* () {
     expect(yield* read(undefined, () => Response.json([budget]))).toBeUndefined()
   }),

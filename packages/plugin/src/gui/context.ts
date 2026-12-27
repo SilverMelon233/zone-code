@@ -37,7 +37,6 @@ import type {
   Tabs,
   Toasts,
   Ui,
-  Workspaces,
 } from "./host-apis.js"
 
 /**
@@ -280,15 +279,6 @@ export interface Context extends BaseContext {
    * ```
    */
   readonly servers: Servers
-  /**
-   * Workspace lifecycle events.
-   *
-   * @example
-   * ```ts
-   * ctx.workspaces.on("remove", (value) => forget(value.server, value.directory))
-   * ```
-   */
-  readonly workspaces: Workspaces
 }
 
 type Handle<S> =

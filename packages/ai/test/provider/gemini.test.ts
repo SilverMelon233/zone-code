@@ -971,7 +971,7 @@ describe("Gemini route", () => {
           toolUsePromptTokenCount: 3,
           candidatesTokenCount: 2,
           cost: 0,
-          zonecode: { allowance: 0.0042 },
+          opencode: { allowance: 0.0042 },
         },
       })
       const response = yield* ai.generate(request).pipe(Effect.provide(fixedResponse(body)))

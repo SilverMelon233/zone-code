@@ -3,7 +3,7 @@ import { define } from "@zonecode/plugin/effect/plugin"
 import { Integration } from "../../integration.js"
 import type { Provider } from "../../provider.js"
 
-const referer = { "HTTP-Referer": "https://zonecode.ai/", "X-Title": "zonecode" }
+const referer = { "HTTP-Referer": "https://opencode.ai/", "X-Title": "opencode" }
 
 /** A provider whose endpoints expect ZoneCode's attribution headers. */
 interface Attribution {
@@ -43,12 +43,12 @@ const attribution = {
   cerebras: {
     id: "zonecode.provider.cerebras",
     match: { package: "@zonecode/ai/providers/cerebras" },
-    headers: { "X-Cerebras-3rd-Party-Integration": "zonecode" },
+    headers: { "X-Cerebras-3rd-Party-Integration": "opencode" },
   },
   llmgateway: {
     id: "zonecode.provider.llmgateway",
     match: { package: "@zonecode/ai/providers/openai-compatible", baseURL: "https://api.llmgateway.io/v1" },
-    headers: { ...referer, "X-Source": "zonecode" },
+    headers: { ...referer, "X-Source": "opencode" },
     configuredOnly: true,
     activeOnly: true,
   },

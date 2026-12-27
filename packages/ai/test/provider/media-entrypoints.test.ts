@@ -274,15 +274,15 @@ const decisions: ReadonlyArray<Case<DecisionModel>> = [
     provider: "typesafe-ai",
   },
   {
-    name: "zonecode",
+    name: "opencode",
     load: async () => {
-      const { model } = await import("@zonecode/ai/providers/zonecode/decisions")
-      return model("jev", { ...shared, apiKey: "zen-key", baseURL: "https://zonecode.ai/inference/systemone/v1" })
+      const { model } = await import("@zonecode/ai/providers/opencode/decisions")
+      return model("jev", { ...shared, apiKey: "zen-key", baseURL: "https://opencode.ai/inference/systemone/v1" })
     },
-    url: "https://zonecode.ai/inference/systemone/v1/systemone",
+    url: "https://opencode.ai/inference/systemone/v1/systemone",
     auth: ["authorization", "Bearer zen-key"],
     headers: { "typesafe-danger-zone-images": "true" },
-    provider: "zonecode",
+    provider: "opencode",
   },
   {
     name: "openrouter",
@@ -599,12 +599,12 @@ const videos: ReadonlyArray<Case<VideoModel>> = [
     auth: ["authorization", "Bearer meta-key"],
   },
   {
-    name: "meta (zonecode)",
+    name: "meta (opencode)",
     load: async () => {
       const { model } = await import("@zonecode/ai/providers/meta/videos")
-      return model("muse-video-2.0", { ...shared, apiKey: "zen-key", baseURL: "https://zonecode.ai/inference/meta/v1" })
+      return model("muse-video-2.0", { ...shared, apiKey: "zen-key", baseURL: "https://opencode.ai/inference/meta/v1" })
     },
-    url: "https://zonecode.ai/inference/meta/v1/videos",
+    url: "https://opencode.ai/inference/meta/v1/videos",
     auth: ["authorization", "Bearer zen-key"],
   },
 ]

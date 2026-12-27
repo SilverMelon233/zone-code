@@ -38,7 +38,7 @@ import {
   mistral,
   moonshot,
   openaiCompatible,
-  zonecode,
+  opencode,
   openrouter,
   togetherai,
   typesafeAI,
@@ -81,7 +81,7 @@ const models = [
   openaiCompatible({ provider: "local", baseURL: "http://localhost:8080/v1", apiKey: false }).model("gpt-oss-120b", {
     api: "responses",
   }),
-  zonecode().model("claude-opus-5-5"),
+  opencode().model("claude-opus-5-5"),
   openrouter().model("openai/gpt-4.1-mini"),
   togetherai().model("meta-llama/Llama-3.3-70B-Instruct-Turbo"),
   typesafeAI().decision("jev-latest"),

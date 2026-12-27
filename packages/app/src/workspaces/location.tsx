@@ -2,7 +2,7 @@ import { createSimpleContext } from "@zonecode/ui/context"
 import { isLocationNotFoundError, type LocationGetOutput, type LocationRef } from "@zonecode/client/promise"
 import { type Accessor, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
 import { type LocationContext, useServerSDK } from "@/runtime/server/client"
-import { useData, useServer } from "@/runtime/server/current"
+import { useData } from "@/runtime/server/current"
 import {
   createLocationSyncState,
   missingLocation,
@@ -23,7 +23,6 @@ const context = createSimpleContext({
   name: "Location",
   init: (props: { directory: string; workspaceID?: string }) => {
     const serverSDK = useServerSDK()
-    const server = useServer()
     const data = useData()
 
     const ref = createMemo(
@@ -83,14 +82,6 @@ const context = createSimpleContext({
     })
     onCleanup(() => dispatch({ type: "disposed" }))
     const missing = createMemo(() => missingLocation(syncState(), ref()))
-
-    createEffect(() => {
-      const id = current()?.project.id
-
-      if (!id || !connected()) return
-      // Showing a Location is the demand for its project's worktree inventory (workspace styling, picker).
-      void server.ctx.sync.worktrees.list(id).then(() => server.ctx.sync.worktrees.refresh(id))
-    })
 
     const location = createMemo(() => serverSDK.ensureDirSdkContext(current()?.directory ?? ref().directory))
 

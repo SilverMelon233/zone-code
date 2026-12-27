@@ -609,7 +609,7 @@ describe("Config", () => {
                 integration,
                 ConfigIntegration.make({
                   integrationID: integration,
-                  connection: { type: "env", name: "ZONECODE_API_KEY" },
+                  connection: { type: "env", name: "OPENCODE_API_KEY" },
                   info: decodeInfo(named("console")),
                 }),
               ),
@@ -653,7 +653,7 @@ describe("Config", () => {
                 integration,
                 ConfigIntegration.make({
                   integrationID: integration,
-                  connection: { type: "env", name: "ZONECODE_API_KEY" },
+                  connection: { type: "env", name: "OPENCODE_API_KEY" },
                   organization: "Acme",
                   info: decodeInfo({ policies: [shell("shell:rm*", "allow"), shell("shell:*", "deny")] }),
                 }),
@@ -700,7 +700,7 @@ describe("Config", () => {
               integration,
               ConfigIntegration.make({
                 integrationID: integration,
-                connection: { type: "env", name: "ZONECODE_API_KEY" },
+                connection: { type: "env", name: "OPENCODE_API_KEY" },
                 info: decodeRemote({ ...consoleSettings, providers: { remote: {} } }),
               }),
             )
@@ -736,7 +736,7 @@ describe("Config", () => {
     const document = (model: string) =>
       ConfigIntegration.make({
         integrationID: Integration.ID.make("zonecode"),
-        connection: { type: "env", name: "ZONECODE_API_KEY" },
+        connection: { type: "env", name: "OPENCODE_API_KEY" },
         info: decodeRemote({
           model,
           providers: { remote: { models: { chat: {} } } },
@@ -757,7 +757,7 @@ describe("Config", () => {
     const ask = { action: "edit", resource: "*", effect: "ask" }
     const info = ConfigIntegration.make({
       integrationID: Integration.ID.make("zonecode"),
-      connection: { type: "env", name: "ZONECODE_API_KEY" },
+      connection: { type: "env", name: "OPENCODE_API_KEY" },
       info: decodeRemote({
         providers: { remote: { models: { chat: {} } } },
         agents: {
@@ -786,7 +786,7 @@ describe("Config", () => {
     const ask = { action: "edit", resource: "*", effect: "ask" }
     const info = ConfigIntegration.make({
       integrationID: Integration.ID.make("zonecode"),
-      connection: { type: "env", name: "ZONECODE_API_KEY" },
+      connection: { type: "env", name: "OPENCODE_API_KEY" },
       info: decodeRemote({
         agents: { build: { permissions: [deny, { action: "edit", resource: "*", effect: "warn" }, {}, ask] } },
       }),
@@ -798,7 +798,7 @@ describe("Config", () => {
     const document = (agents: unknown) =>
       ConfigIntegration.make({
         integrationID: Integration.ID.make("zonecode"),
-        connection: { type: "env", name: "ZONECODE_API_KEY" },
+        connection: { type: "env", name: "OPENCODE_API_KEY" },
         info: decodeRemote({ agents, tool_output: { max_lines: 100 }, policies: [tool("deny")] }),
       }).info
     const partial = document({

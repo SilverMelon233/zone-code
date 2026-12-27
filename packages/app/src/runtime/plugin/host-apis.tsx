@@ -145,7 +145,6 @@ export function createHostApis() {
   const [attachState, setAttachState] = createSignal(createHostApiAttachState<Attached>())
   // A memo, so readers rerun when the interface mounts or detaches, not on every queued write.
   const attached = createMemo(() => selectAttached(attachState()))
-  const removed = new Set<(value: { server: string; directory: string }) => void>()
   const memory = new Map<string, ReturnType<Storage["memory"]>>()
   const current = () => attached()
   // Removals of a session's store wait for its location, as layout writes do.
@@ -382,15 +381,6 @@ export function createHostApis() {
       list: () => current()?.servers() ?? [],
       get: (id) => current()?.server(id),
     }),
-    workspaces: (_plugin, _owner, _context, register) => ({
-      on(_event, handler) {
-        removed.add(handler)
-
-        return register(() => {
-          removed.delete(handler)
-        })
-      },
-    }),
     sessions: () => ({
       list: () => current()?.sessions() ?? [],
       current: () => current()?.current(),
@@ -505,9 +495,6 @@ export function createHostApis() {
       const attempt = selectAttachAttempt(untrack(attachState))
 
       return () => void dispatchAttach({ type: "detach", attempt })
-    },
-    workspaceRemoved(value: { server: string; directory: string }) {
-      removed.forEach((handler) => handler(value))
     },
   }
 }

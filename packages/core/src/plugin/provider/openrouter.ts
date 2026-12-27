@@ -15,7 +15,7 @@ import { ProviderRefresh } from "./refresh.js"
 const integrationID = Integration.ID.make("openrouter")
 const openrouterPackage = "@zonecode/ai/providers/openrouter"
 const defaultBaseURL = "https://openrouter.ai/api/v1"
-const referer = { "HTTP-Referer": "https://zonecode.ai/", "X-Title": "zonecode" }
+const referer = { "HTTP-Referer": "https://opencode.ai/", "X-Title": "opencode" }
 
 const UserModelsResponse = Schema.Struct({ data: Schema.Array(Schema.Unknown) })
 const decodeUserModel = Schema.decodeUnknownOption(Schema.Struct({ id: Schema.NonEmptyString }))

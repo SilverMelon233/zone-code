@@ -23,8 +23,6 @@ import { SettingsServerSwitcher } from "./servers/switcher"
 import { SettingsServerUnavailable } from "./servers/unavailable"
 import { useSettingsServers, useSettingsServersLoaded } from "./servers/inventory"
 import { serverPagesConnection } from "./servers/machine"
-import { SettingsWorkspaces } from "./workspaces/workspaces"
-import { useWorkspacesPrefetch } from "./workspaces/queries"
 import { SettingsProjects } from "./workspaces/projects"
 import { SettingsExtensions } from "./providers/extensions"
 import { SettingsAbout } from "./about/about"
@@ -54,7 +52,6 @@ const serverTabs = [
   { value: "secrets", icon: pageIcons.secrets, label: "settings.tab.secrets" },
   { value: "extensions", icon: pageIcons.extensions, label: "settings.tab.extensions" },
   { value: "projects", icon: pageIcons.projects, label: "settings.tab.projects" },
-  { value: "workspaces", icon: pageIcons.workspaces, label: "settings.tab.workspaces" },
 ] as const
 
 // The heading of each per-server page, which its unreachable state keeps.
@@ -65,7 +62,6 @@ const serverPages = {
   secrets: { title: "settings.secrets.title", description: "settings.secrets.description" },
   extensions: { title: "settings.tab.extensions", description: "settings.extensions.description" },
   projects: { title: "settings.projects.title", description: "settings.projects.description" },
-  workspaces: { title: "settings.tab.workspaces", description: "settings.workspaces.description" },
 } as const
 
 const experimentalTab = [
@@ -76,7 +72,6 @@ const aboutTab = [{ value: "about", icon: pageIcons.about, label: "settings.tab.
 
 const nestedProjectTabs = [
   { value: "general", icon: pageIcons.projects, label: "settings.general.section.general" },
-  { value: "workspaces", icon: pageIcons.workspaces, label: "settings.tab.workspaces" },
   { value: "extensions", icon: pageIcons.extensions, label: "settings.tab.extensions" },
 ] as const
 
@@ -181,8 +176,7 @@ function RootSettings() {
   const surface = useSettingsSurface()
   const inventory = useSettingsServers()
 
-  const [state, setState] = createStore<{ worktreeFilterReset: number; modelProvider: string | undefined }>({
-    worktreeFilterReset: 0,
+  const [state, setState] = createStore<{ modelProvider: string | undefined }>({
     modelProvider: undefined,
   })
 
@@ -195,7 +189,6 @@ function RootSettings() {
     return entry && serverPagesConnection(entry.availability)
   })
 
-  const prefetchWorkspaces = useWorkspacesPrefetch(reachable)
   const activeDirectory = useSettingsDirectory(reachable)
   const reachableCtx = useServerCtx(reachable)
   const envSecrets = createEnvSecretsEnabled(() => reachableCtx()?.data)
@@ -238,7 +231,6 @@ function RootSettings() {
           ...visibleServerTabs().map((item) => ({
             ...item,
             label: language.t(item.label),
-            onPrefetch: item.value === "workspaces" ? prefetchWorkspaces : undefined,
           })),
           {
             value: "servers",
@@ -263,7 +255,6 @@ function RootSettings() {
   )
 
   const change = (value: string) => {
-    if (value === "workspaces") setState("worktreeFilterReset", (current) => current + 1)
     surface.select(value)
   }
 
@@ -370,13 +361,6 @@ function RootSettings() {
                 }
               />
             </SettingsPanel>
-            <SettingsPanel value="workspaces">
-              <SettingsWorkspaces
-                activeDirectory={activeDirectory()}
-                resetProjectFilter={() => state.worktreeFilterReset}
-                headerAction={<SettingsServerSwitcher />}
-              />
-            </SettingsPanel>
           </SettingsServerDataScope>
         )}
       </Show>
@@ -402,19 +386,12 @@ function RootSettings() {
 function ProjectSettings(props: { server: ServerConnection.Any; project: LocalProject }) {
   const language = useLanguage()
   const surface = useSettingsSurface()
-  const activeDirectory = useSettingsDirectory(() => props.server)
-
-  const prefetchWorkspaces = useWorkspacesPrefetch(
-    () => props.server,
-    () => props.project.id,
-  )
 
   const groups: SettingsNavGroup[] = [
     {
       items: nestedProjectTabs.map((item) => ({
         ...item,
         label: language.t(item.label),
-        onPrefetch: item.value === "workspaces" ? prefetchWorkspaces : undefined,
       })),
     },
   ]
@@ -435,9 +412,6 @@ function ProjectSettings(props: { server: ServerConnection.Any; project: LocalPr
               project={props.project}
               onOpenServer={() => surface.openServers(ServerConnection.key(props.server))}
             />
-          </SettingsPanel>
-          <SettingsPanel value="workspaces">
-            <SettingsWorkspaces projectID={props.project.id} activeDirectory={activeDirectory()} />
           </SettingsPanel>
           <SettingsPanel value="extensions">
             <ProjectSettingsExtensions subtab={surface.view().subtab} onSubtab={(value) => surface.subtab(value)} />

@@ -479,7 +479,7 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
       const entries = [
         ConfigIntegration.make({
           integrationID: Integration.ID.make("zonecode"),
-          connection: { type: "env", name: "ZONECODE_API_KEY" },
+          connection: { type: "env", name: "OPENCODE_API_KEY" },
           info: Schema.decodeUnknownSync(ConfigIntegration.Remote)({
             providers: { console: { models: { chat: {} } } },
             agents: {

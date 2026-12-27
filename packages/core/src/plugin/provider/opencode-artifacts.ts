@@ -1,4 +1,4 @@
-export * as ZonecodeArtifacts from "./zonecode-artifacts.js"
+export * as OpencodeArtifacts from "./opencode-artifacts.js"
 
 import { createHash } from "node:crypto"
 import type { ArtifactPublishInput } from "@zonecode/plugin/effect/artifact"
@@ -9,10 +9,10 @@ import { type HttpClient, HttpClientResponse } from "effect/http"
 import { ConsoleAccess } from "../../console-access.js"
 import type { Credential } from "../../credential.js"
 import { IntegrationConnection } from "../../integration/connection.js"
-import { ZonecodeWatches } from "./zonecode-watches.js"
+import { OpencodeWatches } from "./opencode-watches.js"
 
 /** The `GET /api/v2/config` response header Console sends while the caller may share artifacts. */
-export const header = "x-zonecode-artifacts"
+export const header = "x-opencode-artifacts"
 const providerID = "console"
 
 type Connection = NonNullable<Effect.Success<ReturnType<Context["integration"]["connection"]["active"]>>>
@@ -46,7 +46,7 @@ export const make = Effect.fnUntraced(function* (ctx: Context, http: HttpClient.
       // Console opens an artifact at its root index.html or index.md, so refuse any other entry before uploading.
       if (input.entry !== "index.html" && input.entry !== "index.md")
         return yield* Effect.fail(
-          new Error(`ZoneCode Console opens artifacts at index.html or index.md, not ${input.entry}`),
+          new Error(`OpenCode Console opens artifacts at index.html or index.md, not ${input.entry}`),
         )
       const send = yield* sender(ctx, http, connection, slug)
       const files = Object.entries(input.assets).map(([path, file]) => ({
@@ -60,7 +60,7 @@ export const make = Effect.fnUntraced(function* (ctx: Context, http: HttpClient.
         ...(replace ? { replace } : {}),
       }).pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(Prepared)))
       const sessionID =
-        wakes && input.sessionID ? yield* ZonecodeWatches.rootSession(ctx, Session.ID.make(input.sessionID)) : undefined
+        wakes && input.sessionID ? yield* OpencodeWatches.rootSession(ctx, Session.ID.make(input.sessionID)) : undefined
       const missing = new Set(prepared.missing)
       // Files with the same bytes upload once.
       yield* Effect.forEach(
@@ -82,18 +82,18 @@ export const make = Effect.fnUntraced(function* (ctx: Context, http: HttpClient.
           Effect.flatMap((slug) =>
             typeof slug === "string"
               ? Effect.succeed(slug)
-              : Effect.fail(new Error(`No ZoneCode Console artifact for ${id}`)),
+              : Effect.fail(new Error(`No OpenCode Console artifact for ${id}`)),
           ),
         )
 
     editor.add({
       id: providerID,
-      name: "ZoneCode Console",
+      name: "OpenCode Console",
       capabilities: ["static"],
       audiences: ["private"],
       defaultAudience: "private",
       prompt:
-        "Artifacts are private pages the workspace's members open and comment on inside ZoneCode Console. Each needs an index.html or index.md at its root." +
+        "Artifacts are private pages the workspace's members open and comment on inside OpenCode Console. Each needs an index.html or index.md at its root." +
         (wakes ? " Comments wake this session." : ""),
       destination: () => ctx.integration.connection.resolve(connection).pipe(Effect.flatMap(workspaceOf)),
       create: (input) =>
@@ -162,7 +162,7 @@ export const make = Effect.fnUntraced(function* (ctx: Context, http: HttpClient.
  * fingerprint of the key. Another Console server is named too.
  */
 function workspaceOf(credential: Credential.Value | undefined) {
-  if (!credential || credential.type === "external") return Effect.fail(new Error("ZoneCode Console is not connected"))
+  if (!credential || credential.type === "external") return Effect.fail(new Error("OpenCode Console is not connected"))
   const metadata = credential.metadata
   const workspace =
     typeof metadata?.orgID === "string"
@@ -172,7 +172,7 @@ function workspaceOf(credential: Credential.Value | undefined) {
         : typeof metadata?.accountID === "string"
           ? `account-${metadata.accountID}`
           : undefined
-  if (workspace === undefined) return Effect.fail(new Error("ZoneCode Console's sign-in names no workspace"))
+  if (workspace === undefined) return Effect.fail(new Error("OpenCode Console's sign-in names no workspace"))
   const server = ConsoleAccess.server(credential)
   return Effect.succeed(
     server === ConsoleAccess.defaultServer ? `console:${workspace}` : `console:${new URL(server).host}:${workspace}`,
@@ -204,7 +204,7 @@ const sender = Effect.fnUntraced(function* (
 ) {
   const credential = yield* ctx.integration.connection.resolve(connection)
   if (!credential || credential.type === "external")
-    return yield* Effect.fail(new Error("ZoneCode Console is not connected"))
+    return yield* Effect.fail(new Error("OpenCode Console is not connected"))
   return (method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: Uint8Array | object) =>
     ConsoleAccess.request(http, {
       url: `${ConsoleAccess.server(credential)}${path}`,
@@ -220,12 +220,12 @@ const sender = Effect.fnUntraced(function* (
                 Effect.fail(
                   new Error(
                     problem?.owner !== undefined
-                      ? `${problem.owner} already shared an ZoneCode Console artifact named ${slug}; give this one another title`
+                      ? `${problem.owner} already shared an OpenCode Console artifact named ${slug}; give this one another title`
                       : response.status === 404
                         ? method === "GET"
-                          ? `ZoneCode Console has no artifact named ${slug}`
-                          : "Artifacts are off for this ZoneCode Console workspace"
-                        : (problem?.message ?? `ZoneCode Console answered ${response.status}`),
+                          ? `OpenCode Console has no artifact named ${slug}`
+                          : "Artifacts are off for this OpenCode Console workspace"
+                        : (problem?.message ?? `OpenCode Console answered ${response.status}`),
                   ),
                 ),
               ),

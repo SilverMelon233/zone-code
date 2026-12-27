@@ -349,7 +349,7 @@ describe("PluginSupervisor", () => {
     }),
   )
 
-  for (const targets of [["zonecode.config.policy", "zonecode.provider.zonecode", "zonecode.config.agent"], ["*"]]) {
+  for (const targets of [["zonecode.config.policy", "opencode.provider.opencode", "zonecode.config.agent"], ["*"]]) {
     it.effect(`keeps policy enforcement and the Console connection through plugin removals: ${targets}`, () =>
       Effect.gen(function* () {
         source.operations = targets.map((target) => ({ type: "remove", target }))
@@ -365,7 +365,7 @@ describe("PluginSupervisor", () => {
         )
         const status = (id: string) => inventory.find((plugin) => plugin.id === id)?.state.status
         expect(status("zonecode.config.policy")).toBe("active")
-        expect(status("zonecode.provider.zonecode")).toBe("active")
+        expect(status("opencode.provider.opencode")).toBe("active")
         // Removals still apply to everything else, including instance and builtin plugins.
         expect(status("zonecode.config.agent")).toBeUndefined()
         expect(inventory.some((plugin) => plugin.id === id)).toBe(targets[0] !== "*")

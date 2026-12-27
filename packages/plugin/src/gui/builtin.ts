@@ -6,7 +6,7 @@ import type { Context } from "./context.js"
 import { Registry, type Catalog, type Cleanup, type Contract, type Messages, type Persisted, type StoreDeclaration, type StoreFrom } from "./core.js"
 import type { Desktop, Layout, Locale, OpenOptions, SessionRef, StorageScope, StoreOptions } from "./host-apis.js"
 import type { MainContext } from "./main.js"
-import type { Command, IconName, Panel, PanelTab, SlotMap } from "./registries.js"
+import type { Command, Panel, PanelTab, SlotMap } from "./registries.js"
 import { type JSX } from "solid-js"
 
 /** Receives a person's activation of an application link on the desktop session screen. Unlike Links.open, this
@@ -148,16 +148,6 @@ export interface BuiltinSlotMap extends SlotMap {
   readonly "session.location.branch.menu": SlotMap["session.location.menu"]
   /** Items after the host's copy and reveal actions in the session directory's path submenu. Requires an owning screen. */
   readonly "session.location.path.menu": SlotMap["session.location.menu"]
-  /**
-   * Replaces the project menu's current location row; one contribution owns it. Without one the host shows a static
-   * row.
-   */
-  readonly "session.location.workspace": SlotMap["session.location.menu"] & {
-    /** The current worktree name, or the localized label for the local repository. */
-    readonly label: string
-    /** The location icon: monitor for the local repository, worktree for a worktree. */
-    readonly icon: IconName
-  }
   /**
    * Across the top of the side panel's New tab view, full width, above its launchers. A tab that opens in the view's
    * pane from here replaces the New tab, as a launcher's does.

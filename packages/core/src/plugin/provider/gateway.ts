@@ -18,7 +18,7 @@ const catalogAliases: Record<string, string> = {
   bedrock: "amazon-bedrock",
   fireworks: "fireworks-ai",
   gemini: "google",
-  "zonecode-zen": "zonecode",
+  "opencode-zen": "opencode",
   vertex: "google-vertex",
 }
 // When the catalog a model ID names doesn't know it, its maker's entry has the limits and capabilities.

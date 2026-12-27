@@ -11,7 +11,6 @@ import { useLocal } from "@/providers/models/selection"
 import { useData, useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { useTabs } from "@/shell/tabs/tabs"
-import { createWorktree } from "@/workspaces/create"
 import { showToast } from "@/shell/notifications/toast"
 import type { DraftMcpControls } from "./mcp"
 import {
@@ -25,7 +24,7 @@ import {
 } from "./machine"
 
 // The phase each request runs in, which its timer ends.
-const PHASES = { "worktree.create": "worktree", "mcp.prepare": "mcp", "session.create": "session" } as const
+const PHASES = { "mcp.prepare": "mcp", "session.create": "session" } as const
 
 // Lives in the draft's tab memory, so an attempt outlives the draft screen that the pending tab replaces.
 export function createNewSessionStartStore() {
@@ -77,9 +76,7 @@ type Started = Awaited<ReturnType<NewSessionComposerAdapter["start"]>>
 
 export function createNewSessionComposerAdapter(props: {
   draftID: string
-  worktree: () => string
   root: () => string
-  branch: () => string | undefined
   submitted: () => void
   mcp: DraftMcpControls
   start: NewSessionStartStore
@@ -103,9 +100,7 @@ export function createNewSessionComposerAdapter(props: {
     working: () => false,
     submitted: props.submitted,
     start(selection, submission, message) {
-      const projectDirectory = props.root()
-      const worktree = props.worktree()
-      const directory = worktree === "main" ? projectDirectory : worktree
+      const directory = props.root()
       const sessionID = Session.ID.create()
       const settled = Promise.withResolvers<Started>()
 
@@ -113,12 +108,9 @@ export function createNewSessionComposerAdapter(props: {
         {
           type: "start",
           sessionID,
-          workspace:
-            worktree === "create"
-              ? { type: "new", projectDirectory, branch: props.branch() }
-              : { type: "existing", directory },
+          workspace: { type: "existing", directory },
           mcp: props.mcp.capture(),
-          toggling: worktree !== "create" && props.mcp.toggling(directory),
+          toggling: props.mcp.toggling(directory),
         },
         (attempt) => {
           const pending = tabs.prepareSession(
@@ -147,11 +139,7 @@ export function createNewSessionComposerAdapter(props: {
 
             if (effect.type === "tab.rollback" || effect.type === "session.promote") end()
 
-            if (
-              effect.type === "worktree.create" ||
-              effect.type === "mcp.prepare" ||
-              effect.type === "session.create"
-            ) {
+            if (effect.type === "mcp.prepare" || effect.type === "session.create") {
               const phase = PHASES[effect.type]
 
               clearTimeout(timer)
@@ -159,26 +147,6 @@ export function createNewSessionComposerAdapter(props: {
             }
 
             await pending.ready
-
-            // The worktree request is not aborted: cutting it off can stop the project's setup script midway. A
-            // worktree it creates after the attempt ended stays, and shows up in the worktree list.
-            if (effect.type === "worktree.create") {
-              if (ended.signal.aborted) return
-              props.start.dispatch(
-                await createWorktree({
-                  api: serverSDK.api,
-                  data,
-                  directory: effect.projectDirectory,
-                  project: data.location.info({ directory: effect.projectDirectory })?.project,
-                  branch: effect.branch,
-                }).then(
-                  (directory) => ({ type: "worktree.created", attempt, directory }) as const,
-                  (error) => ({ type: "worktree.failed", attempt, message: errorMessage(language, error) }) as const,
-                ),
-              )
-
-              return
-            }
 
             if (effect.type === "mcp.prepare") {
               if (ended.signal.aborted) return
@@ -267,14 +235,7 @@ export function createNewSessionComposerAdapter(props: {
               return
             }
 
-            if (effect.worktree) {
-              data.project.invalidate()
-              await data.project.sync().catch(() => undefined)
-            }
-
-            await pending.rollback(effect.worktree?.directory)
-
-            if (effect.worktree) props.mcp.remember(effect.worktree.directory, effect.worktree.mcp)
+            await pending.rollback()
             settled.resolve(undefined)
           }
         },
@@ -299,7 +260,7 @@ export function createNewSessionComposerAdapter(props: {
 
   return {
     adapter,
-    project: createComposerProjectControls({ draftId: props.draftID, worktree: props.worktree }),
+    project: createComposerProjectControls({ draftId: props.draftID }),
     model,
     ready: prompt.ready,
   }

@@ -1,6 +1,6 @@
 {
-  "$schema": "https://zonecode.ai/desktop-theme.json",
-  "name": "ZoneCode",
+  "$schema": "https://opencode.ai/desktop-theme.json",
+  "name": "OpenCode",
   "id": "oc-2",
   "light": {
     "palette": {

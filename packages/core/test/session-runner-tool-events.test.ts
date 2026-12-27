@@ -65,7 +65,7 @@ const capture = (
       agent: Agent.ID.make("build"),
       model: {
         id: Model.ID.make("model"),
-        providerID: Provider.ID.zonecode,
+        providerID: Provider.ID.opencode,
       },
       metadataKey,
       pendingSnapshot: options?.pendingSnapshot,
@@ -266,7 +266,7 @@ testEffect(
         sessionID,
         assistantMessageID,
         agent: Agent.defaultID,
-        model: { id: Model.ID.make("test-model"), providerID: Provider.ID.zonecode },
+        model: { id: Model.ID.make("test-model"), providerID: Provider.ID.opencode },
         metadataKey: "openai",
         started: 0,
       },

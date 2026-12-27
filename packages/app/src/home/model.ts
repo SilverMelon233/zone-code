@@ -66,19 +66,7 @@ export function createHomeController() {
   function run(effect: HomeSelectionEffect) {
     if (effect.type === "selection.persist") return layout.home.setSelection(effect.selection)
 
-    if (effect.type === "worktrees.refresh")
-      return void global.serverCtx(effect.server)?.sync.worktrees.refresh(effect.projectID)
-
     const ctx = global.serverCtx(effect.server)
-
-    if (effect.type === "worktrees.list") {
-      // The inventory read never rejects; a failed read still asks the server to discover worktrees.
-      if (!ctx) return dispatch({ type: "worktrees.listed", attempt: effect.attempt })
-
-      return void ctx.sync.worktrees
-        .list(effect.projectID)
-        .then(() => dispatch({ type: "worktrees.listed", attempt: effect.attempt }))
-    }
 
     if (!ctx) return dispatch({ type: "project.added", attempt: effect.attempt, project: undefined })
 

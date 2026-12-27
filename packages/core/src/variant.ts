@@ -642,7 +642,7 @@ const PROVIDER_API_PROTOCOLS: Readonly<Record<string, Protocol>> = {
 // Multi-API root entrypoints whose model-ID dispatch differs from their probed default API.
 const PACKAGE_OVERRIDES: Readonly<Record<string, Protocol | undefined>> = {
   "@zonecode/ai/providers/vercel-ai-gateway": vercelGateway,
-  "@zonecode/ai/providers/zonecode": undefined,
+  "@zonecode/ai/providers/opencode": undefined,
 }
 
 // AI SDK packages that aren't bundled `@zonecode/ai` entrypoints.

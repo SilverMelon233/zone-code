@@ -524,7 +524,7 @@ describe("OpenAIPlugin", () => {
         text: 'The context under "openai.persistent-mode" no longer applies. Disregard it.',
       })
       const providers = yield* Provider.Service
-      const gateway = Model.Ref.make({ ...astra("persistent"), providerID: Provider.ID.zonecode })
+      const gateway = Model.Ref.make({ ...astra("persistent"), providerID: Provider.ID.opencode })
       yield* providers.transform((editor) => {
         editor.add({
           info: Provider.Info.make({

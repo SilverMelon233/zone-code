@@ -3,14 +3,14 @@ import { Effect, Layer } from "effect"
 import { AI, ai } from "../../src/effect.js"
 import { Anthropic } from "../../src/providers/anthropic.js"
 import { OpenAI } from "../../src/providers/openai.js"
-import { ZoneCode, zonecode } from "../../src/providers/zonecode.js"
+import { OpenCode, opencode } from "../../src/providers/opencode.js"
 import { it } from "../lib/effect.js"
 import { dynamicResponse, observe, type Call } from "../lib/http.js"
 
-const provider = zonecode({ apiKey: "zonecode-key" })
+const provider = opencode({ apiKey: "opencode-key" })
 const text = (model: ReturnType<typeof provider.model>) => ai.generate({ model, prompt: "Say hello." })
 
-describe("ZoneCode", () => {
+describe("OpenCode", () => {
   test("a bundled model gets its models.dev definition unless the caller defines it", () => {
     const bundled = provider.model("claude-opus-5-5")
     expect(bundled.api.name).toBe("messages")
@@ -34,8 +34,8 @@ describe("ZoneCode", () => {
     expect(Anthropic.model("claude-opus-5-5", { apiKey: "key" }).limits).toBeUndefined()
   })
 
-  test("package path model() resolves identically to zonecode(settings).model(id)", () => {
-    const settings = { apiKey: "zonecode-key", headers: { "x-trace": "1" } }
+  test("package path model() resolves identically to opencode(settings).model(id)", () => {
+    const settings = { apiKey: "opencode-key", headers: { "x-trace": "1" } }
     for (const id of [
       "claude-opus-5-5",
       "gpt-5",
@@ -44,8 +44,8 @@ describe("ZoneCode", () => {
       "kimi-k3",
       "new-model",
     ] as const) {
-      const fromPath = ZoneCode.model(id, settings)
-      const fromProvider = zonecode(settings).model(id)
+      const fromPath = OpenCode.model(id, settings)
+      const fromProvider = opencode(settings).model(id)
       expect(fromPath.api.name).toBe(fromProvider.api.name)
       expect(fromPath.api.baseURL).toBe(fromProvider.api.baseURL)
       expect(fromPath.api.metadataKey).toBe(fromProvider.api.metadataKey)
@@ -53,7 +53,7 @@ describe("ZoneCode", () => {
       expect(fromPath.capabilities).toEqual(fromProvider.capabilities)
       expect(fromPath.options).toEqual(fromProvider.options)
     }
-    expect(ZoneCode.model("claude-opus-5-5", { apiKey: "zonecode-key", custom: true }).options?.native).toEqual({
+    expect(OpenCode.model("claude-opus-5-5", { apiKey: "opencode-key", custom: true }).options?.native).toEqual({
       custom: true,
     })
   })
@@ -61,18 +61,18 @@ describe("ZoneCode", () => {
   it.effect("sends each API to its endpoint with the auth header it expects", () =>
     Effect.gen(function* () {
       const cases = [
-        [text(provider.model("kimi-k3")), "openai/v1/chat/completions", "authorization", "Bearer zonecode-key"],
+        [text(provider.model("kimi-k3")), "openai/v1/chat/completions", "authorization", "Bearer opencode-key"],
         [
           text(provider.model("claude-opus-4-7", { api: "messages" })),
           "anthropic/v1/messages",
           "x-api-key",
-          "zonecode-key",
+          "opencode-key",
         ],
         [
           text(provider.model("gemini-3.5-flash", { api: "generate-content" })),
           "google/v1beta/models/gemini-3.5-flash:streamGenerateContent?alt=sse",
           "x-goog-api-key",
-          "zonecode-key",
+          "opencode-key",
         ],
         [
           ai.image.generate({
@@ -81,19 +81,19 @@ describe("ZoneCode", () => {
           }),
           "xai/v1/images/generations",
           "authorization",
-          "Bearer zonecode-key",
+          "Bearer opencode-key",
         ],
         [
           ai.video.start({ model: provider.video("minimax-hailuo-3", { api: "minimax-video" }), prompt: "A circle" }),
           "minimax/v2/video_generation",
           "authorization",
-          "Bearer zonecode-key",
+          "Bearer opencode-key",
         ],
         [
           ai.video.start({ model: provider.video("seedance-2.0", { api: "seedance-video" }), prompt: "A circle" }),
           "byteplus/api/v3/contents/generations/tasks",
           "authorization",
-          "Bearer zonecode-key",
+          "Bearer opencode-key",
         ],
       ] as const
       for (const [send, path, header, value] of cases) {
@@ -109,7 +109,7 @@ describe("ZoneCode", () => {
           Effect.exit,
         )
         expect(calls.map((call) => [call.url, call.headers.get(header)])).toEqual([
-          [`https://zonecode.ai/inference/${path}`, value],
+          [`https://opencode.ai/inference/${path}`, value],
         ])
       }
     }),
@@ -140,7 +140,7 @@ describe("ZoneCode", () => {
 
       expect(calls.map((call) => [call.url, JSON.parse(call.body)])).toEqual([
         [
-          "https://zonecode.ai/inference/openai/v1/audio/speech",
+          "https://opencode.ai/inference/openai/v1/audio/speech",
           { model: "gpt-4o-mini-tts", input: "Hola", voice: "coral", language: "es" },
         ],
       ])

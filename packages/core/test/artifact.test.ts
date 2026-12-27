@@ -468,11 +468,11 @@ describe("experimental.artifacts service and tools", () => {
           directory: dir,
           projectID: location.project.id,
         })
-        const consoleStorage = PluginHost.storage(kv, "zonecode.provider.zonecode")
+        const consoleStorage = PluginHost.storage(kv, "opencode.provider.opencode")
         yield* kv.set(`artifact:item:${local}`, legacy(local, "local", `/api/experimental/artifacts/${local}/view/`))
         yield* kv.set(
           `artifact:item:${shared}`,
-          legacy(shared, "console", "https://zonecode.ai/console/artifacts/shared"),
+          legacy(shared, "console", "https://opencode.ai/console/artifacts/shared"),
         )
         yield* consoleStorage.set(`artifact-slug:${shared}`, "console-page-abc123")
         yield* Effect.promise(async () => {
@@ -494,7 +494,7 @@ describe("experimental.artifacts service and tools", () => {
             {
               id: shared,
               provider: "console",
-              url: "https://zonecode.ai/console/artifacts/shared",
+              url: "https://opencode.ai/console/artifacts/shared",
               visibility: "private" as const,
             },
             {

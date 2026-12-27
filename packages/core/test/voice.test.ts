@@ -25,10 +25,10 @@ const keys: Record<string, string> = {
   stored: "sk-stored",
   XAI_API_KEY: "xai-env-key",
   GEMINI_API_KEY: "gemini-env-key",
-  ZONECODE_API_KEY: "zonecode-env-key",
+  OPENCODE_API_KEY: "zonecode-env-key",
 }
 
-// A ChatGPT sign-in can't start voice sessions, so resolving one fails the test; an ZoneCode Console sign-in can.
+// A ChatGPT sign-in can't start voice sessions, so resolving one fails the test; an OpenCode Console sign-in can.
 const resolveCredential: Integration.Interface["connection"]["resolve"] = (connection) => {
   if (connection.type === "env") return Effect.succeed(Credential.Key.make({ type: "key", key: keys[connection.name] }))
   if (connection.id === "chatgpt") return Effect.die("a ChatGPT sign-in was resolved")
@@ -209,14 +209,14 @@ it.effect("uses the first key or env connection Integration lists and never a Ch
 )
 
 it.effect(
-  "starts GPT-Live on ZoneCode's hosted endpoint with an ZoneCode Console connection only without an OpenAI key",
+  "starts GPT-Live on ZoneCode's hosted endpoint with an OpenCode Console connection only without an OpenAI key",
   () =>
     Effect.gen(function* () {
       const requests: HttpClientRequest.HttpClientRequest[] = []
       const zonecode = { zonecode: [credential("console", "oauth")] }
 
       yield* start("gpt-live-1", { openai: [credential("chatgpt", "oauth")], ...zonecode }, requests)
-      yield* start("gpt-live-1", { zonecode: [{ type: "env", name: "ZONECODE_API_KEY" }] }, requests)
+      yield* start("gpt-live-1", { zonecode: [{ type: "env", name: "OPENCODE_API_KEY" }] }, requests)
       yield* start("gpt-live-1", { openai: [credential("active", "key")], ...zonecode }, requests)
       expect(
         requests.map((req): (string | undefined)[] => [
@@ -600,7 +600,7 @@ it.effect("forwards configured baseURL and headers for built-in voice providers"
   }),
 )
 
-it.effect("does not let a local OpenAI key shadow ZoneCode Console realtime models", () =>
+it.effect("does not let a local OpenAI key shadow OpenCode Console realtime models", () =>
   Effect.gen(function* () {
     const requests: HttpClientRequest.HttpClientRequest[] = []
     const consoleLive: Model.Info = {

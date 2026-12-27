@@ -287,7 +287,7 @@ describe("image and decision generation", () => {
       package: "@zonecode/ai/providers/openai/images",
     }),
     Info.make({
-      ...Info.default(Provider.ID.zonecode, ID.make("gpt-image-2.5-sunburst")),
+      ...Info.default(Provider.ID.opencode, ID.make("gpt-image-2.5-sunburst")),
       type: "image",
       package: "@zonecode/ai/providers/openai/images",
     }),
@@ -349,7 +349,7 @@ describe("image and decision generation", () => {
       package: "@zonecode/ai/providers/openrouter/decisions",
     }),
     Info.make({
-      ...Info.default(Provider.ID.zonecode, ID.make("eleven-v4-turbo")),
+      ...Info.default(Provider.ID.opencode, ID.make("eleven-v4-turbo")),
       type: "speech",
       package: "@zonecode/ai/providers/zonecode/speech",
     }),
@@ -360,13 +360,13 @@ describe("image and decision generation", () => {
     }),
     // Console names the transcription protocol and the host's URL rather than a provider package.
     Info.make({
-      ...Info.default(Provider.ID.zonecode, ID.make("grok-voice-transcribe-2.0")),
+      ...Info.default(Provider.ID.opencode, ID.make("grok-voice-transcribe-2.0")),
       type: "transcription",
       package: "@zonecode/ai/protocols/openai-transcription",
       settings: { baseURL: "https://zonecode.ai/inference/openai/v1" },
     }),
     Info.make({
-      ...Info.default(Provider.ID.zonecode, ID.make("jeff-asr")),
+      ...Info.default(Provider.ID.opencode, ID.make("jeff-asr")),
       type: "transcription",
       package: "@zonecode/ai/protocols/openai-transcription",
       settings: { baseURL: "https://zonecode.ai/inference/openai/v1" },
@@ -411,7 +411,7 @@ describe("image and decision generation", () => {
       ),
     available: (types) => Effect.succeed(catalog.filter((model) => (types ?? ["chat"]).includes(model.type ?? "chat"))),
   })
-  // An ZoneCode Console login keeps its server and organization as credential metadata.
+  // An OpenCode Console login keeps its server and organization as credential metadata.
   const mediaIntegrations = Layer.mock(Integration.Service, {
     revision: () => 0,
     connection: {
@@ -1454,7 +1454,7 @@ describe("queued image retry safety", () => {
 describe("queued transcription retry safety", () => {
   const inlineCatalog = [
     Info.make({
-      ...Info.default(Provider.ID.zonecode, ID.make("grok-voice-transcribe-2.0")),
+      ...Info.default(Provider.ID.opencode, ID.make("grok-voice-transcribe-2.0")),
       type: "transcription",
       package: "@zonecode/ai/protocols/openai-transcription",
       settings: { baseURL: "https://zonecode.ai/inference/openai/v1" },
@@ -1584,7 +1584,7 @@ describe("queued transcription retry safety", () => {
       const fiber = yield* Effect.gen(function* () {
         const generate = yield* Generate.Service
         return yield* generate.transcription({
-          model: Ref.make({ providerID: Provider.ID.zonecode, id: ID.make("grok-voice-transcribe-2.0") }),
+          model: Ref.make({ providerID: Provider.ID.opencode, id: ID.make("grok-voice-transcribe-2.0") }),
           audio,
         })
       }).pipe(Effect.provide(layer), Effect.forkChild({ startImmediately: true }))

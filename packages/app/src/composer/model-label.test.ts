@@ -24,17 +24,17 @@ function label(labels: ReturnType<typeof composerModelLabels>, providerID: strin
 }
 
 // Names are opaque display values: labels show them as sent and never look inside them.
-const root = provider("zonecode", "xyz", { integrationID: "zonecode", models: [] })
+const root = provider("opencode", "xyz", { integrationID: "opencode", models: [] })
 
-const managed = provider("console-openai", "Foo / Bar", { integrationID: "zonecode", canonical: "openai" })
+const managed = provider("console-openai", "Foo / Bar", { integrationID: "opencode", canonical: "openai" })
 
-test.each([provider("zonecode", "xyz", { integrationID: "zonecode" }), provider("zonecode", "ZoneCode")])(
+test.each([provider("opencode", "xyz", { integrationID: "opencode" }), provider("opencode", "ZoneCode")])(
   "omits native provider $name",
   (native) => {
     const all = catalog(native)
 
-    expect(composerProviderName("zonecode", all)).toBeUndefined()
-    expect(label(composerModelLabels(all), "zonecode", "m")).toEqual({ provider: undefined, model: "Model" })
+    expect(composerProviderName("opencode", all)).toBeUndefined()
+    expect(label(composerModelLabels(all), "opencode", "m")).toEqual({ provider: undefined, model: "Model" })
   },
 )
 
@@ -63,7 +63,7 @@ test.each([
 })
 
 test.each(["Foo / ZoneCode", "xyz"])("a workspace provider keeps its whole name when the root is named %p", (name) => {
-  const all = catalog(provider("zonecode", name, { integrationID: "zonecode", models: [] }), managed)
+  const all = catalog(provider("opencode", name, { integrationID: "opencode", models: [] }), managed)
 
   expect(composerProviderName(managed.id, all)).toBe("Foo / Bar")
 })
@@ -78,7 +78,7 @@ test("only connected providers get labels", () => {
 test("a managed route without a canonical identity shows its name as sent", () => {
   const all = catalog(
     root,
-    provider("console-openai", "Foo / OpenAI", { integrationID: "zonecode" }),
+    provider("console-openai", "Foo / OpenAI", { integrationID: "opencode" }),
     provider("openai", "OpenAI"),
   )
 

@@ -6,11 +6,10 @@ import { useServerSDK } from "@/runtime/server/client"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { isServerFailed } from "@/runtime/server/health-machine"
 import { useWorkspaceLocation } from "@/workspaces/location"
-import { workspaceSelectionDestination } from "@/workspaces/paths"
 import { useTabs } from "@/shell/tabs/tabs"
 import type { PromptProjectControls, PromptServer } from "./selector"
 
-export function createComposerProjectControls(props: { draftId: string; worktree: () => string }) {
+export function createComposerProjectControls(props: { draftId: string }) {
   const servers = useServers()
   const serverSDK = useServerSDK()
   const location = useWorkspaceLocation()
@@ -62,7 +61,7 @@ export function createComposerProjectControls(props: { draftId: string; worktree
     })
   })
 
-  const selectProject = (directory: string, serverKey?: string, workspace?: string) => {
+  const selectProject = (directory: string, serverKey?: string) => {
     const connection = serverKey
       ? servers.list.find((connection) => ServerConnection.key(connection) === serverKey)
       : projectServer()
@@ -73,8 +72,6 @@ export function createComposerProjectControls(props: { draftId: string; worktree
     tabs.updateDraft(props.draftId, {
       server: ServerConnection.key(connection),
       directory,
-      worktree: workspace ?? workspaceSelectionDestination(props.worktree(), location().directory),
-      branch: undefined,
     })
   }
 

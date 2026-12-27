@@ -3,7 +3,7 @@ import type { LocationRef, ZoneCodeClient, ProjectListOutput, WorktreeDirectory 
 import type { Schema } from "effect"
 import type { JSX } from "solid-js"
 import type { Store } from "solid-js/store"
-import type { Cleanup, OS, Persisted, StoreFrom } from "./core.js"
+import type { OS, Persisted, StoreFrom } from "./core.js"
 import type { IconName, Link, SessionPanelMenuItem } from "./registries.js"
 
 /**
@@ -1281,26 +1281,6 @@ export interface Servers {
    * ```
    */
   get(id: string): ServerRef | undefined
-}
-
-/** Workspace lifecycle events. */
-export interface Workspaces {
-  /**
-   * Listens to an event. The listener is removed with the current owner, else with the plugin.
-   *
-   * @param event - `remove`: the user removed a workspace directory from a server.
-   * @param handler - Receives the server's id and the directory.
-   * @returns Removes the listener.
-   */
-  on(
-    event: "remove",
-    handler: (value: {
-      /** The server's `ServerRef.id`. */
-      readonly server: string
-      /** The removed directory. */
-      readonly directory: string
-    }) => void,
-  ): Cleanup
 }
 
 /** Routes local links to the plugins that handle them. */

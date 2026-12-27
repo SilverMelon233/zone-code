@@ -11,9 +11,9 @@ import { Flag } from "@zonecode/core/flag"
 import { Integration } from "@zonecode/core/integration"
 import { Plugin } from "@zonecode/core/plugin"
 import { PluginHost } from "@zonecode/core/plugin/host"
-import { ZonecodePlugin } from "@zonecode/core/plugin/provider/zonecode"
-import { ZonecodeArtifacts } from "@zonecode/core/plugin/provider/zonecode-artifacts"
-import { ZonecodeWatches } from "@zonecode/core/plugin/provider/zonecode-watches"
+import { OpencodePlugin } from "@zonecode/core/plugin/provider/opencode"
+import { OpencodeArtifacts } from "@zonecode/core/plugin/provider/opencode-artifacts"
+import { OpencodeWatches } from "@zonecode/core/plugin/provider/opencode-watches"
 import { ArtifactConformance } from "../lib/artifact-conformance"
 import { advance } from "../lib/clock"
 import { eventually } from "../lib/eventually"
@@ -47,8 +47,8 @@ function fakeConsole() {
           {},
           {
             headers: {
-              ...(state.artifacts ? { [ZonecodeArtifacts.header]: "1" } : {}),
-              ...(state.watches ? { [ZonecodeWatches.header]: "1" } : {}),
+              ...(state.artifacts ? { [OpencodeArtifacts.header]: "1" } : {}),
+              ...(state.watches ? { [OpencodeWatches.header]: "1" } : {}),
             },
           },
         )
@@ -83,7 +83,7 @@ function fakeConsole() {
       if (url.pathname.startsWith("/api/artifacts/") && request.method === "PUT") {
         const body = (await request.json()) as Record<string, unknown>
         state.published.push({ slug, body })
-        return Response.json({ url: `https://zonecode.ai/console/org_1/artifacts/${slug}`, watching: false })
+        return Response.json({ url: `https://opencode.ai/console/org_1/artifacts/${slug}`, watching: false })
       }
       if (url.pathname.startsWith("/api/artifacts/") && request.method === "DELETE") {
         state.deleted.push(slug)
@@ -105,7 +105,7 @@ const start = Effect.fnUntraced(function* (
 ) {
   const credentials = yield* Credential.Service
   yield* credentials.create({
-    integrationID: Integration.ID.make("zonecode"),
+    integrationID: Integration.ID.make("opencode"),
     value: Credential.Key.make({
       type: "key",
       key: "secret",
@@ -113,7 +113,7 @@ const start = Effect.fnUntraced(function* (
     }),
   })
   const host = yield* PluginHost.make(yield* Plugin.Service, "test")
-  yield* ZonecodePlugin.effect(host)
+  yield* OpencodePlugin.effect(host)
   return host
 })
 
@@ -124,7 +124,7 @@ const defaultProvider = Effect.gen(function* () {
 
 const files = { "index.html": "<h1>Hi</h1>", "app.js": "console.log(1)" }
 
-describe("ZonecodePlugin artifacts", () => {
+describe("OpencodePlugin artifacts", () => {
   it.effect("adds no Console provider while the Console config doesn't advertise artifacts", () =>
     withConsole((console) =>
       Effect.gen(function* () {
@@ -143,7 +143,7 @@ describe("ZonecodePlugin artifacts", () => {
         expect(yield* artifacts.providers()).toContainEqual(
           Artifact.Provider.make({
             id: Artifact.ProviderID.make("console"),
-            name: "ZoneCode Console",
+            name: "OpenCode Console",
             capabilities: ["static"],
             audiences: ["private"],
             defaultAudience: "private",
@@ -174,7 +174,7 @@ describe("ZonecodePlugin artifacts", () => {
           expect(slug).toMatch(/^q3-report-[a-z0-9]{6}$/)
           expect(created).toMatchObject({
             provider: "console",
-            url: `https://zonecode.ai/console/org_1/artifacts/${slug}`,
+            url: `https://opencode.ai/console/org_1/artifacts/${slug}`,
             visibility: "private",
           })
           const database = yield* Database.Service
@@ -193,7 +193,7 @@ describe("ZonecodePlugin artifacts", () => {
             title: "Q4 Report",
             files: { ...files, "index.html": "<h1>Bye</h1>" },
           })
-          expect(updated.url).toBe(`https://zonecode.ai/console/org_1/artifacts/${slug}`)
+          expect(updated.url).toBe(`https://opencode.ai/console/org_1/artifacts/${slug}`)
           expect(console.state.uploads).toHaveLength(3)
           expect(console.state.prepared[1]).toMatchObject({ slug, replace: true })
           expect(console.state.published[1]).toMatchObject({
@@ -243,7 +243,7 @@ describe("ZonecodePlugin artifacts", () => {
         const created = yield* artifacts.create({ title: "Report", files })
         console.state.gone = true
         const error = yield* Effect.flip(artifacts.get(created.id))
-        expect(String(error)).toContain(`ZoneCode Console has no artifact named ${console.state.published[0]?.slug}`)
+        expect(String(error)).toContain(`OpenCode Console has no artifact named ${console.state.published[0]?.slug}`)
       }),
     ),
   )

@@ -184,13 +184,13 @@ void promiseAI.transcription.generate({
   model: deepgramTranscription,
   audio: audioAsset,
   // @ts-expect-error keyterm must be a string array
-  native: { keyterm: "ZoneCode" },
+  native: { keyterm: "OpenCode" },
 })
 void promiseAI.transcription.stream({
   model: deepgramTranscription,
   audio: audioAsset,
   // @ts-expect-error keyterm must be a string array
-  native: { keyterm: "ZoneCode" },
+  native: { keyterm: "OpenCode" },
 })
 // @ts-expect-error keyterm must be a string array
-void promiseAI.transcription.start({ model: deepgramTranscription, audio: audioAsset, native: { keyterm: "ZoneCode" } })
+void promiseAI.transcription.start({ model: deepgramTranscription, audio: audioAsset, native: { keyterm: "OpenCode" } })

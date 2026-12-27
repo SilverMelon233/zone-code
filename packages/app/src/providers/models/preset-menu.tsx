@@ -77,7 +77,7 @@ const sortByProvider = (a: Item, b: Item) => {
 
 // A Console workspace's providers are named "Workspace / Provider".
 const providerName = (item: Item) =>
-  item.provider.integrationID === "zonecode"
+  item.provider.integrationID === "opencode"
     ? (item.provider.name.split(" / ").at(-1) ?? item.provider.name)
     : item.provider.name
 
@@ -429,7 +429,7 @@ function ModelPresetMenu(props: { controller: ReturnType<typeof createModelPrese
   }
 
   // Groups rows under who they are paid to, in the order those first appear. A group that several providers serve,
-  // such as ZoneCode Console's, names each row's provider.
+  // such as OpenCode Console's, names each row's provider.
   const grouped = (rows: readonly Row[], counts: boolean) =>
     [...new Set(rows.map((row) => accountOf(row.item)))].flatMap((account): Entry[] => {
       const group = rows.filter((row) => accountOf(row.item) === account)

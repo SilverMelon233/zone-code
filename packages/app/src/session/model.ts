@@ -5,8 +5,6 @@ import { useWorkspaceLocation } from "@/workspaces/location"
 import { useData } from "@/runtime/server/current"
 import { same } from "@/runtime/persistence/equality"
 import { containsDirectory, sameDirectory } from "@zonecode/util/path"
-import { isProjectDirectory, isWorkspaceDirectory } from "@/workspaces/paths"
-import { projectForSession } from "@/shell/layout/helpers"
 import { selectSessionUserMessages, selectVisibleSessionUserMessages } from "./session-domain"
 import { useSessionLayout } from "./session-layout"
 import { useTabs } from "@/shell/tabs/tabs"
@@ -139,15 +137,11 @@ export function sessionProject(data: ServerCtx["data"], info: SessionInfo | unde
   return { ...value, worktree: value.canonical, worktrees: [] }
 }
 
-/** The session runs in a worktree or sandbox of its project rather than the project root. */
+/** A zone project runs only in its zone root, so sessions always run in the project root. */
 export function sessionInWorkspace(
-  projects: ServerCtx["sync"]["data"]["project"],
-  info: SessionInfo | undefined,
-  fallback: string,
+  _projects: ServerCtx["sync"]["data"]["project"],
+  _info: SessionInfo | undefined,
+  _fallback: string,
 ) {
-  const directory = info?.location.directory ?? fallback
-  // Global sync enriches projects with discovered worktrees; raw project metadata does not.
-  const value = info ? projectForSession(info, projects) : projects.find((item) => isProjectDirectory(item, directory))
-
-  return isWorkspaceDirectory(value, directory)
+  return false
 }

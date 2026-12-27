@@ -106,7 +106,7 @@ it.live("transcribes through the Generate service and wraps the result in data",
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            model: { providerID: "zonecode", id: "grok-voice-transcribe-2.0" },
+            model: { providerID: "opencode", id: "grok-voice-transcribe-2.0" },
             audio: { data: "UklGRg==", mime: "audio/wav" },
             language: "en",
           }),
@@ -123,7 +123,7 @@ it.live("transcribes through the Generate service and wraps the result in data",
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            model: { providerID: "zonecode", id: "jeff-asr" },
+            model: { providerID: "opencode", id: "jeff-asr" },
             audio: { data: "UklGRg==", mime: "audio/wav" },
             timestamps: "segment",
           }),
@@ -179,7 +179,7 @@ it.live("streams speech audio with its format's media type", () =>
       { overrides: [Generate.node.replace(speaker)] },
     )
     const body = {
-      model: { providerID: "zonecode", id: "eleven-v4-turbo" },
+      model: { providerID: "opencode", id: "eleven-v4-turbo" },
       text: "Hola [laughs]",
       voice: "A3b5TePKEPlJ2JbL6n1c",
       format: "wav",

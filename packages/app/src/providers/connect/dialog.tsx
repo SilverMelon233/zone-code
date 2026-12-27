@@ -113,7 +113,7 @@ export const DialogConnectProvider: Component<{
   const holdFocus = () => focusHost?.focus({ preventScroll: true })
 
   const providerName = () =>
-    consoleSelected() ? language.t("provider.connect.zonecode.name") : controller.providerName()
+    consoleSelected() ? language.t("provider.connect.opencode.name") : controller.providerName()
 
   // A Console sign-in through another server is stored on that server, so the header names it.
   const sdk = useServerSDK()
@@ -288,7 +288,7 @@ export const DialogConnectProvider: Component<{
 
 const CLAUDE_CODE_SETUP_URL = "https://code.claude.com/docs/en/setup"
 
-const CONSOLE_URL = "https://zonecode.ai/console"
+const CONSOLE_URL = "https://opencode.ai/console"
 
 const STEP_CLASS =
   "flex flex-col items-start gap-5 px-2 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-v2-text-text-muted"
@@ -304,7 +304,7 @@ const METHOD_ICON = {
 } as const satisfies Record<ProviderConnectMethod["type"], string>
 
 const providerNote = (id: string) => {
-  if (id === "zonecode-go") return "dialog.provider.zonecodeGo.tagline" as const
+  if (id === "opencode-go") return "dialog.provider.opencodeGo.tagline" as const
 
   if (id === "claude-agent") return "dialog.provider.claudeAgent.note" as const
 }
@@ -328,13 +328,13 @@ function ProviderPicker(props: {
     filter: "",
   })
 
-  // MCP servers are connected and managed from the MCP dialog, not here. ZoneCode Go connects through ZoneCode, so
+  // MCP servers are connected and managed from the MCP dialog, not here. OpenCode Go connects through OpenCode, so
   // it's only listed for people who already saved a Go key.
   const listed = createMemo(() =>
     integrations
       .list()
       .filter((row) => row.metadata?.source !== "mcp")
-      .filter((row) => row.id !== "zonecode-go" || row.connections.some((item) => item.type === "credential")),
+      .filter((row) => row.id !== "opencode-go" || row.connections.some((item) => item.type === "credential")),
   )
 
   // A provider's row stands for the providers listed under it too, which come first once the row is opened.
@@ -1107,7 +1107,7 @@ function ProviderSteps(props: { provider: string; controller: ProviderDialogCont
     if (index !== undefined) props.controller.input({ type: "method.selected", index })
   }
 
-  // ZoneCode's first screen: the account sign-in brings the workspace, Go and usage; an API key only brings models.
+  // OpenCode's first screen: the account sign-in brings the workspace, Go and usage; an API key only brings models.
   function ConsoleStart(input: { body: Extract<ProviderDialogBody, { kind: "console-start" }> }) {
     return (
       <div data-component="console-start" class={`${STEP_CLASS} pt-2`}>

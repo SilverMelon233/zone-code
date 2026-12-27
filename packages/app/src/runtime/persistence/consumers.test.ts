@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
 import { Schema } from "effect"
-import { WorkspaceOnboardingSchema } from "@/new-session/view"
 import { ProviderTipSchema } from "@/providers/connect/tip"
 import { ModelSelectionSchema } from "@/providers/models/selection"
 import { Persistence } from "@/runtime/persistence/schema"
@@ -32,11 +31,6 @@ const collapsed = [
 
 describe("persisted consumer schemas", () => {
   test.each([
-    stored("workspace onboarding", WorkspaceOnboardingSchema, { used: false }, [
-      [{}, { used: false }],
-      [{ used: "true" }, { used: false }],
-      [{ used: true }, { used: true }],
-    ]),
     stored("provider tip", ProviderTipSchema, { dismissedAt: 0 }, [
       [{}, { dismissedAt: 0 }],
       [{ dismissedAt: "yesterday" }, { dismissedAt: 0 }],

@@ -6,7 +6,6 @@ import type { GlobalStore } from "./types"
 import { normalizeProjectInfo } from "./utils"
 import { QueryClient, queryOptions } from "@tanstack/solid-query"
 import type { ServerScope } from "@/runtime/server/scope"
-import { withWorktreeInventory, worktreeInventoryKey } from "@/workspaces/inventory"
 
 export const loadGlobalConfigQuery = (scope: ServerScope) =>
   queryOptions({
@@ -44,7 +43,7 @@ export function loadProjects(input: {
     input.setGlobalStore(
       "project",
       data.map((project) =>
-        withWorktreeInventory(project, input.queryClient.getQueryData(worktreeInventoryKey(input.scope, project.id))),
+        project,
       ),
     ),
   )

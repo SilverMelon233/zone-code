@@ -508,7 +508,7 @@ describe("WebSearchTool registration", () => {
       yield* fixture.websearch.transform((editor) =>
         editor.add({
           id: WebSearch.ID.make("zonecode"),
-          name: "ZoneCode Web Search",
+          name: "OpenCode Web Search",
           execute: () => Effect.fail(fixture.error),
         }),
       )
@@ -520,7 +520,7 @@ describe("WebSearchTool registration", () => {
             provider: "zonecode",
             status: 402,
             message:
-              "ZoneCode Web Search requires payment (HTTP 402). Check workspace credits in Console → Settings → Billing or choose another websearch.provider.",
+              "OpenCode Web Search requires payment (HTTP 402). Check workspace credits in Console → Settings → Billing or choose another websearch.provider.",
           },
           { provider: "exa", status: 403, message: "Web search request failed (HTTP 403)" },
           { provider: "exa", status: 429, message: "Web search rate limited (HTTP 429)" },

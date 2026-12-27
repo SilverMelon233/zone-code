@@ -16,7 +16,7 @@ import { ModelTooltip } from "./tooltip"
 
 type ModelState = ModelSelection
 
-const featuredProviders = ["zonecode", "openai", "anthropic", "google", "github-copilot"]
+const featuredProviders = ["opencode", "openai", "anthropic", "google", "github-copilot"]
 
 const displayModelName = (name: string) => name.replace(/\s+(?:\(free\)|free)$/i, "")
 
@@ -37,7 +37,7 @@ export const DialogSelectModelUnpaid: Component<{ model?: ModelState }> = (props
   })
 
   const providerName = (provider: { id: string; name: string }) =>
-    provider.id === "zonecode" ? language.t("provider.connect.zonecode.name") : provider.name
+    provider.id === "opencode" ? language.t("provider.connect.opencode.name") : provider.name
 
   const freeModels = createMemo(() => model.list().filter(isFreeModel))
 
@@ -172,9 +172,9 @@ export const DialogSelectModelUnpaid: Component<{ model?: ModelState }> = (props
                         />
                         <span class="flex min-w-0 flex-col">
                           <span class="truncate">{providerName(provider)}</span>
-                          <Show when={provider.id === "zonecode"}>
+                          <Show when={provider.id === "opencode"}>
                             <span class="truncate font-[440] text-v2-text-text-muted">
-                              {language.t("dialog.provider.zonecode.note")}
+                              {language.t("dialog.provider.opencode.note")}
                             </span>
                           </Show>
                         </span>

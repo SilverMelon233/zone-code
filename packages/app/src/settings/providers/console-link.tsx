@@ -10,7 +10,7 @@ import { consoleMcpLinks, consoleMcps, consoleSkillLink, consoleWorkspace } from
 import "@/settings/settings.css"
 
 /**
- * Which MCP servers and skills ZoneCode Console delivers, read from config and the Console sign-in, for the Extensions
+ * Which MCP servers and skills OpenCode Console delivers, read from config and the Console sign-in, for the Extensions
  * pages. `directory` is the Location whose config decides which same-named server wins; without one, the server's.
  */
 export function createConsoleSources(directory: () => string | undefined) {
@@ -47,7 +47,7 @@ export function createConsoleSources(directory: () => string | undefined) {
   const signedIn = () =>
     !!data.location.integration
       .list(location())
-      ?.find((integration) => integration.id === "zonecode")
+      ?.find((integration) => integration.id === "opencode")
       ?.connections.some((connection) => connection.type === "credential")
 
   const mcps = () => {

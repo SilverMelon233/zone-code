@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test"
 import type { PromptProject } from "@/new-session/project/selector"
 import {
   createLocationDialogState,
-  locationDialogView,
   projectEntryID,
   transitionLocationDialog,
   type LocationDialogEvent,
@@ -13,7 +12,7 @@ import {
 
 const apollo = { key: "http://apollo.test:4096", name: "apollo", kind: "remote" } as const
 
-const zonecode: PromptProject = { id: "proj_zonecode", worktree: "/home/dax/zonecode", vcs: "git", server: apollo }
+const project: PromptProject = { id: "proj_zonecode", worktree: "/home/dax/zonecode", vcs: "git", server: apollo }
 
 const sst: PromptProject = { id: "proj_sst", worktree: "/home/dax/sst", vcs: "git", server: apollo }
 
@@ -41,7 +40,6 @@ const key = (
   atEnd: true,
   active: undefined,
   choosesServer: true,
-  drillable: false,
   ...input,
 })
 
@@ -54,21 +52,6 @@ function run(events: LocationDialogEvent[], state: LocationDialogState = createL
 const back: LocationDialogEvent = { type: "back" }
 
 describe("location dialog steps", () => {
-  // Mod+O used to save the worktree search as the projects search and drop the worktree step on the way back.
-  test("Open project from a worktree step steps back through the worktree step, then the projects", () => {
-    const servers = run([query("open"), { type: "drilled", project: zonecode }, query("feat"), openProject("create")])
-    expect(servers.state).toMatchObject({ type: "servers", query: "" })
-
-    const worktrees = transitionLocationDialog(servers.state, back)
-    expect(worktrees.state).toMatchObject({ type: "worktrees", project: zonecode, direct: false, query: "feat" })
-    expect(worktrees.effects).toEqual([{ type: "focus", active: "create" }])
-
-    const projects = transitionLocationDialog(worktrees.state, back)
-    expect(projects.state).toEqual({ type: "projects", query: "open", history: [] })
-    expect(projects.effects).toEqual([{ type: "focus", active: projectEntryID(zonecode) }])
-  })
-
-  // Pressing Mod+O again on the server step used to wipe its search and its way back.
   test("Open project on the server step keeps its search and history", () => {
     const servers = run([openProject("add"), query("apo")])
     const next = transitionLocationDialog(servers.state, openProject(undefined))
@@ -76,7 +59,6 @@ describe("location dialog steps", () => {
     expect(next.effects).toEqual([])
   })
 
-  // Stepping back from the server step used to land on Other projects with "add" active, a row that step lacks.
   test("Open project from Other projects returns to it with its own active row", () => {
     const servers = run([
       { type: "chosen", entry: other, active: "other", choosesServer: true },
@@ -95,60 +77,6 @@ describe("location dialog steps", () => {
     expect(projects.effects).toEqual([{ type: "focus", active: "other" }])
   })
 
-  test("a dialog opened on a worktree step closes on Escape and steps back on Backspace", () => {
-    const direct = createLocationDialogState(zonecode)
-    expect(locationDialogView(direct).drilled).toBe(zonecode)
-
-    const escape = transitionLocationDialog(direct, key("Escape"))
-    expect(escape).toMatchObject({ state: direct, effects: [{ type: "close" }], handled: true, stop: true })
-
-    for (const event of [key("Backspace"), key("ArrowLeft"), back]) {
-      const next = transitionLocationDialog(direct, event)
-      expect(next.state).toEqual({ type: "projects", query: "", history: [] })
-      expect(next.effects).toEqual([{ type: "focus", active: projectEntryID(zonecode) }])
-    }
-  })
-
-  test("a dialog that only lists one project's worktrees closes on Escape and never steps back to the projects", () => {
-    const only = createLocationDialogState(zonecode, true)
-
-    expect(transitionLocationDialog(only, key("Escape")).effects).toEqual([{ type: "close" }])
-
-    for (const event of [key("Backspace"), key("ArrowLeft"), back])
-      expect(transitionLocationDialog(only, event).state).toBe(only)
-  })
-
-  test("a typed worktree search keeps Backspace for the input", () => {
-    const state = transitionLocationDialog(createLocationDialogState(zonecode), query("feat")).state
-    expect(transitionLocationDialog(state, key("Backspace"))).toEqual({
-      state,
-      effects: [],
-      handled: false,
-      stop: false,
-    })
-  })
-
-  test.each([
-    ["ltr", "ArrowRight", "ArrowLeft"],
-    ["rtl", "ArrowLeft", "ArrowRight"],
-  ] as const)("%s arrows drill forward and step back", (direction, forward, backward) => {
-    const active: LocationEntry = { id: projectEntryID(sst), type: "project", project: sst }
-
-    const drilled = transitionLocationDialog(
-      createLocationDialogState(),
-      key(forward, { direction, active, drillable: true }),
-    )
-
-    expect(drilled).toMatchObject({ state: { type: "worktrees", project: sst }, handled: true, stop: false })
-
-    // The opposite arrow is the input's to move the caret.
-    const caret = transitionLocationDialog(createLocationDialogState(), key(backward, { direction, active }))
-    expect(caret.handled).toBe(false)
-
-    const back = transitionLocationDialog(drilled.state, key(backward, { direction }))
-    expect(back).toMatchObject({ state: { type: "projects" }, handled: true, stop: true })
-  })
-
   test("the projects step leaves Escape and plain keys to the dialog and the list", () => {
     const state = createLocationDialogState()
 
@@ -156,16 +84,16 @@ describe("location dialog steps", () => {
       expect(transitionLocationDialog(state, key(name))).toEqual({ state, effects: [], handled: false, stop: false })
   })
 
-  test("choosing a row selects it without leaving the step", () => {
-    const state = createLocationDialogState(zonecode)
+  test("choosing a project selects it", () => {
+    const state = createLocationDialogState()
     expect(
       transitionLocationDialog(state, {
         type: "chosen",
-        entry: { id: "create", type: "workspace", project: zonecode, value: "create", directory: zonecode.worktree },
-        active: "create",
+        entry: { id: projectEntryID(project), type: "project", project },
+        active: projectEntryID(project),
         choosesServer: true,
       }),
-    ).toMatchObject({ state, effects: [{ type: "workspace.select", project: zonecode, value: "create" }] })
+    ).toMatchObject({ state, effects: [{ type: "project.select", project }] })
 
     expect(
       transitionLocationDialog(createLocationDialogState(), { ...openProject("add"), choosesServer: false }),

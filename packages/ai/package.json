@@ -130,10 +130,10 @@
     "./providers/openai/responses": "./src/providers/openai/responses.ts",
     "./providers/openai/speech": "./src/providers/openai/speech.ts",
     "./providers/openai/transcriptions": "./src/providers/openai/transcriptions.ts",
-    "./providers/zonecode": "./src/providers/zonecode.ts",
-    "./providers/zonecode/decisions": "./src/providers/zonecode/decisions.ts",
-    "./providers/zonecode/speech": "./src/providers/zonecode/speech.ts",
-    "./providers/zonecode/transcriptions": "./src/providers/zonecode/transcriptions.ts",
+    "./providers/opencode": "./src/providers/opencode.ts",
+    "./providers/opencode/decisions": "./src/providers/opencode/decisions.ts",
+    "./providers/opencode/speech": "./src/providers/opencode/speech.ts",
+    "./providers/opencode/transcriptions": "./src/providers/opencode/transcriptions.ts",
     "./providers/openrouter": "./src/providers/openrouter.ts",
     "./providers/openrouter/decisions": "./src/providers/openrouter/decisions.ts",
     "./providers/openrouter/embeddings": "./src/providers/openrouter/embeddings.ts",
@@ -189,7 +189,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anomalyco/zonecode.git",
+    "url": "git+https://github.com/anomalyco/opencode.git",
     "directory": "packages/ai"
   }
 }

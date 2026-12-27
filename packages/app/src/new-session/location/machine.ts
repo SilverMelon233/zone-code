@@ -5,42 +5,19 @@ export type LocationEntry =
   | { readonly id: string; readonly type: "add" }
   | { readonly id: string; readonly type: "other" }
   | { readonly id: string; readonly type: "server"; readonly server: PromptServer }
-  | {
-      readonly id: string
-      readonly type: "workspace"
-      readonly project: PromptProject
-      readonly value: string
-      readonly directory: string
-    }
 
 /** A step to return to, with the row that was active on it. */
 export type LocationHistoryItem =
   | { readonly type: "projects"; readonly query: string; readonly active: string | undefined }
   | { readonly type: "others"; readonly query: string; readonly active: string | undefined }
-  | {
-      readonly type: "worktrees"
-      readonly project: PromptProject
-      readonly direct: boolean
-      readonly query: string
-      readonly active: string | undefined
-    }
 
 export type LocationDialogState =
   | { readonly type: "projects"; readonly query: string; readonly history: readonly LocationHistoryItem[] }
   | { readonly type: "others"; readonly query: string; readonly history: readonly LocationHistoryItem[] }
   | { readonly type: "servers"; readonly query: string; readonly history: readonly LocationHistoryItem[] }
-  | {
-      readonly type: "worktrees"
-      readonly project: PromptProject
-      /** Escape closes a dialog opened directly on the worktree step. */
-      readonly direct: boolean
-      readonly query: string
-      readonly history: readonly LocationHistoryItem[]
-    }
 
 export type LocationDialogEvent =
   | { readonly type: "query.changed"; readonly query: string }
-  | { readonly type: "drilled"; readonly project: PromptProject }
   /** `active` is the row active on the current step, restored when the user steps back to it. */
   | {
       readonly type: "chosen"
@@ -57,15 +34,12 @@ export type LocationDialogEvent =
       readonly atEnd: boolean
       readonly active: LocationEntry | undefined
       readonly choosesServer: boolean
-      readonly drillable: boolean
     }
 
 export type LocationDialogEffect =
   | { readonly type: "focus"; readonly active: string | undefined }
   | { readonly type: "project.add"; readonly server?: string }
   | { readonly type: "project.select"; readonly project: PromptProject }
-  | { readonly type: "workspace.select"; readonly project: PromptProject; readonly value: string }
-  | { readonly type: "close" }
 
 export type LocationDialogTransition = {
   readonly state: LocationDialogState
@@ -75,17 +49,8 @@ export type LocationDialogTransition = {
   readonly stop: boolean
 }
 
-/** With `only`, the dialog lists the drilled project's worktrees and has no projects step to go back to. */
-export function createLocationDialogState(drilled?: PromptProject, only = false): LocationDialogState {
-  if (!drilled) return { type: "projects", query: "", history: [] }
-
-  return {
-    type: "worktrees",
-    project: drilled,
-    direct: true,
-    query: "",
-    history: only ? [] : [{ type: "projects", query: "", active: projectEntryID(drilled) }],
-  }
+export function createLocationDialogState(): LocationDialogState {
+  return { type: "projects", query: "", history: [] }
 }
 
 export function transitionLocationDialog(
@@ -94,17 +59,6 @@ export function transitionLocationDialog(
 ): LocationDialogTransition {
   if (event.type === "query.changed")
     return event.query === state.query ? same(state) : to({ ...state, query: event.query })
-
-  if (event.type === "drilled") {
-    if (state.type !== "projects" && state.type !== "others") return same(state)
-
-    return enter(state, projectEntryID(event.project), {
-      type: "worktrees",
-      project: event.project,
-      direct: false,
-      query: "",
-    })
-  }
 
   if (event.type === "chosen") return choose(state, event)
 
@@ -130,9 +84,7 @@ function choose(
 
   if (entry.type === "server") return to(state, [{ type: "project.add", server: entry.server.key }])
 
-  if (entry.type === "project") return to(state, [{ type: "project.select", project: entry.project }])
-
-  return to(state, [{ type: "workspace.select", project: entry.project, value: entry.value }])
+  return to(state, [{ type: "project.select", project: entry.project }])
 }
 
 function back(state: LocationDialogState): LocationDialogTransition {
@@ -149,9 +101,6 @@ function key(state: LocationDialogState, event: Extract<LocationDialogEvent, { t
   const backward = event.direction === "rtl" ? "ArrowRight" : "ArrowLeft"
   const active = event.active
 
-  if (event.key === forward && event.atEnd && active?.type === "project" && event.drillable)
-    return handled(transitionLocationDialog(state, { type: "drilled", project: active.project }), false)
-
   if (event.key === forward && event.atEnd && active?.type === "add" && event.choosesServer)
     return handled(choose(state, { type: "chosen", entry: active, active: active.id, choosesServer: true }), false)
 
@@ -159,9 +108,6 @@ function key(state: LocationDialogState, event: Extract<LocationDialogEvent, { t
     return handled(choose(state, { type: "chosen", entry: active, active: active.id, choosesServer: false }), false)
 
   if (state.type === "projects") return same(state)
-
-  if (event.key === "Escape" && state.type === "worktrees" && state.direct)
-    return handled(to(state, [{ type: "close" }]), true)
 
   if (
     (event.key === backward && event.atStart) ||
@@ -177,7 +123,6 @@ export function locationDialogView(state: LocationDialogState) {
   switch (state.type) {
     case "projects":
       return {
-        drilled: undefined,
         titleKey: undefined,
         placeholderKey: "session.new.project.search",
         ownsEscape: false,
@@ -185,7 +130,6 @@ export function locationDialogView(state: LocationDialogState) {
       } as const
     case "others":
       return {
-        drilled: undefined,
         titleKey: undefined,
         placeholderKey: "session.new.project.other.search",
         ownsEscape: true,
@@ -193,17 +137,8 @@ export function locationDialogView(state: LocationDialogState) {
       } as const
     case "servers":
       return {
-        drilled: undefined,
         titleKey: undefined,
         placeholderKey: "session.new.location.servers.search",
-        ownsEscape: true,
-        otherGroupHeader: false,
-      } as const
-    case "worktrees":
-      return {
-        drilled: state.project,
-        titleKey: "session.new.workspace.runIn",
-        placeholderKey: "session.new.workspace.search.placeholder",
         ownsEscape: true,
         otherGroupHeader: false,
       } as const
@@ -217,9 +152,7 @@ export function projectEntryID(project: PromptProject) {
 function enter(
   state: Exclude<LocationDialogState, { type: "servers" }>,
   active: string | undefined,
-  next:
-    | { type: "others" | "servers"; query: string }
-    | { type: "worktrees"; project: PromptProject; direct: boolean; query: string },
+  next: { type: "others" | "servers"; query: string },
 ): LocationDialogTransition {
   const { history, ...previous } = state
 

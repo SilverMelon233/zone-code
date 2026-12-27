@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test"
 import { Session } from "@zonecode/schema/session"
 import {
-  NEW_SESSION_CREATE_TIMEOUT_MS,
-  NEW_SESSION_WORKTREE_TIMEOUT_MS,
   createNewSessionStartState,
   transitionNewSessionStart,
   viewNewSessionStart,
@@ -15,8 +13,6 @@ import {
 const sessionID = Session.ID.make("ses_0123456789abcdefghijklmnop")
 
 const main: NewSessionWorkspace = { type: "existing", directory: "/repo" }
-
-const fresh: NewSessionWorkspace = { type: "new", projectDirectory: "/repo", branch: "dev" }
 
 function start(workspace: NewSessionWorkspace, mcp: Record<string, boolean> = {}, toggling = false) {
   return { type: "start", sessionID, workspace, mcp, toggling } satisfies NewSessionStartEvent
@@ -52,7 +48,7 @@ test("a failed session create on an existing checkout rolls back to the draft in
   ])
   expect(result.effects.slice(1)).toEqual([
     { type: "toast", attempt: 1, title: "prompt.toast.sessionCreateFailed.title", message: "Session creation failed" },
-    { type: "tab.rollback", attempt: 1, worktree: undefined },
+    { type: "tab.rollback", attempt: 1 },
   ])
 
   // The retry is a new attempt, and only a created Session is promoted.
@@ -97,82 +93,19 @@ test.each<{
       { state: "started", effects: ["session.promote"] },
     ],
   },
-  {
-    name: "a new worktree",
-    events: [
-      start(fresh),
-      { type: "worktree.created", attempt: 1, directory: "/wt" },
-      { type: "session.created", attempt: 1 },
-    ],
-    steps: [
-      { state: "worktree", effects: ["worktree.create"] },
-      { state: "session", effects: ["session.create"] },
-      { state: "started", effects: ["session.promote"] },
-    ],
-  },
-  {
-    name: "a new worktree with MCP choices",
-    events: [
-      start(fresh, { figma: true }),
-      { type: "worktree.created", attempt: 1, directory: "/wt" },
-      { type: "mcp.prepared", attempt: 1 },
-      { type: "session.created", attempt: 1 },
-    ],
-    steps: [
-      { state: "worktree", effects: ["worktree.create"] },
-      { state: "mcp", effects: ["mcp.prepare"] },
-      { state: "session", effects: ["session.create"] },
-      { state: "started", effects: ["session.promote"] },
-    ],
-  },
 ])("starts a Session in $name", (row) => {
   expect(replay(row.events).steps).toEqual(row.steps)
-})
-
-test("a new worktree creates the Session in the created directory", () => {
-  const result = replay([start(fresh), { type: "worktree.created", attempt: 1, directory: "/wt" }])
-
-  expect(result.effects).toEqual([
-    {
-      type: "worktree.create",
-      attempt: 1,
-      projectDirectory: "/repo",
-      branch: "dev",
-      timeoutMs: NEW_SESSION_WORKTREE_TIMEOUT_MS,
-    },
-    { type: "session.create", attempt: 1, sessionID, directory: "/wt", timeoutMs: NEW_SESSION_CREATE_TIMEOUT_MS },
-  ])
 })
 
 // Before, no phase had a time limit: a create whose response stalled left the pending tab on "Starting session" with
 // the prompt locked, for good.
 test.each<{ name: string; events: NewSessionStartEvent[]; effects: NewSessionStartEffect[] }>([
   {
-    name: "worktree creation",
-    events: [start(fresh, { figma: true }), { type: "timed-out", attempt: 1, phase: "worktree" }],
-    effects: [
-      { type: "toast.timed-out", attempt: 1, title: "prompt.toast.worktreeCreateFailed.title" },
-      { type: "tab.rollback", attempt: 1, worktree: undefined },
-    ],
-  },
-  {
-    name: "MCP preparation in a created worktree",
-    events: [
-      start(fresh, { figma: true }),
-      { type: "worktree.created", attempt: 1, directory: "/wt" },
-      { type: "timed-out", attempt: 1, phase: "mcp" },
-    ],
-    effects: [
-      { type: "toast.timed-out", attempt: 1, title: "session.summary.mcp.prepareFailed" },
-      { type: "tab.rollback", attempt: 1, worktree: { directory: "/wt", mcp: { figma: true } } },
-    ],
-  },
-  {
     name: "session creation on an existing checkout",
     events: [start(main), { type: "timed-out", attempt: 1, phase: "session" }],
     effects: [
       { type: "toast.timed-out", attempt: 1, title: "prompt.toast.sessionCreateFailed.title" },
-      { type: "tab.rollback", attempt: 1, worktree: undefined },
+      { type: "tab.rollback", attempt: 1 },
     ],
   },
 ])("a stalled $name times out and rolls back to the draft", (row) => {
@@ -185,12 +118,9 @@ test.each<{ name: string; events: NewSessionStartEvent[]; effects: NewSessionSta
 })
 
 test("each phase's time limit ends only that phase", () => {
-  const mcp = replay([start(fresh, { figma: true }), { type: "worktree.created", attempt: 1, directory: "/wt" }]).state
+  const mcp = replay([start(main, { figma: true })]).state
   const session = replay([{ type: "mcp.prepared", attempt: 1 }], mcp).state
 
-  const stale = transitionNewSessionStart(mcp, { type: "timed-out", attempt: 1, phase: "worktree" })
-  expect(stale.state).toBe(mcp)
-  expect(stale.effects).toEqual([])
   expect(transitionNewSessionStart(session, { type: "timed-out", attempt: 1, phase: "mcp" }).state).toBe(session)
   expect(transitionNewSessionStart(session, { type: "timed-out", attempt: 2, phase: "session" }).state).toBe(session)
   // A timer that fires after the Session was created changes nothing.
@@ -206,7 +136,7 @@ test("an MCP failure with a reason toasts through the machine, and nothing toast
     transitionNewSessionStart(preparing, { type: "mcp.failed", attempt: 1, message: "Sign in to figma" }).effects,
   ).toEqual([
     { type: "toast", attempt: 1, title: "session.summary.mcp.prepareFailed", message: "Sign in to figma" },
-    { type: "tab.rollback", attempt: 1, worktree: undefined },
+    { type: "tab.rollback", attempt: 1 },
   ])
 
   const disposed = replay([{ type: "dispose" }], preparing)
@@ -223,40 +153,10 @@ test("an MCP failure with a reason toasts through the machine, and nothing toast
 
 test.each<{ name: string; events: NewSessionStartEvent[]; effects: NewSessionStartEffect[] }>([
   {
-    name: "worktree creation fails",
-    events: [start(fresh, { figma: true }), { type: "worktree.failed", attempt: 1, message: "No space" }],
-    effects: [
-      { type: "toast", attempt: 1, title: "prompt.toast.worktreeCreateFailed.title", message: "No space" },
-      { type: "tab.rollback", attempt: 1, worktree: undefined },
-    ],
-  },
-  {
     // MCP preparation shows its own error, and the draft still holds its MCP choices.
     name: "MCP preparation fails on an existing checkout",
     events: [start(main, { figma: true }), { type: "mcp.failed", attempt: 1 }],
-    effects: [{ type: "tab.rollback", attempt: 1, worktree: undefined }],
-  },
-  {
-    name: "MCP preparation fails in a created worktree",
-    events: [
-      start(fresh, { figma: true }),
-      { type: "worktree.created", attempt: 1, directory: "/wt" },
-      { type: "mcp.failed", attempt: 1 },
-    ],
-    effects: [{ type: "tab.rollback", attempt: 1, worktree: { directory: "/wt", mcp: { figma: true } } }],
-  },
-  {
-    name: "session creation fails in a created worktree",
-    events: [
-      start(fresh, { figma: true }),
-      { type: "worktree.created", attempt: 1, directory: "/wt" },
-      { type: "mcp.prepared", attempt: 1 },
-      { type: "session.failed", attempt: 1, message: "Denied" },
-    ],
-    effects: [
-      { type: "toast", attempt: 1, title: "prompt.toast.sessionCreateFailed.title", message: "Denied" },
-      { type: "tab.rollback", attempt: 1, worktree: { directory: "/wt", mcp: { figma: true } } },
-    ],
+    effects: [{ type: "tab.rollback", attempt: 1 }],
   },
 ])("rolls back to the draft when $name", (row) => {
   const last = replay(row.events.slice(-1), replay(row.events.slice(0, -1)).state)
@@ -267,17 +167,14 @@ test.each<{ name: string; events: NewSessionStartEvent[]; effects: NewSessionSta
 
 test("ignores results from an earlier attempt", () => {
   const state = replay([
-    start(fresh),
-    { type: "worktree.failed", attempt: 1, message: "No space" },
-    start(fresh, { figma: true }),
-    { type: "worktree.created", attempt: 2, directory: "/wt" },
+    start(main, { figma: true }),
+    { type: "mcp.failed", attempt: 1 },
+    start(main, { figma: true }),
   ]).state
 
   expect(state).toMatchObject({ type: "mcp", attempt: 2 })
 
   const stale: NewSessionStartEvent[] = [
-    { type: "worktree.created", attempt: 1, directory: "/stale" },
-    { type: "worktree.failed", attempt: 1, message: "late" },
     { type: "mcp.prepared", attempt: 1 },
     { type: "mcp.failed", attempt: 1 },
     { type: "session.created", attempt: 1 },
@@ -293,7 +190,7 @@ test("ignores results from an earlier attempt", () => {
 
 test("accepts a start only while the draft is idle", () => {
   const states = [
-    replay([start(fresh)]).state,
+    replay([start(main)]).state,
     replay([start(main, { figma: true })]).state,
     replay([start(main)]).state,
     replay([start(main), { type: "session.created", attempt: 1 }]).state,
@@ -321,24 +218,18 @@ test("disposing aborts only an active attempt and ends the machine", () => {
   expect(result.effects).toEqual([])
 })
 
-test("the view names worktree creation, shows MCP preparation only during those phases and targets the start's directory", () => {
+test("the view shows MCP preparation only during those phases and targets the start's directory", () => {
   expect(
     [
-      replay([start(fresh, { figma: true })]).state,
-      replay([start(fresh, { figma: true }), { type: "worktree.created", attempt: 1, directory: "/wt" }]).state,
+      replay([start(main, { figma: true })]).state,
       replay([start(main)]).state,
-      replay([
-        start(fresh),
-        { type: "worktree.created", attempt: 1, directory: "/wt" },
-        { type: "session.created", attempt: 1 },
-      ]).state,
+      replay([start(main), { type: "session.created", attempt: 1 }]).state,
       createNewSessionStartState(),
     ].map(viewNewSessionStart),
   ).toEqual([
-    { status: "session.new.worktree.creating", preparingMcp: false, directory: "/repo" },
-    { status: "session.new.starting", preparingMcp: true, directory: "/wt" },
+    { status: "session.new.starting", preparingMcp: true, directory: "/repo" },
     { status: "session.new.starting", preparingMcp: false, directory: "/repo" },
-    { status: "session.new.starting", preparingMcp: false, directory: "/wt" },
+    { status: "session.new.starting", preparingMcp: false, directory: "/repo" },
     { status: "session.new.starting", preparingMcp: false, directory: undefined },
   ])
 })

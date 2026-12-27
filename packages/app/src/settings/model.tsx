@@ -26,10 +26,6 @@ import { normalizeLayout } from "@/shell/navigation/row-layout"
 
 export type Settings = typeof settingsSchema.Type
 
-export type WorkspaceDefaultDestination = Settings["workspaces"]["defaultDestination"]
-
-export type WorkspaceLastUsed = Settings["workspaces"]["lastUsed"][string]
-
 export type FollowUpBehavior = Settings["general"]["followUpBehavior"]
 
 export type QuestionSubmitKey = Settings["general"]["questionSubmitKey"]
@@ -201,13 +197,6 @@ const permissionsSchema = Persistence.struct({
   ),
 })
 
-const workspacesSchema = Persistence.struct({
-  defaultDestination: Schema.Literals(["last-used", "local", "new"]),
-  lastUsed: Persistence.record(
-    Schema.Literals(["local", "workspace"]).pipe(Schema.catchDecoding(() => Effect.succeed(Option.none()))),
-  ),
-})
-
 const rowItemsSchema = Persistence.array(Schema.Literals(ROW_ITEMS))
 
 // The New navigation experiment. Every field is optional and decodes on its own, so one bad value falls back to its
@@ -272,7 +261,6 @@ export const settingsSchema = Persistence.struct({
   appearance: appearanceSchema,
   keybinds: Persistence.record(Schema.String.pipe(Schema.catchDecoding(() => Effect.succeed(Option.none())))),
   permissions: permissionsSchema,
-  workspaces: workspacesSchema,
   notifications: notificationsSchema,
   sounds: soundsSchema,
   navigation: Persistence.optional(navigationSchema),
@@ -392,7 +380,6 @@ export const defaultSettings: Settings = {
   appearance: { fontSize: 14, mono: "", sans: "", terminal: "", tabLayout: "horizontal", reduceMotion: "system" },
   keybinds: {},
   permissions: { autoApprove: false, autoApproveProjects: {} },
-  workspaces: { defaultDestination: "last-used", lastUsed: {} },
   notifications: { agent: false, permissions: true, questions: true, errors: false },
   sounds: {
     agentEnabled: true,
@@ -755,29 +742,6 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
           return Object.entries(store.permissions?.autoApproveProjects ?? {}).some(
             ([key, value]) => value && key.startsWith(prefix),
           )
-        },
-      },
-      workspaces: {
-        defaultDestination: withFallback(
-          () => store.workspaces?.defaultDestination,
-          defaultSettings.workspaces.defaultDestination,
-        ),
-        setDefaultDestination(value: WorkspaceDefaultDestination) {
-          setStore("workspaces", (current) => ({
-            ...defaultSettings.workspaces,
-            ...current,
-            defaultDestination: value,
-          }))
-        },
-        lastUsed(scope: ServerScope, projectID: string) {
-          return store.workspaces?.lastUsed?.[ScopedKey.from(scope, projectID)]
-        },
-        setLastUsed(scope: ServerScope, projectID: string, value: WorkspaceLastUsed) {
-          setStore("workspaces", (current) => ({
-            ...defaultSettings.workspaces,
-            ...current,
-            lastUsed: { ...current?.lastUsed, [ScopedKey.from(scope, projectID)]: value },
-          }))
         },
       },
       notifications: {

@@ -20,30 +20,30 @@ import { XAIVideo } from "../protocols/xai-video.js"
 import type { ProviderPackage } from "../provider-package.js"
 import { Provider } from "../provider.js"
 import { mergeRequestOptions } from "../schema/index.js"
-import catalog from "./catalog/zonecode.json" with { type: "json" }
+import catalog from "./catalog/opencode.json" with { type: "json" }
 import { statelessResponses } from "./open-responses-options.js"
 import { openAIDefaultOptions, type OpenAINativeOptionsInput } from "./openai-options.js"
 
-const env = "ZONECODE_API_KEY"
+const env = "OPENCODE_API_KEY"
 const anthropic = {
-  baseURL: "https://zonecode.ai/inference/anthropic/v1",
+  baseURL: "https://opencode.ai/inference/anthropic/v1",
   auth: Provider.apiKey(env, { header: "x-api-key" }),
 }
 const google = {
-  baseURL: "https://zonecode.ai/inference/google/v1beta",
+  baseURL: "https://opencode.ai/inference/google/v1beta",
   auth: Provider.apiKey(env, { header: "x-goog-api-key" }),
 }
-const xai = { baseURL: "https://zonecode.ai/inference/xai/v1" }
+const xai = { baseURL: "https://opencode.ai/inference/xai/v1" }
 
 /**
- * ZoneCode's pay-as-you-go API. Each format is served under its own path with the auth header and `native`
+ * OpenCode's pay-as-you-go API. Each format is served under its own path with the auth header and `native`
  * metadata key of the provider it follows. A bundled model uses the API models.dev recommends for it; any other model uses Chat
  * Completions unless `{ api }` picks another.
  */
-export const zonecode = Provider.make({
-  id: "zonecode",
-  name: "ZoneCode",
-  baseURL: "https://zonecode.ai/inference/openai/v1",
+export const opencode = Provider.make({
+  id: "opencode",
+  name: "OpenCode",
+  baseURL: "https://opencode.ai/inference/openai/v1",
   auth: Provider.apiKey(env),
   catalog,
   apis: {
@@ -67,18 +67,18 @@ export const zonecode = Provider.make({
     video: [
       GoogleInteractionsVideo.api.with(google),
       XAIVideo.api.with(xai),
-      MiniMaxVideo.api.with({ baseURL: "https://zonecode.ai/inference/minimax" }),
-      SeedanceVideo.api.with({ baseURL: "https://zonecode.ai/inference/byteplus/api/v3" }),
+      MiniMaxVideo.api.with({ baseURL: "https://opencode.ai/inference/minimax" }),
+      SeedanceVideo.api.with({ baseURL: "https://opencode.ai/inference/byteplus/api/v3" }),
     ],
     transcription: OpenAITranscription.api,
-    // Every speech model, whoever makes it, speaks OpenAI's speech API at ZoneCode's inference, which also takes a
+    // Every speech model, whoever makes it, speaks OpenAI's speech API at OpenCode's inference, which also takes a
     // `language` that OpenAI's own rejects.
     speech: { ...OpenAISpeech.api, protocol: { ...OpenAISpeech.protocol, unsupported: [] } },
     embedding: OpenAIEmbeddings.api.with<OpenAIEmbeddingOptions>({}),
     decision: [
       // TypeSafe's image opt-in header; text-only requests are unchanged with it.
       SystemOne.api.with({
-        baseURL: "https://zonecode.ai/inference/systemone/v1",
+        baseURL: "https://opencode.ai/inference/systemone/v1",
         headers: { "TypeSafe-Danger-Zone-Images": "true" },
       }),
       OpenAIDecisions.api.with<OpenAIDecisionOptions>({}),
@@ -86,18 +86,18 @@ export const zonecode = Provider.make({
   },
 })
 
-export type Settings = Provider.SettingsOf<typeof zonecode>
+export type Settings = Provider.SettingsOf<typeof opencode>
 
 /**
- * Resolves `modelID` through `zonecode(settings).model(modelID)` so bundled ZoneCode models select their API,
+ * Resolves `modelID` through `opencode(settings).model(modelID)` so bundled OpenCode models select their API,
  * endpoint, and auth header from the bundled catalog; any other ID defaults to Chat Completions.
  */
-type Built = ReturnType<typeof zonecode>
+type Built = ReturnType<typeof opencode>
 
 export const model = <const ID extends Built["models"][number] | (string & {})>(
   modelID: ID,
   settings?: Settings & ProviderPackage.Settings,
 ): Built extends { readonly model: (id: ID) => infer M } ? M : never =>
-  zonecode(settings as Settings).model(modelID) as never
+  opencode(settings as Settings).model(modelID) as never
 
-export * as ZoneCode from "./zonecode.js"
+export * as OpenCode from "./opencode.js"

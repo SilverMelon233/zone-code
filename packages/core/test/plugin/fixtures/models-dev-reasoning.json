@@ -243,10 +243,10 @@
       }
     }
   },
-  "zonecode-go": {
-    "id": "zonecode-go",
-    "name": "ZoneCode Go",
-    "env": ["ZONECODE_API_KEY"],
+  "opencode-go": {
+    "id": "opencode-go",
+    "name": "OpenCode Go",
+    "env": ["OPENCODE_API_KEY"],
     "models": {
       "minimax-m3": {
         "id": "minimax-m3",

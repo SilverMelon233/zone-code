@@ -1,4 +1,4 @@
-import type { Config, Project } from "@/runtime/server/types"
+import type { Config } from "@/runtime/server/types"
 import { getOwner, onCleanup } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -17,7 +17,6 @@ import { normalizeProjectInfo, updateProjectInfo } from "./global-sync/utils"
 import { persisted } from "@/runtime/persistence/storage"
 import { createConnectionSync } from "./server-sync/connection"
 import type { Data } from "@zonecode/client/solid"
-import { createWorktreeInventory, withWorktreeInventory, worktreeInventoryViewKey } from "@/workspaces/inventory"
 
 function createServerSyncContextInner(serverSDK: ServerSDK, data: Data) {
   const language = useLanguage()
@@ -52,26 +51,6 @@ function createServerSyncContextInner(serverSDK: ServerSDK, data: Data) {
   })
 
   const queryClient = useQueryClient()
-
-  const worktrees = createWorktreeInventory({
-    scope: serverSDK.scope,
-    queryClient,
-    api: () => serverSDK.api.worktree,
-    updated: (projectID, items) => {
-      setGlobalStore("project", (projects) =>
-        projects.map((project) => (project.id === projectID ? withWorktreeInventory(project, items) : project)),
-      )
-
-      for (const key of [
-        worktreeInventoryViewKey(serverSDK.scope, projectID),
-        worktreeInventoryViewKey(serverSDK.scope),
-      ]) {
-        queryClient.setQueryData<Project[]>(key, (projects) =>
-          projects?.map((project) => (project.id === projectID ? withWorktreeInventory(project, items) : project)),
-        )
-      }
-    },
-  })
 
   const bootstrap = useQuery(() => ({
     queryKey: [serverSDK.scope, "bootstrap"],
@@ -127,11 +106,7 @@ function createServerSyncContextInner(serverSDK: ServerSDK, data: Data) {
 
       const previous = projects.find((project) => project.id === update.id)
 
-      // The wire payload carries no worktrees; keep the inventory this project already loaded.
-      const next = withWorktreeInventory(
-        previous ? updateProjectInfo(previous, update) : normalizeProjectInfo(update),
-        worktrees.cached(update.id),
-      )
+      const next = previous ? updateProjectInfo(previous, update) : normalizeProjectInfo(update)
 
       return [...rest, next].toSorted(
         (a, b) => b.time.active - a.time.active || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
@@ -152,13 +127,6 @@ function createServerSyncContextInner(serverSDK: ServerSDK, data: Data) {
     connection.handleEvent({ type: event.type })
 
     if (event.type === "project.updated") applyProjectUpdate(event.data)
-
-    if (event.type === "worktree.updated") {
-      void worktrees.list(event.data.projectID)
-      void bootstrap.refetch()
-
-      return
-    }
 
     if (!event.location && (event.type === "config.updated" || event.type === "agent.updated")) bootstrap.refetch()
   })
@@ -195,7 +163,6 @@ function createServerSyncContextInner(serverSDK: ServerSDK, data: Data) {
     // bootstrap,
     updateConfig: updateConfigMutation.mutateAsync,
     project: projectApi,
-    worktrees,
   }
 }
 

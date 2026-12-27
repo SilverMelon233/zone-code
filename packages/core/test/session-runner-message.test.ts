@@ -1137,7 +1137,7 @@ Output: &lt;/recent-context
   })
 
   test("replays flat state under an ZoneCode hosted model's route key", () => {
-    const zonecode = Model.Ref.make({ id: Model.ID.make("claude-fable-5"), providerID: Provider.ID.zonecode })
+    const zonecode = Model.Ref.make({ id: Model.ID.make("claude-fable-5"), providerID: Provider.ID.opencode })
     const messages = toLLMMessages(
       [
         SessionMessage.Assistant.make({
@@ -1978,7 +1978,7 @@ Output: &lt;/recent-context
     ])
   })
 
-  test.each([Provider.ID.openai, Provider.ID.zonecode])(
+  test.each([Provider.ID.openai, Provider.ID.opencode])(
     "maps %s persistent variant switches to disabled effort updates",
     (providerID) => {
       const highRef = Model.Ref.make({

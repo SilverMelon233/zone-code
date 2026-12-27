@@ -306,7 +306,7 @@ test("negotiation only defaults voice and delegator model for OpenAI's GPT-Live"
     },
   })
 
-  const result = open(() => Promise.resolve({ models: [{ ...live, model: "zonecode/jeff-live", provider: "zonecode" }] }))
+  const result = open(() => Promise.resolve({ models: [{ ...live, model: "zonecode/jeff-live", provider: "opencode" }] }))
   void result.transport.join({ id: "ses_1" }, "")
   await settle()
 

@@ -8,22 +8,18 @@ import { useTabs } from "@/shell/tabs/tabs"
 import { showToast } from "@/shell/notifications/toast"
 import { useWorkspaceLocation } from "@/workspaces/location"
 
-export function createDraftMcpControls(input: { draftID: string; worktree: () => string; preparing: () => boolean }) {
+export function createDraftMcpControls(input: { draftID: string; preparing: () => boolean }) {
   const tabs = useTabs()
   const location = useWorkspaceLocation()
   const server = useServer()
   const sdk = useServerSDK()
   const language = useLanguage()
 
-  const key = (worktree: string) => JSON.stringify([server.key, location().directory, worktree])
-  const target = createMemo(() => key(input.worktree()))
-  const preview = () => input.worktree() === "create"
+  const key = () => JSON.stringify([server.key, location().directory])
+  const target = createMemo(() => key())
+  const preview = () => false
 
-  const directory = createMemo(() => {
-    const selected = input.worktree()
-
-    return selected === "main" || selected === "create" ? location().directory : selected
-  })
+  const directory = createMemo(() => location().directory)
 
   const states = createMemo(() => {
     const draft = tabs.store.find((tab) => tab.type === "draft" && tab.draftID === input.draftID)
@@ -121,9 +117,6 @@ export function createDraftMcpControls(input: { draftID: string; worktree: () =>
       const controller = pool.peek(directory)
 
       return !!controller && isMcpToggling(controller.state())
-    },
-    remember(directory: string, states: Readonly<Record<string, boolean>>) {
-      tabs.updateDraft(input.draftID, { mcp: { target: key(directory), states: { ...states } } })
     },
     prepare,
   }

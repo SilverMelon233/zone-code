@@ -1,4 +1,4 @@
-export * as ZonecodeWatches from "./zonecode-watches.js"
+export * as OpencodeWatches from "./opencode-watches.js"
 
 import { ToolFailure } from "@zonecode/ai/effect"
 import type { Context } from "@zonecode/plugin/effect/plugin"
@@ -13,7 +13,7 @@ import { ConsoleAccess } from "../../console-access.js"
 import { WebSocketConstructor } from "../../effect/websocket-constructor.js"
 
 /** The `GET /api/v2/config` response header Console sends while the workspace has event watches. */
-export const header = "x-zonecode-event-watches"
+export const header = "x-opencode-event-watches"
 /**
  * The close code Console ends each socket's lease with, after 9.5 minutes or at the sign-in's expiry if sooner. The
  * client reconnects at once, without backoff, through the same authenticated upgrade.
@@ -115,7 +115,7 @@ interface Hub {
   fiber?: Fiber.Fiber<void>
 }
 
-// Every Location the ZoneCode server loads runs this plugin; they share one connection per Console workspace.
+// Every Location the OpenCode server loads runs this plugin; they share one connection per Console workspace.
 const hubs = new Map<string, Hub>()
 
 /**
@@ -254,7 +254,7 @@ export const make = Effect.fnUntraced(function* (ctx: Context, http: HttpClient.
               id: SessionMessage.ID.make(
                 `msg_watch_${Hash.sha256(`${event.sessionID}\n${refusal.message}`).slice(0, 26)}`,
               ),
-              text: `ZoneCode Console didn't watch a pull request or push from this session, so its updates won't wake the session: ${refusal.message}`,
+              text: `OpenCode Console didn't watch a pull request or push from this session, so its updates won't wake the session: ${refusal.message}`,
               metadata: { source: "console.watch" },
             }),
         ),
@@ -288,16 +288,16 @@ export const make = Effect.fnUntraced(function* (ctx: Context, http: HttpClient.
       const failure = (cause: unknown) =>
         cause instanceof ToolFailure
           ? cause
-          : new ToolFailure({ message: "ZoneCode Console didn't answer", error: cause })
+          : new ToolFailure({ message: "OpenCode Console didn't answer", error: cause })
       editor.namespace({
         name: namespace,
         description:
-          "Watch Slack threads, GitHub pull requests, issues, commits and Actions runs, and the workspace's MCP servers' events through ZoneCode Console. The session wakes on its own when they change. A pull request it opened wakes it when a check fails and once when all have finished, so don't wait on CI with `gh pr checks --watch`, `gh run watch` or `sleep`.",
+          "Watch Slack threads, GitHub pull requests, issues, commits and Actions runs, and the workspace's MCP servers' events through OpenCode Console. The session wakes on its own when they change. A pull request it opened wakes it when a check fails and once when all have finished, so don't wait on CI with `gh pr checks --watch`, `gh run watch` or `sleep`.",
       })
       editor.add({
         name: "watch",
         description:
-          "Wake this session when a Slack thread or a GitHub pull request, issue, commit or Actions run gets a reply or changes status, or one of the workspace's MCP servers sends an event `events` lists. Slack and GitHub writes through ZoneCode Console, `gh pr create` and `git push` are already watched, a pull request's checks included, so don't watch what you just made (the session is told if Console refuses). Use it for anything else, such as a deploy's Actions run, `gh workflow run` or a link the user shared. People often answer a Slack post in the channel rather than its thread, so after each top-level post the channel's new top-level messages are watched for 15 minutes too. The session wakes with the update, so don't poll. Calling `watch` again for the same target, or the same server, event and arguments, updates the existing watch and returns its ID with a renewed expiry instead of creating another. `unattended: true` on an existing watch applies immediately; the flag belongs to that watch ID, so omitting it or passing false on a later call leaves it unchanged.",
+          "Wake this session when a Slack thread or a GitHub pull request, issue, commit or Actions run gets a reply or changes status, or one of the workspace's MCP servers sends an event `events` lists. Slack and GitHub writes through OpenCode Console, `gh pr create` and `git push` are already watched, a pull request's checks included, so don't watch what you just made (the session is told if Console refuses). Use it for anything else, such as a deploy's Actions run, `gh workflow run` or a link the user shared. People often answer a Slack post in the channel rather than its thread, so after each top-level post the channel's new top-level messages are watched for 15 minutes too. The session wakes with the update, so don't poll. Calling `watch` again for the same target, or the same server, event and arguments, updates the existing watch and returns its ID with a renewed expiry instead of creating another. `unattended: true` on an existing watch applies immediately; the flag belongs to that watch ID, so omitting it or passing false on a later call leaves it unchanged.",
         input: Schema.Struct({
           target: Schema.optional(
             Schema.String.annotate({
@@ -734,8 +734,8 @@ function expectOk(response: HttpClientResponse.HttpClientResponse) {
         body?.limit !== undefined
           ? `This member already keeps the most watches Console allows (${body.limit}). Stop one with unwatch first.`
           : response.status === 404
-            ? "Event watches are off for this ZoneCode Console workspace."
-            : (body?.message ?? `ZoneCode Console answered ${response.status}`)
+            ? "Event watches are off for this OpenCode Console workspace."
+            : (body?.message ?? `OpenCode Console answered ${response.status}`)
       return Effect.fail(new ToolFailure({ message, metadata: { status: response.status } }))
     }),
   )
@@ -757,11 +757,11 @@ export const rootSession = (ctx: Context, sessionID: Session.ID): Effect.Effect<
 /**
  * What a finished shell command started that's worth watching: the pull request `gh pr create` printed, the branch
  * `git push` updated on GitHub, whose Actions runs settle the watch, or the comments on the artifact
- * `zonecode-console artifact share` shared. Anything less clear-cut is skipped.
+ * `opencode-console artifact share` shared. Anything less clear-cut is skipped.
  */
 export function shellTarget(command: string, shell: typeof ShellOutput.Type) {
   if (shell.exitCode !== 0) return undefined
-  if (/(?:^|[\s;&|(/])(?:zonecode-console|@zonecode\/console(?:@\S+)?)\s+artifact\s+share\b/.test(command)) {
+  if (/(?:^|[\s;&|(/])(?:opencode-console|@opencode\/console(?:@\S+)?)\s+artifact\s+share\b/.test(command)) {
     // The share's first line (`Shared <slug>: <url>`, or `Updated <slug> …`), or its `--json` output.
     const slugs = new Set(
       Array.from(
@@ -826,8 +826,8 @@ function line(text: string) {
 function wakeText(events: ReadonlyArray<WatchEvent>) {
   return [
     events.length === 1
-      ? "Something this session watches through ZoneCode Console changed."
-      : `${events.length} updates arrived on something this session watches through ZoneCode Console.`,
+      ? "Something this session watches through OpenCode Console changed."
+      : `${events.length} updates arrived on something this session watches through OpenCode Console.`,
     ...events.map(describe),
   ].join("\n\n")
 }
