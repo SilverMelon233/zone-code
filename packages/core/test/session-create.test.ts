@@ -714,11 +714,10 @@ describe("Session.create", () => {
         durable: { seq: 0 },
         data: { sessionID: forked.id, parentID: parent.id },
       })
-      expect(yield* SessionInbox.find(db, forkContext[0].id)).toBeUndefined()
-      expect(yield* SessionInbox.find(db, forkContext[1].id)).toBeUndefined()
+      // A fork shares the parent's message nodes, so reusing the parent's message id is a conflict.
       expect(
-        yield* session.prompt({ id: forkContext[0].id, sessionID: forked.id, text: "First", resume: false }),
-      ).toMatchObject({ id: forkContext[0].id, type: "user", payload: { text: "First" } })
+        yield* session.prompt({ id: forkContext[0].id, sessionID: forked.id, text: "First", resume: false }).pipe(Effect.flip),
+      ).toMatchObject({ _tag: "Session.PromptConflictError" })
 
       yield* session.prompt({
         sessionID: parent.id,

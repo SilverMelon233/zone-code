@@ -8,6 +8,7 @@ import { migrations } from "./migration.gen.js"
 import legacyCredentials from "./migration/20260805200742_import_legacy_credentials.js"
 import schema from "./schema.gen.js"
 import { Global } from "@opencode/util/global"
+import { MessageChain } from "../session/message-chain.js"
 
 type Database = EffectDrizzleSqlite.EffectSQLiteDatabase & { readonly $client?: SqlClient.SqlClient }
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0]
@@ -64,6 +65,7 @@ export function apply(db: Database, options = { legacyCredentials: true }) {
         )
       }),
     )
+    yield* MessageChain.ensure(db)
     yield* Effect.logInfo("database schema bootstrap completed", {
       migrations: migrations.length,
       durationMs: Date.now() - started,
