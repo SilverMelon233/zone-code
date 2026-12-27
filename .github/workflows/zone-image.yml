@@ -65,7 +65,7 @@ jobs:
       - name: Test zonecode binary in nixos/nix
         run: |
           docker run --rm -v "$PWD/packages/cli/dist/cli-linux-x64/bin:/mnt:ro" nixos/nix:latest \
-            sh -c 'set -e; cp /mnt/zonecode /tmp/zonecode; chmod +x /tmp/zonecode; mkdir -p /lib64 /usr/lib/x86_64-linux-gnu; GLIBC=$(dirname $(ls /nix/store/*-glibc-*/lib/ld-linux-x86-64.so.2 | head -1)); GCC=$(dirname $(ls /nix/store/*-gcc-*-lib/lib/libstdc++.so.6 | head -1)); ln -sfn "$GLIBC/ld-linux-x86-64.so.2" /lib64/ld-linux-x86-64.so.2; ln -sfn "$GLIBC"/* /usr/lib/x86_64-linux-gnu/; ln -sfn "$GCC"/libstdc++.so.6* /usr/lib/x86_64-linux-gnu/ 2>/dev/null || true; /tmp/zonecode --version'
+            sh -c 'set -e; cp /mnt/zonecode /tmp/zonecode-bin; chmod +x /tmp/zonecode-bin; mkdir -p /lib64 /usr/lib/x86_64-linux-gnu; GLIBC=$(dirname $(ls /nix/store/*-glibc-*/lib/ld-linux-x86-64.so.2 | head -1)); GCC=$(dirname $(ls /nix/store/*-gcc-*-lib/lib/libstdc++.so.6 | head -1)); ln -sfn "$GLIBC/ld-linux-x86-64.so.2" /lib64/ld-linux-x86-64.so.2; ln -sfn "$GLIBC"/* /usr/lib/x86_64-linux-gnu/; ln -sfn "$GCC"/libstdc++.so.6* /usr/lib/x86_64-linux-gnu/ 2>/dev/null || true; /tmp/zonecode-bin --version'
 
       - name: Login to GHCR
         uses: docker/login-action@v3
