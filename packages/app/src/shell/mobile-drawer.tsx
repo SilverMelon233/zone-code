@@ -20,6 +20,9 @@ export function MobileDrawer(
       onOpenChange={props.onOpenChange}
       onContentPresentChange={props.onContentPresentChange}
       side="bottom"
+      // The drawer must not set body pointer-events itself: Kobalte dialogs/menus share that style with a saved
+      // original, and a dialog that closes after this drawer restores the saved "none", freezing the whole page.
+      noOutsidePointerEvents={false}
       initialFocusEl={props.initialFocus?.()}
       finalFocusEl={props.returnFocus?.()}
       onFinalFocus={props.onFinalFocus}
