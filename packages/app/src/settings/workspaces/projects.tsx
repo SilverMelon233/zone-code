@@ -13,6 +13,7 @@ import { addProjects } from "@/home/projects/add"
 import { SettingsSearchEmpty } from "../search-empty"
 import { SettingsSearchField } from "../search-field"
 import { SettingsProjectRow } from "./project-row"
+import { ZoneLimitsSection } from "@/workspaces/zone-limits"
 import "@/settings/search.css"
 import "@/settings/settings.css"
 import "./project.css"
@@ -189,6 +190,9 @@ export const SettingsProjects: Component<{
             </Show>
           </div>
         </Show>
+        <div class="mt-8 border-t border-v2-border-border-base pt-6">
+          <ZoneLimitsSection server={props.server} />
+        </div>
       </div>
     </>
   )

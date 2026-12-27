@@ -387,7 +387,14 @@ export type ProjectCommands = { start?: string }
 
 export type ProjectTime = { created: number; updated: number; active: number; archived?: number }
 
-export type ZoneInfo = { name: string; home: string; workspaceID: string }
+export type ZoneInfo = {
+  name: string
+  home: string
+  workspaceID: string
+  memoryMax: number
+  cpuMax: number
+  pidsMax: number
+}
 
 export type PermissionID = string
 
@@ -4950,9 +4957,23 @@ export type ProjectUpdateOutput = Project
 
 export type ZoneListOutput = { data: Array<ZoneInfo> }["data"]
 
-export type ZoneCreateInput = { readonly name: string }
+export type ZoneCreateInput = {
+  readonly name: string
+  readonly memoryMax?: number | undefined
+  readonly cpuMax?: number | undefined
+  readonly pidsMax?: number | undefined
+}
 
 export type ZoneCreateOutput = { data: ZoneInfo }["data"]
+
+export type ZoneUpdateLimitsInput = {
+  readonly name: string
+  readonly memoryMax?: number | undefined
+  readonly cpuMax?: number | undefined
+  readonly pidsMax?: number | undefined
+}
+
+export type ZoneUpdateLimitsOutput = { data: ZoneInfo }["data"]
 
 export type FormListInput = {
   readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined

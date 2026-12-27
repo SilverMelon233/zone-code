@@ -194,6 +194,8 @@ import type {
   ZoneListOutput,
   ZoneCreateInput,
   ZoneCreateOutput,
+  ZoneUpdateLimitsInput,
+  ZoneUpdateLimitsOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -2639,7 +2641,24 @@ export function make(options: ClientOptions) {
           {
             method: "POST",
             path: `/api/zone`,
-            body: { name: input["name"] },
+            body: {
+              name: input["name"],
+              memoryMax: input["memoryMax"],
+              cpuMax: input["cpuMax"],
+              pidsMax: input["pidsMax"],
+            },
+            successStatus: 200,
+            declaredStatuses: [400, 401, 409],
+            empty: false,
+          },
+          requestOptions,
+        ).then((value) => value.data),
+      updateLimits: (input: ZoneUpdateLimitsInput, requestOptions?: RequestOptions) =>
+        request<{ readonly data: ZoneUpdateLimitsOutput }>(
+          {
+            method: "PATCH",
+            path: `/api/zone/${encodeURIComponent(input.name)}/limits`,
+            body: { memoryMax: input["memoryMax"], cpuMax: input["cpuMax"], pidsMax: input["pidsMax"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 409],
             empty: false,

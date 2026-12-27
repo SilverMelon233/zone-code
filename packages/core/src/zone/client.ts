@@ -164,39 +164,63 @@ export const info = (zone: string, conn: Connection = connectionFor()): Effect.E
     ),
   )
 
-export interface ZoneSummary {
+export interface ZoneLimits {
+  /** Memory limit in bytes (0 = unlimited). */
+  readonly memoryMax: number
+  /** CPU limit in cores (0 = unlimited). */
+  readonly cpuMax: number
+  /** Process/thread limit (0 = unlimited). */
+  readonly pidsMax: number
+}
+
+export interface ZoneSummary extends ZoneLimits {
   readonly name: string
   readonly home: string
   readonly workspaceID: string
 }
 
+const toZoneLimits = (z: Record<string, unknown>): ZoneLimits => ({
+  memoryMax: Number(z.memoryMax ?? 0),
+  cpuMax: Number(z.cpuMax ?? 0),
+  pidsMax: Number(z.pidsMax ?? 0),
+})
+
+const toZoneSummary = (z: Record<string, unknown>, fallbackName = "", conn?: Connection): ZoneSummary => {
+  const name = String(z.name ?? fallbackName)
+  return {
+    name,
+    home: String(z.home ?? `/home/${name}`),
+    workspaceID: workspaceOfZone(name),
+    ...toZoneLimits(z),
+  }
+}
+
+export interface CreateZoneInput extends Partial<ZoneLimits> {
+  readonly name: string
+}
+
 /** Create a new zone through zone-daemon (`POST /v1/zones`). Fails with ZoneError when the name is invalid or exists. */
-export const create = (name: string, conn: Connection = connectionFor()): Effect.Effect<ZoneSummary, ZoneError> =>
-  requestJson<any>(conn, "POST", "/v1/zones", { name }).pipe(
-    Effect.map((r) => {
-      const z = (r.zone ?? {}) as Record<string, unknown>
-      const created = String(z.name ?? name)
-      return {
-        name: created,
-        home: String(z.home ?? `/home/${created}`),
-        workspaceID: workspaceOfZone(created),
-      }
-    }),
+export const create = (input: string | CreateZoneInput, conn: Connection = connectionFor()): Effect.Effect<ZoneSummary, ZoneError> => {
+  const body = typeof input === "string" ? { name: input } : { ...input }
+  return requestJson<any>(conn, "POST", "/v1/zones", body).pipe(
+    Effect.map((r) => toZoneSummary((r.zone ?? {}) as Record<string, unknown>, body.name)),
+  )
+}
+
+/** Update a zone's cpu/memory/pids limits at runtime (`PATCH /v1/zones/{zone}/limits`). */
+export const updateLimits = (
+  zone: string,
+  limits: Partial<ZoneLimits>,
+  conn: Connection = connectionFor(),
+): Effect.Effect<ZoneSummary, ZoneError> =>
+  requestJson<any>(conn, "PATCH", `/v1/zones/${encodeURIComponent(zone)}/limits`, limits).pipe(
+    Effect.map((r) => toZoneSummary((r.zone ?? {}) as Record<string, unknown>, zone)),
   )
 
 /** List the zones zone-daemon serves (used to pick the default workspace on a zone-only server). */
 export const zones = (conn: Connection = connectionFor()): Effect.Effect<ReadonlyArray<ZoneSummary>, ZoneError> =>
   requestJson<any>(conn, "GET", "/v1/zones").pipe(
-    Effect.map((r) =>
-      ((r.zones ?? []) as Array<Record<string, unknown>>).map((z) => {
-        const name = String(z.name ?? "")
-        return {
-          name,
-          home: String(z.home ?? `/home/${name}`),
-          workspaceID: workspaceOfZone(name),
-        }
-      }),
-    ),
+    Effect.map((r) => ((r.zones ?? []) as Array<Record<string, unknown>>).map((z) => toZoneSummary(z))),
   )
 
 // ---------- fs ----------

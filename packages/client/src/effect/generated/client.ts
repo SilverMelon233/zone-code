@@ -200,6 +200,8 @@ import type {
   ZoneListOutput,
   ZoneCreateInput,
   ZoneCreateOutput,
+  ZoneUpdateLimitsInput,
+  ZoneUpdateLimitsOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -1463,7 +1465,25 @@ const EndpointZoneList = (raw: RawClient["server.zone"]) => () =>
 
 const EndpointZoneCreate = (raw: RawClient["server.zone"]) => (input: ZoneCreateInput) =>
   preserveEffect<ZoneCreateOutput>()(
-    raw["zone.create"]({ payload: { name: input["name"] } }).pipe(
+    raw["zone.create"]({
+      payload: {
+        name: input["name"],
+        memoryMax: input["memoryMax"],
+        cpuMax: input["cpuMax"],
+        pidsMax: input["pidsMax"],
+      },
+    }).pipe(
+      Effect.mapError(mapClientError),
+      Effect.map((value) => value.data),
+    ),
+  )
+
+const EndpointZoneUpdateLimits = (raw: RawClient["server.zone"]) => (input: ZoneUpdateLimitsInput) =>
+  preserveEffect<ZoneUpdateLimitsOutput>()(
+    raw["zone.updateLimits"]({
+      params: { name: input["name"] },
+      payload: { memoryMax: input["memoryMax"], cpuMax: input["cpuMax"], pidsMax: input["pidsMax"] },
+    }).pipe(
       Effect.mapError(mapClientError),
       Effect.map((value) => value.data),
     ),
@@ -1472,6 +1492,7 @@ const EndpointZoneCreate = (raw: RawClient["server.zone"]) => (input: ZoneCreate
 const adaptGroupZone = (raw: RawClient["server.zone"]) => ({
   list: EndpointZoneList(raw),
   create: EndpointZoneCreate(raw),
+  updateLimits: EndpointZoneUpdateLimits(raw),
 })
 
 const EndpointFormList = (raw: RawClient["server.form"]) => (input?: FormListInput) =>

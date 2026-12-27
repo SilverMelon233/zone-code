@@ -2079,16 +2079,50 @@ export type ZoneListOutput = ReadonlyArray<{
   readonly name: string
   readonly home: string
   readonly workspaceID: string
+  readonly memoryMax: number
+  readonly cpuMax: number
+  readonly pidsMax: number
 }>
 export type ZoneListOperation<E = never> = () => Effect.Effect<ZoneListOutput, E>
 
-export type ZoneCreateInput = { readonly name: string }
-export type ZoneCreateOutput = { readonly name: string; readonly home: string; readonly workspaceID: string }
+export type ZoneCreateInput = {
+  readonly name: string
+  readonly memoryMax?: number | undefined
+  readonly cpuMax?: number | undefined
+  readonly pidsMax?: number | undefined
+}
+export type ZoneCreateOutput = {
+  readonly name: string
+  readonly home: string
+  readonly workspaceID: string
+  readonly memoryMax: number
+  readonly cpuMax: number
+  readonly pidsMax: number
+}
 export type ZoneCreateOperation<E = never> = (input: ZoneCreateInput) => Effect.Effect<ZoneCreateOutput, E>
+
+export type ZoneUpdateLimitsInput = {
+  readonly name: string
+  readonly memoryMax?: number | undefined
+  readonly cpuMax?: number | undefined
+  readonly pidsMax?: number | undefined
+}
+export type ZoneUpdateLimitsOutput = {
+  readonly name: string
+  readonly home: string
+  readonly workspaceID: string
+  readonly memoryMax: number
+  readonly cpuMax: number
+  readonly pidsMax: number
+}
+export type ZoneUpdateLimitsOperation<E = never> = (
+  input: ZoneUpdateLimitsInput,
+) => Effect.Effect<ZoneUpdateLimitsOutput, E>
 
 export interface ZoneApi<E = never> {
   readonly list: ZoneListOperation<E>
   readonly create: ZoneCreateOperation<E>
+  readonly updateLimits: ZoneUpdateLimitsOperation<E>
 }
 
 export type FormListInput = {
