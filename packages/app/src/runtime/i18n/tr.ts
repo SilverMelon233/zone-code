@@ -1376,9 +1376,6 @@ export const dict = {
   "settings.plugins.reserved": "Yüklenmedi. Bu kimliği zaten yerleşik bir eklenti kullanıyor.",
   "settings.plugins.unsupported": "Bu sistemde kullanılamıyor.",
   "settings.plugins.part.server": "Sunucu",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'Anahtarlar yalnızca bir eklentinin masaüstü arayüzünü kapatır. Sunucu bölümünü kapatmak için genel opencode.json dosyanızdaki plugins listesine "-<id>" ekleyin; TUI bölümünü kapatmak için ise cli.json dosyasındaki plugins listesine "-" ve TUI eklentisinin kimliğini ekleyin.',
   "settings.about.copyVersionFailed": "Sürüm kopyalanamadı",
   "settings.about.notices.title": "Üçüncü taraf bildirimleri",
   "settings.about.notices.description": "OpenCode aşağıdaki açık kaynak yazılımları içerir.",

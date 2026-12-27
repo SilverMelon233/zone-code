@@ -1285,9 +1285,6 @@ export const dict = {
   "settings.plugins.reserved": "לא נטען. תוסף מובנה כבר משתמש במזהה הזה.",
   "settings.plugins.unsupported": "לא זמין במערכת זו.",
   "settings.plugins.part.server": "שרת",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'המתגים מכבים רק את ממשק שולחן העבודה של התוסף. הוסף "-<id>" ל-plugins בקובץ opencode.json הגלובלי שלך כדי לכבות את חלק השרת שלו, או "-" ואחריו מזהה תוסף ה-TUI שלו ל-plugins בקובץ cli.json כדי לכבות את חלק ה-TUI שלו.',
   "settings.about.copyVersionFailed": "העתקת הגרסה נכשלה",
   "settings.about.notices.title": "הודעות צד שלישי",
   "settings.about.notices.description": "OpenCode כולל את תוכנות הקוד הפתוח הבאות.",

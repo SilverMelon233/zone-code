@@ -515,7 +515,7 @@ it.live("blocks a local plugin before module initialization and honors replaceme
 )
 
 it.live(
-  "loads a GUI-only Psychoscript package under its package name without running it, and leaves a TUI-only one to the TUI",
+  "loads a GUI-only Psychoscript package under its package name without running it, and rejects a directory without an entrypoint",
   () =>
     Effect.gen(function* () {
       const directory = yield* tmpdirScoped()
@@ -548,7 +548,7 @@ it.live(
         },
         source: { type: "local", path: gui },
       })
-      // The server lists a TUI-only directory as it always has: the TUI loads it from its own config.
+      // A directory with only a non-entrypoint file is not a plugin.
       const terminal = yield* modules.load({ type: "add", target: tui, options: {} }).pipe(Effect.flip)
       expect(terminal.message).toBe(`Plugin entrypoint not found: ${tui}`)
       if ("pending" in loaded || "blocked" in loaded) return yield* Effect.die(new Error("The plugin was not loaded"))
@@ -602,7 +602,7 @@ it.live("warns and drops GUI when ./gui-experimental escapes the package root wh
   }),
 )
 
-it.live("warns and drops GUI on an invalid ./gui-experimental export target while keeping server and TUI parts", () =>
+it.live("warns and drops GUI on an invalid ./gui-experimental export target while keeping the server part", () =>
   Effect.gen(function* () {
     const directory = yield* tmpdirScoped()
     const pluginDir = path.join(directory.path, "pkg")
@@ -612,12 +612,10 @@ it.live("warns and drops GUI on an invalid ./gui-experimental export target whil
           name: "opencode-invalid-gui",
           exports: {
             "./server": "./server.js",
-            "./tui": "./tui.js",
             "./gui-experimental": "../gui/plugin.toml",
           },
         }),
         "pkg/server.js": 'export default { id: "fixture.invalid-gui", setup() {} }\n',
-        "pkg/tui.js": "export default {}\n",
       }),
     )
     const warnings: unknown[] = []
@@ -633,7 +631,7 @@ it.live("warns and drops GUI on an invalid ./gui-experimental export target whil
     )
     expect(loaded).toMatchObject({
       id: "fixture.invalid-gui",
-      features: { server: true, tui: true },
+      features: { server: true },
       gui: undefined,
     })
     expect(warnings.some((msg) => JSON.stringify(msg).includes("invalid ./gui-experimental export"))).toBe(true)

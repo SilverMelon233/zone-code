@@ -24,7 +24,6 @@
     "typecheck:profile": "bun script/profile-typecheck.ts",
     "typecheck:profile:packages": "bun script/profile-typecheck-packages.ts",
     "pack": "bun run script/pack.ts",
-    "upgrade-opentui": "bun run script/upgrade-opentui.ts",
     "postinstall": "bun run --cwd packages/core fix-node-pty",
     "prepare": "husky",
     "random": "echo 'Random script'",
@@ -47,9 +46,7 @@
       "@hona/strobe": "0.44.1",
       "@types/cross-spawn": "6.0.6",
       "@octokit/rest": "22.0.0",
-      "@opentui/core": "0.9.18",
       "@opentui/keymap": "0.9.18",
-      "@opentui/solid": "0.9.18",
       "@tanstack/solid-virtual": "3.13.37",
       "@standard-schema/spec": "1.1.0",
       "@kobalte/core": "0.13.13",
@@ -140,9 +137,7 @@
     "protobufjs"
   ],
   "overrides": {
-    "@opentui/core": "catalog:",
     "@opentui/keymap": "catalog:",
-    "@opentui/solid": "catalog:",
     "@effect/platform-node-shared": "catalog:",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",

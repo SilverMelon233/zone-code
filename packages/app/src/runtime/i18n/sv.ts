@@ -1304,9 +1304,6 @@ export const dict = {
   "settings.plugins.reserved": "Inte inläst. Ett inbyggt plugin använder redan detta ID.",
   "settings.plugins.unsupported": "Inte tillgängligt på det här systemet.",
   "settings.plugins.part.server": "Server",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'Reglagen stänger bara av ett plugins skrivbordsgränssnitt. Lägg till "-<id>" i plugins i din globala opencode.json för att stänga av serverdelen, eller "-" följt av TUI-pluginets ID i plugins i cli.json för att stänga av TUI-delen.',
   "settings.about.copyVersionFailed": "Det gick inte att kopiera versionen",
   "settings.about.notices.title": "Meddelanden från tredje part",
   "settings.about.notices.description": "OpenCode innehåller följande programvara med öppen källkod.",

@@ -23,7 +23,7 @@ Returns: nothing
 
 ## Types
 
-- `Location.PublicRef`: `{ directory: string }`
+- `Location.PublicRef`: `{ directory: string; workspaceID?: string }`
 - `Prompt.AgentAttachment`: `{ name: string; mention?: Prompt.Mention }` An agent @-mentioned in the prompt, such as @explore, to suggest the model use it. Only the @name in text reaches the model; this records which agent it names and doesn't change the session's own agent.
 - `Prompt.FileAttachment`: `{ data: string; mime: string; source: Prompt.FileSource; name?: string; description?: string; mention?: Prompt.Mention }`
 - `Prompt.FileSource`: `{ type: "inline" } | { type: "uri"; uri: string }`

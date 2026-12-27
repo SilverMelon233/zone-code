@@ -1302,9 +1302,6 @@ export const dict = {
   "settings.plugins.reserved": "არ ჩაიტვირთა. ამ ID-ს უკვე იყენებს ჩაშენებული დანამატი.",
   "settings.plugins.unsupported": "ამ სისტემაზე მიუწვდომელია.",
   "settings.plugins.part.server": "სერვერი",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'გადამრთველები მხოლოდ დანამატის დესკტოპის ინტერფეისს გამორთავს. მისი სერვერული ნაწილის გამოსართავად დაამატეთ "-<id>" plugins-ში თქვენს გლობალურ opencode.json-ში, ხოლო TUI ნაწილის გამოსართავად დაამატეთ "-" და მისი TUI დანამატის ID plugins-ში cli.json-ში.',
   "settings.about.copyVersionFailed": "ვერსიის კოპირება ვერ მოხერხდა",
   "settings.about.notices.title": "მესამე მხარის შეტყობინებები",
   "settings.about.notices.description": "OpenCode შეიცავს შემდეგ ღია კოდის პროგრამულ უზრუნველყოფას.",

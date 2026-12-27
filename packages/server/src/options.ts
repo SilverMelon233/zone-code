@@ -67,14 +67,12 @@ const HttpListenerOptions = Schema.Struct({
 export const ServerOptions = Schema.Struct({
   ...AppOptions.fields,
   ...HttpListenerOptions.fields,
-  // Swaps the service graph for the simulation backend (`OPENCODE_SIMULATE`).
-  simulation: Schema.optional(Schema.Boolean),
 })
 export type ServerOptions = typeof ServerOptions.Type
 
 /**
  * What routes served without a listener honor: the application, plus the origin allowlist the WebSocket handlers
- * check and the simulation switch. There is no `hostname`, `port` or `password`: nothing binds, and the embedder
+ * check. There is no `hostname`, `port` or `password`: nothing binds, and the embedder
  * owns access control.
  */
-export type EmbeddedRoutesOptions = AppOptions & Pick<ServerOptions, "cors" | "simulation">
+export type EmbeddedRoutesOptions = AppOptions & Pick<ServerOptions, "cors">

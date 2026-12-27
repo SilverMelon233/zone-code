@@ -539,7 +539,7 @@ const labPlugins: PluginInfo[] = [
   {
     id: "notifier",
     source: { type: "package", target: "opencode-notifier@latest", version: "0.4.1", outdated: true },
-    features: { server: true, tui: true },
+    features: { server: true },
     state: { status: "active" },
   },
   {

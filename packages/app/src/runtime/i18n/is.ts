@@ -1284,9 +1284,6 @@ export const dict = {
   "settings.plugins.reserved": "Ekki hlaðið. Innbyggð viðbót notar þegar þetta auðkenni.",
   "settings.plugins.unsupported": "Ekki tiltækt á þessu kerfi.",
   "settings.plugins.part.server": "Netþjónn",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'Rofarnir slökkva aðeins á skjáborðsviðmóti viðbótar. Bættu "-<id>" við plugins í víðværu opencode.json til að slökkva á netþjónshlutanum, eða "-" og auðkenni TUI-viðbótarinnar við plugins í cli.json til að slökkva á TUI-hlutanum.',
   "settings.about.copyVersionFailed": "Ekki tókst að afrita útgáfu",
   "settings.about.notices.title": "Tilkynningar þriðju aðila",
   "settings.about.notices.description": "OpenCode inniheldur eftirfarandi opinn hugbúnað.",

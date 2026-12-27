@@ -47,7 +47,7 @@ export type PluginSource =
   | { type: "local"; path: string }
   | { type: "sdk" }
 
-export type PluginFeatures = { server?: true; tui?: true; rpc?: true; gui?: true }
+export type PluginFeatures = { server?: true; rpc?: true; gui?: true }
 
 export type PluginState = { status: "active" } | { status: "failed"; error: string; ref?: string }
 
@@ -2181,66 +2181,6 @@ export type SessionIdle = {
   data: { sessionID: SessionID }
 }
 
-export type TuiPromptAppend = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "tui.prompt.append"
-  location?: LocationRef
-  data: { text: string }
-}
-
-export type TuiCommandExecute = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "tui.command.execute"
-  location?: LocationRef
-  data: {
-    command:
-      | "session.list"
-      | "session.new"
-      | "session.interrupt"
-      | "session.background"
-      | "session.compact"
-      | "session.page.up"
-      | "session.page.down"
-      | "session.line.up"
-      | "session.line.down"
-      | "session.half.page.up"
-      | "session.half.page.down"
-      | "session.first"
-      | "session.last"
-      | "prompt.clear"
-      | "prompt.submit"
-      | "agent.cycle"
-      | (string & {})
-  }
-}
-
-export type TuiToastShow = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "tui.toast.show"
-  location?: LocationRef
-  data: {
-    title?: string
-    message: string
-    variant: "info" | "success" | "warning" | "error"
-    duration?: number | undefined
-  }
-}
-
-export type TuiSessionSelect = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "tui.session.select"
-  location?: LocationRef
-  data: { sessionID: SessionID }
-}
-
 export type InstallationUpdated = {
   id: EventID
   created: number
@@ -3199,7 +3139,6 @@ export type ConfigEntry =
           portkey?: boolean
           bifrost?: boolean
           browser_stream_tunnel?: boolean
-          rich_media?: boolean
           mcp_apps?: boolean
           sidebar_multi_select?: boolean
           env_secrets?: boolean
@@ -3663,10 +3602,6 @@ export type V2Event =
   | EnvSecretUpdated
   | SessionStatusUpdated
   | SessionIdle
-  | TuiPromptAppend
-  | TuiCommandExecute
-  | TuiToastShow
-  | TuiSessionSelect
   | InstallationUpdated
   | InstallationUpdateAvailable
   | VcsBranchUpdated
@@ -5369,10 +5304,6 @@ export type EventSubscribeInput = {
         | "env_secret.updated"
         | "session.status"
         | "session.idle"
-        | "tui.prompt.append"
-        | "tui.command.execute"
-        | "tui.toast.show"
-        | "tui.session.select"
         | "installation.updated"
         | "installation.update-available"
         | "vcs.branch.updated"

@@ -8,7 +8,7 @@ Returns: `{ location: Location.PublicRef; data: UsageLimits.Info }`
 
 ## Types
 
-- `Location.PublicRef`: `{ directory: string }`
+- `Location.PublicRef`: `{ directory: string; workspaceID?: string }`
 - `UsageLimits.Budget`: `{ id, limit, spent, scope, per, coverage, models, vendors, inputPriceAtLeast, picked, shared, resetsAt }`
 - `UsageLimits.Go`: `{ rolling: UsageLimits.Meter; weekly: UsageLimits.Meter; monthly: UsageLimits.Meter }`
 - `UsageLimits.Info`: `{ workspace: { id, name, usageURL }; go?: UsageLimits.Go; budgets: UsageLimits.Budget[] }`

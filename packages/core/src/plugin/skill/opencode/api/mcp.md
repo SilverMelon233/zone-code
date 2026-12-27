@@ -26,7 +26,7 @@ Returns: `{ location: Location.PublicRef; data: Mcp.ResourceCatalog }`
 
 ## Types
 
-- `Location.PublicRef`: `{ directory: string }`
+- `Location.PublicRef`: `{ directory: string; workspaceID?: string }`
 - `Mcp.Resource`: `{ server: string; name: string; uri: string; description?: string; mimeType?: string }`
 - `Mcp.ResourceCatalog`: `{ resources: Mcp.Resource[]; templates: Mcp.ResourceTemplate[] }`
 - `Mcp.ResourceTemplate`: `{ server: string; name: string; uriTemplate: string; description?: string; mimeType?: string }`

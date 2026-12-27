@@ -28,24 +28,14 @@ async function fixture(files: Record<string, string>, installed = false) {
 
 describe("Host.resolve", () => {
   it("resolves conventional entrypoints without package.json", async () => {
-    await using plugin = await fixture({ "index.ts": source, "tui.tsx": source, "rpc.ts": source })
+    await using plugin = await fixture({ "index.ts": source, "rpc.ts": source })
     assert.deepEqual(Host.resolve(plugin.target), {
       server: plugin.url("index.ts"),
-      tui: plugin.url("tui.tsx"),
       rpc: plugin.url("rpc.ts"),
       gui: undefined,
     })
   })
 
-  it("resolves a TUI-only directory without an index or package.json", async () => {
-    await using plugin = await fixture({ "tui.tsx": source })
-    assert.deepEqual(Host.resolve(plugin.target), {
-      server: undefined,
-      tui: plugin.url("tui.tsx"),
-      rpc: undefined,
-      gui: undefined,
-    })
-  })
 
   for (const main of [undefined, "lib/backend.js"]) {
     it(`resolves packages without exports using ${main ?? "the default index"}`, async () => {
@@ -53,14 +43,12 @@ describe("Host.resolve", () => {
         {
           "package.json": JSON.stringify({ name, main }),
           [main ?? "index.js"]: source,
-          "tui.js": source,
           "rpc.js": source,
         },
         true,
       )
       assert.deepEqual(Host.resolve(plugin.target), {
         server: plugin.url(main ?? "index.js"),
-        tui: plugin.url("tui.js"),
         rpc: plugin.url("rpc.js"),
         gui: undefined,
       })
@@ -71,12 +59,10 @@ describe("Host.resolve", () => {
     await using plugin = await fixture({
       "package.json": JSON.stringify({ name, type: "module" }),
       "index.js": source,
-      "tui.js": source,
       "rpc.js": source,
     })
     assert.deepEqual(Host.resolve(plugin.target), {
       server: plugin.url("index.js"),
-      tui: plugin.url("tui.js"),
       rpc: plugin.url("rpc.js"),
       gui: undefined,
     })
@@ -90,7 +76,6 @@ describe("Host.resolve", () => {
           exports: {
             ".": "./dist/root.js",
             "./server": "./dist/backend.js",
-            "./tui": "./dist/terminal.js",
             "./rpc": "./dist/contract.js",
           },
         }),
@@ -103,7 +88,6 @@ describe("Host.resolve", () => {
     )
     assert.deepEqual(Host.resolve(plugin.target), {
       server: plugin.url("dist/backend.js"),
-      tui: plugin.url("dist/terminal.js"),
       rpc: plugin.url("dist/contract.js"),
       gui: undefined,
     })
@@ -116,63 +100,38 @@ describe("Host.resolve", () => {
           name,
           exports: {
             ".": { import: "./dist/server.mjs", require: "./dist/server.cjs" },
-            "./tui": { import: "./dist/tui.mjs", require: "./dist/tui.cjs" },
           },
         }),
         "dist/server.mjs": source,
         "dist/server.cjs": source,
-        "dist/tui.mjs": source,
-        "dist/tui.cjs": source,
       },
       true,
     )
     assert.deepEqual(Host.resolve(plugin.target), {
       server: plugin.url("dist/server.mjs"),
-      tui: plugin.url("dist/tui.mjs"),
       rpc: undefined,
       gui: undefined,
     })
   })
 
-  it("supports TUI-only exports without falling back to unexported files", async () => {
-    await using plugin = await fixture(
-      {
-        "package.json": JSON.stringify({ name, exports: { "./tui": "./dist/terminal.js" } }),
-        "dist/terminal.js": source,
-        "index.js": source,
-        "server.js": source,
-        "rpc.js": source,
-      },
-      true,
-    )
-    assert.deepEqual(Host.resolve(plugin.target), {
-      server: undefined,
-      tui: plugin.url("dist/terminal.js"),
-      rpc: undefined,
-      gui: undefined,
-    })
-  })
 
-  it("resolves a Psychoscript plugin.toml GUI entrypoint from exports beside server and TUI entrypoints", async () => {
+  it("resolves a Psychoscript plugin.toml GUI entrypoint from exports beside server entrypoints", async () => {
     await using plugin = await fixture(
       {
         "package.json": JSON.stringify({
           name,
           exports: {
             ".": "./dist/server.js",
-            "./tui": "./dist/tui.js",
             "./gui-experimental": "./gui/plugin.toml",
           },
         }),
         "dist/server.js": source,
-        "dist/tui.js": source,
         "gui/plugin.toml": 'id = "fixture-gui"\n',
       },
       true,
     )
     assert.deepEqual(Host.resolve(plugin.target), {
       server: plugin.url("dist/server.js"),
-      tui: plugin.url("dist/tui.js"),
       rpc: undefined,
       gui: { format: "psychoscript", manifest: plugin.url("gui/plugin.toml") },
     })
@@ -195,7 +154,6 @@ describe("Host.resolve", () => {
     )
     assert.deepEqual(Host.resolve(plugin.target), {
       server: plugin.url("dist/server.js"),
-      tui: undefined,
       rpc: undefined,
       gui: { format: "legacy-cjs", file: plugin.url("dist/gui-experimental.cjs") },
     })
@@ -210,12 +168,10 @@ describe("Host.resolve", () => {
       "src/index.ts": source,
       "gui/plugin.toml": 'id = "acme-gui"\n',
       // Conventional root files are not part of the exports, so they do not load.
-      "tui.tsx": source,
       "gui-experimental.cjs": source,
     })
     assert.deepEqual(Host.resolve(plugin.target), {
       server: plugin.url("src/index.ts"),
-      tui: undefined,
       rpc: undefined,
       gui: { format: "psychoscript", manifest: plugin.url("gui/plugin.toml") },
     })
@@ -223,7 +179,7 @@ describe("Host.resolve", () => {
 
   it("names a plugin without a server part after its package, or its local directory", async () => {
     await using named = await fixture({ "package.json": JSON.stringify({ name: "@acme/opencode-gui" }) })
-    await using unnamed = await fixture({ "tui.tsx": source })
+    await using unnamed = await fixture({ "index.ts": source })
     await using published = await fixture({ "package.json": JSON.stringify({ name }) }, true)
     assert.equal(Host.packageID(named.target), "@acme/opencode-gui")
     assert.equal(Host.packageID(unnamed.target), path.basename(unnamed.target.directory))
@@ -234,7 +190,6 @@ describe("Host.resolve", () => {
     await using plugin = await fixture({ "package.json": '{ "name": "bad", ', "index.ts": source })
     assert.deepEqual(Host.resolve(plugin.target), {
       server: plugin.url("index.ts"),
-      tui: undefined,
       rpc: undefined,
       gui: undefined,
     })
@@ -249,7 +204,6 @@ describe("Host.resolve", () => {
     })
     assert.deepEqual(Host.resolve(toml.target), {
       server: toml.url("index.ts"),
-      tui: undefined,
       rpc: undefined,
       gui: { format: "psychoscript", manifest: toml.url("plugin.toml") },
     })
@@ -257,55 +211,11 @@ describe("Host.resolve", () => {
     await using legacy = await fixture({ "index.ts": source, "gui-experimental.js": source })
     assert.deepEqual(Host.resolve(legacy.target), {
       server: legacy.url("index.ts"),
-      tui: undefined,
       rpc: undefined,
       gui: { format: "legacy-cjs", file: legacy.url("gui-experimental.js") },
     })
   })
 
-  it("ignores conventional contract 2.x plugin.toml manifests in local directories", async () => {
-    for (const [manifest, expected] of [
-      ['id = "native"\ncontract = "2.0"\n', false],
-      ["id = 'native'\r\ncontract = '2.1' # native\r\n", false],
-      ['id = "desktop"\ncontract = "1.19"\n', true],
-      ['id = "desktop"\ncontract = "1.20" # "2.0"\n', true],
-      ['id = "omitted"\n', true],
-      ['id = "table"\n[meta]\ncontract = "2.0"\n', true],
-      ['id = "bare"\ncontract = "2"\n', true],
-      ['id = "bad"\ncontract = "2.bad"\n', true],
-      ['id = "future"\ncontract = "3.0"\n', true],
-    ] as const) {
-      await using plugin = await fixture({ "plugin.toml": manifest, "init.js": source })
-      const resolved = Host.resolve(plugin.target)
-      assert.equal(resolved.guiError, undefined, manifest)
-      assert.deepEqual(
-        resolved.gui,
-        expected ? { format: "psychoscript", manifest: plugin.url("plugin.toml") } : undefined,
-        manifest,
-      )
-    }
-
-    await using fallback = await fixture({
-      "plugin.toml": 'id = "native"\ncontract = "2.0"\n',
-      "gui-experimental.cjs": source,
-    })
-    assert.deepEqual(Host.resolve(fallback.target).gui, {
-      format: "legacy-cjs",
-      file: fallback.url("gui-experimental.cjs"),
-    })
-
-    await using exported = await fixture({
-      "package.json": JSON.stringify({
-        name: "opencode-explicit-v2",
-        exports: { "./gui-experimental": "./gui/plugin.toml" },
-      }),
-      "gui/plugin.toml": 'id = "explicit"\ncontract = "2.0"\n',
-    })
-    assert.deepEqual(Host.resolve(exported.target).gui, {
-      format: "psychoscript",
-      manifest: exported.url("gui/plugin.toml"),
-    })
-  })
 
   it("rejects TypeScript, ES module, and non-manifest TOML GUI sources", async () => {
     await using local = await fixture({ "index.ts": source, "gui.tsx": source })
@@ -360,7 +270,7 @@ describe("Host.resolve", () => {
     assert.equal(Host.resolve(otherToml.target).gui, undefined)
   })
 
-  it("isolates invalid, missing, and non-file ./gui-experimental exports without breaking server or TUI resolution", async () => {
+  it("isolates invalid, missing, and non-file ./gui-experimental exports without breaking server resolution", async () => {
     for (const [guiTarget, extraFiles] of [
       ["../gui/plugin.toml", {}],
       ["./gui/missing.toml", {}],
@@ -370,24 +280,22 @@ describe("Host.resolve", () => {
         {
           "package.json": JSON.stringify({
             name,
-            exports: { ".": "./dist/server.js", "./tui": "./dist/tui.js", "./gui-experimental": guiTarget },
+            exports: { ".": "./dist/server.js", "./gui-experimental": guiTarget },
           }),
           "dist/server.js": source,
-          "dist/tui.js": source,
           ...extraFiles,
         },
         true,
       )
       const resolved = Host.resolve(plugin.target)
       assert.equal(resolved.server, plugin.url("dist/server.js"))
-      assert.equal(resolved.tui, plugin.url("dist/tui.js"))
       assert.equal(resolved.gui, undefined)
       assert.equal(typeof resolved.guiError, "string")
     }
   })
 
-  it("isolates a circular local plugin.toml symlink without breaking server or TUI resolution", async () => {
-    await using plugin = await fixture({ "index.ts": source, "tui.tsx": source })
+  it("isolates a circular local plugin.toml symlink without breaking server resolution", async () => {
+    await using plugin = await fixture({ "index.ts": source })
     const link = path.join(plugin.target.directory, "plugin.toml")
     try {
       await symlink(link, link)
@@ -402,19 +310,17 @@ describe("Host.resolve", () => {
     }
     const resolved = Host.resolve(plugin.target)
     assert.equal(resolved.server, plugin.url("index.ts"))
-    assert.equal(resolved.tui, plugin.url("tui.tsx"))
     assert.equal(resolved.gui, undefined)
     assert.equal(typeof resolved.guiError, "string")
   })
 
   it("does not return an exported entrypoint whose file is missing", async () => {
     await using plugin = await fixture(
-      { "package.json": JSON.stringify({ name, exports: { "./tui": "./missing.js" } }) },
+      { "package.json": JSON.stringify({ name, exports: { "./rpc": "./missing.js" } }) },
       true,
     )
     assert.deepEqual(Host.resolve(plugin.target), {
       server: undefined,
-      tui: undefined,
       rpc: undefined,
       gui: undefined,
     })
@@ -423,14 +329,13 @@ describe("Host.resolve", () => {
   it("resolves fresh entrypoints when a symlinked local directory is retargeted", async () => {
     const linkType = process.platform === "win32" ? "junction" : "dir"
     await using root = await fixture({})
-    await using v1 = await fixture({ "index.ts": source, "tui.tsx": source, "plugin.toml": 'id = "demo-v1"\n' })
-    await using v2 = await fixture({ "server.ts": source, "tui.tsx": source, "plugin.toml": 'id = "demo-v2"\n' })
+    await using v1 = await fixture({ "index.ts": source, "plugin.toml": 'id = "demo-v1"\n' })
+    await using v2 = await fixture({ "server.ts": source, "plugin.toml": 'id = "demo-v2"\n' })
     const link = path.join(root.target.directory, "demo")
 
     await symlink(v1.target.directory, link, linkType)
     assert.deepEqual(Host.resolve({ directory: link }), {
       server: v1.url("index.ts"),
-      tui: v1.url("tui.tsx"),
       rpc: undefined,
       gui: { format: "psychoscript", manifest: v1.url("plugin.toml") },
     })
@@ -440,7 +345,6 @@ describe("Host.resolve", () => {
     await rm(v1.target.directory, { recursive: true, force: true })
     assert.deepEqual(Host.resolve({ directory: link }), {
       server: v2.url("server.ts"),
-      tui: v2.url("tui.tsx"),
       rpc: undefined,
       gui: { format: "psychoscript", manifest: v2.url("plugin.toml") },
     })
@@ -452,19 +356,17 @@ describe("Host.resolve", () => {
     await using v1 = await fixture({
       "package.json": JSON.stringify({
         name: "opencode-retarget",
-        exports: { ".": "./dist/v1.js", "./tui": "./dist/tui-v1.js", "./gui-experimental": "./gui/plugin.toml" },
+        exports: { ".": "./dist/v1.js", "./gui-experimental": "./gui/plugin.toml" },
       }),
       "dist/v1.js": source,
-      "dist/tui-v1.js": source,
       "gui/plugin.toml": 'id = "retarget-v1"\n',
     })
     await using v2 = await fixture({
       "package.json": JSON.stringify({
         name: "opencode-retarget",
-        exports: { ".": "./dist/v2.js", "./tui": "./dist/tui-v2.js", "./gui-experimental": "./gui/plugin.toml" },
+        exports: { ".": "./dist/v2.js", "./gui-experimental": "./gui/plugin.toml" },
       }),
       "dist/v2.js": source,
-      "dist/tui-v2.js": source,
       "gui/plugin.toml": 'id = "retarget-v2"\n',
     })
     const link = path.join(root.target.directory, "demo")
@@ -472,7 +374,6 @@ describe("Host.resolve", () => {
     await symlink(v1.target.directory, link, linkType)
     assert.deepEqual(Host.resolve({ directory: link }), {
       server: v1.url("dist/v1.js"),
-      tui: v1.url("dist/tui-v1.js"),
       rpc: undefined,
       gui: { format: "psychoscript", manifest: v1.url("gui/plugin.toml") },
     })
@@ -481,7 +382,6 @@ describe("Host.resolve", () => {
     await symlink(v2.target.directory, link, linkType)
     assert.deepEqual(Host.resolve({ directory: link }), {
       server: v2.url("dist/v2.js"),
-      tui: v2.url("dist/tui-v2.js"),
       rpc: undefined,
       gui: { format: "psychoscript", manifest: v2.url("gui/plugin.toml") },
     })

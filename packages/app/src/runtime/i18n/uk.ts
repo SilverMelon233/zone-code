@@ -1403,9 +1403,6 @@ export const dict = {
   "settings.plugins.reserved": "Не завантажено. Цей ID уже використовує вбудований плагін.",
   "settings.plugins.unsupported": "Недоступно в цій системі.",
   "settings.plugins.part.server": "Сервер",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'Перемикачі вимикають лише інтерфейс плагіна в настільному застосунку. Щоб вимкнути його серверну частину, додайте "-<id>" до plugins у глобальному opencode.json, а щоб вимкнути частину TUI — додайте "-" та ID його TUI-плагіна до plugins у cli.json.',
   "settings.about.copyVersionFailed": "Не вдалося скопіювати версію",
   "settings.about.notices.title": "Ліцензії сторонніх компонентів",
   "settings.about.notices.description": "OpenCode містить таке програмне забезпечення з відкритим кодом.",

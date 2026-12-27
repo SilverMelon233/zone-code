@@ -357,46 +357,6 @@ describe("PluginSupervisor reload", () => {
     }),
   )
 
-  it.live("keeps a configured local TUI + legacy .cjs GUI plugin listed with features.tui and logs a warning", () =>
-    Effect.gen(function* () {
-      const directory = yield* tmpdirScoped()
-      const plugin = path.join(directory.path, "legacy-tui-plugin")
-      yield* Effect.promise(async () => {
-        await Bun.write(
-          path.join(plugin, "package.json"),
-          JSON.stringify({
-            name: "legacy-tui-plugin",
-            type: "module",
-            exports: { "./tui": "./tui.js", "./gui-experimental": "./gui-experimental.cjs" },
-          }),
-        )
-        await Bun.write(path.join(plugin, "tui.js"), "export default {}\n")
-        await Bun.write(path.join(plugin, "gui-experimental.cjs"), "module.exports = {}\n")
-        await Bun.write(
-          path.join(directory.path, ".opencode/opencode.json"),
-          JSON.stringify({ plugins: ["../legacy-tui-plugin"] }),
-        )
-      })
-      loggedWarnings.length = 0
-      const locations = yield* LocationServiceMap.Service
-      yield* Effect.gen(function* () {
-        const plugins = yield* Plugin.Service
-        const id = Plugin.ID.make("legacy-tui-plugin")
-        yield* plugins.awaitActivation
-        expect((yield* plugins.list()).find((item) => item.id === id)).toMatchObject({
-          state: { status: "active" },
-          features: { tui: true },
-        })
-        expect((yield* plugins.list()).find((item) => item.id === id)?.features?.gui).toBeUndefined()
-        expect(yield* plugins.gui(id)).toBeUndefined()
-      }).pipe(
-        Effect.scoped,
-        Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory.path) }))),
-      )
-      expect(loggedWarnings.some((msg) => JSON.stringify(msg).includes("legacy Electron .cjs GUI bundle"))).toBe(true)
-    }),
-  )
-
   it.effect("reloads a discovered plugin when its directory symlink is retargeted", () =>
     Effect.gen(function* () {
       const linkType = process.platform === "win32" ? "junction" : "dir"
@@ -502,34 +462,6 @@ describe("PluginSupervisor reload", () => {
     }),
   )
 
-  it.live("ignores standalone local contract 2.x native TUI plugin directories without listing or failing them", () =>
-    Effect.gen(function* () {
-      const directory = yield* tmpdirScoped()
-      const discovered = path.join(directory.path, ".opencode/plugins/native-discovered")
-      const configured = path.join(directory.path, "native-configured")
-      yield* Effect.promise(async () => {
-        await Bun.write(path.join(discovered, "plugin.toml"), 'id = "native.discovered"\ncontract = "2.0"\n')
-        await Bun.write(path.join(discovered, "init.js"), "export default {}\n")
-        await Bun.write(path.join(configured, "plugin.toml"), 'id = "native.configured"\ncontract = "2.0"\n')
-        await Bun.write(path.join(configured, "init.ts"), "export default {}\n")
-        await Bun.write(
-          path.join(directory.path, ".opencode/opencode.json"),
-          JSON.stringify({ plugins: ["../native-configured"] }),
-        )
-      })
-      const locations = yield* LocationServiceMap.Service
-      yield* Effect.gen(function* () {
-        const plugins = yield* Plugin.Service
-        yield* plugins.awaitActivation
-        const listed = (yield* plugins.list()).filter((item) => item.source.type !== "builtin")
-        expect(listed).toEqual([])
-      }).pipe(
-        Effect.scoped,
-        Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory.path) }))),
-      )
-    }),
-  )
-
   it.effect("serializes the periodic refresh behind an in-flight reload", () =>
     Effect.gen(function* () {
       const directory = yield* tmpdirScoped()
@@ -605,17 +537,10 @@ describe("PluginSupervisor reload", () => {
           path.join(repo, ".opencode/plugins/empty-pkg/index.ts"),
           plugin("acme.empty", "empty-canonical"),
         )
-        await Bun.write(path.join(repo, ".opencode/plugins/tui-pkg/index.ts"), plugin("acme.tui", "tui-canonical"))
         await Bun.write(path.join(repo, "explicit-plugin/index.ts"), plugin("acme.explicit", "explicit-cmd"))
         await Bun.write(path.join(repo, ".opencode/opencode.json"), JSON.stringify({ plugins: ["../explicit-plugin"] }))
         await git(repo, "worktree", "add", "sessions/dev", "-b", "dev")
         await Bun.write(worktreeDemo, plugin("acme.demo", "demo-worktree"))
-        await fs.mkdir(path.join(worktree, ".opencode/plugins/empty-pkg"), { recursive: true })
-        await Bun.write(
-          path.join(worktree, ".opencode/plugins/tui-pkg/package.json"),
-          JSON.stringify({ name: "tui-pkg", type: "module", exports: { "./tui": "./tui.js" } }),
-        )
-        await Bun.write(path.join(worktree, ".opencode/plugins/tui-pkg/tui.js"), "export default {}\n")
         await Bun.write(path.join(sub, ".opencode/plugin/demo.ts"), plugin("acme.sub", "sub-demo"))
       })
       const locations = yield* LocationServiceMap.Service
@@ -637,7 +562,6 @@ describe("PluginSupervisor reload", () => {
         for (const name of [
           "canonical-only",
           "empty-canonical",
-          "tui-canonical",
           "parent-demo",
           "explicit-cmd",
           "sub-demo",

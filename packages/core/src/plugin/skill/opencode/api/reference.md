@@ -8,7 +8,7 @@ Returns: `{ location: Location.PublicRef; data: Reference.Info[] }`
 
 ## Types
 
-- `Location.PublicRef`: `{ directory: string }`
+- `Location.PublicRef`: `{ directory: string; workspaceID?: string }`
 - `Reference.GitSource`: `{ type: "git"; repository: string; branch?: string }`
 - `Reference.Info`: `{ name: string; path: string; description?: string; hidden?: boolean; source: Reference.Source }`
 - `Reference.LocalSource`: `{ type: "local"; path: string }`

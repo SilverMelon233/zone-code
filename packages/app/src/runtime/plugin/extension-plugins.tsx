@@ -169,12 +169,9 @@ function OwnServerPlugins(props: { plugins: readonly PluginInfo[]; updates?: Ext
                     <Show when={input.builtin}>
                       <Badge>{language.t("settings.plugins.builtin")}</Badge>
                     </Show>
-                    {/* The parts besides the desktop UI that this row's switch leaves running. */}
+                    {/* The server part this row's switch leaves running. */}
                     <Show when={itemOf(id(), part)?.server}>
                       <Badge>{language.t("settings.plugins.part.server")}</Badge>
-                    </Show>
-                    <Show when={itemOf(id(), part)?.tui}>
-                      <Badge>{language.t("settings.plugins.part.tui")}</Badge>
                     </Show>
                     <Show when={status(id(), part)}>
                       {(label) => <span class="text-11-regular text-v2-text-text-muted">{label()}</span>}
@@ -229,9 +226,6 @@ function OwnServerPlugins(props: { plugins: readonly PluginInfo[]; updates?: Ext
         <For each={unnamed()}>{(id) => row({ id, name: id })}</For>
         <For each={failedBuiltins()}>{(id) => row({ id, name: id, builtin: true })}</For>
       </SettingsList>
-      <Show when={host.installed().some((item) => !item.builtin)}>
-        <p class="text-11-regular text-v2-text-text-muted">{language.t("settings.plugins.parts.note")}</p>
-      </Show>
     </>
   )
 }

@@ -182,6 +182,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -305,6 +316,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -404,6 +426,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -499,6 +532,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -590,6 +634,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -710,6 +765,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -824,6 +890,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -1165,6 +1242,17 @@
                       }
                     ]
                   },
+                  "zone": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Zone this session runs in (for example zone001 or web). Required unless parentID is set; the session's location is /home/<zone> inside workspace wrk_zone_<zone>."
+                  },
                   "location": {
                     "anyOf": [
                       {
@@ -1174,7 +1262,7 @@
                         "type": "null"
                       }
                     ],
-                    "description": "Defaults to the server's working directory. Ignored when parentID is set."
+                    "description": "Ignored when parentID is set. When zone is omitted, location.workspaceID (wrk_zone_<zone>) selects the zone; the directory must be inside /home/<zone>. Host locations are not supported."
                   },
                   "metadata": {
                     "anyOf": [
@@ -2077,6 +2165,9 @@
                 "properties": {
                   "directory": {
                     "$ref": "#/components/schemas/AbsolutePath"
+                  },
+                  "workspaceID": {
+                    "$ref": "#/components/schemas/Workspace.ID"
                   },
                   "delivery": {
                     "anyOf": [
@@ -5426,6 +5517,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -5546,6 +5648,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -6623,6 +6736,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -6732,6 +6856,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -6837,6 +6972,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -6936,6 +7082,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -7031,6 +7188,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -7127,6 +7295,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -7250,6 +7429,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -7373,6 +7563,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -7514,6 +7715,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -7626,6 +7838,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -7713,6 +7936,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -7825,6 +8059,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -7966,6 +8211,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -8078,6 +8334,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -8149,6 +8416,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -8248,6 +8526,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -8349,6 +8638,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -8435,6 +8735,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -8521,6 +8832,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -8599,6 +8921,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -8695,6 +9028,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -8838,6 +9182,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -8994,6 +9349,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -9101,6 +9467,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -9614,6 +9991,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -9705,6 +10093,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -10432,6 +10831,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -10528,6 +10938,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -10649,6 +11070,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -10775,6 +11207,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -10893,6 +11336,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -10997,6 +11451,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -11086,6 +11551,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -11177,6 +11653,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -11276,6 +11763,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -11389,6 +11887,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -11578,12 +12087,9 @@
                     "session.asset.added",
                     "session.asset.updated",
                     "session.asset.removed",
+                    "env_secret.updated",
                     "session.status",
                     "session.idle",
-                    "tui.prompt.append",
-                    "tui.command.execute",
-                    "tui.toast.show",
-                    "tui.session.select",
                     "installation.updated",
                     "installation.update-available",
                     "vcs.branch.updated",
@@ -11695,12 +12201,9 @@
                           "session.asset.added",
                           "session.asset.updated",
                           "session.asset.removed",
+                          "env_secret.updated",
                           "session.status",
                           "session.idle",
-                          "tui.prompt.append",
-                          "tui.command.execute",
-                          "tui.toast.show",
-                          "tui.session.select",
                           "installation.updated",
                           "installation.update-available",
                           "vcs.branch.updated",
@@ -11861,6 +12364,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -11950,6 +12464,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -12090,6 +12615,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -12191,6 +12727,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -12325,6 +12872,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -12420,6 +12978,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -14009,59 +14578,6 @@
         "summary": "Read blob content"
       }
     },
-    "/api/experimental/browser/tunnel": {
-      "get": {
-        "tags": ["experimental"],
-        "operationId": "experimental.browser.tunnel",
-        "parameters": [],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "boolean"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "InvalidRequestError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UnauthorizedError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "ForbiddenError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenErrorEncoded"
-                }
-              }
-            }
-          }
-        },
-        "description": "Upgrade to a binary WebSocket carrying multiplexed TCP streams for one live desktop browser attachment. Requires a short-lived, single-use attachment-bound ticket in the x-opencode-browser-ticket header minted through authenticated browser RPC. Never accepts a session ID or browser cookie alone. Experimental: may change without compatibility guarantees.",
-        "summary": "Open a browser attachment binary stream tunnel",
-        "x-websocket": true
-      }
-    },
     "/api/experimental/automation": {
       "post": {
         "tags": ["experimental"],
@@ -14726,6 +15242,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -14835,6 +15362,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -14965,6 +15503,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -15099,6 +15648,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -15221,6 +15781,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -15356,6 +15927,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -15463,6 +16045,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -15547,6 +16140,230 @@
         },
         "description": "Serve HTML and static files from the local provider. Experimental: needs experimental.artifacts in the Location's config and may change without notice.",
         "summary": "View local artifact"
+      }
+    },
+    "/api/experimental/secret": {
+      "get": {
+        "tags": ["experimental"],
+        "operationId": "experimental.secret.list",
+        "parameters": [
+          {
+            "name": "projectID",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Project.ID"
+                }
+              ]
+            },
+            "required": false,
+            "description": "Optional project ID to include project-scoped secrets alongside global secrets."
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/EnvSecret.Scope"
+                }
+              ]
+            },
+            "required": false,
+            "description": "Optional scope filter: global or project."
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EnvSecret.Summary"
+                      }
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ForbiddenError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "List stored environment secret metadata (names, scopes, timestamps). Secret values are never returned. Experimental: may change without compatibility guarantees.",
+        "summary": "List environment secrets"
+      },
+      "put": {
+        "tags": ["experimental"],
+        "operationId": "experimental.secret.set",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/EnvSecret.Summary"
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ForbiddenError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Create or rotate a write-only environment secret in global or project scope. Experimental: may change without compatibility guarantees.",
+        "summary": "Set environment secret",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnvSecret.SetInput"
+              }
+            }
+          },
+          "required": true
+        }
+      },
+      "delete": {
+        "tags": ["experimental"],
+        "operationId": "experimental.secret.remove",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/EnvSecret.Name"
+            },
+            "required": true
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/EnvSecret.Scope"
+            },
+            "required": true
+          },
+          {
+            "name": "projectID",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Project.ID"
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ForbiddenError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Delete a stored environment secret by name and scope. Experimental: may change without compatibility guarantees.",
+        "summary": "Remove environment secret"
       }
     },
     "/api/experimental/job": {
@@ -17283,6 +18100,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -17372,6 +18200,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -17506,6 +18345,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -17607,6 +18457,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -17686,6 +18547,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -17821,6 +18693,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -18169,6 +19052,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -18279,6 +19173,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -18367,6 +19272,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -18472,6 +19388,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -18563,6 +19490,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -18667,6 +19605,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -18984,6 +19933,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -19158,6 +20118,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -19259,6 +20230,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -19377,6 +20359,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -19482,6 +20475,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -19573,6 +20577,17 @@
                     }
                   ],
                   "description": "Absolute path of the directory."
+                },
+                "workspaceID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment."
                 }
               },
               "additionalProperties": false
@@ -21663,13 +22678,13 @@
               "browser_stream_tunnel": {
                 "type": "boolean"
               },
-              "rich_media": {
-                "type": "boolean"
-              },
               "mcp_apps": {
                 "type": "boolean"
               },
               "sidebar_multi_select": {
+                "type": "boolean"
+              },
+              "env_secrets": {
                 "type": "boolean"
               },
               "video_generate": {
@@ -22195,6 +23210,16 @@
                     "type": "null"
                   }
                 ]
+              },
+              "env_secrets": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "additionalProperties": false
@@ -22675,6 +23700,70 @@
             "$ref": "#/components/schemas/Credential.External"
           }
         ]
+      },
+      "EnvSecret.ID": {
+        "type": "string",
+        "pattern": "^sec_"
+      },
+      "EnvSecret.Name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "description": "POSIX-style uppercase environment variable name (e.g. ELEVENLABS_API_KEY)."
+      },
+      "EnvSecret.Scope": {
+        "type": "string",
+        "enum": ["global", "project"]
+      },
+      "EnvSecret.SetInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/EnvSecret.Name"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536
+          },
+          "scope": {
+            "$ref": "#/components/schemas/EnvSecret.Scope"
+          },
+          "projectID": {
+            "$ref": "#/components/schemas/Project.ID"
+          }
+        },
+        "required": ["name", "value", "scope"],
+        "additionalProperties": false
+      },
+      "EnvSecret.Summary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/EnvSecret.ID"
+          },
+          "name": {
+            "$ref": "#/components/schemas/EnvSecret.Name"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/EnvSecret.Scope"
+          },
+          "projectID": {
+            "$ref": "#/components/schemas/Project.ID"
+          },
+          "timeCreated": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "timeUpdated": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["id", "name", "scope", "timeCreated", "timeUpdated"],
+        "additionalProperties": false
       },
       "Event.ID": {
         "type": "string",
@@ -25662,6 +26751,9 @@
           "directory": {
             "$ref": "#/components/schemas/AbsolutePath"
           },
+          "workspaceID": {
+            "$ref": "#/components/schemas/Workspace.ID"
+          },
           "project": {
             "type": "object",
             "properties": {
@@ -25687,6 +26779,9 @@
         "properties": {
           "directory": {
             "$ref": "#/components/schemas/AbsolutePath"
+          },
+          "workspaceID": {
+            "$ref": "#/components/schemas/Workspace.ID"
           }
         },
         "required": ["directory"],
@@ -27459,10 +28554,6 @@
         "type": "object",
         "properties": {
           "server": {
-            "type": "boolean",
-            "enum": [true]
-          },
-          "tui": {
             "type": "boolean",
             "enum": [true]
           },
@@ -32368,22 +33459,13 @@
             "$ref": "#/components/schemas/session.asset.removed"
           },
           {
+            "$ref": "#/components/schemas/env_secret.updated"
+          },
+          {
             "$ref": "#/components/schemas/SessionStatusUpdated"
           },
           {
             "$ref": "#/components/schemas/session.idle"
-          },
-          {
-            "$ref": "#/components/schemas/tui.prompt.append"
-          },
-          {
-            "$ref": "#/components/schemas/tui.command.execute"
-          },
-          {
-            "$ref": "#/components/schemas/tui.toast.show"
-          },
-          {
-            "$ref": "#/components/schemas/tui.session.select"
           },
           {
             "$ref": "#/components/schemas/installation.updated"
@@ -33146,6 +34228,45 @@
               }
             },
             "required": ["integrationID", "credentialID"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "created", "type", "data"],
+        "additionalProperties": false
+      },
+      "env_secret.updated": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Event.ID"
+          },
+          "created": {
+            "type": "number"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["env_secret.updated"]
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location.Ref"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "$ref": "#/components/schemas/EnvSecret.Name"
+              },
+              "scope": {
+                "$ref": "#/components/schemas/EnvSecret.Scope"
+              },
+              "projectID": {
+                "$ref": "#/components/schemas/Project.ID"
+              }
+            },
+            "required": ["name", "scope"],
             "additionalProperties": false
           }
         },
@@ -37677,189 +38798,6 @@
             "not": {
               "type": "null"
             }
-          }
-        },
-        "required": ["id", "created", "type", "data"],
-        "additionalProperties": false
-      },
-      "tui.command.execute": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Event.ID"
-          },
-          "created": {
-            "type": "number"
-          },
-          "metadata": {
-            "type": "object"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["tui.command.execute"]
-          },
-          "location": {
-            "$ref": "#/components/schemas/Location.Ref"
-          },
-          "data": {
-            "type": "object",
-            "properties": {
-              "command": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "session.list",
-                      "session.new",
-                      "session.interrupt",
-                      "session.background",
-                      "session.compact",
-                      "session.page.up",
-                      "session.page.down",
-                      "session.line.up",
-                      "session.line.down",
-                      "session.half.page.up",
-                      "session.half.page.down",
-                      "session.first",
-                      "session.last",
-                      "prompt.clear",
-                      "prompt.submit",
-                      "agent.cycle"
-                    ]
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              }
-            },
-            "required": ["command"],
-            "additionalProperties": false
-          }
-        },
-        "required": ["id", "created", "type", "data"],
-        "additionalProperties": false
-      },
-      "tui.prompt.append": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Event.ID"
-          },
-          "created": {
-            "type": "number"
-          },
-          "metadata": {
-            "type": "object"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["tui.prompt.append"]
-          },
-          "location": {
-            "$ref": "#/components/schemas/Location.Ref"
-          },
-          "data": {
-            "type": "object",
-            "properties": {
-              "text": {
-                "type": "string"
-              }
-            },
-            "required": ["text"],
-            "additionalProperties": false
-          }
-        },
-        "required": ["id", "created", "type", "data"],
-        "additionalProperties": false
-      },
-      "tui.session.select": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Event.ID"
-          },
-          "created": {
-            "type": "number"
-          },
-          "metadata": {
-            "type": "object"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["tui.session.select"]
-          },
-          "location": {
-            "$ref": "#/components/schemas/Location.Ref"
-          },
-          "data": {
-            "type": "object",
-            "properties": {
-              "sessionID": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/Session.ID"
-                  },
-                  {
-                    "description": "Session ID to navigate to"
-                  }
-                ]
-              }
-            },
-            "required": ["sessionID"],
-            "additionalProperties": false
-          }
-        },
-        "required": ["id", "created", "type", "data"],
-        "additionalProperties": false
-      },
-      "tui.toast.show": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Event.ID"
-          },
-          "created": {
-            "type": "number"
-          },
-          "metadata": {
-            "type": "object"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["tui.toast.show"]
-          },
-          "location": {
-            "$ref": "#/components/schemas/Location.Ref"
-          },
-          "data": {
-            "type": "object",
-            "properties": {
-              "title": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "variant": {
-                "type": "string",
-                "enum": ["info", "success", "warning", "error"]
-              },
-              "duration": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "maximum": 9007199254740991,
-                    "exclusiveMinimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": ["message", "variant"],
-            "additionalProperties": false
           }
         },
         "required": ["id", "created", "type", "data"],

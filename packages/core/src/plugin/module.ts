@@ -180,7 +180,6 @@ const load = Effect.fn("PluginModule.load")(function* (
     id: plugin.id,
     features: {
       ...(entrypoint ? { server: true as const } : {}),
-      ...(entrypoints.tui ? { tui: true as const } : {}),
       ...(entrypoint && entrypoints.rpc ? { rpc: true as const } : {}),
       ...(gui ? { gui: true as const } : {}),
     },

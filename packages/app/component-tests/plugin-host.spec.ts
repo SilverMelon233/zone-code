@@ -1366,9 +1366,9 @@ test("Extensions › Plugins merges the own server's plugins with the desktop GU
       // A built-in that runs stays hidden; one that failed keeps a row, as nothing else reports it.
       { id: "review", builtin: true, enabled: true },
       { id: "terminal", builtin: true, enabled: true },
-      { id: "acme", builtin: false, enabled: true, server: true, tui: true },
+      { id: "acme", builtin: false, enabled: true, server: true },
       // A package with only a GUI part has no other part to tag, and here the server list does not name it.
-      { id: "notes", builtin: false, enabled: false, server: false, tui: false },
+      { id: "notes", builtin: false, enabled: false, server: false },
       // A plugin whose `os` leaves out this system keeps a row that says so, and never loads.
       { id: "windows-only", builtin: false, enabled: true, server: true, unsupported: true },
       // A bundle main could not read never reaches the window.
@@ -1413,7 +1413,7 @@ test("Extensions › Plugins merges the own server's plugins with the desktop GU
     const host = mountPlugins({
       bridge,
       plugins: [
-        listed("acme", { gui: true, server: true, tui: true }),
+        listed("acme", { gui: true, server: true }),
         listed("windows-only", { gui: true, server: true }),
         listed("flaky", { gui: true }),
         // A plugin without a GUI lists its name only.
@@ -1451,7 +1451,6 @@ test("Extensions › Plugins merges the own server's plugins with the desktop GU
   ])
   // Only plugins from the config tag their other parts, and one note says how to turn those off.
   await expect(plugins.getByText("Server", { exact: true })).toHaveCount(1)
-  await expect(plugins.getByText("TUI", { exact: true })).toHaveCount(1)
   await expect(plugins.getByText(/Switches turn off only a plugin's desktop UI/)).toHaveCount(1)
   await expect(plugins.getByText("Not available on this system.", { exact: true })).toBeVisible()
   // An error shows its first line; the rest, such as a stack trace, is behind a toggle that a one-line error lacks.

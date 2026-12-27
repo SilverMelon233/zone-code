@@ -175,7 +175,7 @@ const scan = Effect.fn("ConfigPluginSource.scan")(function* (
         ? yield* Effect.sync(() => Host.resolve({ directory: operation.target }))
         : { server: pathToFileURL(operation.target).href }
       // A directory without a server part still lists for its GUI part (including legacy or invalid declarations so
-      // PluginModule can emit warnings and preserve any TUI part). A TUI-only directory stays the TUI's own.
+      // PluginModule can emit warnings). A GUI-only directory stays the GUI's own.
       const hasGui = entrypoints.gui !== undefined || entrypoints.guiError !== undefined
       if (!entrypoints.server && !hasGui) return []
       if (directory && entrypoints.server) {
@@ -194,7 +194,7 @@ const scan = Effect.fn("ConfigPluginSource.scan")(function* (
       // the GUI without restarting this and every later server plugin.
       const times = yield* Effect.forEach(
         [
-          ...[entrypoints.server, entrypoints.tui, entrypoints.rpc].flatMap((entry) =>
+          ...[entrypoints.server, entrypoints.rpc].flatMap((entry) =>
             entry === undefined ? [] : [fileURLToPath(entry)],
           ),
           path.join(directory ? operation.target : path.dirname(operation.target), "package.json"),

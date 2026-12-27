@@ -1302,9 +1302,6 @@ export const dict = {
   "settings.plugins.reserved": "लोड भएन। एउटा बिल्ट-इन प्लगइनले यो ID पहिले नै प्रयोग गर्छ।",
   "settings.plugins.unsupported": "यो प्रणालीमा उपलब्ध छैन।",
   "settings.plugins.part.server": "सर्भर",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'स्विचहरूले प्लगइनको डेस्कटप UI मात्र बन्द गर्छन्। यसको सर्भर भाग बन्द गर्न आफ्नो ग्लोबल opencode.json को plugins मा "-<id>" थप्नुहोस्, वा यसको TUI भाग बन्द गर्न cli.json को plugins मा "-" र यसको TUI प्लगइनको ID थप्नुहोस्।',
   "settings.about.copyVersionFailed": "संस्करण प्रतिलिपि गर्न असफल भयो",
   "settings.about.notices.title": "तेस्रो-पक्ष सूचनाहरू",
   "settings.about.notices.description": "OpenCode मा निम्न खुला स्रोत सफ्टवेयर समावेश छ।",
