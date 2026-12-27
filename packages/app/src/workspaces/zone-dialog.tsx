@@ -56,6 +56,7 @@ function CreateZoneDialog(props: {
   title?: string
   onCreated: (zone: CreatedZone) => void | Promise<void>
 }) {
+  const dialog = useDialog()
   const global = useGlobal()
   const language = useLanguage()
   const [name, setName] = createSignal("")
@@ -119,7 +120,7 @@ function CreateZoneDialog(props: {
           </Show>
         </DialogBody>
         <DialogFooter>
-          <Button variant="neutral" disabled={busy()}>
+          <Button variant="neutral" disabled={busy()} onClick={() => dialog.close()}>
             {language.t("common.cancel")}
           </Button>
           <Button type="submit" variant="contrast" disabled={busy() || !name().trim()}>

@@ -1879,7 +1879,6 @@ export function createData(config: CreateDataInput) {
   function locationResource<Field extends keyof LocationData>(
     field: Field,
     load: (location: ReturnType<typeof locationQuery>) => Promise<{ location: LocationRef; data: LocationData[Field] }>,
-    options?: { alias?: boolean },
   ) {
     const publish = (key: string, value: LocationData[Field]) => setStore("location", key, { [field]: value })
     return {
@@ -1891,7 +1890,10 @@ export function createData(config: CreateDataInput) {
           const response = await load(locationQuery(location))
           const key = locationKey(response.location)
           publish(key, response.data)
-          if (options?.alias && key !== id) publish(id, response.data)
+          // A zoned server canonicalizes a directory-only ref by adding its workspaceID, while the
+          // frontend keeps reading by the ref it asked with (no workspaceID). Publish under both keys
+          // so every resource (agent, config, skill, ...) resolves.
+          if (key !== id) publish(id, response.data)
         })
       },
       invalidate: (ref?: LocationRef) => sync.invalidate(`location.${field}:${locationKey(ref ?? defaultLocation())}`),
@@ -2868,8 +2870,8 @@ export function createData(config: CreateDataInput) {
           return { location: response.location, data: response.data.resources }
         }),
       },
-      model: locationResource("model", (location) => api().model.list({ location }), { alias: true }),
-      provider: locationResource("provider", (location) => api().provider.list({ location }), { alias: true }),
+      model: locationResource("model", (location) => api().model.list({ location })),
+      provider: locationResource("provider", (location) => api().provider.list({ location })),
       reference: locationResource("reference", (location) => api().reference.list({ location })),
       websearch: {
         list(location?: LocationRef) {
