@@ -1,0 +1,88 @@
+name: zone-image
+
+# Build the zone image with both the zonecode CLI and the Go zone-daemon binary.
+# The zone infrastructure (zone-daemon + runit/nix layout) comes from easydev-org/easy-agent-zones.
+on:
+  push:
+    branches: [feat/compact-and-message, dev]
+    paths:
+      - "packages/**"
+      - "package.json"
+      - "bun.lock"
+      - "patches/**"
+      - ".github/workflows/zone-image.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: zone-image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/easydev-org/easy-agent-zones
+  ZONES_REPO: easydev-org/easy-agent-zones
+  ZONES_REF: main
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout zonecode
+        uses: actions/checkout@v4
+
+      - name: Checkout zone infrastructure
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.ZONES_REPO }}
+          ref: ${{ env.ZONES_REF }}
+          path: zones
+
+      - name: Setup Bun
+        uses: ./.github/actions/setup-bun
+
+      - name: Build zonecode CLI
+        working-directory: packages/cli
+        env:
+          ZONECODE_CHANNEL: dev
+        run: |
+          bun run script/build.ts --single --skip-ripgrep
+          ls -la dist/cli-linux-x64/bin/zonecode
+
+      - name: Assemble image context
+        run: |
+          set -eux
+          cp packages/cli/dist/cli-linux-x64/bin/zonecode zones/zonecode
+          python3 .github/zone-image/inject.py zones/Containerfile
+          grep -n zonecode zones/Containerfile
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Test zonecode binary in nixos/nix
+        run: |
+          docker run --rm -v "$PWD/packages/cli/dist/cli-linux-x64/bin/zonecode:/tmp/zonecode:ro" nixos/nix:latest             sh -c 'mkdir -p /lib64 /usr/lib/x86_64-linux-gnu; GLIBC=$(dirname $(ls /nix/store/*-glibc-*/lib/ld-linux-x86-64.so.2 | head -1)); GCC=$(dirname $(ls /nix/store/*-gcc-*-lib/lib/libstdc++.so.6 | head -1)); ln -sfn "$GLIBC/ld-linux-x86-64.so.2" /lib64/ld-linux-x86-64.so.2; ln -sfn "$GLIBC"/* /usr/lib/x86_64-linux-gnu/; ln -sfn "$GCC"/libstdc++.so.6* /usr/lib/x86_64-linux-gnu/ 2>/dev/null || true; chmod +x /tmp/zonecode; /tmp/zonecode --version' 
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: SilverMelon233
+          password: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: zones
+          file: zones/Containerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:zonecode-latest
+            ${{ env.IMAGE }}:zonecode-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
