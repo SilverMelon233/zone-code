@@ -61,6 +61,11 @@ import { ShellResult } from "@zonecode/core/shell/result"
 import { ID } from "@zonecode/schema/shell"
 import { ShellPersistent } from "@zonecode/schema/shell-persistent"
 import { ShellTool } from "@zonecode/core/tool/plugin/shell"
+import { Workspace } from "@zonecode/core/workspace"
+import { WorkspaceConnector } from "@zonecode/core/environment/workspace-connector"
+import { makeLocalDriver } from "@zonecode/core/environment/index"
+import { ChildProcessSpawner } from "effect/process"
+import { CrossSpawnSpawner } from "@zonecode/util/cross-spawn-spawner"
 import { ToolOutput } from "@zonecode/core/tool-output"
 import { CallID, Service, durable as durableExecute, durablePhases, node } from "@zonecode/core/tool"
 import type { Context, Info, Interface, Metadata } from "@zonecode/core/tool"
@@ -198,12 +203,27 @@ const ripgrep = RipgrepBinary.node.replace(
     }),
   ),
 )
+const localWorkspaceNode = makeGlobalNode({
+  service: WorkspaceConnector.Service,
+  layer: Layer.effect(
+    WorkspaceConnector.Service,
+    Effect.gen(function* () {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      return WorkspaceConnector.Service.of({
+        connect: () => Effect.succeed(makeLocalDriver(spawner)),
+        connected: () => Effect.succeed(true),
+      })
+    }),
+  ),
+  deps: [CrossSpawnSpawner.node],
+})
 const replacements = [
   SessionExecution.node.replace(executionNode),
   ripgrep,
   Permission.node.replace(permission),
   Global.node.replace(tempGlobalLayer),
   offlineModels,
+  WorkspaceConnector.node.replace(localWorkspaceNode),
 ] satisfies LayerNode.Replacements
 const noFlagOverrides = Layer.succeed(Flag.Overrides, undefined)
 const productionIt = testEffect(AppNodeBuilder.build(nodes, replacements).pipe(Layer.provide(noFlagOverrides)))
@@ -222,6 +242,7 @@ const permissionIt = testEffect(
     PluginSupervisor.node.replace(shellPluginSupervisor),
     ripgrep,
     offlineModels,
+    WorkspaceConnector.node.replace(localWorkspaceNode),
   ]).pipe(Layer.provide(noFlagOverrides)),
 )
 
@@ -273,7 +294,10 @@ const progressOverflowCommand = (bytes: number, release: string) =>
 const withSession = <A, E, R>(directory: string, body: (registry: Interface) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const sessions = yield* Session.Service
-    const location = Location.Ref.make({ directory: AbsolutePath.make(directory) })
+    const location = Location.Ref.make({
+      directory: AbsolutePath.make(directory),
+      workspaceID: Workspace.ID.make("wrk_zone_zone001"),
+    })
     yield* sessions.create({
       id: sessionID,
       title: "shell test",

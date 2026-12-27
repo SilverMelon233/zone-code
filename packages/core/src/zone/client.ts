@@ -1,6 +1,6 @@
 export * as ZoneDaemon from "./client.js"
 
-import { Cause, Deferred, Effect, PlatformError, Queue, Sink, Stream } from "effect"
+import { Cause, Deferred, Duration, Effect, PlatformError, Queue, Sink, Stream } from "effect"
 import type { Scope } from "effect"
 import os from "node:os"
 import path from "node:path"
@@ -269,6 +269,9 @@ const envRecord = (options: ChildProcess.CommandOptions): Record<string, string>
 
 const signalName = (signal: NodeJS.Signals | string | undefined) => (signal ?? "SIGTERM").toUpperCase()
 
+/** Converts an Effect Duration input to milliseconds for zone-daemon's `forceKillAfterMs`. */
+const forceMs = (value: Duration.Input): number => Math.max(1, Math.round(Duration.toMillis(Duration.fromInputUnsafe(value))))
+
 class KilledBySignal extends Error {
   readonly signal: NodeJS.Signals
   constructor(signal: string) {
@@ -465,7 +468,7 @@ export const spawner = (zone: string, conn: Connection = connectionFor()) =>
               const sig = signalName(killOptions?.killSignal)
               const force = killOptions?.forceKillAfter
               yield* signalProc(conn, started.proc, sig, {
-                ...(force === undefined ? {} : { forceKillAfter: String(force) }),
+                ...(force === undefined ? {} : { forceKillAfterMs: forceMs(force) }),
               }).pipe(Effect.ignore)
               const done = Deferred.await(exited).pipe(Effect.ignore)
               yield* done
@@ -535,7 +538,7 @@ export const spawnToFile = (
       ),
       kill: (options?: ChildProcess.KillOptions) =>
         signalProc(conn, started.proc, signalName(options?.killSignal), {
-          ...(options?.forceKillAfter === undefined ? {} : { forceKillAfter: String(options.forceKillAfter) }),
+          ...(options?.forceKillAfter === undefined ? {} : { forceKillAfterMs: forceMs(options.forceKillAfter) }),
         }).pipe(Effect.mapError((error) => platform("kill", error.message, error))),
     }
   })
