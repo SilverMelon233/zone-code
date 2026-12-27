@@ -18,6 +18,7 @@ import { Project } from "../project.js"
 import { upsertProject } from "../project/sql.js"
 import { AbsolutePath, RelativePath } from "../schema.js"
 import { Session } from "../session.js"
+import { Workspace } from "../workspace.js"
 import { InvalidLocationError } from "./error.js"
 import { Slug } from "../util/slug.js"
 import { SessionBlob } from "./blob.js"
@@ -66,6 +67,7 @@ const layer = Layer.effect(
     const instances = yield* Instance.Service
     const projects = yield* Project.Service
     const sessions = yield* Session.Service
+    const workspaces = yield* Workspace.Service
     const encodeMessage = Schema.encodeSync(SessionMessage.Info)
 
     return Service.of({
@@ -77,16 +79,15 @@ const layer = Layer.effect(
         return input.sanitize ? sanitize(data) : data
       }),
       import: Effect.fn("SessionTransfer.import")(function* (input) {
-        const zoneID = input.location.workspaceID?.startsWith("wrk_zone_") ? input.location.workspaceID : undefined
-        if (!zoneID)
+        const workspaceID = input.location.workspaceID
+        if (!workspaceID)
           return yield* new InvalidLocationError({
-            message: `Imported session location must be a zone workspace (wrk_zone_<zone>), got ${input.location.workspaceID ?? "host"}`,
+            message: `Imported session location must be a workspace (wrk_...), got host`,
           })
-        const zone = zoneID.slice("wrk_zone_".length)
-        const home = `/home/${zone}`
-        if (input.location.directory !== home && !input.location.directory.startsWith(`${home}/`))
+        const home = yield* workspaces.root(workspaceID).pipe(Effect.catchCause(() => Effect.undefined))
+        if (home && input.location.directory !== home && !input.location.directory.startsWith(`${home}/`))
           return yield* new InvalidLocationError({
-            message: `Imported session directory ${input.location.directory} is outside zone ${zone} (${home})`,
+            message: `Imported session directory ${input.location.directory} is outside workspace ${workspaceID} (${home})`,
           })
         const sessionID = input.data.info.id
         const recorded = yield* db
@@ -241,7 +242,7 @@ const layer = Layer.effect(
 export const node = makeGlobalNode({
   service: Service,
   layer,
-  deps: [App.node, Bus.node, Database.node, Instance.node, Project.node, Session.node],
+  deps: [App.node, Bus.node, Database.node, Instance.node, Project.node, Session.node, Workspace.node],
 })
 
 function isSettled(message: SessionMessage.Info) {

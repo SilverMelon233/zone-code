@@ -24,6 +24,7 @@ import { RelativePath } from "./schema.js"
 import { Agent } from "@zonecode/schema/agent"
 import type { Permission } from "@zonecode/schema/permission"
 import { App } from "./app.js"
+import { Workspace } from "./workspace.js"
 import { Slug } from "./util/slug.js"
 import path from "path"
 import { SessionRunner } from "./session/runner/index.js"
@@ -298,6 +299,7 @@ const layer = Layer.effect(
     const db = database.db
     const bus = yield* Bus.Service
     const projects = yield* Project.Service
+    const workspaces = yield* Workspace.Service
     const execution = yield* SessionExecution.Service
     const llm = yield* AI.Service
     const transport = yield* SessionModelTransport.Service
@@ -334,18 +336,18 @@ const layer = Layer.effect(
         const location = parent?.location ?? (input.location && LocationServiceMap.canonical(input.location))
         if (location === undefined)
           return yield* Effect.die(new Error("Session.create requires either location or an existing parentID"))
-        // Every session runs in a zone: location.workspaceID must be wrk_zone_<zone> and the
-        // directory must stay inside that zone's home. Host sessions are not supported.
-        const zoneID = location.workspaceID?.startsWith("wrk_zone_") ? location.workspaceID : undefined
-        if (!zoneID)
+        // Every session runs in a workspace: location.workspaceID must name a workspace and
+        // the directory must stay inside that workspace's root (its provider home). Host
+        // sessions are not supported.
+        const workspaceID = location.workspaceID
+        if (!workspaceID)
           return yield* new InvalidLocationError({
-            message: `Session location must be a zone workspace (wrk_zone_<zone>), got ${location.workspaceID ?? "host"}`,
+            message: `Session location must be a workspace (wrk_...), got host`,
           })
-        const zone = zoneID.slice("wrk_zone_".length)
-        const home = `/home/${zone}`
-        if (location.directory !== home && !location.directory.startsWith(`${home}/`))
+        const root = yield* workspaces.root(workspaceID).pipe(Effect.catchCause(() => Effect.undefined))
+        if (root !== undefined && location.directory !== root && !location.directory.startsWith(`${root}/`))
           return yield* new InvalidLocationError({
-            message: `Session directory ${location.directory} is outside zone ${zone} (${home})`,
+            message: `Session directory ${location.directory} is outside workspace ${workspaceID} (${root})`,
           })
         const project = yield* projects.resolve(location.directory, {
           local: location.workspaceID === undefined,
@@ -665,5 +667,6 @@ export const node: LayerNode.Provider<Service, never, typeof Node.tags.values.gl
     Environments.node,
     FSUtil.node,
     App.node,
+    Workspace.node,
   ],
 })

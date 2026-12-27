@@ -23,6 +23,7 @@ import { SessionModelTransport } from "./model-transport.js"
 import { SessionProjector } from "./projector.js"
 import { SessionRunner } from "./runner/index.js"
 import { SessionStore } from "./store.js"
+import { Workspace } from "../workspace.js"
 
 export class DestinationNotFoundError extends Schema.TaggedError<DestinationNotFoundError>()(
   "Session.DestinationNotFoundError",
@@ -67,6 +68,7 @@ const layer = Layer.effect(
     const modelTransport = yield* SessionModelTransport.Service
     const database = yield* Database.Service
     const bus = yield* Bus.Service
+    const workspaces = yield* Workspace.Service
 
     const get = Effect.fn("SessionMove.get")(function* (sessionID: Session.ID) {
       const session = yield* store.get(sessionID)
@@ -78,13 +80,14 @@ const layer = Layer.effect(
       session: Session.Info,
       input: Parameters<Interface["move"]>[0],
     ) {
-      // A move stays in the session's zone: the workspace cannot change and the destination
-      // directory must remain inside /home/<zone>.
+      // A move stays in the session's workspace: the workspace cannot change and the
+      // destination directory must remain inside the workspace's root.
       if (input.workspaceID !== undefined && input.workspaceID !== session.location.workspaceID)
         return yield* new DestinationUnavailableError({ directory: input.directory })
       const workspaceID = session.location.workspaceID
-      const zone = workspaceID?.startsWith("wrk_zone_") ? workspaceID.slice("wrk_zone_".length) : undefined
-      const home = zone ? `/home/${zone}` : undefined
+      const home = workspaceID
+        ? yield* workspaces.root(workspaceID).pipe(Effect.catchCause(() => Effect.undefined))
+        : undefined
       // Resolved like a tool's path: `~`, `~/` and, on Windows, `~\` expand to the home directory.
       const requested = AbsolutePath.make(
         FileAccess.resolvePath(session.location.directory, input.directory.trim(), global.home),
@@ -219,5 +222,6 @@ export const node = makeGlobalNode({
     Database.node,
     Bus.node,
     SessionProjector.node,
+    Workspace.node,
   ],
 })

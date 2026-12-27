@@ -1,18 +1,18 @@
 import { describe, expect, test } from "bun:test"
-import { Zone } from "../src/zone/client"
+import { Agent } from "../src/agent/client"
 
-// Pure unit tests for the zone client helpers (no daemon required).
+// Pure unit tests for the agent client helpers (no agent required).
 
-describe("zone client", () => {
-  test("maps workspace IDs to zone names", () => {
-    expect(Zone.zoneOfWorkspace("wrk_zone_zone001")).toBe("zone001")
-    expect(Zone.zoneOfWorkspace("wrk_zone_web")).toBe("web")
-    expect(Zone.zoneOfWorkspace("wrk_other")).toBeUndefined()
-    expect(Zone.zoneOfWorkspace("wrk_zone_")).toBeUndefined()
+describe("agent client", () => {
+  test("maps workspace IDs to agent names", () => {
+    expect(Agent.agentOfWorkspace("wrk_zone_zone001")).toBe("zone001")
+    expect(Agent.agentOfWorkspace("wrk_zone_web")).toBe("web")
+    expect(Agent.agentOfWorkspace("wrk_other")).toBeUndefined()
+    expect(Agent.agentOfWorkspace("wrk_zone_")).toBeUndefined()
   })
 
-  test("maps zone names back to workspace IDs", () => {
-    expect(Zone.workspaceOfZone("zone001")).toBe("wrk_zone_zone001")
-    expect(Zone.workspaceOfZone("web")).toBe("wrk_zone_web")
+  test("maps agent names back to workspace IDs", () => {
+    expect(Agent.workspaceOfAgent("zone001")).toBe("wrk_zone_zone001")
+    expect(Agent.workspaceOfAgent("web")).toBe("wrk_zone_web")
   })
 })

@@ -207,11 +207,11 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
           model: Model.Ref.pipe(Schema.optional),
           zone: Schema.String.pipe(Schema.optional).annotate({
             description:
-              "Zone this session runs in (for example zone001 or web). Required unless parentID is set; the session's location is /home/<zone> inside workspace wrk_zone_<zone>.",
+              "Agent this session runs in (for example zone001 or web). Required unless parentID is set; the session's location is the agent's home (for example /home/<zone>) inside workspace wrk_zone_<agent>.",
           }),
           location: Location.PublicRef.pipe(Schema.optional).annotate({
             description:
-              "Ignored when parentID is set. When zone is omitted, location.workspaceID (wrk_zone_<zone>) selects the zone; the directory must be inside /home/<zone>. Host locations are not supported.",
+              "Ignored when parentID is set. When zone is omitted, location.workspaceID (wrk_zone_<agent>) selects the agent workspace; the directory must be inside the agent's root.",
           }),
           metadata: Session.Metadata.pipe(Schema.optional).annotate({
             description: "Opaque to ZoneCode. Child sessions inherit the parent's metadata unless you pass your own.",

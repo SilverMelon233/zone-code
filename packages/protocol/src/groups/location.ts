@@ -8,7 +8,7 @@ export const LocationQuery = Schema.Struct({
     Schema.Struct({
       directory: Schema.optional(Schema.String).annotate({ description: "Absolute path of the directory." }),
       workspaceID: Schema.optional(Schema.String).annotate({
-        description: "Workspace placement (wrk_zone_<zone>). Combined with directory it selects the zone environment.",
+        description: "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment.",
       }),
     }),
   ).annotateKey({

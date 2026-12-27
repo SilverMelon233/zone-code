@@ -135,6 +135,11 @@ export interface Interface {
   readonly connect: (workspaceID: ID) => Effect.Effect<EnvironmentDriver.Driver>
   /** Whether a logical workspace row exists; never wakes or provisions the backing resource. */
   readonly exists: (workspaceID: ID) => Effect.Effect<boolean>
+  /**
+   * The workspace's root directory (the provider's home for its binding), resolved without
+   * waking or provisioning the backing resource. Undefined when unknown or the provider has none.
+   */
+  readonly root: (workspaceID: ID) => Effect.Effect<string | undefined>
   /** Whether the workspace currently holds a live connection in memory; never wakes or provisions it. */
   readonly connected: (workspaceID: ID) => Effect.Effect<boolean>
   /**
@@ -773,6 +778,17 @@ const layer = (options: Options) =>
         }),
         exists: Effect.fn("Workspace.exists")(function* (workspaceID) {
           return (yield* find(workspaceID)) !== undefined
+        }),
+        root: Effect.fn("Workspace.root")(function* (workspaceID: ID) {
+          const row = yield* find(workspaceID)
+          if (!row?.binding) return undefined
+          const provider = yield* registry
+            .get(row.provider)
+            .pipe(Effect.catchTag("WorkspaceDriver.ProviderNotFound", () => Effect.undefined))
+          if (!provider?.home) return undefined
+          return yield* provider
+            .home({ workspaceID, binding: row.binding })
+            .pipe(Effect.catchCause(() => Effect.undefined))
         }),
         connected: (workspaceID) => Effect.sync(() => connections.has(workspaceID)),
         suspendIdle,

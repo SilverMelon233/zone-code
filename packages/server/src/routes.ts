@@ -46,8 +46,8 @@ import { PushList } from "@zonecode/core/push/list"
 import { PushSender } from "@zonecode/core/push/sender"
 import { PushWatcher } from "@zonecode/core/push/watcher"
 import { Workspace } from "@zonecode/core/workspace"
-import { WorkspaceProvider } from "@zonecode/core/workspace/provider"
 import { ZoneWorkspace } from "@zonecode/core/workspace/zone"
+import { WorkspaceProvider } from "@zonecode/core/workspace/provider"
 import { Environments } from "@zonecode/core/environments"
 import { WorkspaceConnector } from "@zonecode/core/environment/workspace-connector"
 import { Watcher } from "@zonecode/core/filesystem/watcher"
@@ -196,7 +196,7 @@ function makeRoutes(
     ),
     Database.node.replace(Database.configured(options.database)),
     WorkspaceConnector.node.replace(Workspace.connectorNode),
-    // Every session runs in a zone: the only workspace provider is the zone provider.
+    // Every session runs in an agent-backed workspace: the only provider is the zone agent provider.
     WorkspaceProvider.node.replace(WorkspaceProvider.registryNode({ [ZoneWorkspace.providerName]: ZoneWorkspace.provider })),
     Bus.node.replace(Bus.configured({ persist: options.events?.persist })),
     App.node.replace(App.configured(options.app)),

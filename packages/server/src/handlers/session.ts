@@ -2,7 +2,6 @@ import { FileSystem } from "@zonecode/core/filesystem"
 import { Instance } from "@zonecode/core/instance/service"
 import { Session } from "@zonecode/core/session"
 import { Workspace } from "@zonecode/core/workspace"
-import { Zone } from "@zonecode/core/zone/client"
 import { SessionAsset } from "@zonecode/core/session/asset"
 import { Flag } from "@zonecode/core/flag"
 import { Location } from "@zonecode/core/location"
@@ -36,7 +35,7 @@ import {
   SkillNotFoundError,
 } from "@zonecode/protocol/errors"
 import { AbsolutePath } from "@zonecode/core/schema"
-import { locationErrors, validateZoneLocation, ZoneLocationError } from "../location"
+import { locationErrors, validateZoneLocation } from "../location"
 import { failedMessageDecode, failedSnapshot, missingMessage, missingSession, skillLoadFailed } from "./session-error"
 
 const promptErrors = {
@@ -113,67 +112,91 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
       )
 
     /**
-     * Resolve the zone of a new session: `zone` wins, otherwise `location.workspaceID`
-     * must name a zone workspace. The directory defaults to /home/<zone> and must stay
-     * inside it. Host locations are rejected.
+     * Resolve the workspace of a new session: `zone` (agent name) wins, otherwise
+     * `location.workspaceID` must name a workspace. The directory defaults to the
+     * workspace root (for example /home/<zone>) and must stay inside it. Host
+     * locations are rejected.
      */
     const resolveZoneLocation = (
       zone: string | undefined,
       location: { readonly directory?: AbsolutePath; readonly workspaceID?: string } | undefined,
-    ): Effect.Effect<Location.Ref, InvalidRequestError> =>
+      options?: { readonly allowParentWithoutWorkspace?: boolean },
+    ): Effect.Effect<Location.Ref | undefined, InvalidRequestError> =>
       Effect.gen(function* () {
-      const workspaceZone = location?.workspaceID?.startsWith("wrk_zone_")
-        ? location.workspaceID.slice("wrk_zone_".length)
-        : undefined
-      const name = (zone ?? workspaceZone)?.trim()
-      if (!name)
-        return yield* Effect.fail(
-          new InvalidRequestError({
-            message:
-              "A zone is required: pass zone (for example zone001) or location.workspaceID=wrk_zone_<zone>. Host sessions are not supported.",
-            field: "zone",
-          }),
-        )
-      if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(name) || name.includes("--"))
-        return yield* Effect.fail(
-          new InvalidRequestError({ message: `Invalid zone name: ${JSON.stringify(name)}`, field: "zone" }),
-        )
-      const workspaceID = `wrk_zone_${name}`
-      const home = `/home/${name}`
-      yield* Zone.info(name).pipe(
-        Effect.mapError(
-          (error) =>
+        if (options?.allowParentWithoutWorkspace && zone === undefined && location?.workspaceID === undefined)
+          return undefined
+        // `location.workspaceID` may be any `wrk_...` workspace (for example an agent's
+        // `wrk_zone_<agent>`); `zone` is shorthand for `wrk_zone_<zone>`.
+        const workspaceZone = location?.workspaceID?.startsWith("wrk_zone_")
+          ? location.workspaceID.slice("wrk_zone_".length)
+          : undefined
+        const name = (zone ?? workspaceZone)?.trim()
+        const explicitWorkspace = location?.workspaceID
+        if (!name && !explicitWorkspace)
+          return yield* Effect.fail(
             new InvalidRequestError({
-              message: `Zone ${JSON.stringify(name)} is not available: ${error.message}`,
+              message:
+                "A zone is required: pass zone (for example zone001) or location.workspaceID=wrk_zone_<zone>. Host sessions are not supported.",
               field: "zone",
             }),
-        ),
-      )
-      const directory = location?.directory ?? AbsolutePath.make(home)
-      const ref = validateZoneLocation(
-        Location.Ref.make({ directory, workspaceID: workspaceID as Location.Ref["workspaceID"] }),
-      )
-      if (ref instanceof ZoneLocationError) return yield* Effect.fail(new InvalidRequestError({ message: ref.message, field: "location" }))
-      yield* workspaces.attach({ id: workspaceID as never, provider: "zone", binding: { zone: name } }).pipe(
-        Effect.catchTag("WorkspaceDriver.ProviderNotFound", () =>
-          Effect.fail(
-            new InvalidRequestError({
-              message: "The zone workspace provider is not available on this server",
-              field: "zone",
-            }),
+          )
+        if (name && (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(name) || name.includes("--")))
+          return yield* Effect.fail(
+            new InvalidRequestError({ message: `Invalid zone name: ${JSON.stringify(name)}`, field: "zone" }),
+          )
+        const workspaceID = explicitWorkspace ?? `wrk_zone_${name}`
+        const providerName = workspaceID.startsWith("wrk_zone_") ? "zone" : undefined
+        if (!providerName)
+          return yield* Effect.fail(
+            new InvalidRequestError({ message: `Unsupported workspace ${workspaceID}`, field: "workspaceID" }),
+          )
+        // The agent's root is reported by its hello (create/attach resolves it). For an
+        // already-known workspace, use its stored root so a cold agent is not woken here.
+        yield* workspaces.create({ id: workspaceID as never, provider: providerName }).pipe(
+          Effect.catchTag("WorkspaceDriver.ProviderNotFound", () =>
+            Effect.fail(
+              new InvalidRequestError({
+                message: "The zone workspace provider is not available on this server",
+                field: "zone",
+              }),
+            ),
           ),
-        ),
-        Effect.catchTag("Workspace.CreateConflict", () =>
-          Effect.fail(
-            new InvalidRequestError({
-              message: `Workspace ${workspaceID} exists with a different provider`,
-              field: "zone",
-            }),
+          Effect.catchTag("Workspace.CreateConflict", () =>
+            Effect.fail(
+              new InvalidRequestError({
+                message: `Workspace ${workspaceID} exists with a different provider`,
+                field: "zone",
+              }),
+            ),
           ),
-        ),
-      )
-      return ref
-    })
+        )
+        let root = yield* workspaces.root(workspaceID as never)
+        if (root === undefined) {
+          // First use: ask the agent for its root (its hello reports home).
+          const info = yield* workspaces.provision(workspaceID as never).pipe(
+            Effect.catch((error) =>
+              Effect.fail(
+                new InvalidRequestError({
+                  message: `Workspace ${JSON.stringify(workspaceID)} is not available: ${error.message}`,
+                  field: "zone",
+                }),
+              ),
+            ),
+          )
+          const bound = typeof info.binding.home === "string" ? info.binding.home : undefined
+          root = bound ?? (typeof info.binding.agent === "string" ? `/home/${info.binding.agent}` : undefined)
+        }
+        const home = root ?? `/home/${name ?? workspaceID}`
+        const directory = location?.directory ?? AbsolutePath.make(home)
+        if (directory !== home && !directory.startsWith(`${home}/`))
+          return yield* Effect.fail(
+            new InvalidRequestError({
+              message: `Location directory ${directory} is outside workspace ${workspaceID} (${home})`,
+              field: "location",
+            }),
+          )
+        return Location.Ref.make({ directory, workspaceID: workspaceID as Location.Ref["workspaceID"] })
+      })
 
     return handlers
       .handle(
@@ -213,7 +236,9 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
       .handle(
         "session.create",
         Effect.fnUntraced(function* (ctx) {
-          const location = yield* resolveZoneLocation(ctx.payload.zone, ctx.payload.location)
+          const location = yield* resolveZoneLocation(ctx.payload.zone, ctx.payload.location, {
+            allowParentWithoutWorkspace: ctx.payload.parentID !== undefined,
+          })
           return {
             data: yield* session
               .create({
@@ -245,6 +270,7 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
         "session.import",
         Effect.fnUntraced(function* (ctx) {
           const location = yield* resolveZoneLocation(undefined, ctx.payload.location)
+          if (!location) return yield* Effect.die(new Error("session.import requires a workspace location"))
           return {
             data: yield* transfer
               .import({

@@ -87,19 +87,16 @@ export function zoneOfWorkspaceID(workspaceID: string | undefined) {
   return zone.length > 0 ? zone : undefined;
 }
 
+/**
+ * Every location must name a workspace (`wrk_...`). The workspace's provider (for example a
+ * zone agent) owns the root directory and confines operations to it; this only checks that a
+ * workspace was named. Host (no workspace) locations are not supported by this server.
+ */
 export function validateZoneLocation(ref: Location.Ref): Location.Ref | ZoneLocationError {
-  const zone = zoneOfWorkspaceID(ref.workspaceID);
-  if (!zone) {
+  if (!ref.workspaceID) {
     return new ZoneLocationError({
       message:
-        "A zone is required: send location[workspaceID]=wrk_zone_<zone> (or location[zone]=<zone>). Host locations are not supported.",
-    });
-  }
-  const home = `/home/${zone}`;
-  const directory = ref.directory;
-  if (directory !== home && !directory.startsWith(`${home}/`)) {
-    return new ZoneLocationError({
-      message: `Location directory ${directory} is outside zone ${zone} (${home})`,
+        "A workspace is required: send location[workspaceID]=wrk_zone_<agent> (or location[zone]=<agent>). Host locations are not supported.",
     });
   }
   return ref;
