@@ -20,7 +20,7 @@ import { SessionMessage } from "./message.js"
 type DatabaseService = Database.Interface["db"]
 
 /** Bump when the columns, tokenizer, triggers or extracted text change, so {@link ensure} rebuilds. */
-export const Version = 1
+export const Version = 2
 
 export type Layout = "compact" | "text"
 
@@ -288,6 +288,13 @@ const remove = (layout: Layout, id: string) =>
        DELETE FROM session_search_document WHERE source_id = ${id};`
     : `DELETE FROM session_search_document WHERE source_id = ${id};`
 
+/** Removing a session drops every document it originated: shared message nodes outlive the session. */
+const removeSession = (layout: Layout, id: string) =>
+  layout === "compact"
+    ? `DELETE FROM session_search WHERE rowid IN (SELECT id FROM session_search_document WHERE session_id = ${id});
+       DELETE FROM session_search_document WHERE session_id = ${id};`
+    : `DELETE FROM session_search_document WHERE session_id = ${id};`
+
 // Compact inserts a document row per existing source, even one without text, so the index row can be written from one
 // view read. Each read filters by `source.source_id` so SQLite pushes it into both arms of `session_search_source`.
 const reindex = (layout: Layout, id: string, session: string) =>
@@ -314,7 +321,7 @@ const sourceTriggers = (layout: Layout) => ({
   session_search_part_delete: `AFTER DELETE ON session_part WHEN OLD.type = 'text' AND EXISTS (SELECT 1 FROM session_v2 AS s WHERE s.id = OLD.session_id) AND ${parentFinished("OLD")} BEGIN ${reindex(layout, "OLD.message_id", "OLD.session_id")} END`,
   session_search_session_insert: `AFTER INSERT ON session_v2 WHEN trim(coalesce(NEW.title, '')) <> '' BEGIN ${reindex(layout, "NEW.id", "NEW.id")} END`,
   session_search_session_update: `AFTER UPDATE OF title ON session_v2 WHEN NEW.title IS NOT OLD.title BEGIN ${reindex(layout, "NEW.id", "NEW.id")} END`,
-  session_search_session_delete: `AFTER DELETE ON session_v2 BEGIN ${remove(layout, "OLD.id")} END`,
+  session_search_session_delete: `AFTER DELETE ON session_v2 BEGIN ${removeSession(layout, "OLD.id")} END`,
 })
 
 const fts = (name: string, layout: Layout) =>

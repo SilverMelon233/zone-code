@@ -217,9 +217,9 @@ describe("SessionSearchIndex", () => {
         compact: yield* hash("compact"),
         text: yield* hash("text"),
       }).toEqual({
-        version: 1,
-        compact: "2e71a11e28e2a65887e43b78786ab1b19d4c2f57f758008f7c8aa13a8a13ca36",
-        text: "26eb886bf1c5d1098ded9280ba792b37c46bdb8fd3ed2d81b4efc8f6ad0f8437",
+        version: 2,
+        compact: "a0f89fa3756b4bf29b51d44b5ed2609e1fe7453168eba6043d24583547ddff96",
+        text: "d4786f2db91cbec344ad5471e41c5564847f1ffe4a86c96742c94b297d47cc8b",
       })
     }),
   )
@@ -485,6 +485,11 @@ describe("SessionSearchIndex", () => {
       `)
       yield* index(db)
       yield* DatabaseMigration.applyOnly(db, migrations)
+      // The message-chain migration rebuilds the source tables, so it drops the runtime search
+      // objects; startup ensure (SessionSearchBuild) recreates and rebuilds them.
+      expect(yield* triggers(db)).toBe(0)
+      yield* SessionSearchIndex.ensure(db)
+      yield* build(db)
       expect(yield* triggers(db)).toBeGreaterThan(0)
       expect(yield* SessionSearchIndex.state(db)).toMatchObject({ status: "done" })
       yield* addMessages(db, sessionA, [user("2", "live prompt")], 2)

@@ -53,7 +53,9 @@ export const statements = [
      SET \`type\` = NEW.\`type\`, \`data\` = NEW.\`data\`, \`time_updated\` = COALESCE(NEW.\`time_updated\`, \`time_updated\`)
      WHERE \`id\` = OLD.\`id\`;
    END`,
-  `CREATE TRIGGER IF NOT EXISTS \`session_message_view_delete\` INSTEAD OF DELETE ON \`session_message_view\` BEGIN
+  `DROP TRIGGER IF EXISTS \`session_message_view_delete\``,
+  `CREATE TRIGGER \`session_message_view_delete\` INSTEAD OF DELETE ON \`session_message_view\` BEGIN
+     DELETE FROM \`session_part\` WHERE \`message_id\` = OLD.\`id\`;
      DELETE FROM \`session_message\` WHERE \`id\` = OLD.\`id\`;
      UPDATE \`session_message\` SET \`prev_id\` = OLD.\`prev_id\` WHERE \`prev_id\` = OLD.\`id\`;
      UPDATE \`session_v2\` SET \`tip_id\` = OLD.\`prev_id\`

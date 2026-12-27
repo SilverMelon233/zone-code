@@ -112,6 +112,7 @@ const migration: DatabaseMigration.Migration = {
        WHERE \`id\` = OLD.\`id\`;
      END`,
     `CREATE TRIGGER \`session_message_view_delete\` INSTEAD OF DELETE ON \`session_message_view\` BEGIN
+       DELETE FROM \`session_part\` WHERE \`message_id\` = OLD.\`id\`;
        DELETE FROM \`session_message\` WHERE \`id\` = OLD.\`id\`;
        UPDATE \`session_message\` SET \`prev_id\` = OLD.\`prev_id\` WHERE \`prev_id\` = OLD.\`id\`;
        UPDATE \`session_v2\`
