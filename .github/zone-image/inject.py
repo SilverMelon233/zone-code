@@ -14,7 +14,7 @@ RUN set -e; \\
     ln -sfn "$GCC"/libstdc++.so.6* "$GCC"/libgcc_s.so.1* /usr/lib/x86_64-linux-gnu/ 2>/dev/null || true; \\
     chmod +x /usr/local/bin/zonecode; \\
     ln -sfn zonecode /usr/local/bin/zonecode2; \\
-    zonecode --version
+    /usr/local/bin/zonecode --version
 
 """
 if "COPY zonecode" not in s:
