@@ -138,9 +138,7 @@ export type Config = {
   share?: "manual" | "auto" | "disabled"
   autoshare?: boolean
   shell?: string
-  plugin?: Array<string | [string, Record<string, unknown>]>
   provider?: Record<string, { npm?: string; models?: Record<string, unknown> }>
-  mcp?: Record<string, unknown>
   agent?: Record<string, unknown>
   command?: Record<string, unknown>
   instructions?: string[]

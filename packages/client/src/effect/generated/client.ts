@@ -13,14 +13,6 @@ import type {
   AgentListOutput,
   AgentGetInput,
   AgentGetOutput,
-  PluginListInput,
-  PluginListOutput,
-  PluginGuiInput,
-  PluginGuiOutput,
-  PluginCheckInput,
-  PluginCheckOutput,
-  PluginUpdateInput,
-  PluginUpdateOutput,
   SessionListInput,
   SessionListOutput,
   SessionCreateInput,
@@ -161,24 +153,6 @@ import type {
   IntegrationCommandCancelOutput,
   ExperimentalIntegrationWellknownAddInput,
   ExperimentalIntegrationWellknownAddOutput,
-  McpListInput,
-  McpListOutput,
-  McpResourceCatalogInput,
-  McpResourceCatalogOutput,
-  ExperimentalMcpAddInput,
-  ExperimentalMcpAddOutput,
-  ExperimentalMcpRemoveInput,
-  ExperimentalMcpRemoveOutput,
-  ExperimentalMcpConnectInput,
-  ExperimentalMcpConnectOutput,
-  ExperimentalMcpDisconnectInput,
-  ExperimentalMcpDisconnectOutput,
-  ExperimentalMcpAppResourceInput,
-  ExperimentalMcpAppResourceOutput,
-  ExperimentalMcpAppCallInput,
-  ExperimentalMcpAppCallOutput,
-  ExperimentalMcpClientTokenInput,
-  ExperimentalMcpClientTokenOutput,
   CredentialListOutput,
   CredentialCreateInput,
   CredentialCreateOutput,
@@ -431,39 +405,6 @@ const EndpointAgentGet = (raw: RawClient["server.agent"]) => (input: AgentGetInp
 const adaptGroupAgent = (raw: RawClient["server.agent"]) => ({
   list: EndpointAgentList(raw),
   get: EndpointAgentGet(raw),
-})
-
-const EndpointPluginList = (raw: RawClient["server.plugin"]) => (input?: PluginListInput) =>
-  preserveEffect<PluginListOutput>()(
-    raw["plugin.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointPluginGui = (raw: RawClient["server.plugin"]) => (input: PluginGuiInput) =>
-  preserveEffect<PluginGuiOutput>()(
-    raw["plugin.gui"]({
-      query: { location: input["location"], id: input["id"], include: input["include"], revision: input["revision"] },
-    }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointPluginCheck = (raw: RawClient["server.plugin"]) => (input?: PluginCheckInput) =>
-  preserveEffect<PluginCheckOutput>()(
-    raw["plugin.check"]({ query: { location: input?.["location"] }, payload: { target: input?.["target"] } }).pipe(
-      Effect.mapError(mapClientError),
-    ),
-  )
-
-const EndpointPluginUpdate = (raw: RawClient["server.plugin"]) => (input: PluginUpdateInput) =>
-  preserveEffect<PluginUpdateOutput>()(
-    raw["plugin.update"]({ query: { location: input["location"] }, payload: { targets: input["targets"] } }).pipe(
-      Effect.mapError(mapClientError),
-    ),
-  )
-
-const adaptGroupPlugin = (raw: RawClient["server.plugin"]) => ({
-  list: EndpointPluginList(raw),
-  gui: EndpointPluginGui(raw),
-  check: EndpointPluginCheck(raw),
-  update: EndpointPluginUpdate(raw),
 })
 
 const EndpointSessionList = (raw: RawClient["server.session"]) => (input?: SessionListInput) =>
@@ -1273,86 +1214,6 @@ const EndpointExperimentalIntegrationWellknownAdd =
 
 const adaptGroupExperimentalIntegration = (raw: RawClient["server.integration"]) => ({
   wellknown: { add: EndpointExperimentalIntegrationWellknownAdd(raw) },
-})
-
-const EndpointMcpList = (raw: RawClient["server.mcp"]) => (input?: McpListInput) =>
-  preserveEffect<McpListOutput>()(
-    raw["mcp.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointMcpResourceCatalog = (raw: RawClient["server.mcp"]) => (input?: McpResourceCatalogInput) =>
-  preserveEffect<McpResourceCatalogOutput>()(
-    raw["mcp.resource.catalog"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const adaptGroupMcp = (raw: RawClient["server.mcp"]) => ({
-  list: EndpointMcpList(raw),
-  resource: { catalog: EndpointMcpResourceCatalog(raw) },
-})
-
-const EndpointExperimentalMcpAdd = (raw: RawClient["server.mcp"]) => (input: ExperimentalMcpAddInput) =>
-  preserveEffect<ExperimentalMcpAddOutput>()(
-    raw["mcp.add"]({
-      params: { server: input["server"] },
-      query: { location: input["location"] },
-      payload: { config: input["config"] },
-    }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointExperimentalMcpRemove = (raw: RawClient["server.mcp"]) => (input: ExperimentalMcpRemoveInput) =>
-  preserveEffect<ExperimentalMcpRemoveOutput>()(
-    raw["mcp.remove"]({ params: { server: input["server"] }, query: { location: input["location"] } }).pipe(
-      Effect.mapError(mapClientError),
-    ),
-  )
-
-const EndpointExperimentalMcpConnect = (raw: RawClient["server.mcp"]) => (input: ExperimentalMcpConnectInput) =>
-  preserveEffect<ExperimentalMcpConnectOutput>()(
-    raw["mcp.connect"]({ params: { server: input["server"] }, query: { location: input["location"] } }).pipe(
-      Effect.mapError(mapClientError),
-    ),
-  )
-
-const EndpointExperimentalMcpDisconnect = (raw: RawClient["server.mcp"]) => (input: ExperimentalMcpDisconnectInput) =>
-  preserveEffect<ExperimentalMcpDisconnectOutput>()(
-    raw["mcp.disconnect"]({ params: { server: input["server"] }, query: { location: input["location"] } }).pipe(
-      Effect.mapError(mapClientError),
-    ),
-  )
-
-const EndpointExperimentalMcpAppResource = (raw: RawClient["server.mcp"]) => (input: ExperimentalMcpAppResourceInput) =>
-  preserveEffect<ExperimentalMcpAppResourceOutput>()(
-    raw["mcp.app.resource"]({
-      params: { server: input["server"] },
-      query: { location: input["location"] },
-      payload: { sessionID: input["sessionID"], uri: input["uri"] },
-    }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointExperimentalMcpAppCall = (raw: RawClient["server.mcp"]) => (input: ExperimentalMcpAppCallInput) =>
-  preserveEffect<ExperimentalMcpAppCallOutput>()(
-    raw["mcp.app.call"]({
-      params: { server: input["server"] },
-      query: { location: input["location"] },
-      payload: { sessionID: input["sessionID"], name: input["name"], arguments: input["arguments"] },
-    }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointExperimentalMcpClientToken = (raw: RawClient["server.mcp"]) => (input: ExperimentalMcpClientTokenInput) =>
-  preserveEffect<ExperimentalMcpClientTokenOutput>()(
-    raw["mcp.clientToken"]({
-      query: { location: input["location"], name: input["name"] },
-      headers: { "x-zonecode-ticket": input["x-zonecode-ticket"] },
-    }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const adaptGroupExperimentalMcp = (raw: RawClient["server.mcp"]) => ({
-  add: EndpointExperimentalMcpAdd(raw),
-  remove: EndpointExperimentalMcpRemove(raw),
-  connect: EndpointExperimentalMcpConnect(raw),
-  disconnect: EndpointExperimentalMcpDisconnect(raw),
-  app: { resource: EndpointExperimentalMcpAppResource(raw), call: EndpointExperimentalMcpAppCall(raw) },
-  client: { token: EndpointExperimentalMcpClientToken(raw) },
 })
 
 const EndpointCredentialList = (raw: RawClient["server.credential"]) => () =>
@@ -2358,7 +2219,6 @@ const adaptClient = (raw: RawClient) => {
     server: adaptGroupServer(raw["server.server"]),
     location: adaptGroupLocation(raw["server.location"]),
     agent: adaptGroupAgent(raw["server.agent"]),
-    plugin: adaptGroupPlugin(raw["server.plugin"]),
     session: adaptGroupSession(raw["server.session"]),
     experimental: {
       ...adaptGroupExperimental(raw["server.experimental"]),
@@ -2366,7 +2226,6 @@ const adaptClient = (raw: RawClient) => {
       generate: adaptGroupExperimentalGenerate(raw["server.generate"]),
       voice: adaptGroupExperimentalVoice(raw["server.voice"]),
       integration: adaptGroupExperimentalIntegration(raw["server.integration"]),
-      mcp: adaptGroupExperimentalMcp(raw["server.mcp"]),
       file: adaptGroupExperimentalFile(raw["server.fs"]),
       migration: adaptGroupExperimentalMigration(raw["server.migration"]),
       usage: adaptGroupExperimentalUsage(raw["server.usage"]),
@@ -2377,7 +2236,6 @@ const adaptClient = (raw: RawClient) => {
     model: adaptGroupModel(raw["server.model"]),
     provider: adaptGroupProvider(raw["server.provider"]),
     integration: adaptGroupIntegration(raw["server.integration"]),
-    mcp: adaptGroupMcp(raw["server.mcp"]),
     credential: adaptGroupCredential(raw["server.credential"]),
     project: adaptGroupProject(raw["server.project"]),
     zone: adaptGroupZone(raw["server.zone"]),
@@ -2444,22 +2302,6 @@ const adaptClient = (raw: RawClient) => {
       wellknown: {
         /** @deprecated Use `client.experimental.integration.wellknown.add`. Removed in the next minor. */
         add: client.experimental.integration.wellknown.add,
-      },
-    },
-    mcp: {
-      ...client.mcp,
-      /** @deprecated Use `client.experimental.mcp.add`. Removed in the next minor. */
-      add: client.experimental.mcp.add,
-      /** @deprecated Use `client.experimental.mcp.remove`. Removed in the next minor. */
-      remove: client.experimental.mcp.remove,
-      /** @deprecated Use `client.experimental.mcp.connect`. Removed in the next minor. */
-      connect: client.experimental.mcp.connect,
-      /** @deprecated Use `client.experimental.mcp.disconnect`. Removed in the next minor. */
-      disconnect: client.experimental.mcp.disconnect,
-      /** @deprecated Use `client.experimental.mcp.client`. Removed in the next minor. */
-      client: {
-        /** @deprecated Use `client.experimental.mcp.client.token`. Removed in the next minor. */
-        token: client.experimental.mcp.client.token,
       },
     },
     file: {

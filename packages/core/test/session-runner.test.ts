@@ -75,7 +75,6 @@ import { Instructions } from "@zonecode/core/instructions/index"
 import { InstructionBuiltIns } from "@zonecode/core/instructions/builtins"
 import { InstructionDiscovery } from "@zonecode/core/instruction-discovery"
 import { ReferenceInstructions } from "@zonecode/core/reference/instructions"
-import { McpInstructions } from "@zonecode/core/mcp/instructions"
 import { SessionSystemPrompt } from "@zonecode/core/session/system-prompt"
 import { ID, Model } from "@zonecode/core/model"
 import { Credential } from "@zonecode/schema/credential"
@@ -426,7 +425,6 @@ const layer = Layer.unwrap(
     const referenceInstructions = Layer.mock(ReferenceInstructions.Service, {
       load: () => Effect.succeed(Instructions.empty),
     })
-    const mcpInstructions = Layer.mock(McpInstructions.Service, { load: () => Effect.succeed(Instructions.empty) })
     const config = Layer.mock(Config.Service, {
       entries: () =>
         Effect.sync(() => [
@@ -467,7 +465,6 @@ const layer = Layer.unwrap(
     ]
     const runnerLayer = AppNodeBuilder.build(SessionRunnerLLM.node, [
       ...replacements,
-      McpInstructions.node.replace(mcpInstructions),
     ])
     const execution = Layer.effect(
       SessionExecution.Service,

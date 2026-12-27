@@ -17,7 +17,6 @@ import type { IncomingMessage, ServerResponse } from "node:http"
 import { Credential } from "../credential.js"
 import { Identity } from "../identity.js"
 import { Integration } from "../integration.js"
-import { McpOAuth } from "../mcp/oauth.js"
 import { OauthLoopback } from "../oauth/loopback.js"
 import { OauthCallbackPage } from "../oauth/page.js"
 import { OauthRedirect } from "../oauth/redirect.js"
@@ -205,13 +204,18 @@ const fetchLike = Effect.gen(function* () {
 })
 
 const discover = (identity: ConfigIdentity.Oidc, fetchFn: FetchLike) =>
-  Effect.tryPromise({ try: () => McpOAuth.discoverMetadata(identity.issuer, fetchFn), catch: toError }).pipe(
-    Effect.flatMap((metadata: AuthorizationServerMetadata | undefined) =>
-      metadata
-        ? Effect.succeed(metadata)
-        : Effect.fail(new Error(`No OpenID configuration found for ${identity.name} at ${identity.issuer}`)),
-    ),
-  )
+  Effect.tryPromise({
+    try: async () => {
+      const issuer = identity.issuer.replace(/\/+$/, "")
+      const response = await fetchFn(`${issuer}/.well-known/openid-configuration`, { method: "GET" })
+      if (!response.ok) throw new Error(`OpenID configuration request failed with status ${response.status}`)
+      const metadata = (await response.json()) as AuthorizationServerMetadata
+      if (!metadata?.authorization_endpoint || !metadata?.token_endpoint || !metadata?.issuer)
+        throw new Error(`No OpenID configuration found for ${identity.name} at ${identity.issuer}`)
+      return metadata
+    },
+    catch: toError,
+  })
 
 const client = (identity: ConfigIdentity.Oidc) => ({
   client_id: identity.client_id,

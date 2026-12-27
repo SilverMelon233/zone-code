@@ -451,7 +451,7 @@ export const OpencodePlugin = define<
       yield* publish(next)
       yield* guard(next)
       yield* Effect.all(
-        [ctx.provider.reload(), ctx.websearch.reload(), ctx.mcp.reload(), discovery.reload()],
+        [ctx.provider.reload(), ctx.websearch.reload(), discovery.reload()],
         { concurrency: 4, discard: true },
       )
     })

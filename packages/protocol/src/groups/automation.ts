@@ -41,7 +41,7 @@ export const AutomationEndpoints = [
     annotations(
       "create",
       "Create automation",
-      "Create an automation that sends a prompt, runs a Code Mode program, or runs a shell command at a time, every interval, or on a cron. Creating an MCP event watch requires the automation_create tool in a local session; a session ID over HTTP is not a watch authorization.",
+      "Create an automation that sends a prompt, runs a Code Mode program, or runs a shell command at a time, every interval, or on a cron. ",
     ),
   ),
   HttpApiEndpoint.get("automation.list", "/api/experimental/automation", {
@@ -63,7 +63,7 @@ export const AutomationEndpoints = [
     annotations(
       "update",
       "Update automation",
-      "Update an automation in place, keeping its id, session, run count, and omitted fields. A new trigger or expires reactivates a done automation (a paused one stays paused), and runs in progress finish with the old settings. Updating an MCP event watch requires the automation_update tool in a local session.",
+      "Update an automation in place, keeping its id, session, run count, and omitted fields. A new trigger or expires reactivates a done automation (a paused one stays paused), and runs in progress finish with the old settings. ",
     ),
   ),
   HttpApiEndpoint.post("automation.pause", "/api/experimental/automation/:automationID/pause", {

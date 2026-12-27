@@ -135,17 +135,6 @@ export function createChildStoreManager(input: {
       get reference() {
         return input.data.location.reference.list({ directory }) ?? []
       },
-      get mcp_ready() {
-        return input.data.location.mcp.server.list({ directory }) !== undefined
-      },
-      get mcp_resource() {
-        return Object.fromEntries(
-          (input.data.location.mcp.resource.list({ directory }) ?? []).map((resource) => [
-            `${resource.server}:${resource.uri}`,
-            resource,
-          ]),
-        )
-      },
       get vcs() {
         const vcs = input.data.location.vcs.info({ directory })
 

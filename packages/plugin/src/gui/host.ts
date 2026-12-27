@@ -4,7 +4,6 @@
  * Payloads are structured-clone values already encoded with the Ipc's schemas. The `ipc` fields name an Ipc by id.
  */
 
-import type { PluginInfo } from "@zonecode/client/promise"
 import { Cause, Exit, Predicate, Schema } from "effect"
 import type { BuiltinStoreDeclaration } from "./builtin.js"
 import type { Cleanup, OS, PluginOptions } from "./core.js"
@@ -387,20 +386,6 @@ export interface Installed {
   readonly server?: boolean
   /** A plugin from the config whose `os` leaves out this system: it never runs here; Extensions › Plugins says so. */
   readonly unsupported?: boolean
-}
-
-/**
- * Whether a server plugin's GUI loads: an active plugin with an id, not one of the server's own built-ins, that exports
- * `./gui-experimental`. Main lists plugins with it; `pluginIdAvailable` then checks the id against the built-ins.
- *
- * @param plugin - A plugin as the server lists it.
- * @returns True when the plugin's `./gui-experimental` bundle should load.
- */
-export function shipsPluginGui(plugin: PluginInfo): plugin is PluginInfo & {
-  /** The server plugin's id, which the host gives its GUI. */
-  readonly id: string
-} {
-  return !!plugin.id && plugin.source.type !== "builtin" && plugin.state.status === "active" && !!plugin.features.gui
 }
 
 /** A plugin's GUI as main read it from the desktop app's own server: what every window evaluates. */

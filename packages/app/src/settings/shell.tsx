@@ -24,12 +24,10 @@ import { SettingsServerUnavailable } from "./servers/unavailable"
 import { useSettingsServers, useSettingsServersLoaded } from "./servers/inventory"
 import { serverPagesConnection } from "./servers/machine"
 import { SettingsProjects } from "./workspaces/projects"
-import { SettingsExtensions } from "./providers/extensions"
 import { SettingsAbout } from "./about/about"
 import { SettingsServerDataScope } from "./server-scope"
 import { SettingsNavigation, SettingsPanel, type SettingsNavGroup } from "./navigation"
 import { SettingsProjectGeneral } from "./workspaces/project"
-import { ProjectSettingsExtensions } from "./workspaces/project-extensions"
 import { useSettings } from "./model"
 import { createEnvSecretsEnabled } from "@/secrets/enabled"
 import { useSettingsSurface } from "./surface"
@@ -50,7 +48,6 @@ const serverTabs = [
   { value: "models", icon: pageIcons.models, label: "settings.models.title" },
   { value: "roles", icon: pageIcons.roles, label: "settings.roles.title" },
   { value: "secrets", icon: pageIcons.secrets, label: "settings.tab.secrets" },
-  { value: "extensions", icon: pageIcons.extensions, label: "settings.tab.extensions" },
   { value: "projects", icon: pageIcons.projects, label: "settings.tab.projects" },
 ] as const
 
@@ -60,7 +57,6 @@ const serverPages = {
   models: { title: "settings.models.title", description: "settings.models.description" },
   roles: { title: "settings.roles.title", description: "settings.roles.description" },
   secrets: { title: "settings.secrets.title", description: "settings.secrets.description" },
-  extensions: { title: "settings.tab.extensions", description: "settings.extensions.description" },
   projects: { title: "settings.projects.title", description: "settings.projects.description" },
 } as const
 
@@ -72,7 +68,6 @@ const aboutTab = [{ value: "about", icon: pageIcons.about, label: "settings.tab.
 
 const nestedProjectTabs = [
   { value: "general", icon: pageIcons.projects, label: "settings.general.section.general" },
-  { value: "extensions", icon: pageIcons.extensions, label: "settings.tab.extensions" },
 ] as const
 
 export function SettingsScreen() {
@@ -214,7 +209,7 @@ function RootSettings() {
     surface.plugins
       .pages()
       .filter((item) => include(item.value))
-      .map((item) => ({ value: item.value.id, icon: item.value.icon ?? pageIcons.extensions, label: item.value.title }))
+      .map((item) => ({ value: item.value.id, icon: item.value.icon ?? pageIcons.general, label: item.value.title }))
 
   const visibleServerTabs = createMemo(() =>
     serverTabs.filter(
@@ -338,14 +333,6 @@ function RootSettings() {
             <SettingsPanel value="secrets">
               <SettingsSecrets headerAction={<SettingsServerSwitcher />} />
             </SettingsPanel>
-            <SettingsPanel value="extensions">
-              <SettingsExtensions
-                directory={activeDirectory()}
-                subtab={surface.view().subtab}
-                headerAction={<SettingsServerSwitcher />}
-                onSubtab={(value) => surface.subtab(value)}
-              />
-            </SettingsPanel>
             <SettingsPanel value="projects">
               <SettingsProjects
                 server={server}
@@ -410,9 +397,6 @@ function ProjectSettings(props: { server: ServerConnection.Any; project: LocalPr
               project={props.project}
               onOpenServer={() => surface.openServers(ServerConnection.key(props.server))}
             />
-          </SettingsPanel>
-          <SettingsPanel value="extensions">
-            <ProjectSettingsExtensions subtab={surface.view().subtab} onSubtab={(value) => surface.subtab(value)} />
           </SettingsPanel>
         </SettingsNavigation>
       </LocationProvider>

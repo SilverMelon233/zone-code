@@ -13,7 +13,7 @@ import { Session } from "@zonecode/core/session"
 import { toSessionError } from "@zonecode/core/session/to-session-error"
 import { Tool } from "@zonecode/core/tool"
 import { WebSearchTool } from "@zonecode/core/tool/plugin/websearch"
-import { WebSearchMcp } from "@zonecode/core/plugin/websearch/mcp"
+import { WebSearchHttp } from "@zonecode/core/plugin/websearch/mcp"
 import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { testEffect } from "./lib/effect"
 import { permissionLayer } from "./lib/permission"
@@ -47,7 +47,7 @@ class Fixture {
   formResponse: Form.TerminalState = { status: "cancelled" }
   formResponses: Form.TerminalState[] = []
   formWait = Effect.void
-  error: HttpClientError.HttpClientError | WebSearchMcp.ToolError | undefined
+  error: HttpClientError.HttpClientError | WebSearchHttp.ToolError | undefined
   results: readonly WebSearch.Result[] = [
     { url: "https://example.com", title: "Search results", content: "search results", time: {} },
   ]
@@ -484,7 +484,7 @@ describe("WebSearchTool registration", () => {
       const fixture = yield* setup
       const tools = yield* fixture.registry.snapshot()
       yield* fixture.websearch.select(WebSearch.ID.make("exa"))
-      fixture.error = new WebSearchMcp.ToolError({ message: "You've hit the free MCP rate limit." })
+      fixture.error = new WebSearchHttp.ToolError({ message: "You've hit the free MCP rate limit." })
       const error = yield* tools
         .execute({
           sessionID,

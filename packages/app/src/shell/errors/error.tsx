@@ -90,12 +90,6 @@ function formatInitError(error: InitError, t: Translator): string {
   const shown = (key: string) => read(error, key, Predicate.isString) ?? json(read(error, key, Predicate.isUnknown))
 
   switch (error.name) {
-    case "MCPFailed": {
-      const name = read(error, "name", Predicate.isString) ?? ""
-
-      return t("error.chain.mcpFailed", { name })
-    }
-
     case "ProviderAuthError": {
       const providerID = read(error, "providerID", Predicate.isString) ?? t("common.unknown")
 

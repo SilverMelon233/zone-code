@@ -7,7 +7,6 @@ import { ConfigProvider } from "../src/config/provider.js"
 import { FileSystem } from "../src/filesystem.js"
 import { Form } from "../src/form.js"
 import { Job } from "../src/job.js"
-import { Mcp } from "../src/mcp.js"
 import { Model } from "../src/model.js"
 import { Project } from "../src/project.js"
 import { Provider } from "../src/provider.js"
@@ -172,11 +171,6 @@ describe("contract hygiene", () => {
       Job.Subagent,
       Job.Image,
       Job.Info,
-      Mcp.Resource,
-      Mcp.ResourceTemplate,
-      Mcp.ResourceCatalog,
-      Mcp.ResourceContentPart,
-      Mcp.ResourceContent,
       Model.Ref,
       Model.Capabilities,
       Model.Cost,

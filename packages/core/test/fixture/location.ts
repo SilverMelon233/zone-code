@@ -1,6 +1,7 @@
 import { Location } from "@zonecode/core/location"
 import { Project } from "@zonecode/core/project"
 import { AbsolutePath } from "@zonecode/core/schema"
+import { Workspace } from "@zonecode/core/workspace"
 import { Effect, Layer } from "effect"
 import { tmpdir } from "./tmpdir"
 
@@ -21,6 +22,21 @@ export const tempLocationLayer = Layer.unwrap(
   ).pipe(
     Effect.map((tmp) => {
       const ref = Location.Ref.make({ directory: AbsolutePath.make(tmp.path) })
+      return Layer.succeed(Location.Service, Location.Service.of(location(ref)))
+    }),
+  ),
+)
+
+export const tempWorkspaceLocationLayer = Layer.unwrap(
+  Effect.acquireRelease(
+    Effect.promise(() => tmpdir()),
+    (tmp) => Effect.promise(() => tmp[Symbol.asyncDispose]()),
+  ).pipe(
+    Effect.map((tmp) => {
+      const ref = Location.Ref.make({
+        directory: AbsolutePath.make(tmp.path),
+        workspaceID: Workspace.ID.make("wrk_test"),
+      })
       return Layer.succeed(Location.Service, Location.Service.of(location(ref)))
     }),
   ),

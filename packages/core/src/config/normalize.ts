@@ -12,8 +12,6 @@ import { ConfigLSP } from "@zonecode/schema/config/lsp"
 import { ConfigMedia } from "@zonecode/schema/config/media"
 import { ConfigModel } from "@zonecode/schema/config/model"
 import { ConfigIdentity } from "@zonecode/schema/config/identity"
-import { ConfigMCP } from "@zonecode/schema/config/mcp"
-import { ConfigPlugin } from "@zonecode/schema/config/plugin"
 import { ConfigPolicy } from "@zonecode/schema/config/policy"
 import { ConfigProvider } from "@zonecode/schema/config/provider"
 import { ConfigReference } from "@zonecode/schema/config/reference"
@@ -21,12 +19,9 @@ import { ConfigExperimental } from "@zonecode/schema/config/experimental"
 import { Permission } from "@zonecode/schema/permission"
 import { ConfigAgentV1 } from "../v1/config/agent.js"
 import { ConfigCommandV1 } from "../v1/config/command.js"
-import { ConfigMCPV1 } from "../v1/config/mcp.js"
 import { ConfigPermissionV1 } from "../v1/config/permission.js"
-import { ConfigPluginV1 } from "../v1/config/plugin.js"
 import { ConfigProviderV1 } from "../v1/config/provider.js"
 import { ConfigMigrateV1 } from "../v1/config/migrate.js"
-import { PositiveInt } from "../schema.js"
 
 export interface Diagnostic {
   readonly kind: "conflict" | "invalid" | "removed" | "unsupported"
@@ -204,14 +199,7 @@ export function normalize(input: unknown): Result {
   const permissions = [...toolRules, ...permissionRules, ...nativePermissions]
   if (permissions.length || Array.isArray(input.permissions)) encoded.permissions = permissions
 
-  const legacyPlugins = decodeList(input.plugin, ConfigPluginV1.Spec, ["plugin"], diagnostics, decodeValue).map(
-    (plugin) => (typeof plugin === "string" ? plugin : { package: plugin[0], options: plugin[1] }),
-  )
-  const nativePlugins = decodeList(input.plugins, ConfigPlugin.Plugin, ["plugins"], diagnostics, decodeEncoded)
-  if (legacyPlugins.length || nativePlugins.length || Array.isArray(input.plugin) || Array.isArray(input.plugins))
-    encoded.plugins = [...legacyPlugins, ...nativePlugins]
-
-  normalizeMcp(input, encoded, diagnostics)
+  // External plugins and MCP are no longer supported.
   normalizeCompaction(input, encoded, diagnostics)
   normalizePolicies(input, encoded, diagnostics)
   normalizeExperimental(input, encoded, diagnostics)
@@ -253,122 +241,6 @@ export function normalize(input: unknown): Result {
   return { type: "normalized", encoded, diagnostics }
 }
 
-
-function normalizeMcp(input: Record<string, unknown>, encoded: Record<string, unknown>, diagnostics: Diagnostic[]) {
-  const legacyServers: Record<string, unknown> = {}
-  const nativeServers: Record<string, unknown> = {}
-  const timeout: Record<string, unknown> = {}
-  if (isRecord(input.experimental) && own(input.experimental, "mcp_timeout")) {
-    const value = decodeEncoded(
-      PositiveInt,
-      input.experimental.mcp_timeout,
-      ["experimental", "mcp_timeout"],
-      diagnostics,
-    )
-    // V1 never applied this to connecting, unlike a per-server timeout.
-    if (value !== undefined) {
-      timeout.catalog = value
-      timeout.execution = value
-    }
-  }
-  if (own(input, "mcp")) {
-    if (!isRecord(input.mcp)) invalid(["mcp"], diagnostics)
-    if (isRecord(input.mcp)) {
-      Object.entries(input.mcp).forEach(([name, value]) => {
-        const path = ["mcp", name]
-        if (isEnabledOnlyMcp(value)) {
-          diagnostics.push({ kind: "unsupported", path, message: "omitted enabled-only legacy MCP entry" })
-          return
-        }
-        if (name === "servers" && !isDirectLegacyMcp(value)) {
-          Object.entries(
-            decodeMap(expandServerTimeouts(value), ConfigMCP.Server, path, diagnostics, decodeEncoded),
-          ).forEach(([key, server]) => setOwn(nativeServers, key, server))
-          return
-        }
-        if (name === "timeout" && !isDirectLegacyMcp(value)) {
-          normalizeMcpTimeout(
-            typeof value === "number" ? ConfigMigrateV1.migrateMcpTimeout(value) : value,
-            timeout,
-            path,
-            diagnostics,
-          )
-          return
-        }
-        const server = decodeValue(ConfigMCPV1.Info, camelCaseLegacyOAuth(value), path, diagnostics)
-        if (server !== undefined)
-          setOwn(legacyServers, name, canonical(ConfigMCP.Server, ConfigMigrateV1.migrateMcp(server)))
-      })
-    }
-  }
-  const servers = mergeMaps(legacyServers, nativeServers, ["mcp", "servers"], diagnostics)
-  if (!Object.keys(servers).length && !Object.keys(timeout).length) {
-    if (isRecord(input.mcp) && !Object.keys(input.mcp).length) encoded.mcp = {}
-    return
-  }
-  encoded.mcp = {
-    ...(Object.keys(timeout).length ? { timeout } : {}),
-    ...(Object.keys(servers).length ? { servers } : {}),
-  }
-}
-
-const LegacyOAuthKeys = new Map([
-  ["client_id", "clientId"],
-  ["client_secret", "clientSecret"],
-  ["callback_port", "callbackPort"],
-  ["redirect_uri", "redirectUri"],
-])
-
-// V1 spelled oauth keys in camelCase, and its schema drops the snake_case ones the current schema and docs use, which
-// leaves a configured client ID unused. A camelCase key wins when both are given.
-function camelCaseLegacyOAuth(value: unknown) {
-  if (!isRecord(value) || !isRecord(value.oauth)) return value
-  const oauth = value.oauth
-  return {
-    ...value,
-    oauth: Object.fromEntries(
-      Object.entries(oauth).map(([key, field]) => {
-        const camel = LegacyOAuthKeys.get(key)
-        return camel && !own(oauth, camel) ? [camel, field] : [key, field]
-      }),
-    ),
-  }
-}
-
-// Native servers accept the V1 bare-number timeout so one V1-shaped field does not drop the whole server.
-function expandServerTimeouts(value: unknown) {
-  if (!isRecord(value)) return value
-  return Object.fromEntries(
-    Object.entries(value).map(([name, server]) => [
-      name,
-      isRecord(server) && typeof server.timeout === "number"
-        ? { ...server, timeout: ConfigMigrateV1.migrateMcpTimeout(server.timeout) }
-        : server,
-    ]),
-  )
-}
-
-function normalizeMcpTimeout(
-  value: unknown,
-  timeout: Record<string, unknown>,
-  path: string[],
-  diagnostics: Diagnostic[],
-) {
-  if (!isRecord(value)) {
-    invalid(path, diagnostics)
-    return
-  }
-  const recognized = Object.entries(ConfigMCP.Timeout.fields).filter(([key]) => own(value, key))
-  if (Object.keys(value).length && !recognized.length) {
-    invalid(path, diagnostics)
-    return
-  }
-  recognized.forEach(([key, field]) => {
-    const leaf = decodeEncoded(field, value[key], [...path, key], diagnostics)
-    if (leaf === undefined) return
-    overlay(timeout, key, leaf, [...path, key], diagnostics)
-  })
-}
 
 function normalizeCompaction(
   input: Record<string, unknown>,
@@ -851,14 +723,6 @@ function invalid(path: string[], diagnostics: Diagnostic[]) {
 
 function conflict(path: string[], diagnostics: Diagnostic[]) {
   diagnostics.push({ kind: "conflict", path, message: "retained native value over legacy value" })
-}
-
-function isDirectLegacyMcp(value: unknown) {
-  return isRecord(value) && (value.type === "local" || value.type === "remote")
-}
-
-function isEnabledOnlyMcp(value: unknown) {
-  return isRecord(value) && !own(value, "type") && typeof value.enabled === "boolean"
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {

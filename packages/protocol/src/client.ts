@@ -39,7 +39,6 @@ export const groupNames = {
   "server.migration": "migration",
   "server.location": "location",
   "server.agent": "agent",
-  "server.plugin": "plugin",
   "server.session": "session",
   "server.message": "message",
   "server.model": "model",
@@ -59,7 +58,6 @@ export const groupNames = {
   "server.event": "event",
   "server.experimental": "experimental",
   "server.shell": "shell",
-  "server.mcp": "mcp",
   "server.reference": "reference",
   "server.project": "project",
   "server.zone": "zone",
@@ -85,11 +83,6 @@ export const deprecatedClientPaths = new Set([
   "generate.image",
   "generate.text",
   "integration.wellknown.add",
-  "mcp.add",
-  "mcp.client.token",
-  "mcp.connect",
-  "mcp.disconnect",
-  "mcp.remove",
   "migration.v1.status",
   "session.export",
   "session.import",
@@ -105,7 +98,6 @@ export const deprecatedClientPaths = new Set([
 ])
 
 export const promiseOmitEndpoints = new Set([
-  "mcp.client",
   "machine.link",
   "generate.textLegacy",
 ])
@@ -114,7 +106,6 @@ export const effectOmitEndpoints = new Set([
   "fs.write",
   "media.get",
   "artifacts.view",
-  "mcp.client",
   "machine.link",
   "generate.textLegacy",
 ])

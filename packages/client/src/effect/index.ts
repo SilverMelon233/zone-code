@@ -13,7 +13,6 @@ export type {
   EventApi,
   IntegrationApi,
   ModelApi,
-  PluginApi,
   ProviderApi,
   ReferenceApi,
   RpcApi,

@@ -28,7 +28,6 @@ import { Job } from "@zonecode/core/job"
 import { KV } from "@zonecode/core/kv"
 import { Location } from "@zonecode/core/location"
 import { Machines } from "@zonecode/core/machine/machines"
-import { Mcp } from "@zonecode/core/mcp/index"
 import { Model } from "@zonecode/core/model"
 import { ModelsDev } from "@zonecode/core/models-dev"
 import { Npm } from "@zonecode/util/npm"
@@ -57,8 +56,7 @@ import { WebSearch } from "@zonecode/core/websearch"
 import { Worktree } from "@zonecode/core/worktree"
 import { WorktreeStrategies } from "@zonecode/core/worktree/strategies"
 import { Effect, Layer } from "effect"
-import { tempLocationLayer } from "../fixture/location"
-import { emptyMcpLayer } from "../fixture/mcp"
+import { tempWorkspaceLocationLayer } from "../fixture/location"
 import { offlineModels } from "../fixture/models"
 
 const npmLayer = Layer.succeed(
@@ -152,7 +150,6 @@ export const makePluginTestLayer = (
       Job.node,
       KV.node,
       Machines.node,
-      Mcp.node,
       SessionInbox.node,
       Session.node,
       SessionRunnerModel.node,
@@ -174,10 +171,9 @@ export const makePluginTestLayer = (
       WorktreeStrategies.node,
     ]),
     [
-      Location.node.replace(tempLocationLayer),
+      Location.node.replace(tempWorkspaceLocationLayer),
       Npm.node.replace(npmLayer),
       Config.node.replace(configLayer),
-      Mcp.node.replace(emptyMcpLayer),
       Generate.node.replace(generate),
       Permission.node.replace(permission),
       offlineModels,

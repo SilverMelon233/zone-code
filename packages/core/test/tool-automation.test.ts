@@ -73,7 +73,7 @@ const memory = () => {
               ? { ...input.action, to: input.action.to ?? { session: input.sessionID! } }
               : input.action,
           status: "active",
-          ...(input.trigger.type === "event" ? {} : { nextDueAt: DateTime.add(now, { minutes: 20 }) }),
+          nextDueAt: DateTime.add(now, { minutes: 20 }),
           runCount: 0,
           time: { created: now, updated: now },
         }

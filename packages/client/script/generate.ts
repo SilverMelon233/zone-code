@@ -27,19 +27,16 @@ import { InstructionEntry } from "@zonecode/schema/instruction-entry"
 import { Integration } from "@zonecode/schema/integration"
 import { Job } from "@zonecode/schema/job"
 import { Location } from "@zonecode/schema/location"
-import { Mcp } from "@zonecode/schema/mcp"
 import { Model } from "@zonecode/schema/model"
 import { Money } from "@zonecode/schema/money"
 import { Permission } from "@zonecode/schema/permission"
 import { PermissionSaved } from "@zonecode/schema/permission-saved"
-import { Plugin } from "@zonecode/schema/plugin"
 import { Project } from "@zonecode/schema/project"
 import { Worktree } from "@zonecode/schema/worktree"
 import { AgentAttachment, FileAttachment, Prompt, PromptMention } from "@zonecode/schema/prompt"
 import { PromptInput } from "@zonecode/schema/prompt-input"
 import { Provider } from "@zonecode/schema/provider"
 import { Push } from "@zonecode/schema/push"
-import { ConnectTicket } from "@zonecode/schema/connect-ticket"
 import { Question } from "@zonecode/schema/question"
 import { Reference } from "@zonecode/schema/reference"
 import { AbsolutePath, RelativePath } from "@zonecode/schema/schema"
@@ -90,18 +87,15 @@ const effectTypeReferences = [
   ...namespaceTypes("Job", "@zonecode/schema/job", Job),
   typeReference("Location.PublicRef", "@zonecode/schema/location", Location.PublicRef),
   typeReference("Location.PublicInfo", "@zonecode/schema/location", Location.PublicInfo),
-  ...namespaceTypes("Mcp", "@zonecode/schema/mcp", Mcp),
   ...namespaceTypes("Model", "@zonecode/schema/model", Model),
   ...namespaceTypes("Money", "@zonecode/schema/money", Money),
   ...namespaceTypes("Permission", "@zonecode/schema/permission", Permission),
   ...namespaceTypes("PermissionSaved", "@zonecode/schema/permission-saved", PermissionSaved),
-  ...namespaceTypes("Plugin", "@zonecode/schema/plugin", Plugin),
   ...namespaceTypes("Project", "@zonecode/schema/project", Project),
   ...namespaceTypes("Worktree", "@zonecode/schema/worktree", Worktree),
   ...namespaceTypes("PromptInput", "@zonecode/schema/prompt-input", PromptInput),
   ...namespaceTypes("Provider", "@zonecode/schema/provider", Provider),
   ...namespaceTypes("Push", "@zonecode/schema/push", Push),
-  ...namespaceTypes("ConnectTicket", "@zonecode/schema/connect-ticket", ConnectTicket),
   ...namespaceTypes("Question", "@zonecode/schema/question", Question),
   ...namespaceTypes("Reference", "@zonecode/schema/reference", Reference),
   ...namespaceTypes("Session", "@zonecode/schema/session", Session),

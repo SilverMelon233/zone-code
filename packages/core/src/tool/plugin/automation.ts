@@ -91,12 +91,12 @@ export const Plugin = {
         editor.namespace({
           name: "automation",
           description:
-            "Schedule recurring or one-off jobs (cron jobs, timers, reminders). Each one runs a prompt or Code Mode action at a time, every interval, on a cron or when a connected MCP server sends an event. Use these when the user asks you to schedule, remind, repeat or check back on something, instead of waiting, sleeping or polling.",
+            "Schedule recurring or one-off jobs (cron jobs, timers, reminders). Each one runs a prompt or Code Mode action at a time, every interval, or on a cron. Use these when the user asks you to schedule, remind, repeat or check back on something, instead of waiting, sleeping or polling.",
         })
         editor.add({
           name: "create",
           description:
-            "Create an automation that runs a prompt, a Code Mode script, or a shell command once at a set time, on an interval, on a cron, or when an MCP server sends an event.",
+            "Create an automation that runs a prompt, a Code Mode script, or a shell command once at a set time, on an interval, on a cron, or on a cron.",
           input: Automation.Request,
           output: View,
           options: { namespace: "automation", codemode: true },
@@ -160,7 +160,7 @@ export const Plugin = {
         editor.add({
           name: "resume",
           description:
-            "Resume a paused automation. A missed `at` runs once; repeating timers resume at their next slot. Event watches request replay from their saved cursor.",
+            "Resume a paused automation. A missed `at` runs once; repeating timers resume at their next slot.",
           input: IDInput,
           output: View,
           options: { namespace: "automation", codemode: true },
@@ -240,8 +240,6 @@ function triggerSummary(trigger: Automation.Trigger) {
       return `every ${trigger.every}`
     case "cron":
       return `cron "${trigger.cron}"`
-    case "event":
-      return `on ${trigger.server} ${trigger.event}`
     default:
       return absurd<string>(trigger)
   }

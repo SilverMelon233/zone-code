@@ -18,11 +18,9 @@ import { Integration } from "./integration.js"
 import { LegacyEventV1 } from "./legacy-event.js"
 import { LspEvent } from "./lsp-event.js"
 import { LocationEvent } from "./location-event.js"
-import { McpEvent } from "./mcp-event.js"
 import { Model } from "./model.js"
 import { ModelsDev } from "./models-dev.js"
 import { Permission } from "./permission.js"
-import { Plugin } from "./plugin.js"
 import { Project } from "./project.js"
 import { Provider } from "./provider.js"
 import { Worktree } from "./worktree.js"
@@ -55,7 +53,6 @@ const featureDefinitions = Event.inventory(
   ...FileSystem.Event.Definitions,
   ...Reference.Event.Definitions,
   ...Permission.Event.Definitions,
-  ...Plugin.Event.Definitions,
   ...Project.Event.Definitions,
   ...Worktree.Event.Definitions,
   ...Command.Event.Definitions,
@@ -76,9 +73,6 @@ export const ServerDefinitions = Event.inventory(
   ...SessionStatusEvent.Definitions,
   ...InstallationEvent.Definitions,
   ...VcsEvent.Definitions,
-  McpEvent.StatusChanged,
-  McpEvent.ResourcesChanged,
-  McpEvent.ExperimentalEvent,
 )
 export const Server = Event.latest(ServerDefinitions)
 export type ServerEvent = Schema.Schema.Type<(typeof ServerDefinitions)[number]>
@@ -89,7 +83,6 @@ export const Definitions = Event.inventory(
   ...InstallationEvent.Definitions,
   ...featureDefinitions,
   ...LspEvent.Definitions,
-  ...McpEvent.Definitions,
   ...LegacyEventV1.Definitions,
   ...FileSystemV1.Event.Definitions,
   ...SessionStatusEvent.Definitions,

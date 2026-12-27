@@ -39,7 +39,6 @@ import { SessionInbox } from "@zonecode/core/session/inbox"
 import { SessionInboxTable, SessionTable } from "@zonecode/core/session/sql"
 import { SessionStore } from "@zonecode/core/session/store"
 import { Tool } from "@zonecode/core/tool"
-import { McpTool } from "@zonecode/core/tool/mcp"
 import { AutomationTools } from "@zonecode/core/tool/plugin/automation"
 import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { makeLocationServiceMap } from "./fixture/location-service-map"
@@ -325,7 +324,6 @@ const locations = makeGlobalNode({
             Layer.mock(Model.Service, {
               available: () => Effect.sync(() => availableModels),
             }),
-            Layer.mock(McpTool.Service, { flush: Effect.void }),
             Layer.mock(Plugin.Service, {
               awaitActivation: Effect.suspend(() => activationGate),
             }),
@@ -1375,8 +1373,6 @@ describe("Automation", () => {
       const { db } = yield* Database.Service
       const now = yield* Clock.currentTimeMillis
       const projectID = (yield* creator).projectID
-      const agent = Agent.ID.make("build")
-      const watch = { type: "event" as const, server: "ci", event: "build.changed" }
       const row = (id: string, values: Partial<typeof AutomationTable.$inferInsert>) => ({
         id: Automation.ID.make(id),
         project_id: projectID,
@@ -1395,21 +1391,12 @@ describe("Automation", () => {
         .values([
           row("aut_timer", { next_due_at: now + 1 }),
           row("aut_done", { status: "done" }),
-          // A watch before its first open, and one from the first build, whose position also had an `id`.
-          row("aut_watch", { trigger: watch, status: "paused", event_position: { agent } }),
-          row("aut_first_watch", {
-            trigger: watch,
-            status: "done",
-            event_position: { agent, cursor: null, id: "evt" } as { agent: Agent.ID },
-          }),
         ])
         .run()
         .pipe(Effect.orDie)
       expect((yield* automations.list()).map((item) => `${item.id} ${item.status}`)).toEqual([
         "aut_done done",
-        "aut_first_watch done",
         "aut_timer active",
-        "aut_watch paused",
       ])
     }),
   )

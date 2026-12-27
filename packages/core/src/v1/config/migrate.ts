@@ -5,7 +5,6 @@ import { ConfigModel } from "@zonecode/schema/config/model"
 import { Option, Schema } from "effect"
 import { ConfigAgentV1 } from "./agent.js"
 import { ConfigCommandV1 } from "./command.js"
-import { ConfigMCPV1 } from "./mcp.js"
 import { ConfigPermissionV1 } from "./permission.js"
 import { ConfigProviderV1 } from "./provider.js"
 import { ConfigProviderOptionsV1 } from "./provider-options.js"
@@ -80,42 +79,6 @@ export function modelSelection(input?: string, variant?: string) {
     providerID: providerID(selection.providerID),
     model: selection.model,
     ...(selected === undefined || selected.length === 0 || selected.includes("#") ? {} : { variant: selected }),
-  }
-}
-
-// V1 had a single MCP timeout, so a bare number bounds every phase.
-export function migrateMcpTimeout(timeout: number) {
-  return { startup: timeout, catalog: timeout, execution: timeout }
-}
-
-export function migrateMcp(info: ConfigMCPV1.Info) {
-  const disabled = info.enabled === undefined ? undefined : !info.enabled
-  if (info.type === "local")
-    return {
-      type: info.type,
-      command: info.command,
-      cwd: info.cwd,
-      environment: info.environment,
-      disabled,
-      codemode: info.codemode,
-      timeout: info.timeout === undefined ? undefined : migrateMcpTimeout(info.timeout),
-      protocol: info.protocol,
-    }
-  return {
-    type: info.type,
-    url: info.url,
-    headers: info.headers,
-    oauth: info.oauth && {
-      client_id: info.oauth.clientId,
-      client_secret: info.oauth.clientSecret,
-      scope: info.oauth.scope,
-      callback_port: info.oauth.callbackPort,
-      redirect_uri: info.oauth.redirectUri,
-    },
-    disabled,
-    codemode: info.codemode,
-    timeout: info.timeout === undefined ? undefined : migrateMcpTimeout(info.timeout),
-    protocol: info.protocol,
   }
 }
 

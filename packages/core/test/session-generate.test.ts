@@ -28,7 +28,6 @@ import { Instance } from "@zonecode/core/instance/service"
 import { Instructions } from "@zonecode/core/instructions/index"
 import { InstructionBuiltIns } from "@zonecode/core/instructions/builtins"
 import { Location } from "@zonecode/core/location"
-import { McpInstructions } from "@zonecode/core/mcp/instructions"
 import { ID } from "@zonecode/core/model"
 import { Project } from "@zonecode/core/project"
 import { Provider } from "@zonecode/core/provider"
@@ -128,7 +127,6 @@ const discovery = Layer.mock(InstructionDiscovery.Service, {
   load: () => Effect.succeed(Instructions.empty),
 })
 const references = Layer.mock(ReferenceInstructions.Service, { load: () => Effect.succeed(Instructions.empty) })
-const mcp = Layer.mock(McpInstructions.Service, { load: () => Effect.succeed(Instructions.empty) })
 const tools = Layer.mock(Tool.Service, {
   snapshot: () =>
     Effect.succeed({
@@ -171,7 +169,6 @@ const it = testEffect(
       InstructionBuiltIns.node.replace(builtins),
       InstructionDiscovery.node.replace(discovery),
       ReferenceInstructions.node.replace(references),
-      McpInstructions.node.replace(mcp),
       PluginSupervisor.node.replace(Layer.empty),
       Tool.node.replace(tools),
       Location.node.replace(Location.boundNode({ directory: AbsolutePath.make("/project") })),

@@ -72,7 +72,6 @@ export const iconOrigins: Partial<Record<ArtworkName, [date: string, author: str
   lock: ["2026-09-09", "Brendan Allan"],
   "magnifying-glass": ["2025-12-10", "Adam"],
   "magnifying-glass-menu": ["2025-12-10", "Adam"],
-  mcp: ["2025-12-10", "Adam"],
   menu: ["2025-12-22", "Adam"],
   minus: ["2026-10-17", "Kit Langton"],
   models: ["2026-01-26", "David Hill"],

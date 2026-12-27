@@ -5,7 +5,6 @@ import type { AISDKHooks } from "@zonecode/plugin/effect/aisdk"
 import type { IntegrationMethodRegistration } from "@zonecode/plugin/effect/integration"
 import { EventManifest } from "@zonecode/schema/event-manifest"
 import type { Event } from "@zonecode/schema/event"
-import { ServerConfig } from "@zonecode/schema/mcp"
 import { App } from "../app.js"
 import { Clock, Effect, Schema, Stream } from "effect"
 import { Agent } from "../agent.js"
@@ -23,7 +22,6 @@ import { KV } from "../kv.js"
 import { Location } from "../location.js"
 import { LocationServiceMap } from "../location-service-map.js"
 import { Model } from "../model.js"
-import { Mcp } from "../mcp/index.js"
 import { Session } from "../session.js"
 import { InstructionEntry } from "../session/instruction-entry.js"
 import { Provider } from "../provider.js"
@@ -41,7 +39,6 @@ import { WorktreeStrategies } from "../worktree/strategies.js"
 import { Generate } from "../generate.js"
 import { Permission } from "../permission.js"
 import { PluginHooks } from "./hooks.js"
-import { type Interface, Service } from "./service.js"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 
 const mutable = <T>(value: T) => value as DeepMutable<T>
@@ -54,7 +51,7 @@ const isRpcType = (type: string): type is RpcEvent["type"] => type.startsWith("r
 const isRpcEvent = (event: Event.Payload): event is RpcEvent => isRpcType(event.type)
 const isPublicEvent = (event: Event.Payload): event is EventManifest.ServerEvent | RpcEvent =>
   EventManifest.isServer(event) || isRpcEvent(event)
-export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (plugin: Pick<Interface, "list">) {
+export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (_plugin?: unknown) {
   const app = yield* App.Service
   const agents = yield* Agent.Service
   const artifacts = yield* Artifact.Service
@@ -66,7 +63,6 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (plugin
   const bus = yield* Bus.Service
   const integration = yield* Integration.Service
   const kv = yield* KV.Service
-  const mcp = yield* Mcp.Service
   const environment = yield* Environment.Service
   const forms = yield* Form.Service
   const location = yield* Location.Service
@@ -467,20 +463,6 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (plugin
           })
         }),
     },
-    mcp: {
-      list: (input) => fromLocation(input, Mcp.Service, mcp, (mcp) => mcp.servers()),
-      reload: mcp.reload,
-      transform: (callback) =>
-        mcp.transform((editor) => {
-          callback({
-            list: () => editor.list().map(([name, config]) => [name, mutable(config)]),
-            get: (name) => mutable(editor.get(name)),
-            set: (name, config) => editor.set(name, Schema.decodeUnknownSync(ServerConfig)(config)),
-            update: editor.update,
-            remove: editor.remove,
-          })
-        }),
-    },
     permission: {
       hook: (name, callback) => hooks.register("permission", name, callback),
       list: (input) => permission.forSession(input.sessionID),
@@ -502,9 +484,6 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (plugin
               Effect.fail(new Tool.Error({ message: `Session not found: ${error.sessionID}`, error })),
           }),
         ),
-    },
-    plugin: {
-      list: (input) => fromLocation(input, Service, plugin, (plugin) => plugin.list()),
     },
     reference: {
       list: (input) => fromLocation(input, Reference.Service, reference, (reference) => reference.list()),
@@ -711,8 +690,8 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (plugin
   })
 })
 
-export const make = Effect.fn("PluginHost.make")(function* (plugin: Pick<Interface, "list">, pluginID: string) {
-  return (yield* makeFactory(plugin))(pluginID)
+export const make = Effect.fn("PluginHost.make")(function* (_plugin: unknown, pluginID: string) {
+  return (yield* makeFactory())(pluginID)
 })
 
 export const requirements = LayerNode.group([
@@ -727,7 +706,6 @@ export const requirements = LayerNode.group([
   Bus.node,
   Integration.node,
   KV.node,
-  Mcp.node,
   Environment.node,
   Form.node,
   Location.node,

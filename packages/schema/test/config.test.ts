@@ -3,10 +3,8 @@ import { Schema } from "effect"
 import { Config } from "../src/config.js"
 import { ConfigAgent } from "../src/config/agent.js"
 import { ConfigFlag } from "../src/config/flag.js"
-import { ConfigMCP } from "../src/config/mcp.js"
 import { ConfigPolicy } from "../src/config/policy.js"
 import { ConfigProvider } from "../src/config/provider.js"
-import { Mcp } from "../src/mcp.js"
 import { Provider } from "../src/provider.js"
 import { AbsolutePath } from "../src/schema.js"
 import { WebSearch } from "../src/websearch.js"
@@ -41,36 +39,30 @@ describe("Config.Entry", () => {
     expect(Schema.encodeSync(Config.Info)(Schema.decodeUnknownSync(Config.Info)(input))).toEqual(input)
   })
 
-  test("normalizes legacy prefixed integration.use statements into mcp.use and plugin.use", () => {
+  test("normalizes legacy prefixed integration.use statements into plugin.use", () => {
     const decode = Schema.decodeUnknownSync(Schema.Array(ConfigPolicy.Info))
     expect(
       decode([
-        { action: "integration.use", resource: "mcp:*", effect: "deny" },
-        { action: "integration.use", resource: "mcp:github", effect: "allow" },
         { action: "integration.use", resource: "plugin:@acme/plugin", effect: "deny" },
         { action: "integration.use", resource: "*", effect: "deny" },
         { action: "integration.use", resource: "zonecode#org_01", effect: "allow" },
         { action: "integration.use", resource: "https://ai.acme.com", effect: "allow" },
         { action: "integration.use", resource: "constructor:x", effect: "allow" },
-        { action: "integration.connect", resource: "mcp:x", effect: "allow" },
       ]),
     ).toEqual([
-      { action: "mcp.use", resource: "*", effect: "deny" },
-      { action: "mcp.use", resource: "github", effect: "allow" },
       { action: "plugin.use", resource: "@acme/plugin", effect: "deny" },
       // A bare wildcard keeps its action, which now means every integration.
       { action: "integration.use", resource: "*", effect: "deny" },
       { action: "integration.use", resource: "zonecode#org_01", effect: "allow" },
       { action: "integration.use", resource: "https://ai.acme.com", effect: "allow" },
       { action: "integration.use", resource: "constructor:x", effect: "allow" },
-      { action: "integration.connect", resource: "mcp:x", effect: "allow" },
     ])
     // Config documents decode through the same schema, top-level and experimental alike.
     const config = Schema.decodeUnknownSync(Config.Info)({
-      policies: [{ action: "integration.use", resource: "mcp:deploy", effect: "deny" }],
+      policies: [{ action: "integration.use", resource: "plugin:deploy", effect: "deny" }],
       experimental: { policies: [{ action: "integration.use", resource: "plugin:local", effect: "deny" }] },
     })
-    expect(config.policies).toEqual([{ action: "mcp.use", resource: "deploy", effect: "deny" }])
+    expect(config.policies).toEqual([{ action: "plugin.use", resource: "deploy", effect: "deny" }])
     expect(config.experimental?.policies).toEqual([{ action: "plugin.use", resource: "local", effect: "deny" }])
   })
 
@@ -156,17 +148,6 @@ describe("Config.Entry", () => {
       info: new Config.Info({
         default_agent: undefined,
         agents: { reviewer: new ConfigAgent.Info({ description: undefined }) },
-        mcp: new ConfigMCP.Info({
-          timeout: undefined,
-          servers: {
-            docs: new Mcp.RemoteConfig({
-              type: "remote",
-              url: "https://example.com/mcp",
-              headers: undefined,
-              oauth: new Mcp.OAuthConfig({ client_id: undefined }),
-            }),
-          },
-        }),
         providers: { custom: new ConfigProvider.Info({ canonical: undefined, headers: undefined }) },
       }),
     })
@@ -176,11 +157,6 @@ describe("Config.Entry", () => {
     expect(encoded).not.toHaveProperty("path")
     expect(encoded.info).not.toHaveProperty("default_agent")
     expect(encoded.info.agents?.reviewer).not.toHaveProperty("description")
-    expect(encoded.info.mcp).not.toHaveProperty("timeout")
-    const docs = encoded.info.mcp?.servers?.docs
-    if (docs?.type !== "remote" || docs.oauth === false) throw new Error("Expected a remote MCP server")
-    expect(docs).not.toHaveProperty("headers")
-    expect(docs.oauth).not.toHaveProperty("client_id")
     expect(encoded.info.providers?.custom).not.toHaveProperty("headers")
     expect(encoded.info.providers?.custom).not.toHaveProperty("canonical")
   })

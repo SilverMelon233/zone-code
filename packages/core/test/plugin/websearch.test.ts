@@ -6,7 +6,7 @@ import { Integration } from "@zonecode/core/integration"
 import { WebSearch } from "@zonecode/core/websearch"
 import { WebSearchExa } from "@zonecode/core/plugin/websearch/exa"
 import { WebSearchFirecrawl } from "@zonecode/core/plugin/websearch/firecrawl"
-import { WebSearchMcp } from "@zonecode/core/plugin/websearch/mcp"
+import { WebSearchHttp } from "@zonecode/core/plugin/websearch/mcp"
 import { WebSearchParallel } from "@zonecode/core/plugin/websearch/parallel"
 import { WebSearchPerplexity } from "@zonecode/core/plugin/websearch/perplexity"
 import { WebSearchTavily } from "@zonecode/core/plugin/websearch/tavily"
@@ -43,7 +43,7 @@ beforeEach(() => {
 const it = webSearchIntegrationTest
 
 describe("built-in web search providers", () => {
-  // Exa stands in for Parallel and Firecrawl, which share its WebSearchMcp request path.
+  // Exa stands in for Parallel and Firecrawl, which share its WebSearchHttp request path.
   ;[WebSearchExa.Plugin, WebSearchTavily.Plugin, WebSearchTinyFish.Plugin].forEach((plugin) => {
     it.effect(`releases rate-limited HTTP requests for ${plugin.id} before caching their errors`, () =>
       Effect.gen(function* () {
@@ -78,7 +78,7 @@ describe("built-in web search providers", () => {
           const error = yield* websearch.query({ query: "limited", providerID: provider?.id }).pipe(Effect.flip)
           expect(error).toBeInstanceOf(WebSearch.RequestError)
           if (!(error instanceof WebSearch.RequestError)) return
-          expect(error.cause).toBeInstanceOf(WebSearchMcp.ToolError)
+          expect(error.cause).toBeInstanceOf(WebSearchHttp.ToolError)
           expect(error.cause).toMatchObject({ message })
         }),
       )
@@ -559,7 +559,7 @@ describe("built-in web search providers", () => {
   )
 })
 
-describe("WebSearchMcp.parseResponse", () => {
+describe("WebSearchHttp.parseResponse", () => {
   const output = Schema.Struct({ value: Schema.String })
   const events = (...messages: object[]) =>
     messages.map((message) => `event: message\ndata: ${JSON.stringify(message)}\n\n`).join("")
@@ -568,9 +568,9 @@ describe("WebSearchMcp.parseResponse", () => {
     Effect.gen(function* () {
       const compact = 'data:{"id":1,"result":{"value":"compact"}}\n\n'
       const multiline = 'event: message\r\ndata: {"id":1,\r\ndata:"result":{"value":"split"}}\r\n\r\n'
-      expect(yield* WebSearchMcp.parseResponse(compact, output)).toEqual({ value: "compact" })
-      expect(yield* WebSearchMcp.parseResponse(multiline, output)).toEqual({ value: "split" })
-      expect(yield* WebSearchMcp.parseResponse(compact.trimEnd(), output)).toEqual({ value: "compact" })
+      expect(yield* WebSearchHttp.parseResponse(compact, output)).toEqual({ value: "compact" })
+      expect(yield* WebSearchHttp.parseResponse(multiline, output)).toEqual({ value: "split" })
+      expect(yield* WebSearchHttp.parseResponse(compact.trimEnd(), output)).toEqual({ value: "compact" })
     }),
   )
 
@@ -581,9 +581,9 @@ describe("WebSearchMcp.parseResponse", () => {
         { jsonrpc: "2.0", id: 7, method: "ping" },
         { jsonrpc: "2.0", id: 1, result: { value: "found" } },
       )
-      expect(yield* WebSearchMcp.parseResponse(body, output)).toEqual({ value: "found" })
+      expect(yield* WebSearchHttp.parseResponse(body, output)).toEqual({ value: "found" })
       expect(
-        (yield* WebSearchMcp.parseResponse(
+        (yield* WebSearchHttp.parseResponse(
           events({ jsonrpc: "2.0", id: 1, error: { code: -32000, message: "quota exceeded" } }),
           output,
         ).pipe(Effect.flip)).message,

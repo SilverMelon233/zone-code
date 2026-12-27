@@ -90,7 +90,6 @@ export type AppIconName =
   | "lock"
   | "magnifying-glass"
   | "magnifying-glass-menu"
-  | "mcp"
   | "menu"
   | "minus"
   | "models"

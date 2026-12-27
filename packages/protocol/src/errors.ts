@@ -135,14 +135,6 @@ export class FileNotFoundError extends Schema.TaggedError<FileNotFoundError>()(
   { httpApiStatus: 404 },
 ) {}
 
-export class PluginNotFoundError extends Schema.TaggedError<PluginNotFoundError>()(
-  "PluginNotFoundError",
-  {
-    pluginID: Schema.String,
-    message: Schema.String,
-  },
-  { httpApiStatus: 404 },
-) {}
 export class AgentNotFoundError extends Schema.TaggedError<AgentNotFoundError>()(
   "AgentNotFoundError",
   {
@@ -166,15 +158,6 @@ export class MessageNotFoundError extends Schema.TaggedError<MessageNotFoundErro
   {
     sessionID: Schema.String,
     messageID: Schema.String,
-    message: Schema.String,
-  },
-  { httpApiStatus: 404 },
-) {}
-
-export class McpServerNotFoundError extends Schema.TaggedError<McpServerNotFoundError>()(
-  "McpServerNotFoundError",
-  {
-    server: Schema.String,
     message: Schema.String,
   },
   { httpApiStatus: 404 },

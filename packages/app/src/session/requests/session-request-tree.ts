@@ -89,8 +89,7 @@ export function sessionFormRequest(
   sessionID?: string,
   include: (item: FormInfo) => boolean = (item) =>
     item.metadata?.kind === "question" ||
-    item.metadata?.kind === "websearch.provider" ||
-    item.metadata?.kind === "mcp-elicitation",
+    item.metadata?.kind === "websearch.provider",
 ) {
   return sessionTreeRequest(session, request, sessionID, include)
 }

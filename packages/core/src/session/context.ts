@@ -27,8 +27,6 @@ import { InstructionBuiltIns } from "../instructions/builtins.js"
 import { Location } from "../location.js"
 import { MachineInstructions } from "../machine/instructions.js"
 import { Environments } from "../environments.js"
-import { McpInstructions } from "../mcp/instructions.js"
-import { McpTool } from "../tool/mcp.js"
 import { EnvSecretInstructions } from "../env-secret/instructions.js"
 import { ReferenceInstructions } from "../reference/instructions.js"
 import { Tool } from "../tool.js"
@@ -125,8 +123,6 @@ const layer = Layer.effect(
     const sessionCwd = yield* SessionCwd.make
     const cwdInstructions = yield* SessionCwdInstructions.Service
     const machineInstructions = yield* MachineInstructions.Service
-    const mcpInstructions = yield* McpInstructions.Service
-    const mcpTools = yield* McpTool.Service
     const models = yield* SessionRunnerModel.Service
     const request = yield* SessionModelRequest.Service
     const envSecretInstructions = yield* EnvSecretInstructions.Service
@@ -202,7 +198,6 @@ const layer = Layer.effect(
 
     const select = Effect.fn("SessionContext.select")(function* (sessionID: SessionSchema.ID) {
       const session = yield* selectSession(sessionID)
-      yield* mcpTools.flush
       const agent = yield* selectAgent(session)
       // Session permissions narrow discovery the same way they narrow the tool snapshot.
       const policy = Permission.Policy.fromRules(agent.info.permissions, session.permissions ?? [])
@@ -254,7 +249,6 @@ const layer = Layer.effect(
           secrets: envSecretInstructions.load(),
           discovery: discovery.load(),
           references: referenceInstructions.load(),
-          mcp: mcpInstructions.load(tools),
           machines: machineInstructions.load(),
           entries: entries.load(sessionID),
         },
@@ -269,7 +263,6 @@ const layer = Layer.effect(
         instructions: Instructions.combine([
           CodeModeInstructions.make(tools.codeModeCatalog),
           CodeModeAgents.instructions(codeModeAgents && tools.codeModeCatalog !== undefined, delegate),
-          loaded.mcp,
           loaded.references,
           loaded.machines,
           loaded.discovery,
@@ -366,8 +359,6 @@ export const node = makeLocationNode({
     Location.node,
     MachineInstructions.node,
     Environments.node,
-    McpInstructions.node,
-    McpTool.node,
     EnvSecretInstructions.node,
     ReferenceInstructions.node,
     SessionCwdInstructions.node,

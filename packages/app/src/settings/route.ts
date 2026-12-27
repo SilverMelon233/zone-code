@@ -10,7 +10,6 @@ export type SettingsRootTab =
   | "models"
   | "roles"
   | "secrets"
-  | "extensions"
   | "servers"
   | "experimental"
   | "about"
@@ -27,13 +26,11 @@ export type SettingsServerTab =
   | "models"
   | "roles"
   | "secrets"
-  | "extensions"
 
-export type SettingsProjectTab = "general" | "extensions"
+export type SettingsProjectTab = "general"
 
 type SettingsViewState = {
   target?: string
-  subtab?: "mcps" | "plugins" | "lsps"
   searchActivation?: number
 }
 
@@ -62,7 +59,6 @@ const rootTabs: Record<SettingsRootTab, true> = {
   models: true,
   roles: true,
   secrets: true,
-  extensions: true,
   servers: true,
   experimental: true,
   about: true,
@@ -70,13 +66,6 @@ const rootTabs: Record<SettingsRootTab, true> = {
 
 const projectTabs: Record<SettingsProjectTab, true> = {
   general: true,
-  extensions: true,
-}
-
-const subtabs: Record<NonNullable<SettingsView["subtab"]>, true> = {
-  mcps: true,
-  plugins: true,
-  lsps: true,
 }
 
 export function parseSettingsView(
@@ -88,24 +77,18 @@ export function parseSettingsView(
   const tab = params.get("tab") ?? "general"
   const server = params.get("server") ?? undefined
   const project = params.get("project")
-  const subtab = params.get("subtab")
-  const nested = subtab && isSubtab(subtab) && tab === "extensions" ? subtab : undefined
 
   if (project && server && isProjectTab(tab))
-    return { type: "project", server, project, tab, subtab: nested, ...transient }
+    return { type: "project", server, project, tab, ...transient }
 
   // Links to a server's own page, which the Servers page replaced, name a server without a tab.
   if (!project && server && !params.has("tab")) return { type: "root", tab: "servers", server, ...transient }
 
-  // The desktop's Plugins page is now the Plugins tab of Extensions, so links to it and `layout.settings("plugins")`
-  // land there.
-  if (!project && tab === "plugins") return { type: "root", tab: "extensions", server, subtab: "plugins", ...transient }
-
   if (!project && isRootTab(tab))
-    return { type: "root", tab, server, subtab: nested === "lsps" ? undefined : nested, ...transient }
+    return { type: "root", tab, server, ...transient }
 
   if (!project && pluginTabs && isPluginTab(tab, pluginTabs))
-    return { type: "root", tab, server, subtab: undefined, ...transient }
+    return { type: "root", tab, server, ...transient }
 
   return { type: "root", tab: "general", ...transient }
 }
@@ -120,7 +103,6 @@ export function settingsViewUrl(view: SettingsView) {
   // A server without a tab names the Servers page, so a root view with a server always names its tab.
   if (view.tab !== "general" || (view.type === "root" && view.server)) params.set("tab", view.tab)
 
-  if (view.tab === "extensions" && view.subtab) params.set("subtab", view.subtab)
   const search = params.toString()
 
   return search ? `/settings?${search}` : "/settings"
@@ -161,6 +143,3 @@ export function isProjectTab(value: string): value is SettingsProjectTab {
   return Object.hasOwn(projectTabs, value)
 }
 
-function isSubtab(value: string): value is NonNullable<SettingsView["subtab"]> {
-  return Object.hasOwn(subtabs, value)
-}

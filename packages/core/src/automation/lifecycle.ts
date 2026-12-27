@@ -2,7 +2,6 @@ export * as AutomationLifecycle from "./lifecycle.js"
 
 import { isDeepStrictEqual } from "node:util"
 import { Cron, Option, Result, Schema } from "effect"
-import { Agent } from "@zonecode/schema/agent"
 import { Automation } from "@zonecode/schema/automation"
 import type { ProjectID } from "@zonecode/schema/project-id"
 import type { SessionMessage } from "../session/message.js"
@@ -15,9 +14,6 @@ const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 /** A run this far past its due time is marked late. A slot this late after its automation expired never runs. */
 export const LATE_AFTER = MINUTE
-
-/** A watch's resume point. Null means from now, with no replay. */
-const Cursor = Schema.NullOr(Schema.String)
 
 export const TimerTrigger = Schema.Union([Automation.At, Automation.Every, Automation.Cron])
 export type TimerTrigger = typeof TimerTrigger.Type
@@ -32,23 +28,7 @@ const TimerPaused = Schema.TaggedStruct("Paused", { nextDue: Schema.Number })
 const TimerDone = Schema.TaggedStruct("Done", {})
 const TimerLifecycle = Schema.Union([TimerActive, TimerPaused, TimerDone])
 
-const WatchActive = Schema.TaggedStruct("Active", {
-  cursor: Cursor,
-  retryAt: Schema.optionalKey(Schema.Number),
-})
-const WatchPaused = Schema.TaggedStruct("Paused", { cursor: Cursor })
-/** The last position it committed. Not a resume point: a watch that starts again starts from now. */
-const WatchDone = Schema.TaggedStruct("Done", { cursor: Cursor })
-const WatchLifecycle = Schema.Union([WatchActive, WatchPaused, WatchDone])
-
-const Timer = Schema.TaggedStruct("Timer", { trigger: TimerTrigger, lifecycle: TimerLifecycle })
-const Watch = Schema.TaggedStruct("Watch", {
-  trigger: Automation.Event,
-  /** The agent that authorized the watch, checked again before each stream and event. */
-  agent: Agent.ID,
-  lifecycle: WatchLifecycle,
-})
-const Schedule = Schema.Union([Timer, Watch])
+const Schedule = Schema.TaggedStruct("Timer", { trigger: TimerTrigger, lifecycle: TimerLifecycle })
 export type Schedule = typeof Schedule.Type
 
 export type History = {
@@ -89,10 +69,8 @@ export const ScheduledRun = Schema.TaggedStruct("Scheduled", {
 })
 /** Run now: it consumes no slot. */
 export const ManualRun = Schema.TaggedStruct("Manual", {})
-/** An event, or a position the stream moved to without one. */
-export const EventRun = Schema.TaggedStruct("Event", { cursor: Cursor })
 /** How a run was started. */
-const Claim = Schema.Union([ScheduledRun, ManualRun, EventRun])
+const Claim = Schema.Union([ScheduledRun, ManualRun])
 export type Claim = typeof Claim.Type
 
 /** What a run read when it started. Everything it writes later is checked against the automation as it is then. */
@@ -116,8 +94,7 @@ export const TimerPlan = Schema.TaggedStruct("Timer", {
   trigger: TimerTrigger,
   firstDue: Schema.optionalKey(Schema.Number),
 })
-export const WatchPlan = Schema.TaggedStruct("Watch", { trigger: Automation.Event, agent: Agent.ID })
-export const Plan = Schema.Union([TimerPlan, WatchPlan])
+export const Plan = TimerPlan
 export type Plan = typeof Plan.Type
 
 export type Definition = {
@@ -185,7 +162,6 @@ const decodeColumns = Schema.decodeUnknownResult(
     trigger: Automation.Trigger,
     action: Automation.Action,
     state: Schema.NullOr(Schema.Json),
-    event_position: Schema.NullOr(Schema.Struct({ agent: Agent.ID, cursor: Schema.optionalKey(Cursor) })),
     status: Automation.Status,
     last_outcome: Schema.NullOr(Automation.Outcome),
   }),
@@ -195,7 +171,7 @@ const decodeColumns = Schema.decodeUnknownResult(
 export const decode = (row: Row): Result.Result<Record, string> => {
   const columns = decodeColumns(row)
   if (Result.isFailure(columns)) return Result.fail(columns.failure.message)
-  const schedule = decodeSchedule(row, columns.success.trigger, columns.success.event_position)
+  const schedule = decodeSchedule(row, columns.success.trigger)
   if (typeof schedule === "string") return Result.fail(schedule)
   return Result.succeed({
     id: row.id,
@@ -222,27 +198,12 @@ export const decode = (row: Row): Result.Result<Record, string> => {
   })
 }
 
-const decodeSchedule = (
-  row: Row,
-  trigger: Automation.Trigger,
-  position: { readonly agent: Agent.ID; readonly cursor?: string | null } | null,
-): Schedule | string => {
+const decodeSchedule = (row: Row, trigger: Automation.Trigger): Schedule | string => {
   const retry = row.retry_at === null ? {} : { retryAt: row.retry_at }
-  if (trigger.type === "event") {
-    if (!position) return "An event watch has no authorizing agent"
-    const cursor = position.cursor ?? null
-    const lifecycle =
-      row.status === "active"
-        ? WatchActive.make({ cursor, ...retry })
-        : row.status === "paused"
-          ? WatchPaused.make({ cursor })
-          : WatchDone.make({ cursor })
-    return Watch.make({ trigger, agent: position.agent, lifecycle })
-  }
-  if (row.status === "done") return Timer.make({ trigger, lifecycle: TimerDone.make({}) })
+  if (row.status === "done") return Schedule.make({ trigger, lifecycle: TimerDone.make({}) })
   if (row.next_due_at === null) return `A timer that is ${row.status} has no due time`
   const nextDue = row.next_due_at
-  return Timer.make({
+  return Schedule.make({
     trigger,
     lifecycle: row.status === "active" ? TimerActive.make({ nextDue, ...retry }) : TimerPaused.make({ nextDue }),
   })
@@ -263,7 +224,6 @@ export const encode = (record: Record) => {
     status: status(schedule),
     next_due_at: nextDue(schedule) ?? null,
     retry_at: schedule.lifecycle._tag === "Active" ? (schedule.lifecycle.retryAt ?? null) : null,
-    event_position: schedule._tag === "Watch" ? { agent: schedule.agent, cursor: schedule.lifecycle.cursor } : null,
     expires_at: record.expiresAt ?? null,
     timeout: record.timeout ?? null,
     state: record.state,
@@ -281,9 +241,9 @@ export const encode = (record: Record) => {
 export const status = (schedule: Schedule): Automation.Status =>
   schedule.lifecycle._tag === "Active" ? "active" : schedule.lifecycle._tag === "Paused" ? "paused" : "done"
 
-/** A timer's pending slot. Undefined for a watch or a finished timer. */
+/** A timer's pending slot. Undefined for a finished timer. */
 export const nextDue = (schedule: Schedule) =>
-  schedule._tag === "Timer" && schedule.lifecycle._tag !== "Done" ? schedule.lifecycle.nextDue : undefined
+  schedule.lifecycle._tag !== "Done" ? schedule.lifecycle.nextDue : undefined
 
 /** A new automation: a timer due at its first slot, or a watch from now. */
 export const create = (
@@ -316,18 +276,15 @@ const definition = (input: Definition) => ({
 })
 
 const started = (plan: Plan): Schedule =>
-  plan._tag === "Watch"
-    ? Watch.make({ trigger: plan.trigger, agent: plan.agent, lifecycle: WatchActive.make({ cursor: null }) })
-    : Timer.make({
-        trigger: plan.trigger,
-        lifecycle: plan.firstDue === undefined ? TimerDone.make({}) : TimerActive.make({ nextDue: plan.firstDue }),
-      })
+  Schedule.make({
+    trigger: plan.trigger,
+    lifecycle: plan.firstDue === undefined ? TimerDone.make({}) : TimerActive.make({ nextDue: plan.firstDue }),
+  })
 
 /** The run `record` starts, or undefined when it can't: it isn't active, or the slot isn't due yet. */
 export const claim = (record: Record, claim: Claim): Run | undefined => {
   const schedule = record.schedule
   const run = { claim, runCount: record.history.runCount, trigger: schedule.trigger, state: record.state }
-  if (schedule._tag === "Watch") return schedule.lifecycle._tag === "Active" && claim._tag === "Event" ? run : undefined
   const lifecycle = schedule.lifecycle
   if (lifecycle._tag !== "Active") return undefined
   switch (claim._tag) {
@@ -336,8 +293,6 @@ export const claim = (record: Record, claim: Claim): Run | undefined => {
       return { ...run, due: lifecycle.nextDue }
     case "Manual":
       return run
-    case "Event":
-      return undefined
   }
 }
 
@@ -383,15 +338,11 @@ export const settle = (current: Record, run: Run, outcome: Outcome): Record | un
 
 const advance = (current: Record, run: Run, ended: number, done: boolean, status: "Active" | "Paused"): Schedule => {
   const schedule = current.schedule
-  if (schedule._tag === "Watch") {
-    const cursor = run.claim._tag === "Event" ? run.claim.cursor : schedule.lifecycle.cursor
-    return Watch.make({ ...schedule, lifecycle: done ? WatchDone.make({ cursor }) : watchIn(status, cursor) })
-  }
   if (schedule.lifecycle._tag === "Done") return schedule
   if (run.claim._tag !== "Scheduled")
-    return done ? Timer.make({ ...schedule, lifecycle: TimerDone.make({}) }) : held(schedule, status)
+    return done ? Schedule.make({ ...schedule, lifecycle: TimerDone.make({}) }) : held(schedule, status)
   const next = following(schedule.trigger, current.tz, schedule.lifecycle.nextDue, ended)
-  return Timer.make({
+  return Schedule.make({
     ...schedule,
     lifecycle:
       done || finished(current.expiresAt, next) || next === undefined ? TimerDone.make({}) : timerIn(status, next),
@@ -400,17 +351,12 @@ const advance = (current: Record, run: Run, ended: number, done: boolean, status
 
 /** `schedule` with the progress it has, in `status`, and no retry time. */
 const held = (schedule: Schedule, status: "Active" | "Paused"): Schedule => {
-  if (schedule._tag === "Watch")
-    return Watch.make({ ...schedule, lifecycle: watchIn(status, schedule.lifecycle.cursor) })
   if (schedule.lifecycle._tag === "Done") return schedule
-  return Timer.make({ ...schedule, lifecycle: timerIn(status, schedule.lifecycle.nextDue) })
+  return Schedule.make({ ...schedule, lifecycle: timerIn(status, schedule.lifecycle.nextDue) })
 }
 
 const timerIn = (status: "Active" | "Paused", nextDue: number) =>
   status === "Paused" ? TimerPaused.make({ nextDue }) : TimerActive.make({ nextDue })
-
-const watchIn = (status: "Active" | "Paused", cursor: string | null) =>
-  status === "Paused" ? WatchPaused.make({ cursor }) : WatchActive.make({ cursor })
 
 const noted = (history: History, note: Note | undefined, failures?: "reset" | "count"): History => ({
   ...history,
@@ -448,21 +394,11 @@ export const resume = (current: Record, now: number): Record | undefined => {
   const schedule = current.schedule
   if (schedule.lifecycle._tag !== "Paused") return undefined
   const resumed = { ...current, history: { ...current.history, failures: 0 }, updated: now }
-  if (schedule._tag === "Watch") {
-    const cursor = schedule.lifecycle.cursor
-    return {
-      ...resumed,
-      schedule: Watch.make({
-        ...schedule,
-        lifecycle: pastExpiry(current.expiresAt, now) ? WatchDone.make({ cursor }) : WatchActive.make({ cursor }),
-      }),
-    }
-  }
   const due = schedule.lifecycle.nextDue
   const next = due > now ? due : (following(schedule.trigger, current.tz, due, now) ?? due)
   return {
     ...resumed,
-    schedule: Timer.make({
+    schedule: Schedule.make({
       ...schedule,
       lifecycle:
         finished(current.expiresAt, next) || pastExpiry(current.expiresAt, now)
@@ -481,15 +417,8 @@ export const expire = (current: Record, now: number): Record | undefined => {
   const expiresAt = current.expiresAt
   if (schedule.lifecycle._tag !== "Active" || expiresAt === undefined) return undefined
   const ended = { ...current, history: noted(current.history, { lastOutcome: "expired" }), updated: now }
-  if (schedule._tag === "Watch") {
-    if (now < expiresAt) return undefined
-    return {
-      ...ended,
-      schedule: Watch.make({ ...schedule, lifecycle: WatchDone.make({ cursor: schedule.lifecycle.cursor }) }),
-    }
-  }
   if (!pastExpiry(expiresAt, now) || now - schedule.lifecycle.nextDue < LATE_AFTER) return undefined
-  return { ...ended, schedule: Timer.make({ ...schedule, lifecycle: TimerDone.make({}) }) }
+  return { ...ended, schedule: Schedule.make({ ...schedule, lifecycle: TimerDone.make({}) }) }
 }
 
 /**
@@ -509,13 +438,10 @@ export const defer = (
     ...current,
     history: noted(current.history, note),
     updated: now,
-    schedule:
-      schedule._tag === "Watch"
-        ? Watch.make({ ...schedule, lifecycle: WatchActive.make({ cursor: null, retryAt: until }) })
-        : Timer.make({
-            ...schedule,
-            lifecycle: TimerActive.make({ nextDue: schedule.lifecycle.nextDue, retryAt: until }),
-          }),
+    schedule: Schedule.make({
+      ...schedule,
+      lifecycle: TimerActive.make({ nextDue: schedule.lifecycle.nextDue, retryAt: until }),
+    }),
   }
 }
 
@@ -552,15 +478,8 @@ const replace = (schedule: Schedule, plan: Plan) => {
 const keep = (schedule: Schedule, change: Pick<Change, "plan" | "expires">): Schedule => {
   const plan = change.plan
   const status = schedule.lifecycle._tag
-  if (schedule._tag === "Watch") {
-    const agent = plan._tag === "Watch" ? plan.agent : schedule.agent
-    if (status !== "Done")
-      return Watch.make({ ...schedule, agent, lifecycle: watchIn(status, schedule.lifecycle.cursor) })
-    if (change.expires === undefined) return Watch.make({ ...schedule, agent })
-    return Watch.make({ ...schedule, agent, lifecycle: WatchActive.make({ cursor: null }) })
-  }
   if (status !== "Done") return held(schedule, status)
-  if (change.expires === undefined || schedule.trigger.type === "at" || plan._tag !== "Timer") return schedule
+  if (change.expires === undefined || schedule.trigger.type === "at") return schedule
   return started(plan)
 }
 

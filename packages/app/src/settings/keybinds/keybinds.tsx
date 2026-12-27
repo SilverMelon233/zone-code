@@ -86,7 +86,7 @@ function groupFor(id: string, section?: CommandSection): KeybindGroup {
 
   if (id === PALETTE_ID) return "General"
 
-  if (id.startsWith("model.") || id.startsWith("agent.") || id.startsWith("mcp.")) return "Model and agent"
+  if (id.startsWith("model.") || id.startsWith("agent.")) return "Model and agent"
 
   if (id.startsWith("file.") || id.startsWith("fileTree.")) return "Navigation"
 

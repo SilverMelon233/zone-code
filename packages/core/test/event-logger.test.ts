@@ -10,7 +10,6 @@ import { Model } from "@zonecode/schema/model"
 import { Provider } from "@zonecode/schema/provider"
 import { Command } from "@zonecode/schema/command"
 import { Config } from "@zonecode/schema/config"
-import { McpEvent } from "@zonecode/schema/mcp-event"
 
 const UnlistedUpdated = Bus.ephemeral({ type: "test.updated", schema: {} })
 
@@ -28,7 +27,6 @@ describe("EventLogger", () => {
       yield* bus.publish(Model.Event.Updated, {})
       yield* bus.publish(Command.Event.Updated, {})
       yield* bus.publish(Config.Event.Updated, {})
-      yield* bus.publish(McpEvent.StatusChanged, { server: "example" })
       yield* bus.publish(UnlistedUpdated, {})
     }).pipe(
       Effect.provide(AppNodeBuilder.build(LayerNode.group([Database.node, Bus.node, EventLogger.node]))),

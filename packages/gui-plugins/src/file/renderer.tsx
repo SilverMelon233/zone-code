@@ -489,7 +489,7 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
         return ctx.t("mobile.title")
       },
       order: 20,
-      kind: "menu",
+      kind: "tab",
       icon: "folder",
     },
     list(input) {

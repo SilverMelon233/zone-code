@@ -75,7 +75,7 @@ describe("transitionSessionCommands", () => {
     expect(lateCompact?.effects).toEqual([])
   })
 
-  test.each<SessionDialogKind>(["fork", "palette", "mcp"])(
+  test.each<SessionDialogKind>(["fork", "palette"])(
     "a repeated request while the %s dialog loads opens it once",
     (kind) => {
       const [first, repeat, loaded, again] = replay([
@@ -96,7 +96,7 @@ describe("transitionSessionCommands", () => {
     },
   )
 
-  // Before, /open and /mcp awaited the chunk with nothing to catch a failure: an unhandled rejection, and no toast.
+  // Before, /open awaited the chunk with nothing to catch a failure: an unhandled rejection, and no toast.
   test("a failed /open load toasts and the next request loads again", () => {
     const [, failed, retried] = replay([
       { type: "dialog.requested", kind: "palette", sessionKey: "A" },
@@ -115,9 +115,9 @@ describe("transitionSessionCommands", () => {
   })
 
   // Before, a chunk that never arrived left the command doing nothing, for good.
-  test("a stalled /mcp load times out with a toast, and its late result opens nothing", () => {
+  test("a stalled /open load times out with a toast, and its late result opens nothing", () => {
     const [, timedOut, late] = replay([
-      { type: "dialog.requested", kind: "mcp", sessionKey: "A" },
+      { type: "dialog.requested", kind: "palette", sessionKey: "A" },
       { type: "dialog.timed-out", attempt: 1 },
       { type: "dialog.loaded", attempt: 1 },
     ])
@@ -130,17 +130,17 @@ describe("transitionSessionCommands", () => {
   test("another dialog replaces one still loading", () => {
     const [, replaced, stale, loaded] = replay([
       { type: "dialog.requested", kind: "palette", sessionKey: "A" },
-      { type: "dialog.requested", kind: "mcp", sessionKey: "A" },
+      { type: "dialog.requested", kind: "palette", sessionKey: "A" },
       { type: "dialog.loaded", attempt: 1 },
       { type: "dialog.loaded", attempt: 2 },
     ])
 
     expect(replaced?.effects).toEqual([
       { type: "dialog.cancel" },
-      { type: "dialog.load", attempt: 2, kind: "mcp", timeoutMs: SESSION_DIALOG_LOAD_TIMEOUT_MS },
+      { type: "dialog.load", attempt: 2, kind: "palette", timeoutMs: SESSION_DIALOG_LOAD_TIMEOUT_MS },
     ])
     expect(stale?.state).toBe(replaced!.state)
-    expect(loaded?.effects).toEqual([{ type: "dialog.cancel" }, { type: "dialog.show", kind: "mcp" }])
+    expect(loaded?.effects).toEqual([{ type: "dialog.cancel" }, { type: "dialog.show", kind: "palette" }])
   })
 
   // Moved from the retired session ownership helper: leaving the session, even to come back, drops the load.

@@ -9,7 +9,7 @@ type Language = ReturnType<typeof useLanguage>
  * Intervals like "Every hour" or event triggers don't carry a wall-clock time and return undefined.
  */
 export function triggerTimeSpan(row: AutomationInfo, label: string): { before: string; time: string; after: string } | undefined {
-  if (row.trigger.type === "event" || row.trigger.type === "every") return
+  if (row.trigger.type === "every") return
 
   if (row.trigger.type === "at") return { before: "", time: label, after: "" }
 
@@ -35,8 +35,6 @@ export function triggerLabel(row: AutomationInfo, language: Language) {
       return language.t("automations.trigger.every", { interval: trigger.every.replace(/^1 /, "") })
     case "cron":
       return describeCron(trigger.cron, language) ?? trigger.cron
-    case "event":
-      return language.t("automations.trigger.event", { event: trigger.event, server: trigger.server })
   }
 }
 

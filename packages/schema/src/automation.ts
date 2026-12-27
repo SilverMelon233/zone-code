@@ -52,15 +52,7 @@ export const Cron = Schema.Struct({ type: Schema.tag("cron"), cron: Schema.Strin
 })
 export interface Cron extends Schema.Schema.Type<typeof Cron> {}
 
-export const Event = Schema.Struct({
-  type: Schema.tag("event"),
-  server: Schema.NonEmptyString,
-  event: Schema.NonEmptyString,
-  args: Schema.Record(Schema.String, Schema.Json).pipe(optional),
-}).annotate({ identifier: "Automation.Trigger.Event" })
-export interface Event extends Schema.Schema.Type<typeof Event> {}
-
-export const Trigger = Schema.Union([At, Every, Cron, Event]).pipe(
+export const Trigger = Schema.Union([At, Every, Cron]).pipe(
   Schema.toTaggedUnion("type"),
   Schema.annotate({ identifier: "Automation.Trigger" }),
 )
@@ -108,7 +100,7 @@ export const decodeCodeResult = Schema.decodeUnknownResult(Schema.NullOr(CodeRes
 /**
  * Runs `code` in a confined Code Mode runtime with no model call and no `fetch`. Tools called statically as
  * `tools.<path>(...)` are extracted from the AST and authorized at creation. The program receives
- * `input = { state, now, runs, args, event? }` and returns nothing or a `CodeResult`.
+ * `input = { state, now, runs, args }` and returns nothing or a `CodeResult`.
  */
 export const CodeAction = Schema.Struct({
   type: Schema.tag("code"),
@@ -182,7 +174,6 @@ export const CodeActionInput = Schema.Struct({
       'Call tools statically as tools.<ns>.<tool>(...) or tools["ns-name"].tool(...); each is authorized once at creation to run unattended.',
       "A shell command still running at its timeout is stopped and the call throws; it never moves to the background.",
       "Receives input = { state, now, runs, args } (also globals): state starts null, now is epoch ms, runs counts earlier runs.",
-      "Event triggers also receive input.event = { id, timestamp, data }; data follows the event type's payloadSchema.",
       "Return nothing, or { state?, done?, send? }. JSON state is kept for the next run; done: true stops. lastOutput shows the delivery target and any logs.",
       'Return at most one send per run. { send: { prompt } } steers the creating session; { send: { prompt, to: { subagent, model? } } } starts a permitted child that does not report back, where model "providerID/modelID" (or "providerID/modelID#variant") picks the child\'s model. No session IDs. Omit send to stay quiet. A rejected send commits neither state nor done.',
       'Example code string: if (runs < 2) return; return { done: true, send: { prompt: "Three checks elapsed. Review the build." } }',
@@ -211,7 +202,7 @@ export const Request = Schema.Struct({
   name: Schema.String.check(Schema.isMinLength(1)).annotate({ description: "A short label shown in lists." }),
   trigger: Trigger.annotate({
     description:
-      'When it runs: { type: "at", at: "in 20 minutes" | "2026-10-27T09:00" }, { type: "every", every: "1 hour" } or { type: "cron", cron: "0 9 * * 1-5" }, each with an optional tz. Or { type: "event", server, event, args? } for an event from a connected MCP server.',
+      'When it runs: { type: "at", at: "in 20 minutes" | "2026-10-27T09:00" }, { type: "every", every: "1 hour" } or { type: "cron", cron: "0 9 * * 1-5" }, each with an optional tz.',
   }),
   action: ActionInput.annotate({
     description:

@@ -23,7 +23,6 @@ import { ConfigCommandPlugin } from "../config/plugin/command.js"
 import { ConfigFormatterPlugin } from "../config/plugin/formatter.js"
 import { ConfigIdentityPlugin } from "../config/plugin/identity.js"
 import { ConfigInstructionPlugin } from "../config/plugin/instruction.js"
-import { ConfigMcpPlugin } from "../config/plugin/mcp.js"
 import { ConfigObservers } from "../config/plugin/observers.js"
 import { ConfigProviderPlugin } from "../config/plugin/provider.js"
 import { ConfigPolicyPlugin } from "../config/plugin/policy.js"
@@ -54,7 +53,6 @@ import { KV } from "../kv.js"
 import { Location } from "../location.js"
 import { Machines } from "../machine/machines.js"
 import { ModelsDev } from "../models-dev.js"
-import { Mcp } from "../mcp/index.js"
 import { Npm } from "@zonecode/util/npm"
 import { Permission } from "../permission.js"
 import { Reference } from "../reference.js"
@@ -85,8 +83,6 @@ import { ImageGenerateTool } from "../tool/plugin/image-generate.js"
 import { VideoGenerateTool } from "../tool/plugin/video-generate.js"
 import { CdTool } from "../tool/plugin/cd.js"
 import { MachineTools } from "../tool/plugin/machine.js"
-import { McpEventTools } from "../tool/plugin/mcp-events.js"
-import { McpResourceTools } from "../tool/plugin/mcp-resource.js"
 import { ZoneCodeTools } from "../tool/plugin/zonecode.js"
 import { QuestionTool } from "../tool/plugin/question.js"
 import { ReadTool } from "../tool/plugin/read.js"
@@ -115,7 +111,6 @@ import { HomeMemoryPlugin } from "./home-memory.js"
 import { PlanPlugin } from "./plan.js"
 import { GoalPlugin } from "./goal.js"
 import { ModelsDevPlugin } from "./models-dev.js"
-import { McpCodeModeDefaultsPlugin } from "./mcp-codemode-defaults.js"
 import { ProviderPlugins } from "./provider.js"
 import { ProviderRefresh } from "./provider/refresh.js"
 import { GatewayDiscoveryPlugin } from "./provider/discovery.js"
@@ -174,7 +169,6 @@ const nodes = [
   Location.node,
   Machines.node,
   ModelsDev.node,
-  Mcp.node,
   Npm.node,
   Permission.node,
   Form.node,
@@ -215,8 +209,6 @@ export type InternalPlugin = Plugin<Requirements | Scope.Scope>
 const pre = [
   ToolInputRepairPlugin.Plugin,
   ConfigObservers.worktree,
-  ConfigMcpPlugin.Plugin,
-  McpCodeModeDefaultsPlugin.Plugin,
   WellKnownPlugin.Plugin,
   VcsGitPlugin.Plugin,
   AgentPlugin.Plugin,
@@ -241,8 +233,6 @@ const pre = [
   VideoGenerateTool.Plugin,
   ClassifyTool.Plugin,
   ZoneCodeTools.Plugin,
-  McpEventTools.Plugin,
-  McpResourceTools.Plugin,
   QuestionTool.Plugin,
   ReadTool.Plugin,
   ArtifactTools.Plugin,
@@ -299,7 +289,6 @@ export const list = Effect.fn("PluginInternal.list")(function* () {
           id: plugin.id,
           effect: (host) => plugin.effect(host).pipe(Effect.provide(context)),
           revision: "internal",
-          source: { type: "builtin" },
         }) satisfies Generation,
     )
   return {

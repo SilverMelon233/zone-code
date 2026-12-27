@@ -13,9 +13,7 @@ import { ConfigZoneDaemon } from "./config/zone-daemon.js"
 import { ConfigFormatter } from "./config/formatter.js"
 import { ConfigIdentity } from "./config/identity.js"
 import { ConfigLSP } from "./config/lsp.js"
-import { ConfigMCP } from "./config/mcp.js"
 import { ConfigModel } from "./config/model.js"
-import { ConfigPlugin } from "./config/plugin.js"
 import { ConfigPolicy } from "./config/policy.js"
 import { ConfigProvider } from "./config/provider.js"
 import { ConfigReference } from "./config/reference.js"
@@ -88,9 +86,6 @@ export class Info extends Schema.Class<Info>("Config.Info")({
   tool_output: ConfigToolOutput.Info.pipe(optional).annotate({
     description: "Tool output truncation thresholds",
   }),
-  mcp: ConfigMCP.Info.pipe(optional).annotate({
-    description: "MCP server configuration",
-  }),
   compaction: ConfigCompaction.Info.pipe(optional).annotate({
     description: "Conversation compaction behavior",
   }),
@@ -105,9 +100,6 @@ export class Info extends Schema.Class<Info>("Config.Info")({
   }),
   websearch: ConfigWebSearch.Selection.pipe(optional).annotate({
     description: "Web search provider selection",
-  }),
-  plugins: ConfigPlugin.Plugins.pipe(optional).annotate({
-    description: "Ordered plugin enablement directives and external package declarations",
   }),
   worktree: ConfigWorktree.Info.pipe(optional).annotate({
     description: "Directory defaults for local worktree creation",
@@ -132,7 +124,6 @@ export const Patch = Schema.Struct({
   shell: Schema.NullOr(Schema.String).pipe(optional),
   agents: Schema.Record(Schema.NonEmptyString, AgentPatch).pipe(optional),
   experimental: Schema.Struct({
-    mcp_apps: Schema.NullOr(Schema.Boolean).pipe(optional),
     env_secrets: Schema.NullOr(Schema.Boolean).pipe(optional),
   }).pipe(optional),
 }).annotate({ identifier: "Config.Patch" })

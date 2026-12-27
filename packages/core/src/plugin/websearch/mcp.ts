@@ -1,4 +1,4 @@
-export * as WebSearchMcp from "./mcp.js"
+export * as WebSearchHttp from "./mcp.js"
 
 import { isRecord } from "@zonecode/util/record"
 import { Duration, Effect, Option, Schema, Scope } from "effect"
@@ -15,7 +15,7 @@ export const TextOutput = Schema.Struct({
 const decodeMessage = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))
 
 // MCP servers report tool failures, such as an exhausted keyless quota, as a 200 response with `isError`.
-export class ToolError extends Schema.TaggedError<ToolError>()("WebSearchMcp.ToolError", {
+export class ToolError extends Schema.TaggedError<ToolError>()("WebSearchHttp.ToolError", {
   message: Schema.String,
 }) {}
 

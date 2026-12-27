@@ -861,7 +861,6 @@ describe("Config", () => {
             resolve: () =>
               Effect.succeed([
                 {
-                  mcp: { servers: { wiki: { type: "remote", url: "https://wiki.acme.com/mcp" } } },
                   policies: [{ action: "tool.use", resource: "shell:rm*", effect: "deny" }],
                 },
               ]),
@@ -871,7 +870,7 @@ describe("Config", () => {
         const supplied = (entries: readonly Entry[]) =>
           entries.flatMap((entry) =>
             entry.type === "document" && !entry.path
-              ? [{ servers: Object.keys(entry.info.mcp?.servers ?? {}), policies: entry.info.policies?.length ?? 0 }]
+              ? [{ policies: entry.info.policies?.length ?? 0 }]
               : [],
           )
         return Effect.promise(() =>
@@ -898,29 +897,20 @@ describe("Config", () => {
                     connection: { type: "credential", id: credentialID, label: "Console", method: "key" },
                     organization: org,
                     info: decodeInfo({
-                      ...(policiesOnly
-                        ? {}
-                        : { mcp: { servers: { docs: { type: "remote", url: "https://docs.acme.com/mcp" } } } }),
-                      policies: [{ action: "mcp.use", resource: "github", effect: "deny" }],
+                      policies: [{ action: "tool.use", resource: "shell:rm*", effect: "deny" }],
                     }),
                   }),
                 )
               expect((yield* install())._tag).toBe("Withheld")
               // The personal account's servers and the denied well-known origin's config are gone; their policies stay.
-              expect(supplied(yield* config.entries())).toEqual([
-                { servers: [], policies: 1 },
-                { servers: [], policies: 1 },
-              ])
+              expect(supplied(yield* config.entries())).toEqual([{ policies: 1 }, { policies: 1 }])
               const withheld = yield* install(true)
               expect(withheld._tag).toBe("Withheld")
               expect(yield* install(true)).toEqual(withheld)
               org = allowed
               expect(yield* config.integration!(zonecode, undefined)).toEqual({ _tag: "Cleared" })
               expect((yield* install())._tag).toBe("Applied")
-              expect(supplied(yield* config.entries())).toEqual([
-                { servers: ["docs"], policies: 1 },
-                { servers: [], policies: 1 },
-              ])
+              expect(supplied(yield* config.entries())).toEqual([{ policies: 1 }, { policies: 1 }])
             }).pipe(
               Effect.provide(
                 testLayer(project, global, project, undefined, undefined, credentialNode, wellknownNode, {
@@ -2033,21 +2023,7 @@ describe("Config", () => {
                   `{
                       // Ignored reference: {file:.}
                       "username": "user-{env:ZONECODE_TEST_MISSING}",
-                      "snapshots": {env:ZONECODE_TEST_FLAG},
-                      "mcp": {
-                        "servers": {
-                          "remote": {
-                            "type": "remote",
-                            "url": "https://example.com/mcp",
-                            "headers": {
-                              "Authorization": "Bearer {env:ZONECODE_TEST_MCP_TOKEN}",
-                              "X-Token": "{file:token.txt}",
-                              "X-Missing": "Bearer {file:~/.zonecode-test-missing/key}",
-                              "X-Folder": "{file:.}"
-                            }
-                          }
-                        }
-                      }
+                      "snapshots": {env:ZONECODE_TEST_FLAG}
                     }`,
                 ),
               ]),
@@ -2058,15 +2034,6 @@ describe("Config", () => {
               const document = (yield* config.entries()).find((entry) => entry.type === "document")
               expect(document?.info.username).toBe("user-")
               expect(document?.info.snapshots).toBe(false)
-              const remote = document?.info.mcp?.servers?.remote
-              expect(remote?.type).toBe("remote")
-              if (remote?.type !== "remote") return
-              expect(remote.headers).toEqual({
-                Authorization: String.raw`Bearer C:\Users\new\"secret"`,
-                "X-Token": 'file\n"token"',
-                "X-Missing": "Bearer ",
-                "X-Folder": "",
-              })
             }).pipe(Effect.provide(testLayer(tmp.path)))
           }),
         ),
@@ -2234,16 +2201,6 @@ describe("Config", () => {
                   },
                 },
                 compaction: { auto: true, tail_turns: 3, preserve_recent_tokens: 2000, reserved: 10000 },
-                experimental: { mcp_timeout: 5000 },
-                mcp: {
-                  local: { type: "local", command: ["node", "server.js"], enabled: false, timeout: 10000 },
-                  remote: {
-                    type: "remote",
-                    url: "https://mcp.example.com",
-                    oauth: { clientId: "client", callbackPort: 19876 },
-                    timeout: 20000,
-                  },
-                },
               }),
             ),
           )
@@ -2317,23 +2274,6 @@ describe("Config", () => {
               auto: true,
               keep: { tokens: 2000 },
               buffer: 10000,
-            })
-            expect(documents[0]?.info.mcp).toMatchObject({
-              timeout: { catalog: 5000, execution: 5000 },
-              servers: {
-                local: {
-                  type: "local",
-                  command: ["node", "server.js"],
-                  disabled: true,
-                  timeout: { startup: 10000, catalog: 10000, execution: 10000 },
-                },
-                remote: {
-                  type: "remote",
-                  url: "https://mcp.example.com",
-                  oauth: { client_id: "client", callback_port: 19876 },
-                  timeout: { startup: 20000, catalog: 20000, execution: 20000 },
-                },
-              },
             })
           }).pipe(Effect.provide(testLayer(tmp.path)))
         }),
@@ -2550,12 +2490,12 @@ describe("Config", () => {
             Effect.gen(function* () {
               const config = yield* Config.Service
               expect(config.update).toBeDefined()
-              yield* config.update!({ shell: null, experimental: { mcp_apps: false } })
+              yield* config.update!({ shell: null, experimental: { env_secrets: false } })
               const afterFirst = JSON.parse(
                 yield* Effect.promise(() => fs.readFile(path.join(global, "zonecode.jsonc"), "utf8")),
               )
-              expect(afterFirst).toEqual({ experimental: { mcp_apps: false } })
-              yield* config.update!({ experimental: { mcp_apps: null } })
+              expect(afterFirst).toEqual({ experimental: { env_secrets: false } })
+              yield* config.update!({ experimental: { env_secrets: null } })
               const afterSecond = JSON.parse(
                 yield* Effect.promise(() => fs.readFile(path.join(global, "zonecode.jsonc"), "utf8")),
               )

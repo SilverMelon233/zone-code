@@ -18,7 +18,6 @@ import { Job } from "@zonecode/core/job"
 import { Location } from "@zonecode/core/location"
 import { LocationActivity } from "@zonecode/core/location-activity"
 import { LocationServiceMap } from "@zonecode/core/location-services"
-import { Mcp } from "@zonecode/core/mcp/index"
 import { Model } from "@zonecode/core/model"
 import { PermissionSaved } from "@zonecode/core/permission/saved"
 import { Plugin } from "@zonecode/core/plugin"
@@ -129,12 +128,6 @@ export function buildSessionHistoryLayer(
         }),
       ),
   })
-  const mcpStub = Layer.mock(Mcp.Service, {
-    tools: () => Effect.succeed([]),
-    instructions: () => Effect.succeed([]),
-    awaitStartup: () => Effect.void,
-    prompts: () => Effect.succeed([]),
-  })
   const transportStub = Layer.succeed(
     SessionModelTransport.Service,
     SessionModelTransport.Service.of({
@@ -169,7 +162,6 @@ export function buildSessionHistoryLayer(
       SessionRunnerModel.node.replace(runnerModels),
       SessionModelTransport.node.replace(transportStub),
       Snapshot.node.replace(Snapshot.noopLayer),
-      Mcp.node.replace(mcpStub),
       ReferenceInstructions.node.replace(
         Layer.mock(ReferenceInstructions.Service, { load: () => Effect.succeed(Instructions.empty) }),
       ),

@@ -14,7 +14,6 @@ import { Credential } from "@zonecode/core/credential"
 import { EnvSecret } from "@zonecode/core/env-secret"
 import { Config } from "@zonecode/core/config"
 import { PermissionSaved } from "@zonecode/core/permission/saved"
-import { ConnectTicket } from "@zonecode/core/connect-ticket"
 import { Project } from "@zonecode/core/project"
 import { BlobStore } from "@zonecode/core/blob-store"
 import { VideoGeneration } from "@zonecode/core/video-generation"
@@ -27,7 +26,6 @@ import { InstructionEntry } from "@zonecode/core/session/instruction-entry"
 import { ShellSelect } from "@zonecode/core/shell/select"
 import { Job } from "@zonecode/core/job"
 import { KV } from "@zonecode/core/kv"
-import { Mcp } from "@zonecode/core/mcp/index"
 import { Global } from "@zonecode/util/global"
 import { FSUtil } from "@zonecode/util/fs-util"
 import { InstructionDiscovery } from "@zonecode/core/instruction-discovery"
@@ -39,7 +37,6 @@ import { SessionSearchBuild } from "@zonecode/core/session/search-build"
 import { ModelsDev } from "@zonecode/core/models-dev"
 import { SessionRestart } from "@zonecode/core/session/execution/restart"
 import { Automation } from "@zonecode/core/automation"
-import { PluginUpdate } from "@zonecode/core/plugin/update"
 import { SdkPlugins } from "@zonecode/core/plugin/sdk"
 import { WellKnown } from "@zonecode/core/wellknown"
 import { PushList } from "@zonecode/core/push/list"
@@ -94,9 +91,7 @@ const applicationServiceNodes = [
   SessionAsset.node,
   InstructionEntry.node,
   SdkPlugins.node,
-  PluginUpdate.node,
   PermissionSaved.node,
-  ConnectTicket.node,
   Credential.node,
   EnvSecret.node,
   WellKnown.node,
@@ -219,14 +214,6 @@ function makeRoutes(
       }),
     ),
     ShellSelect.node.replace(ShellSelect.configured({ gitbash: options.windows?.gitbash })),
-    Mcp.node.replace(
-      Mcp.configured({
-        clientInfo: {
-          name: "zonecode",
-          version: options.app?.version ?? "unknown",
-        },
-      }),
-    ),
   ]
   const build = (overrides: LayerNode.Replacements) =>
     AppNodeBuilder.build(applicationServices, [...standard, ...overrides])
@@ -240,7 +227,6 @@ function makeRoutes(
             Database.Service,
             Credential.Service,
             PermissionSaved.Service,
-            PluginUpdate.Service,
             Project.Service,
             WellKnown.Service,
           )(context),
@@ -260,7 +246,6 @@ function makeRoutes(
         Layer.merge(defectResponseLayer),
         Layer.merge(RemoteAccess.layer.pipe(Layer.provide(auth))),
         Layer.provideMerge(services),
-        // MCP server names are path parameters, and clients name servers longer than find-my-way's default 100 characters.
         Layer.provideMerge(
           HttpRouter.layer.pipe(Layer.provide(Layer.succeed(HttpRouter.RouterConfig)({ maxParamLength: 512 }))),
         ),

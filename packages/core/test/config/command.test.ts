@@ -24,12 +24,11 @@ import { WellKnown } from "@zonecode/core/wellknown"
 import { Global } from "@zonecode/util/global"
 import { AppProcess } from "@zonecode/util/process"
 import { Location } from "@zonecode/core/location"
-import { Mcp } from "@zonecode/core/mcp/index"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { ShellSelect } from "@zonecode/core/shell/select"
 import { Watcher } from "@zonecode/core/filesystem/watcher"
 import { emptyCredentialNode, emptyWellknownNode } from "../fixture/config-nodes"
-import { emptyConfigLayer, emptyMcpLayer, testLocationLayer } from "../fixture/mcp"
+import { emptyConfigLayer, testLocationLayer } from "../fixture/mcp"
 import { location } from "../fixture/location"
 import { tmpdir, tmpdirScoped } from "../fixture/tmpdir"
 import { tempGlobalLayer } from "../fixture/global"
@@ -61,7 +60,6 @@ const it = testEffect(
       Agent.node,
     ]),
     [
-      Mcp.node.replace(emptyMcpLayer),
       Config.node.replace(emptyConfigLayer),
       Location.node.replace(testLocationLayer),
       ShellSelect.node.replace(shellLayer),

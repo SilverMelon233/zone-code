@@ -50,7 +50,6 @@ import { Instructions } from "@zonecode/core/instructions/index"
 import { InstructionBuiltIns } from "@zonecode/core/instructions/builtins"
 import { InstructionDiscovery } from "@zonecode/core/instruction-discovery"
 import { ReferenceInstructions } from "@zonecode/core/reference/instructions"
-import { Mcp } from "@zonecode/core/mcp/index"
 import { Model } from "@zonecode/core/model"
 import { Provider } from "@zonecode/core/provider"
 import { Location } from "@zonecode/core/location"
@@ -74,20 +73,11 @@ export interface CodeTool {
   readonly description: string
 }
 
-export interface McpServer {
-  readonly instructions: string
-  readonly tools: ReadonlyArray<string>
-  readonly connected: boolean
-  /** Bumped on every reconnect, so the server lists its tools in a different order. */
-  readonly generation: number
-}
-
 /** Everything outside the session that instruction sources read. The test owns it; the app reads it. */
 export interface World {
   tools: Record<string, CodeTool>
-  /** Plugin registration order of the Code Mode tools and MCP servers. */
+  /** Plugin registration order of the Code Mode tools. */
   order: string[]
-  mcp: Record<string, McpServer>
   agentsMd: string | undefined
   codeMode: boolean
   /** Milliseconds on the session clock. Starts at noon UTC so a day's hours stay on one date. */
@@ -99,7 +89,6 @@ export interface World {
 export const initialWorld = (): World => ({
   tools: {},
   order: [],
-  mcp: {},
   agentsMd: undefined,
   codeMode: true,
   now: Date.UTC(2026, 0, 15, 12),
@@ -166,8 +155,6 @@ export class App {
   private kind: RequestKind = "step"
   private stepping: Session.ID | undefined
   private process: Process | undefined
-  private mcpTools: Mcp.Tool[] = []
-  private mcpKey = ""
 
   private constructor(
     private readonly database: Context.Context<Database.Service>,
@@ -608,41 +595,8 @@ export class App {
     await this.sync()
   }
 
-  private mcpToolList(): Mcp.Tool[] {
-    const servers = this.world.order.filter((name) => this.world.mcp[name]?.connected)
-    const key = JSON.stringify(servers.map((name) => [name, this.world.mcp[name]]))
-    if (key === this.mcpKey) return this.mcpTools
-    this.mcpKey = key
-    this.mcpTools = servers.flatMap((server) => {
-      const info = this.world.mcp[server]!
-      // A reconnect may list the same tools in another order.
-      const listed = info.generation % 2 === 0 ? info.tools : info.tools.toReversed()
-      return listed.map(
-        (name): Mcp.Tool => ({
-          server: Mcp.ServerName.make(server),
-          name,
-          description: `${name} on ${server}.`,
-          inputSchema: { type: "object", properties: {} },
-        }),
-      )
-    })
-    return this.mcpTools
-  }
-
   private layer(llm: ReturnType<typeof TestLLM.layer>) {
-    const app = this
     const world = this.world
-    const mcp = Layer.mock(Mcp.Service, {
-      tools: () => Effect.sync(() => app.mcpToolList()),
-      instructions: () =>
-        Effect.sync(() =>
-          world.order
-            .filter((name) => world.mcp[name]?.connected)
-            .map((name) => ({ server: Mcp.ServerName.make(name), instructions: world.mcp[name]!.instructions })),
-        ),
-      awaitStartup: () => Effect.void,
-      prompts: () => Effect.succeed([]),
-    })
     const codeTools = Layer.effectDiscard(
       Effect.gen(function* () {
         const registry = yield* Tool.Service
@@ -757,7 +711,6 @@ export class App {
       ReferenceInstructions.node.replace(
         Layer.mock(ReferenceInstructions.Service, { load: () => Effect.succeed(Instructions.empty) }),
       ),
-      Mcp.node.replace(mcp),
       Global.node.replace(Layer.succeed(Global.Service, fixedGlobal)),
       Permission.node.replace(permissionLayer()),
       Config.node.replace(Config.testLayer([])),

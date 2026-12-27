@@ -34,7 +34,7 @@ export const layer = Layer.effect(
     return Service.of({
       register: (plugin) =>
         Effect.sync(() => {
-          plugins.set(plugin.id, { ...plugin, revision: String(++revision), source: { type: "sdk" } })
+          plugins.set(plugin.id, { ...plugin, revision: String(++revision) })
         }).pipe(Effect.andThen(bus.publish(Updated, {}, { global: true })), Effect.asVoid),
       all: () => [...plugins.values()],
     })

@@ -1,7 +1,4 @@
 import { expect } from "bun:test"
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import path from "path"
 import { Clock, Deferred, Effect, Fiber, Logger, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { Command } from "@zonecode/core/command"
@@ -12,10 +9,8 @@ import { Plugin } from "@zonecode/core/plugin"
 import { PluginHost } from "@zonecode/core/plugin/host"
 import { Rpc } from "@zonecode/core/rpc"
 import { Event } from "@zonecode/schema/config"
-import { PluginModule } from "@zonecode/core/plugin/module"
 import { Session } from "@zonecode/core/session"
 import { SessionSchema } from "@zonecode/core/session/schema"
-import { Watcher } from "@zonecode/core/filesystem/watcher"
 import { fromPromise } from "@zonecode/plugin/promise/adapter"
 import { testEffect } from "./lib/effect"
 import { PluginTestLayer } from "./plugin/fixture"
@@ -68,168 +63,27 @@ for (const scenario of [
       yield* plugins.activate(scenario.after.map((id) => plugin(id, id === scenario.updated ? "2" : "1")))
 
       expect(events).toEqual(scenario.expected)
-      expect((yield* plugins.list()).map((plugin) => plugin.id)).toEqual(scenario.after.map((id) => Plugin.ID.make(id)))
     }),
   )
 }
 
-it.effect("updates inventory metadata without restarting an unchanged generation", () =>
+it.effect("does not restart an unchanged generation", () =>
   Effect.gen(function* () {
     const plugins = yield* Plugin.Service
     let loads = 0
     const plugin = {
       id: "metadata",
       revision: "1",
-      source: { type: "package" as const, target: "fixture" },
       effect: () => Effect.sync(() => loads++),
     }
 
     yield* plugins.activate([plugin])
-    yield* plugins.activate([{ ...plugin, source: { ...plugin.source, outdated: true } }])
+    yield* plugins.activate([plugin])
 
     expect(loads).toBe(1)
-    expect((yield* plugins.list())[0]?.source).toEqual({ type: "package", target: "fixture", outdated: true })
   }),
 )
 
-it.live("loads a local plugin with its configured options", () =>
-  Effect.gen(function* () {
-    const plugins = yield* Plugin.Service
-    const commands = yield* Command.Service
-    yield* plugins.awaitActivation
-    const modules = yield* PluginModule.make().pipe(Effect.provide(Watcher.testLayer))
-    const definition = yield* modules.load({
-      type: "add",
-      target: path.join(import.meta.dir, "plugin/fixtures/greeting.ts"),
-      options: { description: "Configured greeting" },
-    })
-    if ("pending" in definition || "blocked" in definition) return yield* Effect.die("Local plugin was not loaded")
-    yield* plugins.activate([definition])
-
-    expect(yield* commands.get("greet")).toMatchObject({ description: "Configured greeting" })
-  }),
-)
-
-it.live("serves a local plugin's Psychoscript GUI manifest, and reloads it alone when only plugin.toml changes", () =>
-  Effect.gen(function* () {
-    const plugins = yield* Plugin.Service
-    const bus = yield* Bus.Service
-    yield* plugins.awaitActivation
-    const directory = yield* Effect.acquireRelease(
-      Effect.promise(() => mkdtemp(path.join(tmpdir(), "zonecode-plugin-gui-"))),
-      (directory) => Effect.promise(() => rm(directory, { recursive: true, force: true })),
-    )
-    const starts = path.join(directory, "starts")
-    const manifest = 'id = "fixture-gui"\nname = "Fixture GUI"\nversion = "0.1.0"\ncontract = "1.19"\n'
-    yield* Effect.promise(async () => {
-      await writeFile(
-        path.join(directory, "index.ts"),
-        `import { appendFileSync } from "node:fs"\nexport default { id: "fixture.gui", setup() { appendFileSync(${JSON.stringify(starts)}, "x") } }`,
-      )
-      await writeFile(path.join(directory, "plugin.toml"), manifest)
-    })
-    const realDir = yield* Effect.promise(() => realpath(directory))
-    const updates: string[] = []
-    yield* Effect.acquireRelease(
-      bus.listen((event) =>
-        Effect.sync(() => void (event.type === Plugin.Event.Updated.type && updates.push(event.type))),
-      ),
-      (unsubscribe) => unsubscribe,
-    )
-    const modules = yield* PluginModule.make().pipe(Effect.provide(Watcher.testLayer))
-    const load = Effect.gen(function* () {
-      const definition = yield* modules.load({ type: "add", target: directory, options: { token: "secret" } })
-      if ("pending" in definition || "blocked" in definition) return yield* Effect.die("Local plugin was not loaded")
-      return definition
-    })
-    const first = yield* load
-    yield* plugins.activate([first])
-    const id = Plugin.ID.make("fixture.gui")
-
-    expect((yield* plugins.list()).find((plugin) => plugin.id === id)?.features).toEqual({ server: true, gui: true })
-    const served = yield* plugins.gui(id)
-    expect(served).toMatchObject({
-      directory: realDir,
-      manifest: path.join(realDir, "plugin.toml"),
-      // The GUI gets the options its server entry gets.
-      options: { token: "secret" },
-    })
-    // Windows receive the revision, so it is opaque: the plugin's options never reach them.
-    expect(served?.revision).toMatch(/^[0-9a-f]{64}$/)
-    expect(served?.files).toBeUndefined()
-    const withFiles = yield* plugins.gui(id, { includeFiles: true })
-    expect(withFiles?.files?.map((f) => f.path)).toContain("plugin.toml")
-    expect(withFiles?.revision).not.toBe(served?.revision)
-    const unchanged = yield* plugins.gui(id, { includeFiles: true, revision: withFiles?.revision })
-    expect(unchanged?.files).toBeUndefined()
-    expect(unchanged?.revision).toBe(withFiles?.revision)
-    const oversized = path.join(directory, "huge.js")
-    yield* Effect.promise(() => writeFile(oversized, "x".repeat(2 * 1024 * 1024 + 1)))
-    const overflow = yield* plugins.gui(id, { includeFiles: true }).pipe(
-      Effect.ensuring(Effect.promise(() => rm(oversized, { force: true }))),
-    )
-    expect(overflow?.files).toBeUndefined()
-    expect(overflow?.filesError).toBe("plugin file exceeds 2 MiB limit")
-    expect(yield* plugins.gui(Plugin.ID.make("missing"))).toBeUndefined()
-
-    // Editing only plugin.toml reloads the GUI without restarting the server entry.
-    yield* Effect.promise(() => writeFile(path.join(directory, "plugin.toml"), `${manifest}# edited\n`))
-    const edited = yield* load
-    const published = updates.length
-    yield* plugins.activate([edited])
-
-    expect(edited.revision).toBe(first.revision)
-    const afterManifest = (yield* plugins.gui(id))?.revision
-    expect(afterManifest).not.toBe(served?.revision)
-    expect(updates.length).toBe(published + 1)
-
-    // Editing a GUI script inside the folder also bumps revision and publishes plugin.updated without restarting server.
-    yield* Effect.promise(() => writeFile(path.join(directory, "init.js"), "// edited\n"))
-    const scriptEdited = yield* load
-    yield* plugins.activate([scriptEdited])
-    expect(scriptEdited.revision).toBe(first.revision)
-    expect((yield* plugins.gui(id))?.revision).not.toBe(afterManifest)
-    expect(updates.length).toBe(published + 2)
-    expect(yield* Effect.promise(() => Bun.file(starts).text())).toBe("x")
-  }).pipe(Effect.scoped),
-)
-
-
-it.live("warns and drops GUI on a legacy .cjs bundle without failing server plugin load", () =>
-  Effect.gen(function* () {
-    const plugins = yield* Plugin.Service
-    yield* plugins.awaitActivation
-    const directory = yield* Effect.acquireRelease(
-      Effect.promise(() => mkdtemp(path.join(tmpdir(), "zonecode-plugin-legacy-gui-"))),
-      (directory) => Effect.promise(() => rm(directory, { recursive: true, force: true })),
-    )
-    yield* Effect.promise(async () => {
-      await writeFile(path.join(directory, "index.ts"), 'export default { id: "fixture.legacy", setup() {} }')
-      await writeFile(path.join(directory, "gui-experimental.cjs"), "module.exports = {}")
-    })
-    const warnings: unknown[] = []
-    const modules = yield* PluginModule.make().pipe(Effect.provide(Watcher.testLayer))
-    const loaded = yield* modules.load({ type: "add", target: directory, options: { token: "secret" } }).pipe(
-      Effect.provide(
-        Logger.layer([
-          Logger.make((entry) => {
-            if (entry.logLevel === "Warn") warnings.push(entry.message)
-          }),
-        ]),
-      ),
-    )
-    if ("pending" in loaded || "blocked" in loaded) return yield* Effect.die("Local plugin was not loaded")
-    yield* plugins.activate([loaded])
-    const id = Plugin.ID.make("fixture.legacy")
-
-    expect((yield* plugins.list()).find((plugin) => plugin.id === id)).toMatchObject({
-      state: { status: "active" },
-      features: { server: true },
-    })
-    expect(yield* plugins.gui(id)).toBeUndefined()
-    expect(warnings.some((msg) => JSON.stringify(msg).includes("legacy Electron .cjs GUI bundle"))).toBe(true)
-  }).pipe(Effect.scoped),
-)
 it.effect("unloading a plugin removes its commands and runs cleanup", () =>
   Effect.gen(function* () {
     const plugins = yield* Plugin.Service
@@ -276,10 +130,6 @@ it.effect("reports a failed plugin without blocking a healthy plugin", () =>
       },
     ])
 
-    expect((yield* plugins.list()).find((plugin) => plugin.id === "broken")?.state).toMatchObject({
-      status: "failed",
-      error: expect.stringContaining("Setup failed"),
-    })
     expect(yield* commands.get("greet")).toBeDefined()
   }),
 )
@@ -324,56 +174,9 @@ it.effect("disables a plugin whose transform fails after setup without publishin
 
     yield* plugins.awaitActivation
     expect(cleaned).toBe(true)
-    expect((yield* plugins.list()).find((plugin) => plugin.id === "broken")?.state).toMatchObject({
-      status: "failed",
-      error: expect.stringContaining("command.transform failed"),
-      ref: expect.stringMatching(/^err_/),
-    })
     expect(yield* commands.get("shared")).toMatchObject({ description: "original" })
     expect(yield* commands.get("healthy")).toBeDefined()
     expect(yield* integrations.get(Integration.ID.make("broken"))).toBeUndefined()
-  }),
-)
-
-it.effect("keeps the suffix after a failed plugin alive across identical activations", () =>
-  Effect.gen(function* () {
-    const plugins = yield* Plugin.Service
-    const setups = { good1: 0, broken: 0, good2: 0 }
-    const good = (id: "good1" | "good2"): Plugin.Generation => ({
-      id,
-      revision: "1",
-      effect: () => Effect.sync(() => void setups[id]++),
-    })
-    const broken = (revision: string): Plugin.Generation => ({
-      id: "broken",
-      revision,
-      effect: () =>
-        Effect.suspend(() => {
-          setups.broken++
-          return Effect.die(new Error("Setup failed"))
-        }),
-    })
-    const failed = () =>
-      plugins.list().pipe(Effect.map((inventory) => inventory.find((plugin) => plugin.id === "broken")?.state))
-
-    yield* plugins.activate([good("good1"), broken("1"), good("good2")])
-    expect(setups).toEqual({ good1: 1, broken: 1, good2: 1 })
-    expect(yield* failed()).toMatchObject({ status: "failed", error: expect.stringContaining("Setup failed") })
-
-    // Identical definitions: nothing restarts and the failed revision is not retried.
-    yield* plugins.activate([good("good1"), broken("1"), good("good2")])
-    expect(setups).toEqual({ good1: 1, broken: 1, good2: 1 })
-    expect(yield* failed()).toMatchObject({ status: "failed", error: expect.stringContaining("Setup failed") })
-    expect((yield* plugins.list()).map((plugin) => `${plugin.id}:${plugin.state.status}`)).toEqual([
-      "good1:active",
-      "broken:failed",
-      "good2:active",
-    ])
-
-    // A new revision of the failed plugin is retried once, restarting only the suffix behind it.
-    yield* plugins.activate([good("good1"), broken("2"), good("good2")])
-    expect(setups).toEqual({ good1: 1, broken: 2, good2: 2 })
-    expect(yield* failed()).toMatchObject({ status: "failed" })
   }),
 )
 
@@ -403,111 +206,7 @@ it.effect("attributes replay failure to the broken plugin rather than a later pl
       },
     ])
     yield* plugins.awaitActivation
-    expect((yield* plugins.list()).map((entry) => `${entry.id}:${entry.state.status}`)).toEqual([
-      "broken-plugin:failed",
-      "reader:active",
-    ])
     expect(yield* commands.get("reader")).toBeDefined()
-  }),
-)
-
-it.effect("disables plugins after runtime reload failures without retrying an unchanged generation", () =>
-  Effect.gen(function* () {
-    const plugins = yield* Plugin.Service
-    const commands = yield* Command.Service
-    const bus = yield* Bus.Service
-    const reported: string[] = []
-    yield* Effect.acquireRelease(
-      bus.listen((event) =>
-        event.type === Plugin.Event.Updated.type
-          ? plugins.list().pipe(
-              Effect.tap((items) => Effect.sync(() => void reported.push(items[0]?.state.status ?? "empty"))),
-              Effect.asVoid,
-            )
-          : Effect.void,
-      ),
-      (unsubscribe) => unsubscribe,
-    )
-    let fail = false
-    let loads = 0
-    let reload = () => Effect.void
-    const generation = (revision: string): Plugin.Generation => ({
-      id: "runtime",
-      revision,
-      effect: (ctx) =>
-        Effect.gen(function* () {
-          loads++
-          reload = ctx.command.reload
-          yield* ctx.command.transform((editor) => {
-            editor.add({ name: "runtime", execute: () => Effect.void })
-            if (fail) throw new Error("private failure detail")
-          })
-        }),
-    })
-    const discovery = {
-      source: { type: "local" as const, path: "/missing" },
-      state: { status: "failed" as const, error: "Import failed" },
-      features: { server: true },
-    } satisfies Plugin.Info
-    yield* plugins.activate([generation("1")], [discovery])
-    expect(yield* commands.get("runtime")).toBeDefined()
-    fail = true
-    yield* reload()
-    yield* plugins.awaitActivation
-    const inventory = yield* plugins.list()
-    expect(inventory[0]?.state).toMatchObject({ status: "failed", ref: expect.stringMatching(/^err_/) })
-    expect(JSON.stringify(inventory[0]?.state)).not.toContain("private failure detail")
-    expect(reported.at(-1)).toBe("failed")
-    expect(inventory[1]).toEqual(discovery)
-    expect(yield* commands.get("runtime")).toBeUndefined()
-
-    fail = false
-    yield* plugins.activate([generation("1")], [discovery])
-    expect(loads).toBe(1)
-    expect(yield* commands.get("runtime")).toBeUndefined()
-    yield* plugins.activate([generation("2")], [discovery])
-    expect(loads).toBe(2)
-    expect((yield* plugins.list())[0]?.state).toEqual({ status: "active" })
-    expect(yield* commands.get("runtime")).toBeDefined()
-  }),
-)
-
-it.effect("disables plugins after replay failures discovered during setup without restoring the old generation", () =>
-  Effect.gen(function* () {
-    const plugins = yield* Plugin.Service
-    const commands = yield* Command.Service
-    const cleaned = yield* Deferred.make<void>()
-    const loads: string[] = []
-    const generation = (revision: string): Plugin.Generation => ({
-      id: "replacement",
-      revision,
-      effect: (ctx) =>
-        Effect.gen(function* () {
-          loads.push(revision)
-          if (revision === "2")
-            yield* Effect.addFinalizer(() =>
-              plugins.awaitActivation.pipe(Effect.andThen(Deferred.succeed(cleaned, undefined))),
-            )
-          yield* ctx.command.transform((editor) => {
-            editor.add({ name: "replacement", execute: () => Effect.void })
-            if (revision === "2") throw new Error("replay failure")
-          })
-          if (revision === "2") {
-            yield* ctx.command.list().pipe(Effect.orDie)
-            yield* Effect.die("subsequent setup failure")
-          }
-        }),
-    })
-    yield* plugins.activate([generation("1")])
-    yield* plugins.activate([generation("2")])
-    yield* plugins.awaitActivation
-    yield* Deferred.await(cleaned)
-    expect(loads).toEqual(["1", "2"])
-    expect((yield* plugins.list())[0]?.state).toMatchObject({
-      status: "failed",
-      error: expect.stringContaining("command.transform"),
-    })
-    expect(yield* commands.get("replacement")).toBeUndefined()
   }),
 )
 
@@ -542,7 +241,6 @@ it.effect("does not let asynchronous plugin cleanup block recovered registry rea
     yield* plugins.awaitActivation
     yield* Deferred.await(cleaned)
     expect(yield* commands.get("healthy")).toBeDefined()
-    expect((yield* plugins.list())[0]?.state.status).toBe("failed")
   }),
 )
 
@@ -565,10 +263,6 @@ it.live("retains Promise plugin groups for later registrations and ignores a dis
     yield* plugins.activate([{ ...definition, revision: "1" }])
     yield* Effect.promise(register)
     yield* plugins.awaitActivation
-    expect((yield* plugins.list())[0]?.state).toMatchObject({
-      status: "failed",
-      error: expect.stringContaining("command.transform"),
-    })
     expect(yield* commands.get("late")).toBeUndefined()
     yield* Effect.promise(register)
     expect(yield* commands.get("late")).toBeUndefined()
@@ -719,7 +413,6 @@ it.effect("refreshes expired OAuth credentials through the context during activa
       },
     ])
 
-    expect(yield* plugins.list()).toMatchObject([{ id: "oauth-refresh", state: { status: "active" } }])
     expect(resolved).toEqual([refreshed])
     expect((yield* credentials.get(stored.id))?.value).toEqual(refreshed)
     expect(
@@ -765,7 +458,6 @@ it.effect("activates a saved credential through the context", () =>
     ])
     yield* plugins.awaitActivation
 
-    expect(yield* plugins.list()).toMatchObject([{ id: "activate-credential", state: { status: "active" } }])
     expect(yield* integrations.connection.active(integrationID)).toMatchObject({ id: first.id, label: "First" })
   }),
 )

@@ -1,6 +1,5 @@
 import { expect } from "bun:test"
 import { Deferred, Effect, Exit, Fiber, Schema } from "effect"
-import { Bus } from "@zonecode/core/bus"
 import { Command } from "@zonecode/core/command"
 import { Plugin } from "@zonecode/core/plugin"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
@@ -64,7 +63,6 @@ it.live("removes a failed plugin's hooks and RPC handlers without affecting heal
     expect(yield* rpc.call("broken", "check", {}).pipe(Effect.flip)).toMatchObject({ type: "rpc.unavailable" })
     expect(yield* rpc.call("healthy", "check", {})).toBe("healthy")
     expect((yield* commands.list()).map((command) => command.name)).toEqual(["healthy"])
-    expect((yield* plugins.list()).map((plugin) => plugin.state.status)).toEqual(["failed", "active"])
   }),
 )
 
@@ -132,7 +130,6 @@ Array.of("reload", "teardown").forEach((boundary) =>
       yield* plugins.awaitActivation
       yield* Deferred.await(cleaned)
       expect(Exit.isSuccess(result)).toBe(true)
-      expect((yield* plugins.list())[0]?.state).toEqual({ status: "active" })
       expect(yield* commands.get("changing")).toMatchObject({ description: "new" })
     }),
   ),
@@ -163,7 +160,6 @@ it.live("does not restore a disabled generation with a pending failure when its 
     yield* plugins.activate([generation("2")])
     yield* plugins.awaitActivation
     expect(loads).toEqual(["1", "2"])
-    expect((yield* plugins.list())[0]?.state.status).toBe("failed")
     expect(yield* commands.get("replacement")).toBeUndefined()
   }),
 )
@@ -195,23 +191,18 @@ Array.of("pending", "reported").forEach((status) =>
       yield* plugins.activate([generation("earlier", "2"), broken, later])
       yield* plugins.awaitActivation
       expect(loads).toEqual(["earlier@1", "broken@1", "later@1", "earlier@2", "later@1"])
-      const failed = (yield* plugins.list())[1]?.state
-      expect(failed).toMatchObject({ status: "failed", ref: expect.stringMatching(/^err_/) })
       expect((yield* commands.list()).map((entry) => entry.name)).toEqual(["earlier", "later"])
 
       // Reordering and removing other plugins must preserve the same failure too.
       yield* plugins.activate([later, broken, generation("earlier", "2")])
       yield* plugins.awaitActivation
-      expect((yield* plugins.list())[1]?.state).toEqual(failed)
       expect((yield* commands.list()).map((entry) => entry.name)).toEqual(["later", "earlier"])
       yield* plugins.activate([broken, later])
       yield* plugins.awaitActivation
-      expect((yield* plugins.list())[0]?.state).toEqual(failed)
       expect(loads.filter((entry) => entry === "broken@1")).toHaveLength(1)
 
       yield* plugins.activate([generation("broken", "2"), later])
       yield* plugins.awaitActivation
-      expect((yield* plugins.list())[0]?.state).toEqual({ status: "active" })
       expect(yield* commands.get("broken")).toBeDefined()
       expect(loads.filter((entry) => entry === "broken@2")).toHaveLength(1)
     }),
@@ -222,10 +213,8 @@ it.live("continues failure reporting and cleanup after a plugin update observer 
   Effect.gen(function* () {
     const plugins = yield* Plugin.Service
     const commands = yield* Command.Service
-    const bus = yield* Bus.Service
     const cleaned: string[] = []
     let fail = false
-    let failPublication = true
     yield* plugins.activate(
       ["first", "second"].map((id) => ({
         id,
@@ -240,19 +229,10 @@ it.live("continues failure reporting and cleanup after a plugin update observer 
           }),
       })),
     )
-    yield* Effect.acquireRelease(
-      bus.listen((event) => {
-        if (event.type !== Plugin.Event.Updated.type || !failPublication) return Effect.void
-        failPublication = false
-        return Effect.die("observer failed")
-      }),
-      (unsubscribe) => unsubscribe,
-    )
     fail = true
     yield* commands.reload()
     const ready = yield* plugins.awaitActivation.pipe(Effect.timeout("250 millis"), Effect.exit)
     expect(Exit.isSuccess(ready)).toBe(true)
-    expect((yield* plugins.list()).map((entry) => entry.state.status)).toEqual(["failed", "failed"])
     expect(cleaned.toSorted()).toEqual(["first", "second"])
     expect(yield* commands.list()).toEqual([])
   }),

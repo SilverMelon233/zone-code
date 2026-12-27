@@ -2,7 +2,6 @@ import { Button } from "@zonecode/ui/button"
 import { Icon } from "@zonecode/ui/icon"
 import { Loader } from "@zonecode/ui/loader"
 import { Tooltip } from "@zonecode/ui/tooltip"
-import { Predicate } from "effect"
 import { createMemo, For, Match, Show, Switch, type JSX } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { CodeSurface, CopyPathButton, HighlightedCode } from "./code-block"
@@ -33,8 +32,6 @@ export function AutomationListRow(props: {
     if (row().lastOutcome === "failed" && row().status !== "done")
       return { tone: "danger" as const, label: language.t("automations.note.failed") }
 
-    if (row().status === "active" && row().trigger.type === "event")
-      return { tone: "live" as const, label: language.t("automations.note.live") }
   }
 
   return (
@@ -62,7 +59,6 @@ export function AutomationListRow(props: {
               class="pointer-events-none absolute -top-[1px] -end-0.5 size-1.5 rounded-full ring-[1.5px] ring-v2-background-bg-base transition-colors group-hover:ring-v2-background-bg-layer-01 group-data-[state=active]:ring-v2-background-bg-layer-03"
               classList={{
                 "bg-v2-state-fg-danger": item().tone === "danger",
-                "bg-v2-state-fg-success": item().tone === "live",
               }}
               aria-hidden="true"
             />
@@ -98,26 +94,6 @@ export function AutomationInspector(props: {
   const language = useLanguage()
   const t = language.t
   const row = () => props.entry.row
-
-  const event = createMemo(() => {
-    const trigger = row().trigger
-
-    return trigger.type === "event" ? trigger : undefined
-  })
-
-  const eventFilterTooltip = createMemo(() => {
-    const value = event()?.args
-
-    if (!value) return
-
-    const entries = Object.entries(value)
-
-    if (!entries.length) return
-
-    if (entries.some(([, item]) => Predicate.isObject(item))) return JSON.stringify(value, null, 2)
-
-    return entries.map(([key, item]) => `${key} = ${JSON.stringify(item)}`).join(", ")
-  })
 
   const next = () => (row().status === "active" ? row().nextDueAt : undefined)
   const failed = () => row().lastOutcome === "failed" && row().status !== "done"
@@ -191,7 +167,7 @@ export function AutomationInspector(props: {
     <time>{relativeTime(at(), language)}</time>
   )
 
-  const live = () => row().status === "active" && !!event()
+  const live = () => false
 
   const headerStatus = () => {
     if (props.running) return t("automations.status.running")
@@ -258,29 +234,7 @@ export function AutomationInspector(props: {
               {headerStatus()}
             </span>
             <span class="text-v2-text-text-faint">·</span>
-            <Show
-              when={!event()}
-              fallback={
-                <Show
-                  when={eventFilterTooltip()}
-                  fallback={<bdi class="break-words">{props.entry.trigger}</bdi>}
-                >
-                  {(filter) => (
-                    <Tooltip
-                      placement="top"
-                      value={<span class="font-mono text-[11px]">{filter()}</span>}
-                      class="!inline-flex"
-                    >
-                      <bdi class="cursor-default break-words text-v2-text-text-base underline decoration-dotted decoration-v2-border-border-strong underline-offset-[3px]">
-                        {props.entry.trigger}
-                      </bdi>
-                    </Tooltip>
-                  )}
-                </Show>
-              }
-            >
-              <span>{scheduleInline()}</span>
-            </Show>
+            <span>{scheduleInline()}</span>
             <Show when={props.context.length > 0}>
               <span class="text-v2-text-text-faint">·</span>
               <Parts items={props.context} />
@@ -289,7 +243,7 @@ export function AutomationInspector(props: {
         </div>
 
         <div class="flex shrink-0 items-center gap-2">
-          <Show when={row().status === "active" && !event()}>
+          <Show when={row().status === "active"}>
             <Show
               when={props.running}
               fallback={

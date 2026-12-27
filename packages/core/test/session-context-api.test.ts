@@ -11,7 +11,6 @@ import { InstructionBuiltIns } from "@zonecode/core/instructions/builtins"
 import { InstructionDiscovery } from "@zonecode/core/instruction-discovery"
 import { Instructions } from "@zonecode/core/instructions/index"
 import { Location } from "@zonecode/core/location"
-import { Mcp } from "@zonecode/core/mcp/index"
 import { Model } from "@zonecode/core/model"
 import { Project } from "@zonecode/core/project"
 import { Provider } from "@zonecode/core/provider"
@@ -54,13 +53,6 @@ const makeLayer = (sandbox: boolean) =>
         : []),
       CodeModeApi.node.replace(api),
       Flag.node.replace(Flag.testLayer([], { app: { channel: "local" } })),
-      Mcp.node.replace(
-        Layer.mock(Mcp.Service, {
-          awaitStartup: () => Effect.void,
-          instructions: () => Effect.succeed([]),
-          tools: () => Effect.succeed([]),
-        }),
-      ),
       InstructionBuiltIns.node.replace(Layer.mock(InstructionBuiltIns.Service, { load: emptyInstructions })),
       InstructionDiscovery.node.replace(
         Layer.mock(InstructionDiscovery.Service, {

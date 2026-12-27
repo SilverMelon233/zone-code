@@ -1,11 +1,10 @@
 import { afterAll, describe, expect } from "bun:test"
 import fs from "fs/promises"
 import path from "path"
-import { Duration, Effect, Layer, Schedule, Stream } from "effect"
+import { Duration, Effect, Layer, Schedule } from "effect"
 import { Agent } from "@zonecode/core/agent"
 import { App } from "@zonecode/core/app"
 import { Config } from "@zonecode/core/config"
-import { ConfigPluginSource } from "@zonecode/core/config/plugin/source"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { Instance } from "@zonecode/core/instance"
 import { Location } from "@zonecode/core/location"
@@ -58,12 +57,6 @@ const instances = Layer.effect(
       Global.node.replace(globalLayer),
       offlineModels,
       Config.node.replace(Config.configured({ system: false })),
-      ConfigPluginSource.node.replace(
-        Layer.succeed(
-          ConfigPluginSource.Service,
-          ConfigPluginSource.Service.of({ operations: () => Effect.succeed([]), changes: () => Stream.never }),
-        ),
-      ),
       Npm.node.replace(
         Layer.succeed(
           Npm.Service,

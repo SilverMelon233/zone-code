@@ -2,7 +2,7 @@ export * as WebSearchParallel from "./parallel.js"
 
 import { Effect, Schema } from "effect"
 import { App } from "../../app.js"
-import { WebSearchMcp } from "./mcp.js"
+import { WebSearchHttp } from "./mcp.js"
 import { WebSearchProvider } from "./provider.js"
 
 export const endpoint = "https://search.parallel.ai/mcp"
@@ -13,7 +13,7 @@ const McpInput = Schema.Struct({
 })
 
 const McpOutput = Schema.Struct({
-  ...WebSearchMcp.TextOutput.fields,
+  ...WebSearchHttp.TextOutput.fields,
   structuredContent: Schema.Struct({
     results: Schema.Array(
       Schema.Struct({
@@ -32,7 +32,7 @@ export const Plugin = WebSearchProvider.definePlugin({
   env: "PARALLEL_API_KEY",
   execute: (input, credential, http, ctx) =>
     Effect.gen(function* () {
-      const result = yield* WebSearchMcp.call(
+      const result = yield* WebSearchHttp.call(
         http,
         endpoint,
         "web_search",

@@ -99,7 +99,7 @@ it.live("updates the global shell without replacing unrelated JSONC", () =>
   }),
 )
 
-it.live("sets and clears the global mcp_apps flag without replacing unrelated JSONC", () =>
+it.live("sets and clears the global env_secrets flag without replacing unrelated JSONC", () =>
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-config-mcp-apps-")))
     const global = path.join(tmp.path, "global")
@@ -116,24 +116,24 @@ it.live("sets and clears the global mcp_apps flag without replacing unrelated JS
       ),
     )
     const server = yield* startServer(global)
-    const patch = (mcp_apps: boolean | null) =>
+    const patch = (env_secrets: boolean | null) =>
       Effect.promise(() =>
         fetch(new URL("/api/experimental/config", server.base), {
           method: "PATCH",
           headers: { ...server.headers, "content-type": "application/json" },
-          body: JSON.stringify({ experimental: { mcp_apps } }),
+          body: JSON.stringify({ experimental: { env_secrets } }),
         }),
       )
 
     expect((yield* patch(true)).status).toBe(204)
     expect(yield* Effect.promise(() => fs.readFile(config, "utf8"))).toContain("// keep this comment")
-    expect((yield* readConfigDoc(server, config))?.info.experimental).toMatchObject({ subagent_depth: 2, mcp_apps: true })
+    expect((yield* readConfigDoc(server, config))?.info.experimental).toMatchObject({ subagent_depth: 2, env_secrets: true })
 
     expect((yield* patch(false)).status).toBe(204)
-    expect((yield* readConfigDoc(server, config))?.info.experimental?.mcp_apps).toBe(false)
+    expect((yield* readConfigDoc(server, config))?.info.experimental?.env_secrets).toBe(false)
 
     expect((yield* patch(null)).status).toBe(204)
-    expect(yield* Effect.promise(() => fs.readFile(config, "utf8"))).not.toContain("mcp_apps")
+    expect(yield* Effect.promise(() => fs.readFile(config, "utf8"))).not.toContain("env_secrets")
     expect((yield* readConfigDoc(server, config))?.info.experimental?.subagent_depth).toBe(2)
   }),
 )

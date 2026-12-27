@@ -34,20 +34,6 @@ export type AgentColor = string
 
 export type PermissionEffect = "allow" | "deny" | "ask"
 
-export type PluginID = string
-
-export type PluginSource =
-  | { type: "builtin" }
-  | { type: "package"; target: string; version?: string; outdated?: true; updating?: true }
-  | { type: "local"; path: string }
-  | { type: "sdk" }
-
-export type PluginFeatures = { server?: true; rpc?: true; gui?: true }
-
-export type PluginState = { status: "active" } | { status: "failed"; error: string; ref?: string }
-
-export type PluginGuiFile = { path: string; content: string }
-
 export type SessionID = string
 
 export type SessionMessageID = string
@@ -335,39 +321,6 @@ export type IntegrationCommandAttemptStatus =
       time: { created: number | "Infinity" | "-Infinity" | "NaN"; expires: number | "Infinity" | "-Infinity" | "NaN" }
     }
 
-export type McpStatusConnected = { status: "connected" }
-
-export type McpStatusPending = { status: "pending" }
-
-export type McpStatusDisabled = { status: "disabled" }
-
-export type McpStatusFailed = { status: "failed"; error: string }
-
-export type McpStatusNeedsAuth = { status: "needs_auth"; error: string }
-
-export type McpResource = { server: string; name: string; uri: string; description?: string; mimeType?: string }
-
-export type McpResourceTemplate = {
-  server: string
-  name: string
-  uriTemplate: string
-  description?: string
-  mimeType?: string
-}
-
-export type McpResourceContentPart =
-  | { type: "text"; uri: string; text: string; mimeType?: string; _meta?: { [x: string]: JsonValue } }
-  | { type: "blob"; uri: string; blob: string; mimeType?: string; _meta?: { [x: string]: JsonValue } }
-
-export type McpAppCallResult = {
-  isError: boolean
-  content: Array<{ [x: string]: JsonValue }>
-  structuredContent?: JsonValue
-  _meta?: { [x: string]: JsonValue }
-}
-
-export type ConnectTicketConnectToken = { ticket: string; expires_in: number }
-
 export type CredentialKey = { type: "key"; key: string; metadata?: { [x: string]: JsonValue } }
 
 export type ProjectVcs = string
@@ -451,8 +404,6 @@ export type AutomationDuration = string
 
 export type AutomationTriggerCron = { type: "cron"; cron: string; tz?: string }
 
-export type AutomationTriggerEvent = { type: "event"; server: string; event: string; args?: { [x: string]: JsonValue } }
-
 export type AutomationActionCode = { type: "code"; code: string; args?: JsonValue }
 
 export type AutomationActionShell = { type: "shell"; command: string }
@@ -532,8 +483,6 @@ export type UsageLimitsMeter = { percent: number; limited: boolean; resetsAt: nu
 
 export type ConfigModelShort = string
 
-export type McpProtocol = "legacy" | "auto" | "2026-07-28"
-
 export type ConfigCompactionPercent = string
 
 export type ConfigWorktree = { directory: string }
@@ -579,17 +528,6 @@ export type ConfigModelVariantSettings = { compaction?: ProviderCompaction; enco
 }
 
 export type PermissionRule = { action: string; resource: string; effect: PermissionEffect }
-
-export type PluginInfo = { id?: PluginID; source: PluginSource; features: PluginFeatures; state: PluginState }
-
-export type PluginGuiBundle = {
-  directory: string
-  manifest: string
-  revision: string
-  options: { [x: string]: JsonValue }
-  files?: Array<PluginGuiFile>
-  filesError?: string
-}
 
 export type AutomationTarget =
   | { session: SessionID; subagent?: never; model?: never }
@@ -1076,17 +1014,6 @@ export type IntegrationCommandAttempt = {
   attemptID: IntegrationAttemptID
   time: { created: number | "Infinity" | "-Infinity" | "NaN"; expires: number | "Infinity" | "-Infinity" | "NaN" }
 }
-
-export type McpServer = {
-  name: string
-  status: McpStatusConnected | McpStatusPending | McpStatusDisabled | McpStatusFailed | McpStatusNeedsAuth
-  title?: string
-  integrationID?: IntegrationID
-}
-
-export type McpResourceCatalog = { resources: Array<McpResource>; templates: Array<McpResourceTemplate> }
-
-export type McpResourceContent = { server: string; uri: string; contents: Array<McpResourceContentPart> }
 
 export type Project = {
   id: ProjectID
@@ -1920,15 +1847,6 @@ export type PermissionReplied = {
   data: { sessionID: SessionID; requestID: PermissionID; reply: PermissionReply }
 }
 
-export type PluginUpdated = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "plugin.updated"
-  location?: LocationRef
-  data: {}
-}
-
 export type ProjectUpdated = {
   id: EventID
   created: number
@@ -2099,42 +2017,6 @@ export type VcsBranchUpdated = {
   type: "vcs.branch.updated"
   location?: LocationRef
   data: { branch?: string }
-}
-
-export type McpStatusChanged = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "mcp.status.changed"
-  location?: LocationRef
-  data: { server: string }
-}
-
-export type McpResourcesChanged = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "mcp.resources.changed"
-  location?: LocationRef
-  data: { server: string }
-}
-
-export type ExperimentalMcpEvent = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "experimental.mcp.event"
-  location?: LocationRef
-  data: {
-    id: string
-    server: string
-    name: string
-    eventId: string
-    timestamp: string
-    data: JsonValue
-    cursor: string | null
-    truncated?: boolean | undefined
-  }
 }
 
 export type ExperimentalSpaceResync = {
@@ -2597,11 +2479,7 @@ export type SpaceDelta = {
   deleted: Array<SpaceKey>
 }
 
-export type AutomationTrigger =
-  | AutomationTriggerAt
-  | AutomationTriggerEvery
-  | AutomationTriggerCron
-  | AutomationTriggerEvent
+export type AutomationTrigger = AutomationTriggerAt | AutomationTriggerEvery | AutomationTriggerCron
 
 export type ArtifactContent = {
   info: ArtifactInfo
@@ -2781,7 +2659,6 @@ export type ConfigEntry =
             | "experimental.server.remote"
             | "integration.connect"
             | "integration.use"
-            | "mcp.use"
             | "plugin.use"
             | "websearch.use"
           resource: string
@@ -2830,44 +2707,6 @@ export type ConfigEntry =
           image?: { auto_resize?: boolean; max_width?: number; max_height?: number; max_base64_bytes?: number }
         }
         tool_output?: { max_lines?: number; max_bytes?: number }
-        mcp?: {
-          timeout?: { startup?: number; catalog?: number; execution?: number }
-          servers?: {
-            [x: string]:
-              | {
-                  type: "local"
-                  command: Array<string>
-                  cwd?: string
-                  environment?: { [x: string]: string }
-                  disabled?: boolean
-                  codemode?: boolean
-                  timeout?: { startup?: number; catalog?: number; execution?: number }
-                  protocol?: McpProtocol
-                  pool?: boolean
-                }
-              | {
-                  type: "remote"
-                  url: string
-                  headers?: { [x: string]: string }
-                  oauth?:
-                    | {
-                        client_id?: string
-                        client_secret?: string
-                        scope?: string
-                        callback_port?: number
-                        redirect_uri?: string
-                        auth_server_metadata_url?: string
-                      }
-                    | false
-                  identity?: string
-                  disabled?: boolean
-                  codemode?: boolean
-                  timeout?: { startup?: number; catalog?: number; execution?: number }
-                  protocol?: McpProtocol
-                  pool?: boolean
-                }
-          }
-        }
         compaction?: {
           auto?: boolean
           background?: boolean
@@ -2892,7 +2731,6 @@ export type ConfigEntry =
             | { path: string; description?: string; hidden?: boolean }
         }
         websearch?: false | { provider: "random" | WebSearchID }
-        plugins?: Array<string | { package: string; options?: { [x: string]: JsonValue } }>
         worktree?: ConfigWorktree
         warming?: boolean | { prompt?: string; interval?: "auto" | (string & {}); duration?: string }
         providers?: {
@@ -2984,7 +2822,6 @@ export type ConfigEntry =
           portkey?: boolean
           bifrost?: boolean
           browser_stream_tunnel?: boolean
-          mcp_apps?: boolean
           sidebar_multi_select?: boolean
           env_secrets?: boolean
           video_generate?:
@@ -3006,7 +2843,6 @@ export type ConfigEntry =
               | "experimental.server.remote"
               | "integration.connect"
               | "integration.use"
-              | "mcp.use"
               | "plugin.use"
               | "websearch.use"
             resource: string
@@ -3414,7 +3250,6 @@ export type V2Event =
   | ReferenceUpdated
   | PermissionAsked
   | PermissionReplied
-  | PluginUpdated
   | ProjectUpdated
   | WorktreeUpdated
   | WorktreeResolved
@@ -3439,9 +3274,6 @@ export type V2Event =
   | InstallationUpdated
   | InstallationUpdateAvailable
   | VcsBranchUpdated
-  | McpStatusChanged
-  | McpResourcesChanged
-  | ExperimentalMcpEvent
   | ExperimentalSpaceResync
   | ExperimentalSpaceUpdated
   | ExperimentalSpaceDeleted
@@ -3486,14 +3318,6 @@ export type AgentNotFoundError = {
 }
 export const isAgentNotFoundError = (value: unknown): value is AgentNotFoundError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "AgentNotFoundError"
-
-export type PluginNotFoundError = {
-  readonly _tag: "PluginNotFoundError"
-  readonly pluginID: string
-  readonly message: string
-}
-export const isPluginNotFoundError = (value: unknown): value is PluginNotFoundError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "PluginNotFoundError"
 
 export type InvalidCursorError = { readonly _tag: "InvalidCursorError"; readonly message: string }
 export const isInvalidCursorError = (value: unknown): value is InvalidCursorError =>
@@ -3660,18 +3484,6 @@ export type IntegrationMethodNotFoundError = {
 export const isIntegrationMethodNotFoundError = (value: unknown): value is IntegrationMethodNotFoundError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "IntegrationMethodNotFoundError"
 
-export type McpServerNotFoundError = {
-  readonly _tag: "McpServerNotFoundError"
-  readonly server: string
-  readonly message: string
-}
-export const isMcpServerNotFoundError = (value: unknown): value is McpServerNotFoundError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "McpServerNotFoundError"
-
-export type ForbiddenError = { readonly _tag: "ForbiddenError"; readonly message: string }
-export const isForbiddenError = (value: unknown): value is ForbiddenError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ForbiddenError"
-
 export type ProjectNotFoundError = {
   readonly _tag: "ProjectNotFoundError"
   readonly projectID: string
@@ -3725,6 +3537,10 @@ export type BlobNotFoundError = {
 }
 export const isBlobNotFoundError = (value: unknown): value is BlobNotFoundError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "BlobNotFoundError"
+
+export type ForbiddenError = { readonly _tag: "ForbiddenError"; readonly message: string }
+export const isForbiddenError = (value: unknown): value is ForbiddenError =>
+  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ForbiddenError"
 
 export type AutomationNotFoundError = {
   readonly _tag: "AutomationNotFoundError"
@@ -3800,35 +3616,6 @@ export type AgentGetInput = {
 }
 
 export type AgentGetOutput = { location: LocationPublicRef; data: AgentInfo }
-
-export type PluginListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-
-export type PluginListOutput = { location: LocationPublicRef; data: Array<PluginInfo> }
-
-export type PluginGuiInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly id: string
-  readonly include?: "files" | undefined
-  readonly revision?: string | undefined
-}
-
-export type PluginGuiOutput = { location: LocationPublicRef; data: PluginGuiBundle }
-
-export type PluginCheckInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly target?: string | undefined
-}
-
-export type PluginCheckOutput = { location: LocationPublicRef; data: Array<PluginInfo> }
-
-export type PluginUpdateInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly targets: ReadonlyArray<string>
-}
-
-export type PluginUpdateOutput = void
 
 export type SessionListInput = {
   readonly limit?: number | undefined
@@ -4703,106 +4490,6 @@ export type ExperimentalIntegrationWellknownAddInput = {
 
 export type ExperimentalIntegrationWellknownAddOutput = void
 
-export type McpListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-
-export type McpListOutput = { location: LocationPublicRef; data: Array<McpServer> }
-
-export type McpResourceCatalogInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-
-export type McpResourceCatalogOutput = { location: LocationPublicRef; data: McpResourceCatalog }
-
-export type ExperimentalMcpAddInput = {
-  readonly server: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly config:
-    | {
-        readonly type: "local"
-        readonly command: ReadonlyArray<string>
-        readonly cwd?: string
-        readonly environment?: { readonly [x: string]: string }
-        readonly disabled?: boolean
-        readonly codemode?: boolean
-        readonly timeout?: { readonly startup?: number; readonly catalog?: number; readonly execution?: number }
-        readonly protocol?: "legacy" | "auto" | "2026-07-28"
-        readonly pool?: boolean
-      }
-    | {
-        readonly type: "remote"
-        readonly url: string
-        readonly headers?: { readonly [x: string]: string }
-        readonly oauth?:
-          | {
-              readonly client_id?: string
-              readonly client_secret?: string
-              readonly scope?: string
-              readonly callback_port?: number
-              readonly redirect_uri?: string
-              readonly auth_server_metadata_url?: string
-            }
-          | false
-        readonly identity?: string
-        readonly disabled?: boolean
-        readonly codemode?: boolean
-        readonly timeout?: { readonly startup?: number; readonly catalog?: number; readonly execution?: number }
-        readonly protocol?: "legacy" | "auto" | "2026-07-28"
-        readonly pool?: boolean
-      }
-}
-
-export type ExperimentalMcpAddOutput = void
-
-export type ExperimentalMcpRemoveInput = {
-  readonly server: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-
-export type ExperimentalMcpRemoveOutput = void
-
-export type ExperimentalMcpConnectInput = {
-  readonly server: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-
-export type ExperimentalMcpConnectOutput = void
-
-export type ExperimentalMcpDisconnectInput = {
-  readonly server: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-
-export type ExperimentalMcpDisconnectOutput = void
-
-export type ExperimentalMcpAppResourceInput = {
-  readonly server: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly sessionID: string
-  readonly uri: string
-}
-
-export type ExperimentalMcpAppResourceOutput = { location: LocationPublicRef; data: McpResourceContent }
-
-export type ExperimentalMcpAppCallInput = {
-  readonly server: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly sessionID: string
-  readonly name: string
-  readonly arguments?: { readonly [x: string]: unknown } | undefined
-}
-
-export type ExperimentalMcpAppCallOutput = { location: LocationPublicRef; data: McpAppCallResult }
-
-export type ExperimentalMcpClientTokenInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly name: string
-  readonly "x-zonecode-ticket"?: string | undefined
-}
-
-export type ExperimentalMcpClientTokenOutput = { location: LocationPublicRef; data: ConnectTicketConnectToken }
-
 export type CredentialListOutput = { data: Array<CredentialEntry> }["data"]
 
 export type CredentialCreateInput = {
@@ -5056,7 +4743,6 @@ export type EventSubscribeInput = {
         | "reference.updated"
         | "permission.asked"
         | "permission.replied"
-        | "plugin.updated"
         | "project.updated"
         | "worktree.updated"
         | "worktree.resolved"
@@ -5081,9 +4767,6 @@ export type EventSubscribeInput = {
         | "installation.updated"
         | "installation.update-available"
         | "vcs.branch.updated"
-        | "mcp.status.changed"
-        | "mcp.resources.changed"
-        | "experimental.mcp.event"
         | `${"rpc."}${string}`
       >
     | undefined
@@ -5140,12 +4823,6 @@ export type ExperimentalAutomationCreateInput = {
     | { readonly type: "at"; readonly at: string; readonly tz?: string }
     | { readonly type: "every"; readonly every: string; readonly tz?: string }
     | { readonly type: "cron"; readonly cron: string; readonly tz?: string }
-    | {
-        readonly type: "event"
-        readonly server: string
-        readonly event: string
-        readonly args?: { readonly [x: string]: JsonValue }
-      }
   readonly action:
     | {
         readonly type: "prompt"
@@ -5182,12 +4859,6 @@ export type ExperimentalAutomationUpdateInput = {
         | { readonly type: "at"; readonly at: string; readonly tz?: string }
         | { readonly type: "every"; readonly every: string; readonly tz?: string }
         | { readonly type: "cron"; readonly cron: string; readonly tz?: string }
-        | {
-            readonly type: "event"
-            readonly server: string
-            readonly event: string
-            readonly args?: { readonly [x: string]: JsonValue }
-          }
       )
     | undefined
   readonly action?:
@@ -5612,7 +5283,7 @@ export type ConfigShellsOutput = Array<ConfigShellOption>
 export type ExperimentalConfigUpdateInput = {
   readonly shell?: string | null | undefined
   readonly agents?: { readonly [x: string]: { readonly model?: string | null } } | undefined
-  readonly experimental?: { readonly mcp_apps?: boolean | null; readonly env_secrets?: boolean | null } | undefined
+  readonly experimental?: { readonly env_secrets?: boolean | null } | undefined
 }
 
 export type ExperimentalConfigUpdateOutput = void
@@ -5697,36 +5368,6 @@ export type IntegrationWellknownAddInput = ExperimentalIntegrationWellknownAddIn
 
 /** @deprecated Use `ExperimentalIntegrationWellknownAddOutput`. Removed in the next minor. */
 export type IntegrationWellknownAddOutput = ExperimentalIntegrationWellknownAddOutput
-
-/** @deprecated Use `ExperimentalMcpAddInput`. Removed in the next minor. */
-export type McpAddInput = ExperimentalMcpAddInput
-
-/** @deprecated Use `ExperimentalMcpAddOutput`. Removed in the next minor. */
-export type McpAddOutput = ExperimentalMcpAddOutput
-
-/** @deprecated Use `ExperimentalMcpRemoveInput`. Removed in the next minor. */
-export type McpRemoveInput = ExperimentalMcpRemoveInput
-
-/** @deprecated Use `ExperimentalMcpRemoveOutput`. Removed in the next minor. */
-export type McpRemoveOutput = ExperimentalMcpRemoveOutput
-
-/** @deprecated Use `ExperimentalMcpConnectInput`. Removed in the next minor. */
-export type McpConnectInput = ExperimentalMcpConnectInput
-
-/** @deprecated Use `ExperimentalMcpConnectOutput`. Removed in the next minor. */
-export type McpConnectOutput = ExperimentalMcpConnectOutput
-
-/** @deprecated Use `ExperimentalMcpDisconnectInput`. Removed in the next minor. */
-export type McpDisconnectInput = ExperimentalMcpDisconnectInput
-
-/** @deprecated Use `ExperimentalMcpDisconnectOutput`. Removed in the next minor. */
-export type McpDisconnectOutput = ExperimentalMcpDisconnectOutput
-
-/** @deprecated Use `ExperimentalMcpClientTokenInput`. Removed in the next minor. */
-export type McpClientTokenInput = ExperimentalMcpClientTokenInput
-
-/** @deprecated Use `ExperimentalMcpClientTokenOutput`. Removed in the next minor. */
-export type McpClientTokenOutput = ExperimentalMcpClientTokenOutput
 
 /** @deprecated Use `ExperimentalFileWriteInput`. Removed in the next minor. */
 export type FileWriteInput = ExperimentalFileWriteInput

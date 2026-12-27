@@ -3,7 +3,7 @@ export * as WebSearchTinyFish from "./tinyfish.js"
 import { Effect, Option, Schema } from "effect"
 import { HttpClient } from "effect/http"
 import { App } from "../../app.js"
-import { WebSearchMcp } from "./mcp.js"
+import { WebSearchHttp } from "./mcp.js"
 import { WebSearchProvider } from "./provider.js"
 
 export const endpoint = "https://agent.tinyfish.ai/mcp"
@@ -37,11 +37,11 @@ export const Plugin = WebSearchProvider.definePlugin({
       }
       // Keyed requests are rejected without the `Mcp-Session-Id` returned by `initialize`; keyless ones are not.
       const session = credential?.type === "key" ? yield* initialize(http, headers) : undefined
-      const result = yield* WebSearchMcp.call(
+      const result = yield* WebSearchHttp.call(
         http,
         endpoint,
         "search",
-        { input: McpInput, output: WebSearchMcp.TextOutput },
+        { input: McpInput, output: WebSearchHttp.TextOutput },
         { query: input.query },
         { ...headers, ...(session === undefined ? {} : { "Mcp-Session-Id": session }) },
       )
@@ -62,7 +62,7 @@ const initialize = (http: HttpClient.HttpClient, headers: Record<string, string>
   Effect.gen(function* () {
     const client = HttpClient.withScope(HttpClient.filterStatusOk(http))
     const response = yield* client.execute(
-      WebSearchMcp.postJson(
+      WebSearchHttp.postJson(
         endpoint,
         {
           jsonrpc: "2.0",
@@ -77,16 +77,16 @@ const initialize = (http: HttpClient.HttpClient, headers: Record<string, string>
         headers,
       ),
     )
-    yield* WebSearchMcp.readBody(response, "initialize")
+    yield* WebSearchHttp.readBody(response, "initialize")
     const session = response.headers["mcp-session-id"]
     if (session === undefined)
       return yield* Effect.fail(new Error("TinyFish MCP initialize did not return an Mcp-Session-Id header"))
     yield* client.execute(
-      WebSearchMcp.postJson(
+      WebSearchHttp.postJson(
         endpoint,
         { jsonrpc: "2.0", method: "notifications/initialized" },
         { ...headers, "Mcp-Session-Id": session },
       ),
     )
     return session
-  }).pipe(WebSearchMcp.withTimeout("TinyFish initialize"))
+  }).pipe(WebSearchHttp.withTimeout("TinyFish initialize"))

@@ -70,7 +70,6 @@ export function createAutomationsController() {
         row.directory,
         creator,
         recipient,
-        row.trigger.type === "event" && row.trigger.server,
         row.action.type === "prompt" && row.action.prompt,
         row.action.type === "code" && row.action.code,
         row.action.type === "shell" && row.action.command,

@@ -11,7 +11,6 @@ type Entry<Tab> = {
   keywords?: string
   description?: Label
   section?: Label
-  subtab?: "mcps" | "plugins" | "lsps"
   available?: "desktop" | "linux" | "browser" | "mobile" | "classic-questions" | "model-roles" | "no-model-roles"
 }
 
@@ -232,14 +231,6 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
   },
   {
     tab: "experimental",
-    label: "settings.experimental.row.mcpApps.title",
-    target: "settings-mcp-apps",
-    description: "settings.experimental.row.mcpApps.description",
-    keywords: "mcp apps interactive views ui tools widgets",
-    available: "desktop",
-  },
-  {
-    tab: "experimental",
     label: "settings.experimental.row.modelRoles.title",
     target: "settings-model-roles",
     description: "settings.experimental.row.modelRoles.description",
@@ -319,7 +310,7 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
     target: "settings-notifications-questions",
     section: "settings.general.section.notifications",
     description: "settings.general.notifications.questions.description",
-    keywords: "desktop notifications questions mcp elicitation input",
+    keywords: "desktop notifications questions input",
   },
   {
     tab: "notifications",
@@ -351,7 +342,7 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
     target: "settings-sounds-questions",
     section: "settings.general.section.sounds",
     description: "settings.general.sounds.questions.description",
-    keywords: "sound audio questions mcp elicitation input",
+    keywords: "sound audio questions input",
   },
   {
     tab: "notifications",
@@ -418,19 +409,6 @@ export const serverSettings: Entry<SettingsServerTab | "servers">[] = [
     available: "model-roles",
   },
   { tab: "secrets", label: "settings.secrets.title", keywords: "env environment api key secret token" },
-  { tab: "extensions", label: "settings.tab.extensions" },
-  {
-    tab: "extensions",
-    subtab: "mcps",
-    label: "settings.extensions.tab.mcps",
-    keywords: "model context protocol tools",
-  },
-  {
-    tab: "extensions",
-    subtab: "plugins",
-    label: "settings.extensions.tab.plugins",
-    keywords: "extension gui built-in",
-  },
   {
     tab: "servers",
     label: "settings.general.row.shell.title",
@@ -450,13 +428,4 @@ export const projectSettings: Entry<SettingsProjectTab>[] = [
     target: "settings-project-auto-accept-permissions",
     keywords: "permissions approve allow auto accept",
   },
-  { tab: "extensions", label: "settings.tab.extensions" },
-  {
-    tab: "extensions",
-    subtab: "mcps",
-    label: "settings.extensions.tab.mcps",
-    keywords: "model context protocol tools",
-  },
-  { tab: "extensions", subtab: "plugins", label: "settings.extensions.tab.plugins" },
-  { tab: "extensions", subtab: "lsps", label: "project.settings.extensions.tab.lsps", keywords: "language servers" },
 ]

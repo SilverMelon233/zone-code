@@ -9,7 +9,6 @@ import { InstructionBuiltIns } from "@zonecode/core/instructions/builtins"
 import { InstructionDiscovery } from "@zonecode/core/instruction-discovery"
 import { Instructions } from "@zonecode/core/instructions/index"
 import { Location } from "@zonecode/core/location"
-import { Mcp } from "@zonecode/core/mcp/index"
 import { Model } from "@zonecode/core/model"
 import { AgentPlugin } from "@zonecode/core/plugin/agent"
 import { Provider } from "@zonecode/core/provider"
@@ -108,14 +107,6 @@ const makeContextLayer = (overrides: string | undefined) =>
     PluginTestLayer,
     AppNodeBuilder.build(LayerNode.group([SessionContext.node, FileMutation.node, FileWrite.node, Formatter.node]), [
       Location.node.replace(Location.boundNode({ directory: AbsolutePath.make("/project") })),
-      Mcp.node.replace(
-        Layer.mock(Mcp.Service, {
-          awaitStartup: () => Effect.void,
-          instructions: () => Effect.succeed([{ server: Mcp.ServerName.make("alpha"), instructions: "Alpha docs" }]),
-          tools: () =>
-            Effect.succeed([{ server: Mcp.ServerName.make("alpha"), name: "search", inputSchema: { type: "object" } }]),
-        }),
-      ),
       InstructionBuiltIns.node.replace(Layer.mock(InstructionBuiltIns.Service, { load: emptyInstructions })),
       InstructionDiscovery.node.replace(
         Layer.mock(InstructionDiscovery.Service, {

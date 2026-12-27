@@ -1,6 +1,5 @@
 import {
   DataProvider,
-  type McpAppSource,
   type SecretRequestHost,
   type SecretRequestPending,
   type ToolFileSource,
@@ -17,7 +16,6 @@ import type { ServerConnection } from "@/runtime/server/registry"
 import { sessionHref } from "@/shell/routes/session"
 import { useData } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
-import { usePlatform } from "@/runtime/platform/platform"
 import { formatServerError, isSessionNotFoundError } from "@/runtime/server/errors"
 import { findSessionTab, useTabs } from "@/shell/tabs/tabs"
 import { readLocalImage } from "@/runtime/server/image"
@@ -55,7 +53,6 @@ export function SessionUIProvider(
   const tabs = useTabs()
   const language = useLanguage()
   const settings = useSettings()
-  const platform = usePlatform()
   const directory = () => props.directory
 
   createEffect(() => setMediaExperimentEnabled(settings.general.transcriptMedia()))
@@ -261,23 +258,6 @@ export function SessionUIProvider(
     }
   })
 
-  // The web app's CSP reaches the srcdoc frame a view loads in and blocks its inline scripts, so views show on desktop only.
-  const mcpApp = (): McpAppSource | undefined =>
-    platform.platform === "desktop"
-      ? {
-          read: (input, signal) =>
-            serverSDK.api.experimental.mcp.app
-              .resource({ ...input, location: { directory: directory() } }, { signal })
-              .then((result) => result.data),
-          call: (input) =>
-            serverSDK.api.experimental.mcp.app
-              .call({ ...input, location: { directory: directory() } })
-              .then((result) => result.data),
-          openLink: (url) => platform.openExternal(url),
-          version: platform.version ?? "unknown",
-        }
-      : undefined
-
   const sessionUIData = createMemo(() => ({
     provider: providers.ready()
       ? { all: providers.all(), default: providers.default(), connected: providers.connected().map((item) => item.id) }
@@ -382,7 +362,6 @@ export function SessionUIProvider(
         readMedia={(uri, mime, signal) => serverSDK.media.load(uri, mime, signal)}
         peekMedia={(uri, mime) => serverSDK.media.peek(uri, mime)}
         toolFile={toolFile}
-        mcpApp={mcpApp()}
         turnDiff={turnDiff()}
         secretRequest={secretRequest}
         onNavigateToSession={navigateToSession}

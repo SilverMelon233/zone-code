@@ -3,14 +3,11 @@ import { Panel, Slot, Style, usePanel, type Plugin } from "@zonecode/plugin/gui"
 import type Details from "./index"
 import { DetailsHeader, type DetailsMenus } from "./popover"
 import { onIdle } from "@zonecode/plugin/gui/builtin"
-import type { McpControllers } from "./server-panel"
 
 const setup: Plugin.Setup<typeof Details> = (ctx) => {
   const sessions = ctx.sessions
 
   const menus: DetailsMenus = new Set()
-  // MCP toggles and error dialogs outlive the popover or drawer that started them.
-  const mcp: McpControllers = new Map()
 
   const DetailsPanel = lazy(() =>
     Promise.all([import("./panel"), import("./details.css?inline")]).then(([panel, css]) => {
@@ -34,7 +31,7 @@ const setup: Plugin.Setup<typeof Details> = (ctx) => {
     at: "session.header",
     order: 20,
     render: (input) => (
-      <DetailsHeader menus={menus} session={input.session} active={input.active} panel={DetailsPanel} mcp={mcp} />
+      <DetailsHeader menus={menus} session={input.session} active={input.active} panel={DetailsPanel} />
     ),
   })
 
@@ -51,14 +48,6 @@ const setup: Plugin.Setup<typeof Details> = (ctx) => {
   const panel: Panel = {
     id: "main",
     region: "side",
-    mobile: {
-      get title() {
-        return ctx.t("title")
-      },
-      order: 50,
-      kind: "drawer",
-      icon: "info",
-    },
     list: () => [],
     render: (props) => {
       const frame = usePanel()
@@ -66,7 +55,7 @@ const setup: Plugin.Setup<typeof Details> = (ctx) => {
       return (
         <Show when={props.session.project}>
           <Suspense>
-            <DetailsPanel mobile shown={frame.visible()} session={props.session} mcp={mcp} />
+            <DetailsPanel mobile shown={frame.visible()} session={props.session} />
           </Suspense>
         </Show>
       )

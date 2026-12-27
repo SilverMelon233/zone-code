@@ -121,7 +121,7 @@ export const Plugin = {
         draft.namespace({
           name: "zonecode",
           description:
-            "Tools for managing ZoneCode itself, such as working with sessions and worktrees, searching the available models, and reading MCP resources.",
+            "Tools for managing ZoneCode itself, such as working with sessions and worktrees, and searching the available models.",
         })
         draft.add({
           name: "rename",

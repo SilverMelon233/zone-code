@@ -2,7 +2,6 @@
 import type { Effect, Stream } from "effect"
 import type { Location } from "@zonecode/schema/location"
 import type { Agent } from "@zonecode/schema/agent"
-import type { Plugin } from "@zonecode/schema/plugin"
 import type { Session } from "@zonecode/schema/session"
 import type { AbsolutePath } from "@zonecode/schema/schema"
 import type { Project } from "@zonecode/schema/project"
@@ -31,8 +30,6 @@ import type { Shell } from "@zonecode/schema/shell"
 import type { Generate } from "@zonecode/schema/generate"
 import type { Provider } from "@zonecode/schema/provider"
 import type { Integration } from "@zonecode/schema/integration"
-import type { Mcp } from "@zonecode/schema/mcp"
-import type { ConnectTicket } from "@zonecode/schema/connect-ticket"
 import type { PermissionSaved } from "@zonecode/schema/permission-saved"
 import type { FileSystem } from "@zonecode/schema/filesystem"
 import type { Command } from "@zonecode/schema/command"
@@ -93,42 +90,6 @@ export type AgentGetOperation<E = never> = (input: AgentGetInput) => Effect.Effe
 export interface AgentApi<E = never> {
   readonly list: AgentListOperation<E>
   readonly get: AgentGetOperation<E>
-}
-
-export type PluginListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type PluginListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Plugin.Info> }
-export type PluginListOperation<E = never> = (input?: PluginListInput) => Effect.Effect<PluginListOutput, E>
-
-export type PluginGuiInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly id: Plugin.ID
-  readonly include?: "files" | undefined
-  readonly revision?: string | undefined
-}
-export type PluginGuiOutput = { readonly location: Location.PublicRef; readonly data: Plugin.GuiBundle }
-export type PluginGuiOperation<E = never> = (input: PluginGuiInput) => Effect.Effect<PluginGuiOutput, E>
-
-export type PluginCheckInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly target?: string | undefined
-}
-export type PluginCheckOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Plugin.Info> }
-export type PluginCheckOperation<E = never> = (input?: PluginCheckInput) => Effect.Effect<PluginCheckOutput, E>
-
-export type PluginUpdateInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly targets: ReadonlyArray<string>
-}
-export type PluginUpdateOutput = void
-export type PluginUpdateOperation<E = never> = (input: PluginUpdateInput) => Effect.Effect<PluginUpdateOutput, E>
-
-export interface PluginApi<E = never> {
-  readonly list: PluginListOperation<E>
-  readonly gui: PluginGuiOperation<E>
-  readonly check: PluginCheckOperation<E>
-  readonly update: PluginUpdateOperation<E>
 }
 
 export type SessionListInput = {
@@ -1846,131 +1807,6 @@ export interface ExperimentalIntegrationApi<E = never> {
   readonly wellknown: { readonly add: ExperimentalIntegrationWellknownAddOperation<E> }
 }
 
-export type McpListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type McpListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Mcp.Server> }
-export type McpListOperation<E = never> = (input?: McpListInput) => Effect.Effect<McpListOutput, E>
-
-export type McpResourceCatalogInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type McpResourceCatalogOutput = { readonly location: Location.PublicRef; readonly data: Mcp.ResourceCatalog }
-export type McpResourceCatalogOperation<E = never> = (
-  input?: McpResourceCatalogInput,
-) => Effect.Effect<McpResourceCatalogOutput, E>
-
-export interface McpApi<E = never> {
-  readonly list: McpListOperation<E>
-  readonly resource: { readonly catalog: McpResourceCatalogOperation<E> }
-
-  /** @deprecated Use `client.experimental.mcp.add`. Removed in the next minor. */
-  readonly add: ExperimentalMcpAddOperation<E>
-
-  /** @deprecated Use `client.experimental.mcp.remove`. Removed in the next minor. */
-  readonly remove: ExperimentalMcpRemoveOperation<E>
-
-  /** @deprecated Use `client.experimental.mcp.connect`. Removed in the next minor. */
-  readonly connect: ExperimentalMcpConnectOperation<E>
-
-  /** @deprecated Use `client.experimental.mcp.disconnect`. Removed in the next minor. */
-  readonly disconnect: ExperimentalMcpDisconnectOperation<E>
-
-  /** @deprecated Use `client.experimental.mcp.client`. Removed in the next minor. */
-  readonly client: {
-    /** @deprecated Use `client.experimental.mcp.client.token`. Removed in the next minor. */
-    readonly token: ExperimentalMcpClientTokenOperation<E>
-  }
-}
-
-export type ExperimentalMcpAddInput = {
-  readonly server: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly config: Mcp.LocalConfig | Mcp.RemoteConfig
-}
-export type ExperimentalMcpAddOutput = void
-export type ExperimentalMcpAddOperation<E = never> = (
-  input: ExperimentalMcpAddInput,
-) => Effect.Effect<ExperimentalMcpAddOutput, E>
-
-export type ExperimentalMcpRemoveInput = {
-  readonly server: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type ExperimentalMcpRemoveOutput = void
-export type ExperimentalMcpRemoveOperation<E = never> = (
-  input: ExperimentalMcpRemoveInput,
-) => Effect.Effect<ExperimentalMcpRemoveOutput, E>
-
-export type ExperimentalMcpConnectInput = {
-  readonly server: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type ExperimentalMcpConnectOutput = void
-export type ExperimentalMcpConnectOperation<E = never> = (
-  input: ExperimentalMcpConnectInput,
-) => Effect.Effect<ExperimentalMcpConnectOutput, E>
-
-export type ExperimentalMcpDisconnectInput = {
-  readonly server: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type ExperimentalMcpDisconnectOutput = void
-export type ExperimentalMcpDisconnectOperation<E = never> = (
-  input: ExperimentalMcpDisconnectInput,
-) => Effect.Effect<ExperimentalMcpDisconnectOutput, E>
-
-export type ExperimentalMcpAppResourceInput = {
-  readonly server: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly sessionID: Session.ID
-  readonly uri: string
-}
-export type ExperimentalMcpAppResourceOutput = {
-  readonly location: Location.PublicRef
-  readonly data: Mcp.ResourceContent
-}
-export type ExperimentalMcpAppResourceOperation<E = never> = (
-  input: ExperimentalMcpAppResourceInput,
-) => Effect.Effect<ExperimentalMcpAppResourceOutput, E>
-
-export type ExperimentalMcpAppCallInput = {
-  readonly server: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly sessionID: Session.ID
-  readonly name: string
-  readonly arguments?: { readonly [x: string]: unknown } | undefined
-}
-export type ExperimentalMcpAppCallOutput = { readonly location: Location.PublicRef; readonly data: Mcp.AppCallResult }
-export type ExperimentalMcpAppCallOperation<E = never> = (
-  input: ExperimentalMcpAppCallInput,
-) => Effect.Effect<ExperimentalMcpAppCallOutput, E>
-
-export type ExperimentalMcpClientTokenInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly name: string
-  readonly "x-zonecode-ticket"?: string | undefined
-}
-export type ExperimentalMcpClientTokenOutput = {
-  readonly location: Location.PublicRef
-  readonly data: ConnectTicket.ConnectToken
-}
-export type ExperimentalMcpClientTokenOperation<E = never> = (
-  input: ExperimentalMcpClientTokenInput,
-) => Effect.Effect<ExperimentalMcpClientTokenOutput, E>
-
-export interface ExperimentalMcpApi<E = never> {
-  readonly add: ExperimentalMcpAddOperation<E>
-  readonly remove: ExperimentalMcpRemoveOperation<E>
-  readonly connect: ExperimentalMcpConnectOperation<E>
-  readonly disconnect: ExperimentalMcpDisconnectOperation<E>
-  readonly app: {
-    readonly resource: ExperimentalMcpAppResourceOperation<E>
-    readonly call: ExperimentalMcpAppCallOperation<E>
-  }
-  readonly client: { readonly token: ExperimentalMcpClientTokenOperation<E> }
-}
-
 export type CredentialListOutput = ReadonlyArray<Credential.Entry>
 export type CredentialListOperation<E = never> = () => Effect.Effect<CredentialListOutput, E>
 
@@ -2311,7 +2147,6 @@ export type EventSubscribeInput = {
         | "reference.updated"
         | "permission.asked"
         | "permission.replied"
-        | "plugin.updated"
         | "project.updated"
         | "worktree.updated"
         | "worktree.resolved"
@@ -2336,9 +2171,6 @@ export type EventSubscribeInput = {
         | "installation.updated"
         | "installation.update-available"
         | "vcs.branch.updated"
-        | "mcp.status.changed"
-        | "mcp.resources.changed"
-        | "experimental.mcp.event"
         | `${"rpc."}${string}`
       >
     | undefined
@@ -3158,9 +2990,7 @@ export interface ConfigApi<E = never> {
 export type ExperimentalConfigUpdateInput = {
   readonly shell?: string | null | undefined
   readonly agents?: { readonly [x: string]: { readonly model?: string | null | undefined } } | undefined
-  readonly experimental?:
-    | { readonly mcp_apps?: boolean | null | undefined; readonly env_secrets?: boolean | null | undefined }
-    | undefined
+  readonly experimental?: { readonly env_secrets?: boolean | null | undefined } | undefined
 }
 export type ExperimentalConfigUpdateOutput = void
 export type ExperimentalConfigUpdateOperation<E = never> = (
@@ -3294,51 +3124,6 @@ export type IntegrationWellknownAddOutput = ExperimentalIntegrationWellknownAddO
 /** @deprecated Use `ExperimentalIntegrationWellknownAddOperation`. Removed in the next minor. */
 export type IntegrationWellknownAddOperation<E = never> = ExperimentalIntegrationWellknownAddOperation<E>
 
-/** @deprecated Use `ExperimentalMcpAddInput`. Removed in the next minor. */
-export type McpAddInput = ExperimentalMcpAddInput
-
-/** @deprecated Use `ExperimentalMcpAddOutput`. Removed in the next minor. */
-export type McpAddOutput = ExperimentalMcpAddOutput
-
-/** @deprecated Use `ExperimentalMcpAddOperation`. Removed in the next minor. */
-export type McpAddOperation<E = never> = ExperimentalMcpAddOperation<E>
-
-/** @deprecated Use `ExperimentalMcpRemoveInput`. Removed in the next minor. */
-export type McpRemoveInput = ExperimentalMcpRemoveInput
-
-/** @deprecated Use `ExperimentalMcpRemoveOutput`. Removed in the next minor. */
-export type McpRemoveOutput = ExperimentalMcpRemoveOutput
-
-/** @deprecated Use `ExperimentalMcpRemoveOperation`. Removed in the next minor. */
-export type McpRemoveOperation<E = never> = ExperimentalMcpRemoveOperation<E>
-
-/** @deprecated Use `ExperimentalMcpConnectInput`. Removed in the next minor. */
-export type McpConnectInput = ExperimentalMcpConnectInput
-
-/** @deprecated Use `ExperimentalMcpConnectOutput`. Removed in the next minor. */
-export type McpConnectOutput = ExperimentalMcpConnectOutput
-
-/** @deprecated Use `ExperimentalMcpConnectOperation`. Removed in the next minor. */
-export type McpConnectOperation<E = never> = ExperimentalMcpConnectOperation<E>
-
-/** @deprecated Use `ExperimentalMcpDisconnectInput`. Removed in the next minor. */
-export type McpDisconnectInput = ExperimentalMcpDisconnectInput
-
-/** @deprecated Use `ExperimentalMcpDisconnectOutput`. Removed in the next minor. */
-export type McpDisconnectOutput = ExperimentalMcpDisconnectOutput
-
-/** @deprecated Use `ExperimentalMcpDisconnectOperation`. Removed in the next minor. */
-export type McpDisconnectOperation<E = never> = ExperimentalMcpDisconnectOperation<E>
-
-/** @deprecated Use `ExperimentalMcpClientTokenInput`. Removed in the next minor. */
-export type McpClientTokenInput = ExperimentalMcpClientTokenInput
-
-/** @deprecated Use `ExperimentalMcpClientTokenOutput`. Removed in the next minor. */
-export type McpClientTokenOutput = ExperimentalMcpClientTokenOutput
-
-/** @deprecated Use `ExperimentalMcpClientTokenOperation`. Removed in the next minor. */
-export type McpClientTokenOperation<E = never> = ExperimentalMcpClientTokenOperation<E>
-
 /** @deprecated Use `ExperimentalFileWatchInput`. Removed in the next minor. */
 export type FileWatchInput = ExperimentalFileWatchInput
 
@@ -3397,14 +3182,12 @@ export interface AppApi<E = never> {
   readonly server: ServerApi<E>
   readonly location: LocationApi<E>
   readonly agent: AgentApi<E>
-  readonly plugin: PluginApi<E>
   readonly session: SessionApi<E>
   readonly experimental: ExperimentalApi<E> & {
     readonly session: ExperimentalSessionApi<E>
     readonly generate: ExperimentalGenerateApi<E>
     readonly voice: ExperimentalVoiceApi<E>
     readonly integration: ExperimentalIntegrationApi<E>
-    readonly mcp: ExperimentalMcpApi<E>
     readonly file: ExperimentalFileApi<E>
     readonly migration: ExperimentalMigrationApi<E>
     readonly usage: ExperimentalUsageApi<E>
@@ -3415,7 +3198,6 @@ export interface AppApi<E = never> {
   readonly model: ModelApi<E>
   readonly provider: ProviderApi<E>
   readonly integration: IntegrationApi<E>
-  readonly mcp: McpApi<E>
   readonly credential: CredentialApi<E>
   readonly project: ProjectApi<E>
   readonly zone: ZoneApi<E>

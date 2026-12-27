@@ -2625,13 +2625,11 @@ describe("OpencodePlugin with a Console config", () => {
             const info = required(yield* consoleDocument(config)).info
             expect(Object.keys(Schema.encodeSync(Info)(info)).toSorted()).toEqual([
               "agents",
-              "mcp",
               "policies",
               "providers",
               "websearch",
             ])
             expect(Schema.encodeSync(Info)(info).agents).toEqual({ console: { system: "Console agent" } })
-            expect(Object.keys(info.mcp?.servers ?? {})).toEqual(["remote"])
             const remote = required(info.providers?.remote)
             expect(remote.env).toBeUndefined()
             expect(remote.settings).toEqual({ baseURL: "https://remote" })
@@ -2962,7 +2960,6 @@ describe("OpencodePlugin with a Console config", () => {
                 document && {
                   organization: document.organization,
                   providers: Object.keys(document.info.providers ?? {}),
-                  mcp: Object.keys(document.info.mcp?.servers ?? {}),
                   policies: document.info.policies?.map((policy) => policy.resource),
                   websearch: document.info.websearch && String(document.info.websearch.provider),
                 },
@@ -2971,7 +2968,6 @@ describe("OpencodePlugin with a Console config", () => {
           const expected = (orgID: string) => ({
             organization: orgID,
             providers: [orgID],
-            mcp: [orgID],
             policies: [`shell:${orgID}`],
             websearch: "opencode",
           })

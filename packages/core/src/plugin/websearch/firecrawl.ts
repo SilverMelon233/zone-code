@@ -2,7 +2,7 @@ export * as WebSearchFirecrawl from "./firecrawl.js"
 
 import { Effect, Option, Schema } from "effect"
 import { App } from "../../app.js"
-import { WebSearchMcp } from "./mcp.js"
+import { WebSearchHttp } from "./mcp.js"
 import { WebSearchProvider } from "./provider.js"
 
 export const endpoint = "https://mcp.firecrawl.dev/v2/mcp"
@@ -33,11 +33,11 @@ export const Plugin = WebSearchProvider.definePlugin({
   env: "FIRECRAWL_API_KEY",
   execute: (input, credential, http, ctx) =>
     Effect.gen(function* () {
-      const result = yield* WebSearchMcp.call(
+      const result = yield* WebSearchHttp.call(
         http,
         endpoint,
         "firecrawl_search",
-        { input: McpInput, output: WebSearchMcp.TextOutput },
+        { input: McpInput, output: WebSearchHttp.TextOutput },
         { query: input.query, limit: 8 },
         {
           "User-Agent": App.useragent(ctx.app),

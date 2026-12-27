@@ -3,7 +3,7 @@ export * as WebSearchPerplexity from "./perplexity.js"
 import { Effect, Schema } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { App } from "../../app.js"
-import { WebSearchMcp } from "./mcp.js"
+import { WebSearchHttp } from "./mcp.js"
 import { WebSearchProvider } from "./provider.js"
 
 export const endpoint = "https://api.perplexity.ai/search"
@@ -26,7 +26,7 @@ export const Plugin = WebSearchProvider.definePlugin({
   requiresKey: true,
   execute: (input, credential, http, ctx) =>
     Effect.gen(function* () {
-      const request = WebSearchMcp.postJson(
+      const request = WebSearchHttp.postJson(
         endpoint,
         { query: input.query, max_results: 8 },
         {
@@ -40,7 +40,7 @@ export const Plugin = WebSearchProvider.definePlugin({
         .execute(request)
         .pipe(
           Effect.flatMap(HttpClientResponse.schemaBodyJson(SearchResponse)),
-          WebSearchMcp.withTimeout("Perplexity web search"),
+          WebSearchHttp.withTimeout("Perplexity web search"),
         )
       return response.results.map((item) => {
         const published = item.date ? Date.parse(item.date) : undefined

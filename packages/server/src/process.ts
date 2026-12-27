@@ -7,7 +7,6 @@ import { SessionRestart } from "@zonecode/core/session/execution/restart"
 import { Automation } from "@zonecode/core/automation"
 import { SessionSearchBuild } from "@zonecode/core/session/search-build"
 import { InstallationEvent } from "@zonecode/schema/installation-event"
-import { hasMcpClientTicketURL } from "@zonecode/protocol/groups/mcp"
 import { hasMachineFileTicketURL, isMachineLinkUpgrade } from "@zonecode/protocol/groups/machine"
 import { Global } from "@zonecode/util/global"
 import { Cause, Context, Effect, Exit, Latch, Layer, Option, Ref, Scope } from "effect"
@@ -291,9 +290,8 @@ function dispatch(
     }
     const ticket =
       url !== undefined &&
-      ((request.method === "GET" &&
-        hasMcpClientTicketURL(url)) ||
-        ((request.method === "GET" || request.method === "HEAD") && hasMachineFileTicketURL(url)))
+      (request.method === "GET" || request.method === "HEAD") &&
+      hasMachineFileTicketURL(url)
     if (
       (!ready ||
         (!ticket &&

@@ -18,20 +18,6 @@ function decoded(input: unknown) {
 
 function withoutEmptyCompatibilityContainers(input: Record<string, unknown>) {
   const result = structuredClone(input)
-  if (typeof result.mcp === "object" && result.mcp !== null && !Array.isArray(result.mcp)) {
-    const mcp = result.mcp as Record<string, unknown>
-    const originallyEmpty = !Object.keys(mcp).length
-    for (const key of ["servers", "timeout"]) {
-      if (
-        typeof mcp[key] === "object" &&
-        mcp[key] !== null &&
-        !Array.isArray(mcp[key]) &&
-        !Object.keys(mcp[key]).length
-      )
-        delete mcp[key]
-    }
-    if (!originallyEmpty && !Object.keys(mcp).length) delete result.mcp
-  }
   if (typeof result.compaction === "object" && result.compaction !== null && !Array.isArray(result.compaction)) {
     const compaction = result.compaction as Record<string, unknown>
     const originallyEmpty = !Object.keys(compaction).length
@@ -414,152 +400,6 @@ describe("ConfigNormalize", () => {
     expect(normalized({ formatter: {}, lsp: {} }).encoded).toMatchObject({ formatter: {}, lsp: {} })
   })
 
-  test("combines legacy and native MCP servers and merges timeout leaves", () => {
-    const result = normalized({
-      experimental: { mcp_timeout: 5000 },
-      mcp: {
-        legacy: { type: "local", command: ["legacy"] },
-        duplicate: { type: "remote", url: "https://legacy.example.com" },
-        servers: {
-          native: { type: "local", command: ["native"] },
-          duplicate: { type: "remote", url: "https://native.example.com" },
-          invalid: { type: "local", command: [1] },
-        },
-        timeout: { startup: 1000, catalog: 6000 },
-      },
-    })
-    expect(result.encoded.mcp).toEqual({
-      timeout: { catalog: 6000, execution: 5000, startup: 1000 },
-      servers: {
-        legacy: { type: "local", command: ["legacy"], disabled: undefined, timeout: undefined },
-        duplicate: { type: "remote", url: "https://native.example.com" },
-        native: { type: "local", command: ["native"] },
-      },
-    })
-    expect(
-      result.diagnostics.some((item) => item.kind === "conflict" && item.path.join(".") === "mcp.servers.duplicate"),
-    ).toBe(true)
-    expect(
-      result.diagnostics.some((item) => item.kind === "conflict" && item.path.join(".") === "mcp.timeout.catalog"),
-    ).toBe(true)
-    expect(
-      result.diagnostics.some((item) => item.kind === "invalid" && item.path.join(".") === "mcp.servers.invalid"),
-    ).toBe(true)
-  })
-
-  test.each([
-    { type: "local", command: ["example"] },
-    { type: "remote", url: "https://example.com/mcp" },
-  ])("preserves codemode: false for legacy $type MCP servers", (server) => {
-    const result = normalized({ mcp: { example: { ...server, codemode: false } } })
-    expect(result.diagnostics).toEqual([])
-    expect(Schema.decodeUnknownSync(Info)(result.encoded).mcp?.servers?.example?.codemode).toBe(false)
-  })
-
-  test.each([
-    { type: "local", command: ["example"] },
-    { type: "remote", url: "https://example.com/mcp" },
-  ])("leaves codemode unset for legacy $type MCP servers when omitted", (server) => {
-    const result = normalized({ mcp: { example: server } })
-    expect(result.diagnostics).toEqual([])
-    expect(Schema.decodeUnknownSync(Info)(result.encoded).mcp?.servers?.example?.codemode).toBeUndefined()
-  })
-
-  test.each([
-    { type: "local", command: ["example"] },
-    { type: "remote", url: "https://example.com/mcp" },
-  ])("preserves protocol for legacy $type MCP servers (#68432)", (server) => {
-    const result = normalized({ mcp: { example: { ...server, protocol: "legacy" } } })
-    expect(result.diagnostics).toEqual([])
-    expect(Schema.decodeUnknownSync(Info)(result.encoded).mcp?.servers?.example?.protocol).toBe("legacy")
-  })
-
-  test("reads snake_case oauth keys on legacy remote MCP servers (#55335)", () => {
-    const oauth = (value: Record<string, unknown>) =>
-      Schema.decodeUnknownSync(Info)(
-        normalized({ mcp: { example: { type: "remote", url: "https://example.com/mcp", oauth: value } } }).encoded,
-      ).mcp?.servers?.example
-    expect(
-      oauth({
-        client_id: "client",
-        client_secret: "secret",
-        callback_port: 19876,
-        redirect_uri: "http://127.0.0.1/cb",
-      }),
-    ).toMatchObject({
-      oauth: {
-        client_id: "client",
-        client_secret: "secret",
-        callback_port: 19876,
-        redirect_uri: "http://127.0.0.1/cb",
-      },
-    })
-    expect(oauth({ clientId: "camel", client_id: "snake" })).toMatchObject({ oauth: { client_id: "camel" } })
-  })
-
-  test("expands numeric MCP timeouts to every phase", () => {
-    const result = normalized({
-      mcp: {
-        timeout: 4000,
-        servers: {
-          local: { type: "local", command: ["local"], timeout: 6000 },
-          remote: { type: "remote", url: "https://remote.example.com", timeout: 8000 },
-          structured: { type: "local", command: ["structured"], timeout: { catalog: 9000 } },
-          invalid: { type: "local", command: ["invalid"], timeout: -1 },
-        },
-      },
-    })
-    expect(result.encoded.mcp).toEqual({
-      timeout: { startup: 4000, catalog: 4000, execution: 4000 },
-      servers: {
-        local: { type: "local", command: ["local"], timeout: { startup: 6000, catalog: 6000, execution: 6000 } },
-        remote: {
-          type: "remote",
-          url: "https://remote.example.com",
-          timeout: { startup: 8000, catalog: 8000, execution: 8000 },
-        },
-        structured: { type: "local", command: ["structured"], timeout: { catalog: 9000 } },
-      },
-    })
-    expect(result.diagnostics.map((item) => [item.kind, item.path])).toEqual([
-      ["invalid", ["mcp", "servers", "invalid"]],
-    ])
-  })
-
-  test("uses raw MCP discriminators for reserved server names", () => {
-    const result = normalized({
-      mcp: {
-        servers: { type: "local", command: ["reserved-servers"] },
-        timeout: { type: "remote", url: "https://reserved.example.com" },
-      },
-    })
-    expect((result.encoded.mcp as { servers: Record<string, unknown> }).servers).toEqual({
-      servers: { type: "local", command: ["reserved-servers"], disabled: undefined, timeout: undefined },
-      timeout: { type: "remote", url: "https://reserved.example.com", disabled: undefined, timeout: undefined },
-    })
-
-    const enabledOnly = normalized({ mcp: { servers: { enabled: true }, timeout: { enabled: false } } })
-    expect(enabledOnly.encoded.mcp).toBeUndefined()
-    expect(enabledOnly.diagnostics.map((item) => [item.kind, item.path])).toEqual([
-      ["unsupported", ["mcp", "servers"]],
-      ["unsupported", ["mcp", "timeout"]],
-    ])
-  })
-
-  test("normalizes MCP timeout fields in schema order with per-leaf recovery", () => {
-    const result = normalized({ mcp: { timeout: { execution: 3000, startup: "invalid", catalog: 2000 } } })
-
-    expect(result.encoded.mcp).toEqual({ timeout: { catalog: 2000, execution: 3000 } })
-    expect(result.diagnostics.map((item) => [item.kind, item.path])).toEqual([
-      ["invalid", ["mcp", "timeout", "startup"]],
-    ])
-    expect(normalized({ mcp: { timeout: {} } }).encoded.mcp).toBeUndefined()
-
-    const unknown = normalized({ mcp: { timeout: { unknown: 1000 } } })
-    expect(unknown.encoded.mcp).toBeUndefined()
-    expect(unknown.diagnostics.map((item) => [item.kind, item.path])).toEqual([["invalid", ["mcp", "timeout"]]])
-  })
-
   test("merges bounded compaction leaves and omits unsupported leaves", () => {
     const result = normalized({
       compaction: {
@@ -704,13 +544,13 @@ describe("ConfigNormalize", () => {
     expect(
       normalized({
         policies: [
-          { action: "integration.use", resource: "mcp:github", effect: "deny" },
+          { action: "integration.use", resource: "plugin:acme", effect: "deny" },
           { action: "integration.use", resource: "*", effect: "deny" },
         ],
       }).encoded,
     ).toEqual({
       policies: [
-        { action: "mcp.use", resource: "github", effect: "deny" },
+        { action: "plugin.use", resource: "acme", effect: "deny" },
         { action: "integration.use", resource: "*", effect: "deny" },
       ],
     })

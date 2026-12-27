@@ -1,7 +1,7 @@
 export * as WebSearchExa from "./exa.js"
 
 import { Effect, Schema } from "effect"
-import { WebSearchMcp } from "./mcp.js"
+import { WebSearchHttp } from "./mcp.js"
 import { WebSearchProvider } from "./provider.js"
 
 export const endpoint = "https://mcp.exa.ai/mcp"
@@ -19,11 +19,11 @@ export const Plugin = WebSearchProvider.definePlugin({
     Effect.gen(function* () {
       const url = new URL(endpoint)
       if (credential?.type === "key") url.searchParams.set("exaApiKey", credential.key)
-      const result = yield* WebSearchMcp.call(
+      const result = yield* WebSearchHttp.call(
         http,
         url.toString(),
         "web_search_exa",
-        { input: McpInput, output: WebSearchMcp.TextOutput },
+        { input: McpInput, output: WebSearchHttp.TextOutput },
         { query: input.query, numResults: 8 },
       )
       const content = result?.content.find((item) => item.text)

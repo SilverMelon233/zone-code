@@ -1,27 +1,20 @@
 export * as Plugin from "./plugin.js"
-export { Event, GuiBundle, GuiFile, ID, Info, Source, State } from "@zonecode/schema/plugin"
-
-import { Plugin } from "@zonecode/schema/plugin"
-import { Hash } from "@zonecode/util/hash"
-import { readGuiFiles } from "./plugin/gui.js"
 import { Node } from "@zonecode/util/effect/app-node"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Cause, Context, Effect, Exit, Latch, Layer, Logger, Queue, References, Scope, Semaphore, Tracer } from "effect"
-import { Bus } from "./bus.js"
 import { PluginHost } from "./plugin/host.js"
-import { type Failure, type Generation, Service } from "./plugin/service.js"
+import { type Generation, Service } from "./plugin/service.js"
 import { State } from "./state.js"
 
-export { awaitActivation, type Failure, type Generation, type Interface, Service } from "./plugin/service.js"
+export { awaitActivation, type Generation, type Interface, Service } from "./plugin/service.js"
 
 const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
-    const bus = yield* Bus.Service
     const scope = yield* Scope.make()
     // One slot per requested definition in activation order, including ones whose setup failed, so
     // the prefix diff below stays index-aligned and a failed revision is not retried until it changes.
-    const active = new Map<Plugin.ID, Slot>()
+    const active = new Map<string, Slot>()
     const lock = Semaphore.makeUnsafe(1)
     const ready = yield* Latch.make(true)
     const pending = new Set<object>()
@@ -37,38 +30,7 @@ const layer = Layer.effect(
     }
     const hold = () => Effect.sync(holdUnsafe)
     const pendingFailures = yield* Queue.unbounded<PendingFailure>()
-    let discovered: readonly Failure[] = []
-    let inventory: Plugin.Info[] = []
-    const snapshot = () => [...Array.from(active.values()).map(slotInfo), ...discovered]
-    // A changed `./gui-experimental` bundle alone restarts nothing; its revision is part of what changes, so the event
-    // tells the app to reload it.
-    const publish = State.changes(
-      (items: readonly Plugin.Info[]) => [items, Array.from(active.values(), (entry) => entry.plugin.gui?.revision)],
-      () => bus.publish(Plugin.Event.Updated, {}).pipe(Effect.asVoid),
-    )
-    const list = Effect.fn("Plugin.list")(function* () {
-      return inventory
-    })
-    const gui = Effect.fn("Plugin.gui")(function* (
-      id: Plugin.ID,
-      options?: { readonly includeFiles?: boolean; readonly revision?: string },
-    ) {
-      const gui = active.get(id)?.plugin.gui
-      if (!gui) return undefined
-      const base = {
-        directory: gui.directory,
-        manifest: gui.manifest,
-        revision: gui.revision,
-        options: gui.options,
-      }
-      if (!options?.includeFiles) return base satisfies Plugin.GuiBundle
-      const read = yield* Effect.promise(() => readGuiFiles(gui.directory))
-      if ("error" in read) return { ...base, filesError: read.error } satisfies Plugin.GuiBundle
-      const revision = Hash.sha256(JSON.stringify([gui.revision, read.files]))
-      if (options.revision && options.revision === revision) return { ...base, revision } satisfies Plugin.GuiBundle
-      return { ...base, revision, files: read.files } satisfies Plugin.GuiBundle
-    })
-    const makeHost = yield* PluginHost.makeFactory({ list })
+    const makeHost = yield* PluginHost.makeFactory()
     const load = Effect.fnUntraced(function* (plugin: Generation) {
       const activation: Activation = { plugin, scope: yield* Scope.fork(scope) }
       const inherit = yield* State.inherit()
@@ -111,12 +73,9 @@ const layer = Layer.effect(
       return { error: Cause.pretty(exit.cause) } as const
     })
 
-    const activate = Effect.fn("Plugin.activate")(function* (
-      plugins: readonly Generation[],
-      failures: readonly Failure[] = [],
-    ) {
-      const definitions = plugins.map((plugin) => ({ ...plugin, id: Plugin.ID.make(plugin.id) }))
-      const ids = new Set<Plugin.ID>()
+    const activate = Effect.fn("Plugin.activate")(function* (plugins: readonly Generation[]) {
+      const definitions = plugins
+      const ids = new Set<string>()
       for (const definition of definitions) {
         if (ids.has(definition.id)) yield* Effect.die(new Error(`Duplicate plugin ID: ${definition.id}`))
         ids.add(definition.id)
@@ -128,7 +87,6 @@ const layer = Layer.effect(
           lock.withPermit(
             Effect.gen(function* () {
               if (closed) return
-              discovered = failures
               const current = Array.from(active.values())
               const changed = definitions.findIndex((definition, index) => {
                 const entry = current[index]
@@ -139,11 +97,7 @@ const layer = Layer.effect(
                 const entry = active.get(definition.id)
                 if (entry) active.set(definition.id, { ...entry, plugin: definition })
               }
-              if (prefix === definitions.length && active.size === definitions.length) {
-                inventory = snapshot()
-                yield* publish(inventory)
-                return
-              }
+              if (prefix === definitions.length && active.size === definitions.length) return
 
               yield* State.batch(
                 Effect.gen(function* () {
@@ -198,10 +152,8 @@ const layer = Layer.effect(
                     })
                   }
 
-                  inventory = snapshot()
                 }),
               )
-              yield* publish(inventory)
             }),
           ),
         (release) => release,
@@ -222,9 +174,7 @@ const layer = Layer.effect(
               if (closed) return
               // Failure is already recorded on its exact activation, so an old queued item
               // cannot disable a replacement and teardown need not wait for this worker.
-              inventory = snapshot()
               const refreshed = yield* State.batch(item.refresh).pipe(Effect.exit)
-              yield* publish(inventory)
               if (Exit.isFailure(refreshed))
                 yield* Effect.logWarning("failed to refresh state after disabling plugin", {
                   "plugin.id": item.plugin.id,
@@ -281,8 +231,6 @@ const layer = Layer.effect(
       close,
       awaitActivation: ready.await,
       hold,
-      list,
-      gui,
     })
   }),
 )
@@ -290,7 +238,7 @@ const layer = Layer.effect(
 // `plugin` is the requested definition; `activation` is its last activation, which may have
 // failed or be an older fallback while the requested revision keeps failing setup.
 type Slot = {
-  readonly plugin: Generation & { readonly id: Plugin.ID }
+  readonly plugin: Generation
   readonly activation?: Activation
   readonly error?: string
 }
@@ -310,17 +258,6 @@ type PendingFailure = {
   readonly refresh: Effect.Effect<void>
   readonly ref: string
   readonly release: Effect.Effect<void>
-}
-
-function slotInfo(slot: Slot): Plugin.Info {
-  const failure = slot.activation?.failure ?? (slot.error === undefined ? undefined : { error: slot.error })
-  return {
-    id: slot.plugin.id,
-    source: slot.plugin.source ?? { type: "builtin" },
-    state: failure === undefined ? { status: "active" } : { status: "failed", ...failure },
-    // Built-in and SDK plugins are server parts; a package lists its own parts.
-    features: slot.plugin.features ?? { server: true },
-  }
 }
 
 export const node: LayerNode.Provider<Service, never, typeof Node.tags.values.location> = Node.makeLocationNode({

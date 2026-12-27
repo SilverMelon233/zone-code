@@ -110,8 +110,6 @@ describe("held subagent restart recovery", () => {
         Plugin.Service,
         Plugin.Service.of({
           activate: () => Effect.void,
-          list: () => Effect.succeed([]),
-          gui: () => Effect.succeed(undefined),
           close: () => Effect.void,
           awaitActivation: Effect.void,
           hold: () => Effect.succeed(Effect.void),

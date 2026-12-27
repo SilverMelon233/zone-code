@@ -1,4 +1,4 @@
-import type { CredentialApi, ExperimentalApi, ExperimentalGenerateApi, PluginApi } from "@zonecode/client/effect/api"
+import type { CredentialApi, ExperimentalApi, ExperimentalGenerateApi } from "@zonecode/client/effect/api"
 import type { Location } from "@zonecode/schema/location"
 import type { Effect, Scope } from "effect"
 import type { PluginOptions } from "../options.js"
@@ -9,7 +9,6 @@ import type { AISDKDomain } from "./aisdk.js"
 import type { CommandDomain } from "./command.js"
 import type { EventDomain } from "./event.js"
 import type { IntegrationDomain } from "./integration.js"
-import type { MCPDomain } from "./mcp.js"
 import type { ModelDomain } from "./model.js"
 import type { PermissionDomain } from "./permission.js"
 import type { ProviderDomain } from "./provider.js"
@@ -46,12 +45,10 @@ export interface Context {
     readonly push: ExperimentalPushDomain
   }
   readonly integration: IntegrationDomain
-  readonly mcp: MCPDomain
   readonly model: ModelDomain
   /** @deprecated Use `experimental.generate.text`. */
   readonly generate: Pick<ExperimentalGenerateApi<unknown>, "text">
   readonly permission: PermissionDomain
-  readonly plugin: Pick<PluginApi<unknown>, "list">
   readonly provider: ProviderDomain
   readonly reference: ReferenceDomain
   readonly rpc: RpcDomain

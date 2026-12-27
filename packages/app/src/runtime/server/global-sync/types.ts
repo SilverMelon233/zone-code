@@ -8,7 +8,7 @@ import type {
   VcsInfo,
 } from "@/runtime/server/types"
 import type { ReferenceInfo } from "@zonecode/client/promise"
-import type { CommandInfo, McpResource } from "@zonecode/client/promise"
+import type { CommandInfo } from "@zonecode/client/promise"
 import { ProjectState } from "../persistence"
 
 export type ProjectMeta = NonNullable<typeof ProjectState.Type.value>
@@ -30,10 +30,6 @@ export type State = {
   provider: ProviderListResponse
   config: Config
   path: Path
-  mcp_ready: boolean
-  mcp_resource: {
-    [key: string]: McpResource
-  }
   vcs: VcsInfo | undefined
 }
 

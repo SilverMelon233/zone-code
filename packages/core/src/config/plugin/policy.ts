@@ -19,7 +19,7 @@ export const Plugin = define({
     const websearch = yield* WebSearch.Service
     const bus = yield* Bus.Service
     const reload = State.batch(
-      Effect.all([ctx.provider.reload(), ctx.mcp.reload(), websearch.reload()], {
+      Effect.all([ctx.provider.reload(), websearch.reload()], {
         discard: true,
       }),
     )
@@ -80,12 +80,6 @@ export const Plugin = define({
           integrationDenied(statements, provider.id)
         )
           editor.remove(provider.id)
-      }
-    })
-    yield* ctx.mcp.transform((servers) => {
-      const statements = policies()
-      for (const [name] of servers.list()) {
-        if (ManagedPolicy.decision(statements, "mcp.use", name) === "deny") servers.remove(name)
       }
     })
   }),

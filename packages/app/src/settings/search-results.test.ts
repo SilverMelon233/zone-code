@@ -31,11 +31,11 @@ describe("settings search index", () => {
   test("indexes the selected server's pages and names it only when there are several servers", () => {
     const multi = rankSettings("models", index({ selected: "remote" })).filter((item) => item.topLevel)
     expect(multi.map((item) => item.view)).toEqual([
-      { type: "root", server: "remote", tab: "models", target: undefined, subtab: undefined },
+      { type: "root", server: "remote", tab: "models", target: undefined },
     ])
     const single = rankSettings("models", index({ servers: [servers[0]] })).find((item) => item.topLevel)!
     expect(single.server).toBe("local")
-    expect(single.view).toEqual({ type: "root", tab: "models", target: undefined, subtab: undefined })
+    expect(single.view).toEqual({ type: "root", tab: "models", target: undefined })
   })
 
   test("keeps unavailable servers discoverable without advertising unloaded settings", () => {
@@ -45,7 +45,6 @@ describe("settings search index", () => {
       type: "root",
       tab: "servers",
       target: undefined,
-      subtab: undefined,
     })
     expect(rankSettings("font", items)).toHaveLength(3)
   })
@@ -110,9 +109,6 @@ describe("settings search ranking", () => {
       "Worktrees",
       "Default environment",
     ])
-    expect(rankSettings("mcps", index()).map((item) => item.view)).toEqual([
-      { type: "root", server: "local", tab: "extensions", target: undefined, subtab: "mcps" },
-    ])
     expect(rankSettings("project name", index())).toEqual([])
     expect(rankSettings("startup", index())).toEqual([])
   })
@@ -122,7 +118,6 @@ describe("settings search ranking", () => {
     expect(rankSettings("zonecode name", index({ selected: "remote" })).map((item) => item.server)).toEqual([
       "remote",
     ])
-    expect(rankSettings("zonecode plugins", index()).map((item) => item.view.subtab)).toEqual(["plugins"])
   })
 
   test("project names alone find projects, including names that are setting labels", () => {

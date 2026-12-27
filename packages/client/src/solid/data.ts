@@ -14,8 +14,6 @@ import type {
   JobInfo,
   LocationRef,
   LocationGetOutput,
-  McpResource,
-  McpServer,
   ModelInfo,
   ModelRef,
   PermissionSavedInfo,
@@ -96,9 +94,6 @@ const bridgePageLimits = [20, 40, 140]
 // Trailing window for event bursts that each ask for the same refetch.
 export const settleMs = 150
 
-// Global MCP elicitations temporarily use "global" instead of a real session ID, so the
-// server cannot recover their Location when settling them. Preserve the event Location
-// until MCP elicitations carry session ownership.
 export type FormWithLocation = FormInfo & { readonly location?: LocationRef }
 type ShellWithLocation = ShellInfo & { readonly location: LocationRef }
 
@@ -109,8 +104,6 @@ type LocationData = {
   command?: CommandInfo[]
   config?: ConfigEntry[]
   integration?: IntegrationInfo[]
-  mcpServer?: McpServer[]
-  mcpResource?: McpResource[]
   model?: ModelInfo[]
   provider?: ProviderInfo[]
   reference?: ReferenceInfo[]
@@ -444,20 +437,6 @@ export function createData(config: CreateDataInput) {
     if (isMessageNotFoundError(error)) return
     if (config.onError) return config.onError(error)
     console.error("Failed to refresh client data", error)
-  }
-
-  // Runs `load` once a burst of same-key events goes quiet, so N events cost one refetch.
-  const settling = new Map<string, ReturnType<typeof setTimeout>>()
-  onCleanup(() => settling.forEach((timer) => clearTimeout(timer)))
-  function settle(key: string, load: () => Promise<unknown>) {
-    clearTimeout(settling.get(key))
-    settling.set(
-      key,
-      setTimeout(() => {
-        settling.delete(key)
-        refresh(load)
-      }, settleMs),
-    )
   }
 
   const [store, setStore] = createStore<Store>({
@@ -1814,18 +1793,6 @@ export function createData(config: CreateDataInput) {
       case "websearch.updated":
         if (hasLocation("websearch", location)) refresh(() => result.location.websearch.refresh(location))
         break
-      // Authenticating an MCP integration reconnects its server, which emits mcp.status.changed,
-      // so the mcp list syncs here rather than off integration.updated. The server emits one event
-      // per MCP server as each settles, so a location booting nine servers emitted nine refetches.
-      case "mcp.status.changed": {
-        const active = hasLocation("mcpServer", location)
-        result.location.mcp.server.invalidate(location)
-        if (active) settle(`mcp.status:${locationKey(location)}`, () => result.location.mcp.server.sync(location))
-        break
-      }
-      case "mcp.resources.changed":
-        refreshLocation("mcpResource", result.location.mcp.resource, location)
-        break
       // Fetching here would boot the location again, so a location that was evicted for being idle never stays
       // down. Its flags keep their last value until the next sync of the location.
       case "location.shutdown":
@@ -2812,8 +2779,6 @@ export function createData(config: CreateDataInput) {
           result.location.agent.sync(location),
           result.location.command.sync(location),
           result.location.integration.sync(location),
-          result.location.mcp.server.sync(location),
-          result.location.mcp.resource.sync(location),
           result.location.model.sync(location),
           result.location.provider.sync(location),
           result.location.reference.sync(location),
@@ -2829,8 +2794,6 @@ export function createData(config: CreateDataInput) {
         result.location.command.invalidate(location)
         result.location.config.invalidate(location)
         result.location.integration.invalidate(location)
-        result.location.mcp.server.invalidate(location)
-        result.location.mcp.resource.invalidate(location)
         result.location.model.invalidate(location)
         result.location.provider.invalidate(location)
         result.location.reference.invalidate(location)
@@ -2854,13 +2817,6 @@ export function createData(config: CreateDataInput) {
         data: await api().config.get({ location }),
       })),
       integration: locationResource("integration", (location) => api().integration.list({ location })),
-      mcp: {
-        server: locationResource("mcpServer", (location) => api().mcp.list({ location })),
-        resource: locationResource("mcpResource", async (location) => {
-          const response = await api().mcp.resource.catalog({ location })
-          return { location: response.location, data: response.data.resources }
-        }),
-      },
       model: locationResource("model", (location) => api().model.list({ location })),
       provider: locationResource("provider", (location) => api().provider.list({ location })),
       reference: locationResource("reference", (location) => api().reference.list({ location })),

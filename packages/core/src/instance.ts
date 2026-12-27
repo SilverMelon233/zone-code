@@ -31,7 +31,6 @@ import { CodeModeRepl } from "./codemode/repl.js"
 import { LocationLifecycle } from "./location-lifecycle.js"
 import { FileAccess } from "./file-access.js"
 import { ModelResolver } from "./model-resolver.js"
-import { Mcp } from "./mcp/index.js"
 import { Permission } from "./permission.js"
 import { Plugin } from "./plugin.js"
 import { PluginHooks } from "./plugin/hooks.js"
@@ -55,7 +54,6 @@ import { Snapshot } from "./snapshot.js"
 import { InstructionDiscovery } from "./instruction-discovery.js"
 import { InstructionBuiltIns } from "./instructions/builtins.js"
 import { SessionInstructions } from "./session/instructions.js"
-import { McpTool } from "./tool/mcp.js"
 import { Tool } from "./tool.js"
 import { ToolOutput } from "./tool-output.js"
 import { Vcs } from "./vcs.js"
@@ -98,7 +96,6 @@ const nodes = [
   FileMutation.node,
   FileWrite.node,
   Formatter.node,
-  Mcp.node,
   Permission.node,
   Tool.node,
   CodeModeSnapshotSweep.node,
@@ -110,7 +107,6 @@ const nodes = [
   Generate.node,
   Voice.node,
   UsageLimits.node,
-  McpTool.node,
   SessionInstructions.node,
   SessionRunnerModel.node,
   SessionCompaction.node,

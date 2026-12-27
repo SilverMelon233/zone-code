@@ -14,7 +14,7 @@ import { ClaudeWebSearch } from "@zonecode/core/plugin/provider/claude-agent/cla
 import { ID, make } from "@zonecode/core/plugin/provider/claude-agent/index"
 import { ClaudeIntegration } from "@zonecode/core/plugin/provider/claude-agent/integration"
 import { ClaudeProvider } from "@zonecode/core/plugin/provider/claude-agent/provider"
-import { WebSearchMcp } from "@zonecode/core/plugin/websearch/mcp"
+import { WebSearchHttp } from "@zonecode/core/plugin/websearch/mcp"
 import { Provider } from "@zonecode/core/provider"
 import { WebSearch } from "@zonecode/core/websearch"
 import { Global } from "@zonecode/util/global"
@@ -217,7 +217,7 @@ describe("Claude Agent web search", () => {
         connection: { CLAUDE_CONFIG_DIR: "/accounts/b" },
       }
       const error = yield* search.search(launch, "first").pipe(Effect.flip)
-      expect(error).toEqual(new WebSearchMcp.ToolError({ message: ClaudeProbe.loginMessage("/accounts/b") }))
+      expect(error).toEqual(new WebSearchHttp.ToolError({ message: ClaudeProbe.loginMessage("/accounts/b") }))
     }),
   )
 

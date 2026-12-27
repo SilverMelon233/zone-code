@@ -7,14 +7,6 @@ import type {
   AgentListOutput,
   AgentGetInput,
   AgentGetOutput,
-  PluginListInput,
-  PluginListOutput,
-  PluginGuiInput,
-  PluginGuiOutput,
-  PluginCheckInput,
-  PluginCheckOutput,
-  PluginUpdateInput,
-  PluginUpdateOutput,
   SessionListInput,
   SessionListOutput,
   SessionCreateInput,
@@ -155,24 +147,6 @@ import type {
   IntegrationCommandCancelOutput,
   ExperimentalIntegrationWellknownAddInput,
   ExperimentalIntegrationWellknownAddOutput,
-  McpListInput,
-  McpListOutput,
-  McpResourceCatalogInput,
-  McpResourceCatalogOutput,
-  ExperimentalMcpAddInput,
-  ExperimentalMcpAddOutput,
-  ExperimentalMcpRemoveInput,
-  ExperimentalMcpRemoveOutput,
-  ExperimentalMcpConnectInput,
-  ExperimentalMcpConnectOutput,
-  ExperimentalMcpDisconnectInput,
-  ExperimentalMcpDisconnectOutput,
-  ExperimentalMcpAppResourceInput,
-  ExperimentalMcpAppResourceOutput,
-  ExperimentalMcpAppCallInput,
-  ExperimentalMcpAppCallOutput,
-  ExperimentalMcpClientTokenInput,
-  ExperimentalMcpClientTokenOutput,
   CredentialListOutput,
   CredentialCreateInput,
   CredentialCreateOutput,
@@ -578,63 +552,6 @@ export function make(options: ClientOptions) {
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
-          },
-          requestOptions,
-        ),
-    },
-    plugin: {
-      list: (input?: PluginListInput, requestOptions?: RequestOptions) =>
-        request<PluginListOutput>(
-          {
-            method: "GET",
-            path: `/api/plugin`,
-            query: { location: input?.["location"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      gui: (input: PluginGuiInput, requestOptions?: RequestOptions) =>
-        request<PluginGuiOutput>(
-          {
-            method: "GET",
-            path: `/api/plugin/gui`,
-            query: {
-              location: input["location"],
-              id: input["id"],
-              include: input["include"],
-              revision: input["revision"],
-            },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      check: (input?: PluginCheckInput, requestOptions?: RequestOptions) =>
-        request<PluginCheckOutput>(
-          {
-            method: "POST",
-            path: `/api/plugin/check`,
-            query: { location: input?.["location"] },
-            body: { target: input?.["target"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      update: (input: PluginUpdateInput, requestOptions?: RequestOptions) =>
-        request<PluginUpdateOutput>(
-          {
-            method: "POST",
-            path: `/api/plugin/update`,
-            query: { location: input["location"] },
-            body: { targets: input["targets"] },
-            successStatus: 204,
-            declaredStatuses: [400, 401, 404, 503],
-            empty: true,
           },
           requestOptions,
         ),
@@ -1402,100 +1319,6 @@ export function make(options: ClientOptions) {
                 successStatus: 204,
                 declaredStatuses: [400, 401, 404],
                 empty: true,
-              },
-              requestOptions,
-            ),
-        },
-      },
-      mcp: {
-        add: (input: ExperimentalMcpAddInput, requestOptions?: RequestOptions) =>
-          request<ExperimentalMcpAddOutput>(
-            {
-              method: "PUT",
-              path: `/api/experimental/mcp/${encodeURIComponent(input.server)}`,
-              query: { location: input["location"] },
-              body: { config: input["config"] },
-              successStatus: 204,
-              declaredStatuses: [400, 401, 404],
-              empty: true,
-            },
-            requestOptions,
-          ),
-        remove: (input: ExperimentalMcpRemoveInput, requestOptions?: RequestOptions) =>
-          request<ExperimentalMcpRemoveOutput>(
-            {
-              method: "DELETE",
-              path: `/api/experimental/mcp/${encodeURIComponent(input.server)}`,
-              query: { location: input["location"] },
-              successStatus: 204,
-              declaredStatuses: [400, 401, 404],
-              empty: true,
-            },
-            requestOptions,
-          ),
-        connect: (input: ExperimentalMcpConnectInput, requestOptions?: RequestOptions) =>
-          request<ExperimentalMcpConnectOutput>(
-            {
-              method: "POST",
-              path: `/api/experimental/mcp/${encodeURIComponent(input.server)}/connect`,
-              query: { location: input["location"] },
-              successStatus: 204,
-              declaredStatuses: [400, 401, 404],
-              empty: true,
-            },
-            requestOptions,
-          ),
-        disconnect: (input: ExperimentalMcpDisconnectInput, requestOptions?: RequestOptions) =>
-          request<ExperimentalMcpDisconnectOutput>(
-            {
-              method: "POST",
-              path: `/api/experimental/mcp/${encodeURIComponent(input.server)}/disconnect`,
-              query: { location: input["location"] },
-              successStatus: 204,
-              declaredStatuses: [400, 401, 404],
-              empty: true,
-            },
-            requestOptions,
-          ),
-        app: {
-          resource: (input: ExperimentalMcpAppResourceInput, requestOptions?: RequestOptions) =>
-            request<ExperimentalMcpAppResourceOutput>(
-              {
-                method: "POST",
-                path: `/api/experimental/mcp/${encodeURIComponent(input.server)}/app/resource`,
-                query: { location: input["location"] },
-                body: { sessionID: input["sessionID"], uri: input["uri"] },
-                successStatus: 200,
-                declaredStatuses: [400, 401, 403, 404],
-                empty: false,
-              },
-              requestOptions,
-            ),
-          call: (input: ExperimentalMcpAppCallInput, requestOptions?: RequestOptions) =>
-            request<ExperimentalMcpAppCallOutput>(
-              {
-                method: "POST",
-                path: `/api/experimental/mcp/${encodeURIComponent(input.server)}/app/call`,
-                query: { location: input["location"] },
-                body: { sessionID: input["sessionID"], name: input["name"], arguments: input["arguments"] },
-                successStatus: 200,
-                declaredStatuses: [400, 401, 403, 404],
-                empty: false,
-              },
-              requestOptions,
-            ),
-        },
-        client: {
-          token: (input: ExperimentalMcpClientTokenInput, requestOptions?: RequestOptions) =>
-            request<ExperimentalMcpClientTokenOutput>(
-              {
-                method: "POST",
-                path: `/api/experimental/client-mcp/token`,
-                query: { location: input["location"], name: input["name"] },
-                headers: { "x-zonecode-ticket": input["x-zonecode-ticket"] },
-                successStatus: 200,
-                declaredStatuses: [400, 401, 403, 404],
-                empty: false,
               },
               requestOptions,
             ),
@@ -2458,34 +2281,6 @@ export function make(options: ClientOptions) {
           ),
       },
     },
-    mcp: {
-      list: (input?: McpListInput, requestOptions?: RequestOptions) =>
-        request<McpListOutput>(
-          {
-            method: "GET",
-            path: `/api/mcp`,
-            query: { location: input?.["location"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      resource: {
-        catalog: (input?: McpResourceCatalogInput, requestOptions?: RequestOptions) =>
-          request<McpResourceCatalogOutput>(
-            {
-              method: "GET",
-              path: `/api/mcp/resource`,
-              query: { location: input?.["location"] },
-              successStatus: 200,
-              declaredStatuses: [400, 401, 404],
-              empty: false,
-            },
-            requestOptions,
-          ),
-      },
-    },
     credential: {
       list: (requestOptions?: RequestOptions) =>
         request<{ readonly data: CredentialListOutput }>(
@@ -3176,22 +2971,6 @@ export function make(options: ClientOptions) {
       wellknown: {
         /** @deprecated Use `client.experimental.integration.wellknown.add`. Removed in the next minor. */
         add: client.experimental.integration.wellknown.add,
-      },
-    },
-    mcp: {
-      ...client.mcp,
-      /** @deprecated Use `client.experimental.mcp.add`. Removed in the next minor. */
-      add: client.experimental.mcp.add,
-      /** @deprecated Use `client.experimental.mcp.remove`. Removed in the next minor. */
-      remove: client.experimental.mcp.remove,
-      /** @deprecated Use `client.experimental.mcp.connect`. Removed in the next minor. */
-      connect: client.experimental.mcp.connect,
-      /** @deprecated Use `client.experimental.mcp.disconnect`. Removed in the next minor. */
-      disconnect: client.experimental.mcp.disconnect,
-      /** @deprecated Use `client.experimental.mcp.client`. Removed in the next minor. */
-      client: {
-        /** @deprecated Use `client.experimental.mcp.client.token`. Removed in the next minor. */
-        token: client.experimental.mcp.client.token,
       },
     },
     file: {

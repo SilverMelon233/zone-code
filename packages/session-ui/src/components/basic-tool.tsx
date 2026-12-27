@@ -251,7 +251,7 @@ export function GenericTool(props: {
 
   return (
     <BasicTool
-      icon="mcp"
+      icon="tool"
       status={props.status}
       trigger={{
         title: i18n.t("ui.basicTool.called", { tool: props.tool }),

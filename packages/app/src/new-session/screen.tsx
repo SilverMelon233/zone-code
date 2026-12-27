@@ -9,7 +9,6 @@ import { useComposerCommands } from "@/composer/commands"
 import { createNewSessionComposerAdapter, createNewSessionStartStore } from "./composer-adapter"
 import { NewSessionView } from "./view"
 import { useNewSessionCommands } from "./commands"
-import { createDraftMcpControls } from "./mcp"
 
 /** The draft-only Session page. Submitting promotes the draft into a real Session. */
 export default function NewSessionPage(props: { draftId: string }) {
@@ -19,16 +18,10 @@ export default function NewSessionPage(props: { draftId: string }) {
 
   const start = tabs.state(tabs.draft(props.draftId), "new-session-start", createNewSessionStartStore)
 
-  const mcp = createDraftMcpControls({
-    draftID: props.draftId,
-    preparing: () => start.view().preparingMcp,
-  })
-
   const composer = createNewSessionComposerAdapter({
     draftID: props.draftId,
     root: () => composer.project().directory,
     submitted: () => undefined,
-    mcp,
     start,
   })
 

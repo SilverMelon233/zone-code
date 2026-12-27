@@ -302,10 +302,7 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
               ? { ...current, tab }
               : current
 
-        show({ ...next, target: undefined, subtab: undefined })
-      },
-      subtab(subtab: SettingsView["subtab"]) {
-        show({ ...view(), subtab, target: undefined })
+        show({ ...next, target: undefined })
       },
       back,
       close,

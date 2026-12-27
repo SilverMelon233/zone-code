@@ -12,7 +12,6 @@ import { useData, useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { useTabs } from "@/shell/tabs/tabs"
 import { showToast } from "@/shell/notifications/toast"
-import type { DraftMcpControls } from "./mcp"
 import {
   createNewSessionStartState,
   isNewSessionStartActive,
@@ -24,7 +23,7 @@ import {
 } from "./machine"
 
 // The phase each request runs in, which its timer ends.
-const PHASES = { "mcp.prepare": "mcp", "session.create": "session" } as const
+const PHASES = { "session.create": "session" } as const
 
 // Lives in the draft's tab memory, so an attempt outlives the draft screen that the pending tab replaces.
 export function createNewSessionStartStore() {
@@ -78,7 +77,6 @@ export function createNewSessionComposerAdapter(props: {
   draftID: string
   root: () => string
   submitted: () => void
-  mcp: DraftMcpControls
   start: NewSessionStartStore
 }) {
   const prompt = useComposerState()
@@ -109,8 +107,6 @@ export function createNewSessionComposerAdapter(props: {
           type: "start",
           sessionID,
           workspace: { type: "existing", directory },
-          mcp: props.mcp.capture(),
-          toggling: props.mcp.toggling(directory),
         },
         (attempt) => {
           const pending = tabs.prepareSession(
@@ -139,7 +135,7 @@ export function createNewSessionComposerAdapter(props: {
 
             if (effect.type === "tab.rollback" || effect.type === "session.promote") end()
 
-            if (effect.type === "mcp.prepare" || effect.type === "session.create") {
+            if (effect.type === "session.create") {
               const phase = PHASES[effect.type]
 
               clearTimeout(timer)
@@ -147,18 +143,6 @@ export function createNewSessionComposerAdapter(props: {
             }
 
             await pending.ready
-
-            if (effect.type === "mcp.prepare") {
-              if (ended.signal.aborted) return
-              props.start.dispatch(
-                await props.mcp.prepare(effect.directory, effect.mcp, ended.signal).then(
-                  (prepared) => ({ type: prepared ? "mcp.prepared" : "mcp.failed", attempt }) as const,
-                  (error) => ({ type: "mcp.failed", attempt, message: errorMessage(language, error) }) as const,
-                ),
-              )
-
-              return
-            }
 
             if (effect.type === "session.create") {
               if (ended.signal.aborted) return
@@ -227,7 +211,6 @@ export function createNewSessionComposerAdapter(props: {
 
             if (effect.type === "toast" || effect.type === "toast.timed-out") {
               showToast({
-                variant: effect.title === "session.summary.mcp.prepareFailed" ? "error" : undefined,
                 title: language.t(effect.title),
                 description: effect.type === "toast" ? effect.message : language.t("session.new.timedOut"),
               })

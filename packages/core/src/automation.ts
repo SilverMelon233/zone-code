@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto"
 import os from "node:os"
 import path from "node:path"
 import { isDeepStrictEqual } from "node:util"
-import { and, asc, eq, gt, isNotNull, isNull, lte, min, or } from "drizzle-orm"
+import { and, asc, eq, gt, isNull, lte, min, or } from "drizzle-orm"
 import {
   absurd,
   Cause,
@@ -24,8 +24,6 @@ import {
   Schedule,
   Schema,
   Semaphore,
-  Stream,
-  SubscriptionRef,
 } from "effect"
 import { Node, makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
@@ -51,7 +49,6 @@ import { AbsolutePath } from "@zonecode/schema/schema"
 import { Agent } from "./agent.js"
 import { type Invocation, matchesAuthor } from "./automation/author.js"
 import { AutomationCode } from "./automation/code.js"
-import { AutomationEvent } from "./automation/event.js"
 import { AutomationLifecycle } from "./automation/lifecycle.js"
 import { AutomationShell } from "./automation/shell.js"
 import { AutomationTable } from "./automation/sql.js"
@@ -134,7 +131,7 @@ export interface Interface {
   ) => Effect.Effect<Info, NotFoundError | DisabledError>
   readonly pause: (id: ID) => Effect.Effect<Info, NotFoundError | DisabledError>
   readonly resume: (id: ID) => Effect.Effect<Info, NotFoundError | DisabledError>
-  /** Runs an active timer automation once now, leaving its schedule as it was. Event watches can't run now. */
+  /** Runs an active timer automation once now, leaving its schedule as it was. */
   readonly runNow: (id: ID) => Effect.Effect<Info, NotFoundError | DisabledError | InvalidError>
   readonly remove: (id: ID) => Effect.Effect<void, NotFoundError | DisabledError>
   /** Whether automations are enabled in the config of `directory`. */
@@ -142,7 +139,7 @@ export interface Interface {
   /** Runs every automation that is due now, at most once each. */
   readonly tick: Effect.Effect<void>
   /**
-   * Owns timer ticks and MCP subscriptions until interrupted. A SQLite lease elects one scheduler per database.
+   * Owns timer ticks until interrupted. A SQLite lease elects one scheduler per database.
    */
   readonly run: Effect.Effect<never>
 }
@@ -261,14 +258,18 @@ const sameTrigger = (next: Trigger, previous: Trigger) => {
       return previous.type === "every" && next.every === previous.every && next.tz === previous.tz
     case "cron":
       return previous.type === "cron" && next.cron === previous.cron && next.tz === previous.tz
-    case "event":
-      return (
-        previous.type === "event" &&
-        next.server === previous.server &&
-        next.event === previous.event &&
-        isDeepStrictEqual(next.args, previous.args)
-      )
   }
+}
+
+const line = (text: string, limit: number) => {
+  const clean = text.replace(/[\s\p{Cc}\p{Cf}]+/gu, " ").trim()
+  return clean.length > limit ? `${clean.slice(0, limit - 1)}…` : clean
+}
+
+const description = (name: string, trigger: Trigger) => {
+  const label = `Automation "${line(name, 48) || "Unnamed"}"`
+  const source = `${label} · ${line(trigger.type, 24)}`
+  return source
 }
 
 const deliverySummary = (sessionID: SessionSchema.ID, subagent?: Agent.ID) =>
@@ -310,10 +311,7 @@ const layer = Layer.effect(
     const execution = yield* SessionExecution.Service
     const scope = yield* Effect.scope
     const doorbell = yield* Latch.make()
-    const watches = yield* FiberMap.make<ID>()
-    // The expiry each open watch waits for, so an update can move it without reopening the stream.
-    const deadlines = new Map<ID, SubscriptionRef.SubscriptionRef<number | null>>()
-    // Scheduled runs, one per automation, owned by leadership like watches.
+    // Scheduled runs, one per automation, owned by leadership.
     const runs = yield* FiberMap.make<ID>()
     const slots = yield* Semaphore.make(RUN_CONCURRENCY)
     const beat = yield* FiberHandle.make()
@@ -655,7 +653,7 @@ const layer = Layer.effect(
           fail,
         ).pipe(Effect.result)
 
-        // Advance on launch, so the next timer slot or event can start before this command exits.
+        // Advance on launch, so the next timer slot can start before this command exits.
         yield* settle(record, run, { ended: now, updated: now, ran: now })
         yield* Deferred.succeed(admitted, undefined)
 
@@ -696,7 +694,7 @@ const layer = Layer.effect(
     })
 
     const runAction = Effect.fnUntraced(
-      function* (record: Record, run: Run, now: number, event?: AutomationEvent.Message) {
+      function* (record: Record, run: Run, now: number) {
         const action = record.action
         if (action.type === "shell") return yield* runShell(record, run, action, now)
         const number = run.runCount + 1
@@ -730,7 +728,7 @@ const layer = Layer.effect(
               sessionID: target.id,
               id: messageID,
               text,
-              description: AutomationEvent.description(record.name, trigger, event?.event.data),
+              description: description(record.name, trigger),
               delivery: "steer",
               metadata: {
                 source: "automation",
@@ -740,9 +738,7 @@ const layer = Layer.effect(
                   run: number,
                   dueAt,
                   late,
-                  ...(trigger.type === "event"
-                    ? { trigger: "event", server: trigger.server, event: trigger.event }
-                    : { trigger: run.claim._tag === "Manual" ? "manual" : "schedule" }),
+                  trigger: run.claim._tag === "Manual" ? "manual" : "schedule",
                 },
               },
             })
@@ -757,18 +753,11 @@ const layer = Layer.effect(
 
         switch (action.type) {
           case "prompt": {
-            const text = event ? AutomationEvent.prompt(action.prompt, event) : action.prompt
-            // One oversized event is skipped, so the watch moves past it instead of stopping on it.
-            if (event && Buffer.byteLength(text) > 32_768)
-              return yield* settle(record, run, {
-                ended: now,
-                updated: now,
-                note: { lastOutcome: "skipped", lastOutput: "Event prompt exceeds 32 KiB" },
-              })
+            const text = action.prompt
             const target = yield* promptTarget(record, run, action.to)
             // Only an unchanging timer prompt can be coalesced. Re-wake it in case the first wake was lost.
             const last = record.history.lastMessageID
-            if (!event && action.to.session && last) {
+            if (action.to.session && last) {
               const coalesced = yield* db.transaction(() =>
                 Effect.gen(function* () {
                   const row = yield* pending(last)
@@ -823,7 +812,6 @@ const layer = Layer.effect(
                 now,
                 runs: record.history.runCount,
                 ...(record.timeout !== undefined && { timeout: record.timeout }),
-                ...(event && { event: AutomationEvent.input(event) }),
               }).pipe(inDirectory(record.directory)),
             )
             if (!outcome.ok && outcome.unavailable)
@@ -872,7 +860,7 @@ const layer = Layer.effect(
             return absurd<void>(action)
         }
       },
-      (effect, record, run, now, _event?: AutomationEvent.Message) =>
+      (effect, record, run, now) =>
         effect.pipe(
           Effect.catchTag("Automation.InvalidError", (error) => pauseWith(record.id, run.runCount, now, error.reason)),
         ),
@@ -1015,18 +1003,6 @@ const layer = Layer.effect(
         Effect.flatMap((rows) => Effect.forEach(rows, (row) => execution.poke(row.sessionID), { discard: true })),
       )
 
-    // Only an active timer has a due time.
-    const hasActiveTimers = db
-      .select({ id: AutomationTable.id })
-      .from(AutomationTable)
-      .where(and(eq(AutomationTable.status, "active"), isNotNull(AutomationTable.next_due_at)))
-      .limit(1)
-      .get()
-      .pipe(
-        Effect.orDie,
-        Effect.map((row) => row !== undefined),
-      )
-
     // A process whose config turns automations off for every active directory never takes the lease, so another
     // process sharing the database can run them. A missing directory counts as enabled: the leader pauses it.
     const hasEnabledRows = Effect.gen(function* () {
@@ -1054,7 +1030,6 @@ const layer = Layer.effect(
     const lease = yield* LeaderLease.make({ key: LEADER_KEY, owner: ownerID, ttl: LEADER_TTL })
 
     const demote = Effect.gen(function* () {
-      yield* FiberMap.clear(watches)
       yield* FiberMap.clear(runs)
       yield* FiberHandle.clear(beat)
       leadership = "follower"
@@ -1067,217 +1042,6 @@ const layer = Layer.effect(
       Effect.ignore,
       Effect.schedule(Schedule.spaced(LEADER_TTL / 3)),
     )
-
-    // Re-check the original placement and the resource-specific grant before opening a stream or running an action.
-    const checkWatch = Effect.fnUntraced(function* (record: Record, server: string) {
-      const owner = record.sessionID === undefined ? undefined : yield* existing(record.sessionID)
-      if (
-        !owner ||
-        owner.projectID !== record.projectID ||
-        owner.location.directory !== record.directory ||
-        owner.location.workspaceID !== undefined
-      )
-        return yield* new InvalidError({
-          reason: "The session that authorized this watch moved or was deleted",
-        })
-      const authorized = record.schedule._tag === "Watch" ? record.schedule.agent : undefined
-      const action = "zonecode_watch_mcp_event"
-      yield* Effect.gen(function* () {
-        yield* Plugin.awaitActivation
-        const agents = yield* Agent.Service
-        const agent = yield* agents.select(owner.agent)
-        if (!agent.info || agent.id !== authorized)
-          return yield* new InvalidError({
-            reason: "The session agent that authorized this watch changed",
-          })
-        const permission = yield* Permission.Service
-        yield* permission
-          .assert({
-            action,
-            resources: [server],
-            sessionID: owner.id,
-            agent: agent.id,
-          })
-          .pipe(Effect.provideService(Permission.Unattended, [{ action, resource: server, effect: "allow" }]))
-      }).pipe(inDirectory(record.directory))
-    })
-
-    // Like a timer, a watch where automations are off stays active and is checked again later. It starts from now
-    // when it reopens, so nothing that happened while it was off runs.
-    const disableWatch = (record: Record, now: number) =>
-      apply(record.id, (current) =>
-        AutomationLifecycle.defer(
-          current,
-          record.history.runCount,
-          now + DISABLED_RETRY,
-          { lastOutcome: "disabled" },
-          now,
-        ),
-      )
-
-    const expireWatch = (id: ID, now: number) => apply(id, (current) => AutomationLifecycle.expire(current, now))
-
-    // A run cut short by an edit that replaced its trigger is recorded; pause and delete stop it without a record.
-    const interrupted = (record: Record, run: Run) =>
-      Effect.gen(function* () {
-        const now = yield* Clock.currentTimeMillis
-        yield* apply(record.id, (current) =>
-          isDeepStrictEqual(current.schedule.trigger, run.trigger)
-            ? undefined
-            : // An edit isn't a failure, so it neither backs off nor counts toward failures.
-              AutomationLifecycle.note(
-                current,
-                run.runCount,
-                { lastOutcome: "skipped", lastOutput: "Interrupted by trigger update" },
-                now,
-              ),
-        )
-      }).pipe(Effect.ignore)
-
-    const watch = Effect.fnUntraced(function* (id: ID, expires: number | null) {
-      // Expiry stops admission, but cannot cut a delivery between its inbox write and cursor commit.
-      const delivery = yield* Semaphore.make(1)
-      const open = Effect.gen(function* () {
-        const record = yield* find(id)
-        const schedule = record.schedule
-        if (schedule._tag !== "Watch" || schedule.lifecycle._tag !== "Active") return Stream.empty
-        const trigger = schedule.trigger
-        const now = yield* Clock.currentTimeMillis
-        if (record.expiresAt !== undefined && now >= record.expiresAt)
-          return Stream.fromEffectDrain(expireWatch(id, now))
-        if (!(yield* settings(record.directory)).enabled) return Stream.fromEffectDrain(disableWatch(record, now))
-        yield* checkWatch(record, trigger.server)
-        const stream = yield* AutomationEvent.follow(trigger, { cursor: schedule.lifecycle.cursor, seen: [] }).pipe(
-          inDirectory(record.directory),
-        )
-        return stream.pipe(
-          Stream.takeWhileEffect(
-            Effect.fnUntraced(function* (update) {
-              if (update.type === "pending") return true
-              const current = yield* find(id)
-              const at = yield* Clock.currentTimeMillis
-              const run = AutomationLifecycle.claim(
-                current,
-                AutomationLifecycle.EventRun.make({ cursor: update.position.cursor }),
-              )
-              if (!run || !(yield* lease.claim(at))) return false
-              if (current.expiresAt !== undefined && at >= current.expiresAt) {
-                yield* expireWatch(id, at)
-                return false
-              }
-              if (!(yield* settings(current.directory)).enabled) {
-                yield* disableWatch(current, at)
-                return false
-              }
-              yield* checkWatch(current, trigger.server)
-              if (update.type === "position") {
-                yield* settle(current, run, { ended: at })
-                return true
-              }
-              yield* runAction(current, run, at, update).pipe(
-                Effect.catchIf(
-                  (error) => !(error instanceof FileSystem.DirectoryNotFoundError),
-                  (error) =>
-                    settle(current, run, {
-                      ended: at,
-                      updated: at,
-                      note: { lastOutcome: "failed", lastOutput: AutomationCode.boundedOutput(error.message) },
-                    }),
-                ),
-                Effect.onInterrupt(() => interrupted(current, run)),
-              )
-              return (yield* find(id)).schedule.lifecycle._tag === "Active"
-            }, delivery.withPermit),
-          ),
-        )
-      }).pipe(Stream.unwrap, Stream.runDrain)
-      const deadline = yield* SubscriptionRef.make(expires)
-      deadlines.set(id, deadline)
-      // The deadline may be stale (another process changed the expiry), so the row decides; otherwise wait for its expiry.
-      const expire = Effect.gen(function* () {
-        const record = yield* find(id)
-        const now = yield* Clock.currentTimeMillis
-        if (record.expiresAt !== undefined && now >= record.expiresAt) {
-          yield* expireWatch(id, now)
-          return true
-        }
-        yield* SubscriptionRef.set(deadline, record.expiresAt ?? null)
-        return false
-      })
-      const run = Effect.raceFirst(
-        open,
-        SubscriptionRef.changes(deadline).pipe(
-          Stream.switchMap((at) =>
-            at === null
-              ? Stream.never
-              : Stream.fromEffect(
-                  Clock.currentTimeMillis.pipe(Effect.flatMap((now) => Effect.sleep(Math.max(0, at - now)))),
-                ),
-          ),
-          Stream.mapEffect(() => delivery.withPermit(expire)),
-          Stream.takeUntil((expired) => expired),
-          Stream.runDrain,
-        ),
-      )
-      yield* run.pipe(
-        Effect.catchCause((cause) =>
-          Cause.hasInterruptsOnly(cause)
-            ? Effect.interrupt
-            : Effect.gen(function* () {
-                const reason = Cause.squash(cause)
-                const record = yield* find(id)
-                if (record.schedule.lifecycle._tag === "Active")
-                  yield* pauseWith(
-                    id,
-                    record.history.runCount,
-                    yield* Clock.currentTimeMillis,
-                    (reason instanceof Error ? reason.message : String(reason)).slice(0, 1024),
-                  )
-              }),
-        ),
-        Effect.catchTag("Automation.NotFoundError", () => Effect.void),
-        Effect.ensuring(
-          Effect.sync(() => {
-            if (deadlines.get(id) === deadline) deadlines.delete(id)
-          }),
-        ),
-      )
-    })
-
-    // The lease/doorbell loop also sees changes from other processes. It never polls a producer for events.
-    const reconcileWatches = Effect.fnUntraced(function* (now: number) {
-      const rows = yield* db
-        .select()
-        .from(AutomationTable)
-        .where(
-          and(
-            eq(AutomationTable.status, "active"),
-            or(isNull(AutomationTable.retry_at), lte(AutomationTable.retry_at, now)),
-          ),
-        )
-        .all()
-        .pipe(Effect.orDie)
-      const active = (yield* readable(rows)).filter((record) => record.schedule._tag === "Watch")
-      const ids = new Set(active.map((record) => record.id))
-      for (const [id] of Array.from(watches)) if (!ids.has(id)) yield* FiberMap.remove(watches, id)
-      for (const record of active) {
-        // An open watch whose directory turned automations off closes now, not on its next event. Its directory is
-        // already loaded, so reading its config is cheap.
-        if (yield* FiberMap.has(watches, record.id)) {
-          // A missing directory is left to the watch, which pauses on it.
-          const enabled = yield* settings(record.directory).pipe(
-            Effect.map((config) => config.enabled),
-            Effect.catchTag("FileSystem.DirectoryNotFoundError", () => Effect.succeed(true)),
-          )
-          if (enabled) continue
-          yield* FiberMap.remove(watches, record.id)
-          yield* disableWatch(record, now)
-          continue
-        }
-        yield* FiberMap.run(watches, record.id, watch(record.id, record.expiresAt ?? null), { onlyIfMissing: true })
-      }
-      return active.length
-    })
 
     /** Sleeps until the doorbell rings (an automation was created or resumed) or MAX_SLEEP passes. */
     const idle = doorbell.await.pipe(Effect.timeoutOption(MAX_SLEEP))
@@ -1304,8 +1068,6 @@ const layer = Layer.effect(
         yield* releaseLeader
         return yield* idle
       }
-      // No timer tick or next-slot query for event-only databases; timer-only databases need no extra probe.
-      if ((yield* reconcileWatches(now)) > 0 && !(yield* hasActiveTimers)) return yield* idle
       yield* startDue(now).pipe(Effect.catchCause((cause) => Effect.logError("automation tick failed", { cause })))
       if (!(yield* hasWork)) {
         yield* releaseLeader
@@ -1484,49 +1246,17 @@ const layer = Layer.effect(
       const unchanged = kept && sameAction(input.action, previous.action, owner)
       // A kept approval still requires a tool call to come from the session's current agent. Subagent prompts check
       // this in `subagent`; session prompts never did.
-      if (unchanged && owner && invocation && (trigger.type === "event" || previous.action.type !== "prompt"))
-        yield* assertAuthor(
-          owner,
-          invocation,
-          `Use the session's current agent for the ${trigger.type === "event" ? "watch" : "automation"}`,
-        ).pipe(instances.provide(owner), Effect.catchTag("FileSystem.DirectoryNotFoundError", missingDirectory))
-      const zone = yield* resolveZone(
-        kept ? previous.tz : ((trigger.type === "event" ? undefined : trigger.tz) ?? config.timezone),
-      )
-      const authorizeWatch = Effect.fnUntraced(function* (trigger: Extract<Trigger, { type: "event" }>) {
-        if (!owner || !invocation)
-          return yield* new InvalidError({
-            reason: "Create or update an event automation from a tool call in a local session",
-          })
-        yield* Effect.gen(function* () {
-          const agents = yield* Agent.Service
-          const agent = yield* agents.select(owner.agent)
-          if (!matchesAuthor(owner, agent.info, invocation))
-            return yield* new InvalidError({
-              reason: "Use the session's current agent for the watch",
-            })
-          const permission = yield* Permission.Service
-          yield* permission.assert({
-            ...invocation,
-            action: "zonecode_watch_mcp_event",
-            resources: [trigger.server],
-            metadata: { automation: input.name, trigger },
-          })
-          yield* AutomationEvent.check(trigger).pipe(
-            Effect.mapError((error) => new InvalidError({ reason: error.message })),
-          )
-        }).pipe(inDirectory(directory), Effect.catchTag("FileSystem.DirectoryNotFoundError", missingDirectory))
-        return AutomationLifecycle.WatchPlan.make({ trigger, agent: invocation.agent })
-      })
+      if (unchanged && owner && invocation && previous.action.type !== "prompt")
+        yield* assertAuthor(owner, invocation, "Use the session's current agent for the automation").pipe(
+          instances.provide(owner),
+          Effect.catchTag("FileSystem.DirectoryNotFoundError", missingDirectory),
+        )
+      const zone = yield* resolveZone(kept ? previous.tz : (trigger.tz ?? config.timezone))
+      // A kept `at` may already be past, so only an interval or cron is checked again.
       const plan =
-        trigger.type === "event"
-          ? unchanged && previous.schedule._tag === "Watch"
-            ? AutomationLifecycle.WatchPlan.make({ trigger, agent: previous.schedule.agent })
-            : yield* authorizeWatch(trigger)
-          : // A kept `at` may already be past, so only an interval or cron is checked again.
-            kept && previous.schedule._tag === "Timer" && previous.schedule.trigger.type === "at"
-            ? AutomationLifecycle.TimerPlan.make({ trigger: previous.schedule.trigger })
-            : yield* firstDue(trigger, input.action, zone, yield* Clock.currentTimeMillis)
+        kept && previous.schedule.trigger.type === "at"
+          ? AutomationLifecycle.TimerPlan.make({ trigger: previous.schedule.trigger })
+          : yield* firstDue(trigger, input.action, zone, yield* Clock.currentTimeMillis)
       const now = yield* Clock.currentTimeMillis
       // An update leaves out what it keeps and passes false for what it removes.
       const expires = input.expires
@@ -1613,7 +1343,7 @@ const layer = Layer.effect(
           owner &&
           invocation &&
           invocation.sessionID !== owner.id &&
-          (trigger.type === "event" || action.type !== "prompt" || action.to?.subagent !== undefined)
+          (action.type !== "prompt" || action.to?.subagent !== undefined)
         )
           return yield* new InvalidError({
             reason: `Update this automation from its owning session (${owner.id}) to approve the action or trigger`,
@@ -1638,11 +1368,6 @@ const layer = Layer.effect(
             ? Effect.fail(new InvalidError({ reason: "The automation expires before it first runs" }))
             : Effect.succeed(AutomationLifecycle.edit(current, change, prepared.now)),
         )
-        // The new row is written before the old watch closes, so the loop reopens it on the new trigger. An open watch
-        // on the same trigger only moves its expiry.
-        if (!isDeepStrictEqual(record.schedule.trigger, change.plan.trigger)) yield* FiberMap.remove(watches, record.id)
-        const deadline = deadlines.get(record.id)
-        if (deadline && input.expires !== undefined) yield* SubscriptionRef.set(deadline, change.expiresAt ?? null)
         yield* doorbell.open
         return info(yield* find(record.id))
       }),
@@ -1696,7 +1421,6 @@ const layer = Layer.effect(
         if (record.schedule.lifecycle._tag !== "Active") return info(record)
         const now = yield* Clock.currentTimeMillis
         yield* apply(id, (current) => AutomationLifecycle.pause(current, now))
-        if (record.schedule._tag === "Watch") yield* FiberMap.remove(watches, id)
         return info(yield* find(id))
       }),
       resume: Effect.fn("Automation.resume")(function* (id) {
@@ -1711,9 +1435,7 @@ const layer = Layer.effect(
         const record = yield* findVisible(id)
         if (record.schedule.lifecycle._tag !== "Active")
           return yield* new InvalidError({ reason: "Resume the automation before running it" })
-        const run = AutomationLifecycle.claim(record, AutomationLifecycle.ManualRun.make({}))
-        // An event watch's action expects the event that triggered it.
-        if (!run) return yield* new InvalidError({ reason: "An event automation runs only when its event arrives" })
+        const run = AutomationLifecycle.claim(record, AutomationLifecycle.ManualRun.make({}))!
         const now = yield* Clock.currentTimeMillis
         yield* runAction(record, run, now).pipe(
           Effect.catchCause((cause) => {
@@ -1741,7 +1463,6 @@ const layer = Layer.effect(
       remove: Effect.fn("Automation.remove")(function* (id) {
         yield* findVisibleRow(id)
         yield* db.delete(AutomationTable).where(eq(AutomationTable.id, id)).run().pipe(Effect.orDie)
-        yield* FiberMap.remove(watches, id)
         // Frees the slot of a run that never ends.
         yield* FiberMap.remove(runs, id)
       }),

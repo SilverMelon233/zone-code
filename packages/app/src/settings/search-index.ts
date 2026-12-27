@@ -57,7 +57,7 @@ export function settingsSearchIndex(input: {
           )
 
     items.push({
-      id: JSON.stringify([server, project, view.tab, view.target, view.subtab, entry.label]),
+      id: JSON.stringify([server, project, view.tab, view.target, undefined, entry.label]),
       title: input.translate(entry.label),
       description: entry.description ? input.translate(entry.description) : "",
       keywords: entry.keywords ?? "",
@@ -66,7 +66,7 @@ export function settingsSearchIndex(input: {
       server,
       project,
       projectName,
-      topLevel: !view.target && !view.subtab && !project,
+      topLevel: !view.target && !project,
       icon: pageIcons[view.tab],
       view,
     })
@@ -93,7 +93,7 @@ export function settingsSearchIndex(input: {
       server,
       topLevel: !view.target,
       // Rows placed in a host section read like the host's own rows there.
-      icon: item.value.section ? pageIcons.general : (item.value.icon ?? pageIcons.extensions),
+      icon: item.value.section ? pageIcons.general : (item.value.icon ?? pageIcons.general),
       view,
     })
 
@@ -139,8 +139,8 @@ export function settingsSearchIndex(input: {
   })
   input.servers.forEach((server) => {
     // With several servers, a result names the server its page shows.
-    const view = (tab: SettingsServerTab | "servers", target?: string, subtab?: SettingsView["subtab"]) =>
-      ({ type: "root", tab, server: multiple ? server.key : undefined, target, subtab }) satisfies SettingsHostView
+    const view = (tab: SettingsServerTab | "servers", target?: string) =>
+      ({ type: "root", tab, server: multiple ? server.key : undefined, target }) satisfies SettingsHostView
 
     items.push({
       id: `server:${server.key}`,
@@ -161,7 +161,7 @@ export function settingsSearchIndex(input: {
       if (entry.available === "no-model-roles" && input.modelRoles) return
 
       if (entry.tab === "secrets" && !input.envSecrets) return
-      add(entry, view(entry.tab, entry.target, entry.subtab), server.name, server.key)
+      add(entry, view(entry.tab, entry.target), server.name, server.key)
     })
     // Sections on the servers page render with each server's connection.
     plugins.forEach((item) => {
@@ -196,7 +196,7 @@ export function settingsSearchIndex(input: {
         if (entry.target === "settings-project-color" && project.icon?.override) return
         add(
           entry,
-          { ...destination, tab: entry.tab, target: entry.target, subtab: entry.subtab },
+          { ...destination, tab: entry.tab, target: entry.target },
           `${server.name} · ${name}`,
           server.key,
           project.worktree,

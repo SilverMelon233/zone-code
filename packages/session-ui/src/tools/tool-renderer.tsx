@@ -92,7 +92,6 @@ import {
   type SubagentRunState,
 } from "./run-machine"
 import { LinkedText } from "../components/linked-text"
-import { GroupMcpApps, ToolMcpApp } from "./mcp-app-view"
 import { ToolResultImages, type ToolImage } from "./tool-result-images"
 import { isCancelledSecretError, SecretRequestTool } from "./secret"
 
@@ -734,7 +733,6 @@ export function CurrentContextToolGroup(props: {
         </div>
       </BasicTool>
       <ToolResultImages images={tools().flatMap(currentToolImages)} onContentRendered={props.onSizeChange} />
-      <GroupMcpApps tools={tools()} onContentRendered={props.onSizeChange} />
     </div>
   )
 }
@@ -1624,9 +1622,6 @@ export function ToolDisplay(
             <Dynamic component={render()} {...props} />
           </Match>
         </Switch>
-        <Show when={!props.grouped}>
-          <ToolMcpApp {...props} />
-        </Show>
         <ToolResultImages images={props.images ?? []} onContentRendered={props.onContentRendered} />
       </div>
     </Show>

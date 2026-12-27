@@ -2,7 +2,6 @@ import { ServerAuth } from "../auth"
 import { UnauthorizedError } from "@zonecode/protocol/errors"
 import { Authorization } from "@zonecode/protocol/middleware/authorization"
 export { Authorization } from "@zonecode/protocol/middleware/authorization"
-import { MCP_CLIENT_PATH, MCP_CLIENT_TICKET_QUERY } from "@zonecode/protocol/groups/mcp"
 import {
   isWebSocketUpgrade,
   MACHINE_FILE_READ_PATH,
@@ -89,15 +88,6 @@ export const authorizationLayer = Layer.effect(
         const request = yield* HttpServerRequest.HttpServerRequest
         const route = yield* HttpRouter.RouteContext
         const params = yield* HttpServerRequest.ParsedSearchParams
-        // Ticketed client MCP connects (browsers cannot set headers on WebSocket upgrades) skip credential
-        // checks here; their handlers consume and validate the ticket. Use the route and ParsedSearchParams
-        // selected by Effect so authorization and handlers cannot disagree about the path or query.
-        if (
-          request.method === "GET" &&
-          route.route.path === MCP_CLIENT_PATH &&
-          singleSearchParam(params, MCP_CLIENT_TICKET_QUERY) !== undefined
-        )
-          return yield* effect
         // A machine's link takes no server password: a worker holding it could call the whole API. Only a WebSocket
         // upgrade to the route Effect selected passes here, and that is safe because the socket carries nothing until
         // the link's own handshake has proved a paired key or a valid join secret, as an SSH port does. Any other

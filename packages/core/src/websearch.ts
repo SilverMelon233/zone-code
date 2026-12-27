@@ -8,7 +8,7 @@ import { HttpClientError } from "effect/http"
 import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { Bus } from "./bus.js"
 import { KV } from "./kv.js"
-import { WebSearchMcp } from "./plugin/websearch/mcp.js"
+import { WebSearchHttp } from "./plugin/websearch/mcp.js"
 import { State } from "./state.js"
 
 export const ID = WebSearch.ID
@@ -230,7 +230,7 @@ const QUOTA_COOLDOWN = 15 * 60_000
 // Rate limits, used-up quotas and provider-reported errors all move a random search to another provider. The session
 // then keeps the new provider; auth failures (401/403) stay visible instead.
 function failoverUntil(cause: unknown, now: number) {
-  if (Schema.is(WebSearchMcp.ToolError)(cause)) return now + QUOTA_COOLDOWN
+  if (Schema.is(WebSearchHttp.ToolError)(cause)) return now + QUOTA_COOLDOWN
   if (!HttpClientError.isHttpClientError(cause)) return
   const status = cause.response?.status
   if (status === 429) return now + cooldownMillis(cause.response?.headers["retry-after"], now)

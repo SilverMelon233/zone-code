@@ -1,5 +1,5 @@
 import { describe, expect } from "bun:test"
-import { Duration, Effect, Layer, Stream } from "effect"
+import { Duration, Effect, Layer } from "effect"
 import { Config } from "@zonecode/core/config"
 import { Document, Event, Info } from "@zonecode/schema/config"
 import { ConfigExperimental } from "@zonecode/schema/config/experimental"
@@ -14,7 +14,6 @@ import { CancelTool } from "@zonecode/core/tool/plugin/cancel"
 import { PluginTestLayer } from "./fixture"
 import { drain } from "../lib/clock"
 import { App } from "@zonecode/core/app"
-import { ConfigPluginSource } from "@zonecode/core/config/plugin/source"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { Flag } from "@zonecode/core/flag"
 import { Instance } from "@zonecode/core/instance"
@@ -51,12 +50,6 @@ const instances = Layer.effect(
       App.node.replace(App.configured({ channel: "dev" })),
       Global.node.replace(tempGlobalLayer),
       offlineModels,
-      ConfigPluginSource.node.replace(
-        Layer.succeed(
-          ConfigPluginSource.Service,
-          ConfigPluginSource.Service.of({ operations: () => Effect.succeed([]), changes: () => Stream.never }),
-        ),
-      ),
       Npm.node.replace(
         Layer.succeed(
           Npm.Service,

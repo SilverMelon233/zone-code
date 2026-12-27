@@ -1,9 +1,8 @@
 import { describe, expect } from "bun:test"
 import fs from "fs/promises"
 import path from "path"
-import { DateTime, Duration, Effect, Layer, Schema, Stream } from "effect"
+import { DateTime, Duration, Effect, Layer, Schema } from "effect"
 import { App } from "@zonecode/core/app"
-import { ConfigPluginSource } from "@zonecode/core/config/plugin/source"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { Flag } from "@zonecode/core/flag"
 import { Instance } from "@zonecode/core/instance"
@@ -54,12 +53,6 @@ const instances = makeGlobalNode({
         App.node.replace(App.configured({ channel: "dev" })),
         Global.node.replace(Layer.succeed(Global.Service, global)),
         offlineModels,
-        ConfigPluginSource.node.replace(
-          Layer.succeed(
-            ConfigPluginSource.Service,
-            ConfigPluginSource.Service.of({ operations: () => Effect.succeed([]), changes: () => Stream.never }),
-          ),
-        ),
         Npm.node.replace(
           Layer.succeed(
             Npm.Service,

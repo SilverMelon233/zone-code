@@ -24,15 +24,6 @@ test("subagent targets accept an optional model and leave the old shape unchange
   expect(Result.isFailure(rejected({ session: "ses_other", model: "provider/model" }))).toBe(true)
 })
 
-test("event triggers round-trip producer arguments and omit absent ones", () => {
-  const event = { type: "event", server: "ci", event: "build.changed" } as const
-  const encode = Schema.encodeSync(Automation.Trigger)
-  const decode = Schema.decodeUnknownSync(Automation.Trigger)
-  expect(encode({ ...event, args: undefined })).toStrictEqual(event)
-  const filtered = { ...event, args: { build: 7 } }
-  expect(encode(decode(filtered))).toStrictEqual(filtered)
-})
-
 test("code results independently keep JSON state, stop, or hand off one prompt", () => {
   for (const value of [
     null,

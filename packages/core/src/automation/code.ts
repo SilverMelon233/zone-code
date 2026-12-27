@@ -11,10 +11,8 @@ import { Plugin } from "../plugin/service.js"
 import type { SessionMessage } from "../session/message.js"
 import type { SessionSchema } from "../session/schema.js"
 import { Tool } from "../tool.js"
-import { McpTool } from "../tool/mcp.js"
 
 import { type Invocation, matchesAuthor } from "./author.js"
-import type { AutomationEvent } from "./event.js"
 
 const MAX_OUTPUT_BYTES = 32 * 1024
 const CODE_LIMITS: CodeMode.ExecutionLimits = { maxOutputBytes: MAX_OUTPUT_BYTES }
@@ -49,7 +47,6 @@ export interface RunInput {
   readonly runs: number
   /** The automation's `timeout`, a duration. No limit when unset. */
   readonly timeout?: string
-  readonly event?: ReturnType<typeof AutomationEvent.input>
 }
 
 export type Outcome =
@@ -158,8 +155,6 @@ const resolveCapabilities = Effect.fnUntraced(function* (scanned: ProgramScan) {
   const tools = yield* Tool.Service
   const actions = new Set<string>()
   if (scanned.tools.length > 0) {
-    const mcp = yield* McpTool.Service
-    yield* mcp.flush
     const selected = yield* tools.codeModeTools(scanned.tools)
     for (const path of scanned.tools) {
       const tool = selected.get(path)
@@ -196,7 +191,7 @@ function extensionActions(scanned: Result.Result.Success<ReturnType<typeof CodeM
 
 /**
  * Runs the program once under the permissions authorized at creation. A timeout, if set, covers the program only, not plugin
- * activation or connecting MCP servers.
+ * activation.
  */
 export const run = Effect.fnUntraced(function* (
   session: SessionSchema.Info,
@@ -242,7 +237,6 @@ export const run = Effect.fnUntraced(function* (
     now: input.now,
     runs: input.runs,
     args: action.args ?? null,
-    ...(input.event && { event: input.event }),
   }
   const timeout = input.timeout
   const limit = timeout === undefined ? Option.none() : Automation.durationMillis(timeout)

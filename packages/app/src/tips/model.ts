@@ -49,29 +49,10 @@ export function createTipToasts() {
     const ctx = server()
 
     if (!awake() || ctx?.sdk.connection.status() !== "connected") return
-    const location = ctx.data.location
-    void location
-      .syncInfo()
-      .then(() => location.mcp.server.sync())
-      .catch(() => undefined)
+    void ctx.data.location.syncInfo().catch(() => undefined)
   })
 
   const tips: Tip[] = [
-    {
-      id: "browse",
-      title: "tips.browse.title",
-      description: "tips.browse.description",
-      when: () =>
-        !location()
-          ?.mcp.server.list()
-          ?.some((item) => item.name === "browse"),
-      action: {
-        label: "tips.browse.install",
-        run: () => platform.openExternal(
-            "https://chromewebstore.google.com/detail/mfnicocicmmlkpjnaffgihfjhdgjkdjg?utm_source=zonecode-desktop&utm_campaign=tip-browse",
-          ),
-      },
-    },
     {
       id: "hex",
       title: "tips.hex.title",
@@ -101,7 +82,7 @@ export function createTipToasts() {
   const [tick, setTick] = createSignal(0)
 
   const selected = createMemo(() => {
-    if (!awake() || !loaded() || !location()?.mcp.server.list()) return
+    if (!awake() || !loaded() || !location()) return
     tick()
     const now = Date.now()
 

@@ -494,12 +494,12 @@ describe("integration policy", () => {
     Effect.sync(() => {
       const remote = Schema.decodeUnknownSync(ConfigIntegration.Remote)({
         policies: [
-          { action: "integration.use", resource: "mcp:*", effect: "deny" },
+          { action: "integration.use", resource: "plugin:*", effect: "deny" },
           { action: "future.action", resource: "*", effect: "deny" },
         ],
       })
       expect(remote.policies).toEqual([
-        { action: "mcp.use", resource: "*", effect: "deny" },
+        { action: "plugin.use", resource: "*", effect: "deny" },
       ])
     }),
   )

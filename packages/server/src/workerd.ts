@@ -3,7 +3,6 @@ export * as ServerWorkerd from "./workerd"
 import { Context, Effect } from "effect"
 import type { Layer } from "effect"
 import { BlobStore } from "@zonecode/core/blob-store"
-import { ConfigPluginSource } from "@zonecode/core/config/plugin/source"
 import { Database } from "@zonecode/core/database/database"
 import { sqliteLayer } from "@zonecode/core/database/sqlite.workerd"
 import type { DurableObjectStorage } from "@zonecode/core/database/sqlite.workerd"
@@ -195,7 +194,6 @@ export function replacements(options: Options): LayerNode.Replacements {
     VideoGeneration.node.replace(VideoGeneration.unsupportedLayer),
     // Precompiled (internal and SDK) plugins only: no plugin-directory scan, npm
     // install, or import of plugin code from disk.
-    ConfigPluginSource.node.replace(ConfigPluginSource.empty),
     ...(options.image === undefined ? [] : [Image.node.replace(Image.configured(options.image))]),
   ]
 }

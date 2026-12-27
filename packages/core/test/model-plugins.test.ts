@@ -329,10 +329,6 @@ it.effect("removes a failed model plugin's access and providers without retainin
     yield* models.reload()
     yield* plugins.awaitActivation
     expect(state.cleaned).toBe(true)
-    expect((yield* plugins.list()).find((plugin) => plugin.id === "broken-plugin")?.state).toMatchObject({
-      status: "failed",
-      error: expect.stringContaining("model.transform failed"),
-    })
     expect(yield* providers.get(broken)).toBeUndefined()
     expect(yield* integrations.get(Integration.ID.make("broken"))).toBeUndefined()
     expect((yield* models.available()).map((model) => model.providerID)).toEqual([healthy])

@@ -54,17 +54,6 @@ it.live(
         const session = await api.session.create({
           location: { directory: enabled },
         })
-        await expect(
-          api.experimental.automation.create({
-            sessionID: session.id,
-            name: "build watch",
-            trigger: { type: "event", server: "ci", event: "build.changed" },
-            action: { type: "prompt", prompt: "Check the build" },
-          }),
-        ).rejects.toMatchObject({
-          _tag: "InvalidRequestError",
-          message: expect.stringContaining("tool call"),
-        })
         const created = await api.experimental.automation.create({
           sessionID: session.id,
           name: "build",

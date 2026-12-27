@@ -4,7 +4,6 @@ import { Effect, Option, Schema, SchemaGetter } from "effect"
 import { Config, type Entry } from "@zonecode/schema/config"
 import { ConfigAgent } from "@zonecode/schema/config/agent"
 import { ConfigCompaction } from "@zonecode/schema/config/compaction"
-import { ConfigMCP } from "@zonecode/schema/config/mcp"
 import { ConfigMedia } from "@zonecode/schema/config/media"
 import { ConfigModel } from "@zonecode/schema/config/model"
 import { ConfigPolicy } from "@zonecode/schema/config/policy"
@@ -79,7 +78,6 @@ export const Remote = Schema.Struct({
   warming: lenient(ConfigWarming.Warming),
   // Built-in agent overrides and the workspace's own agents. An agent this version can't parse drops only that agent.
   agents: lenient(Schema.Record(Schema.String, RemoteAgent.pipe(Schema.catchDecoding(() => Effect.succeedNone)))),
-  mcp: Config.Info.fields.mcp,
   policies: Policies.pipe(Schema.optional),
   websearch: Config.Info.fields.websearch,
 })
@@ -130,7 +128,7 @@ export function suppliers(entries: readonly Entry[]) {
 
 /**
  * Builds an integration document from the allow-listed keys of a remote config: providers, the default model and agent,
- * agents, compaction, tool output and media limits, session warming, remote MCP servers, policies, and the web search
+ * agents, compaction, tool output and media limits, session warming, policies, and the web search
  * selection. A remote source can never load plugins, run commands, loosen permissions, or change any other local behavior
  * through config.
  */
@@ -140,7 +138,6 @@ export function make(input: {
   readonly organization?: string
   readonly info: Remote
 }) {
-  const servers = input.info.mcp?.servers
   // Only a model of the document's own providers, so it can't pick one of the person's own providers.
   const ownModel = (model: ConfigModel.Selection | undefined) =>
     model && input.info.providers?.[model.providerID] !== undefined ? model : undefined
@@ -200,12 +197,6 @@ export function make(input: {
             ]
           }),
         ),
-      // Local servers would run a command on this machine.
-      mcp:
-        servers &&
-        new ConfigMCP.Info({
-          servers: Object.fromEntries(Object.entries(servers).filter(([, server]) => server.type === "remote")),
-        }),
       policies: input.info.policies,
       websearch: input.info.websearch,
     }),

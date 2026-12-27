@@ -1340,7 +1340,7 @@ export function AssistantReasoningContent(props: {
       }
     >
       <BasicTool
-        icon="mcp"
+        icon="tool"
         status={props.streaming ? "running" : "completed"}
         compact
         hasContent

@@ -15,8 +15,6 @@ const namespaced = [
   { namespace: "files", name: "glob" },
   { namespace: "web", name: "fetch" },
 ] as const
-const servers = { github: ["get_issue", "list_prs"], slack: ["post"] } as const
-type Server = keyof typeof servers
 type Key = string
 
 type Act =
@@ -28,10 +26,6 @@ type Act =
   | { op: "removeTool"; tool: string }
   | { op: "pin"; tool: string; pinned: boolean }
   | { op: "describeTool"; tool: string }
-  | { op: "attachMcp"; server: Server }
-  | { op: "detachMcp"; server: Server }
-  | { op: "mcpInstructions"; server: Server }
-  | { op: "mcpFlap"; server: Server }
   | { op: "agentsMd"; content: string | null }
   | { op: "entry"; session: number; value: string | null }
   | { op: "switchAgent"; session: number; agent: AgentName }
@@ -175,37 +169,6 @@ class Model {
         }
         this.touch(["core/codemode"], !world.codeMode)
         break
-      case "attachMcp":
-        world.mcp[action.server] = {
-          instructions: `Use ${action.server} for ${action.server} work.`,
-          tools: servers[action.server],
-          connected: true,
-          generation: 0,
-        }
-        world.order.push(action.server)
-        this.touch(["core/codemode", "core/mcp-guidance"], !world.codeMode)
-        break
-      case "detachMcp":
-        delete world.mcp[action.server]
-        world.order = world.order.filter((name) => name !== action.server)
-        this.touch(["core/codemode", "core/mcp-guidance"], !world.codeMode)
-        break
-      case "mcpInstructions":
-        world.mcp[action.server] = {
-          ...world.mcp[action.server]!,
-          instructions: `Use ${action.server} carefully, revision ${++this.edits}.`,
-        }
-        this.touch(["core/mcp-guidance"])
-        break
-      case "mcpFlap": {
-        // Disconnects and reconnects between two steps; no step sees it down.
-        const server = world.mcp[action.server]!
-        world.mcp[action.server] = { ...server, connected: false }
-        await this.app.sync()
-        world.mcp[action.server] = { ...server, connected: true, generation: server.generation + 1 }
-        await this.app.sync()
-        break
-      }
       case "agentsMd":
         world.agentsMd = action.content ?? undefined
         this.touch(["core/instructions"])
@@ -244,7 +207,7 @@ class Model {
         world.codeMode = !world.codeMode
         // The agents' permissions change, which only takes effect when plugins register again.
         await this.app.restart()
-        this.touch(["core/codemode", "core/mcp-guidance"], true)
+        this.touch(["core/codemode"], true)
         for (const session of this.sessions) session.restarted = true
         break
       case "compact": {
@@ -423,7 +386,6 @@ export default test<Act, undefined, { app: typeof app }>({
     const world = model.app.world
     const sessions = model.sessions
     const tools = Object.values(world.tools)
-    const attached = (Object.keys(servers) as Server[]).filter((name) => world.mcp[name])
     const out: Choice<Act>[] = []
     sessions.forEach((session, index) => {
       out.push(choice<Act>({ op: "step", session: index }, index === 0 ? 24 : 8))
@@ -452,14 +414,6 @@ export default test<Act, undefined, { app: typeof app }>({
       out.push(choice<Act>({ op: "removeTool", tool: tool.name }))
       out.push(choice<Act>({ op: "pin", tool: tool.name, pinned: !tool.pinned }, 2))
       out.push(choice<Act>({ op: "describeTool", tool: tool.name }))
-    }
-    for (const server of Object.keys(servers) as Server[]) {
-      if (!world.mcp[server]) out.push(choice<Act>({ op: "attachMcp", server }, 2))
-    }
-    for (const server of attached) {
-      out.push(choice<Act>({ op: "detachMcp", server }))
-      out.push(choice<Act>({ op: "mcpInstructions", server }))
-      out.push(choice<Act>({ op: "mcpFlap", server }, 2))
     }
     out.push(choice<Act>({ op: "agentsMd", content: `Follow rule ${model.edits + 1}.` }, 2))
     if (world.agentsMd !== undefined) out.push(choice<Act>({ op: "agentsMd", content: null }))

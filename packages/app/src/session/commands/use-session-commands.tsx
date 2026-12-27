@@ -90,9 +90,7 @@ async function loadDialog(kind: SessionDialogKind, context: SessionCommandContex
     return () => <DialogCommandPalette />
   }
 
-  const { DialogSelectMcp } = await import("@/providers/connect/mcp-dialog")
-
-  return () => <DialogSelectMcp />
+  return () => <></>
 }
 
 export const useSessionCommands = (actions: SessionCommandContext) => {
@@ -233,7 +231,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
   const fileCommand = withCategory(language.t("command.category.file"))
   const contextCommand = withCategory(language.t("command.category.context"))
   const viewCommand = withCategory(language.t("command.category.view"))
-  const mcpCommand = withCategory(language.t("command.category.mcp"))
   const permissionsCommand = withCategory(language.t("command.category.permissions"))
 
   const [commandsState, setCommandsState] = createSignal(createSessionCommandsState())
@@ -485,7 +482,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     addSelectionToContext(path, selectionFromLines(range))
   }
 
-  const chooseMcp = () => openDialog("mcp")
 
   const sessionProject = () => projectSettingsKey(serverSDK.scope, actions.session.data.info()?.projectID)
 
@@ -775,16 +771,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     }),
   ]
 
-  const mcpCmds = () => [
-    mcpCommand({
-      id: "mcp.toggle",
-      title: language.t("command.mcp.toggle"),
-      description: language.t("command.mcp.toggle.description"),
-      keybind: "mod+;",
-      slash: "mcp",
-      onSelect: chooseMcp,
-    }),
-  ]
 
   const permissionsCmds = () => [
     permissionsCommand({
@@ -807,7 +793,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     ...contextCmds(),
     ...viewCmds(),
     ...messageCmds(),
-    ...mcpCmds(),
     ...permissionsCmds(),
   ])
 }

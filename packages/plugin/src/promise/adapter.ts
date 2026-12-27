@@ -237,9 +237,7 @@ export function fromPromise(plugin: Plugin) {
         const ExperimentalEndpoints = ClientApi.groups["server.experimental"].endpoints
         const GenerateEndpoints = ClientApi.groups["server.generate"].endpoints
         const IntegrationEndpoints = ClientApi.groups["server.integration"].endpoints
-        const McpEndpoints = ClientApi.groups["server.mcp"].endpoints
         const ModelEndpoints = ClientApi.groups["server.model"].endpoints
-        const PluginEndpoints = ClientApi.groups["server.plugin"].endpoints
         const PermissionEndpoints = ClientApi.groups["server.permission"].endpoints
         const ProviderEndpoints = ClientApi.groups["server.provider"].endpoints
         const ReferenceEndpoints = ClientApi.groups["server.reference"].endpoints
@@ -560,11 +558,6 @@ export function fromPromise(plugin: Plugin) {
               status: (input) => run(host.integration.connection.status(input)),
             },
           },
-          mcp: {
-            list: adaptApiMethod(McpEndpoints["mcp.list"], host.mcp.list),
-            transform: transform(host.mcp),
-            reload: () => run(host.mcp.reload()),
-          },
           permission: {
             hook: (name, callback) =>
               register(host.permission.hook(name, (event) => Effect.promise(() => Promise.resolve(callback(event))))),
@@ -573,9 +566,6 @@ export function fromPromise(plugin: Plugin) {
             reply: adaptApiMethod(PermissionEndpoints["session.permission.reply"], host.permission.reply),
             assert: (input) =>
               run(Schema.decodeUnknownEffect(AssertInput)(input).pipe(Effect.flatMap(host.permission.assert))),
-          },
-          plugin: {
-            list: adaptApiMethod(PluginEndpoints["plugin.list"], host.plugin.list),
           },
           reference: {
             list: adaptApiMethod(ReferenceEndpoints["reference.list"], host.reference.list),

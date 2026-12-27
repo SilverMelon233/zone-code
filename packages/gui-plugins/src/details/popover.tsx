@@ -15,7 +15,6 @@ import {
   type DetailsPopoverState,
   type DetailsPopoverVia,
 } from "./popover-machine"
-import type { McpControllers } from "./server-panel"
 
 /** Every mounted details popover, so a shortcut finds the one on screen. */
 export type DetailsMenus = Set<{ trigger: () => HTMLButtonElement | undefined; toggle: () => void }>
@@ -25,7 +24,6 @@ type DetailsProps = {
   session: MountedSession
   active: boolean
   panel: Component<DetailsPanelProps>
-  mcp: McpControllers
 }
 
 /** The session details popover of one timeline header. Cached timelines each keep their own. */
@@ -37,7 +35,6 @@ export function DetailsHeader(props: DetailsProps) {
         session={props.session}
         active={props.active}
         panel={props.panel}
-        mcp={props.mcp}
       />
     </Show>
   )
@@ -168,8 +165,7 @@ function DetailsPopover(props: DetailsProps) {
             <Panel
               session={props.session}
               shown={open()}
-              mcp={props.mcp}
-              onClose={() => dispatch({ type: "closed" })}
+                    onClose={() => dispatch({ type: "closed" })}
             />
           </Suspense>
         </Popover.Content>

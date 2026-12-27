@@ -119,20 +119,12 @@ export function host(overrides: Overrides = {}): Plugin.Context {
         status: () => Effect.die("unused integration.connection.status"),
       },
     },
-    mcp: overrides.mcp ?? {
-      list: () => Effect.die("unused mcp.list"),
-      transform: () => Effect.die("unused mcp.transform"),
-      reload: () => Effect.die("unused mcp.reload"),
-    },
     permission: overrides.permission ?? {
       hook: () => Effect.die("unused permission.hook"),
       list: () => Effect.die("unused permission.list"),
       get: () => Effect.die("unused permission.get"),
       reply: () => Effect.die("unused permission.reply"),
       assert: () => Effect.die("unused permission.assert"),
-    },
-    plugin: overrides.plugin ?? {
-      list: () => Effect.die("unused plugin.list"),
     },
     reference: overrides.reference ?? {
       list: () => Effect.die("unused reference.list"),

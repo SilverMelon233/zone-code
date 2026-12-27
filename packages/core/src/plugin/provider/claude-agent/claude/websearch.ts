@@ -7,7 +7,7 @@ import { Global } from "@zonecode/util/global"
 import { type Cause, Context, Effect, Layer, RcMap, Schema } from "effect"
 import { mkdir } from "node:fs/promises"
 import path from "node:path"
-import { WebSearchMcp } from "../../../websearch/mcp.js"
+import { WebSearchHttp } from "../../../websearch/mcp.js"
 import type { ClaudeIO } from "./io.js"
 import { ClaudeProbe } from "./probe.js"
 import { ClaudeQueryOptions } from "./query-options.js"
@@ -104,7 +104,7 @@ const layer = Layer.effect(
         )
         const text = reply.content.flatMap((item) => (item.type === "text" ? [item.text] : [])).join("\n")
         if (reply.isError)
-          return yield* new WebSearchMcp.ToolError({
+          return yield* new WebSearchHttp.ToolError({
             message: text.includes("Please run /login")
               ? ClaudeProbe.loginMessage(launch.connection?.CLAUDE_CONFIG_DIR)
               : text,

@@ -101,13 +101,11 @@ describe("Identity", () => {
           vault: { type: "command", name: "Vault", command: ["vault", "token"] },
         },
         providers: { "acme-ai": { identity: "acme", headers: { "x-key": "{identity:vault}" } } },
-        mcp: { servers: { jira: { type: "remote", url: "https://mcp.acme.test", identity: "acme" } } },
       })
       expect(info.identities?.acme).toMatchObject({ type: "oidc", token: "id", client_id: "abc" })
       expect(info.identities?.vault).toMatchObject({ type: "command", command: ["vault", "token"] })
       expect(info.providers?.["acme-ai"]?.identity).toBe("acme")
       expect(info.providers?.["acme-ai"]?.headers).toEqual({ "x-key": "{identity:vault}" })
-      expect(info.mcp?.servers?.jira).toMatchObject({ identity: "acme" })
       expect(() => decode({ identities: { acme: { type: "saml", name: "Acme" } } })).toThrow()
       expect(() => decode({ identities: { acme: { type: "oidc", name: "Acme", issuer: "https://x" } } })).toThrow()
     }),

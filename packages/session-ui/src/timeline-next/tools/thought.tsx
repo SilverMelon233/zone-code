@@ -42,7 +42,7 @@ export function ThoughtRow(props: {
     // Each thought's body carries its own ID, so quotes and anchors resolve to that body rather than the header.
     <div data-component="reasoning-part" data-timeline-part-ids={props.parts.map((part) => part.id).join(",")}>
       <BasicTool
-        icon="mcp"
+        icon="tool"
         status={props.streaming ? "running" : "completed"}
         compact
         hasContent
