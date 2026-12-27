@@ -56,7 +56,7 @@ const ENTRY_LIMIT = 5
 // The palette opens with these host commands. Featured plugin commands list before the view toggles.
 const COMMON_COMMAND_IDS = ["session.new", "session.previous", "session.next"] as const
 
-const COMMON_VIEW_COMMAND_IDS = ["review.toggle"] as const
+const COMMON_VIEW_COMMAND_IDS = ["side.toggle"] as const
 
 export function uniqueCommandPaletteEntries(items: CommandPaletteEntry[]) {
   const seen = new Set<string>()

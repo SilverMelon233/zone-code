@@ -153,7 +153,7 @@ export const dict = {
   "command.context.addSelection": "Add selection to context",
   "command.context.addSelection.description": "Add selected lines from the current file",
   "command.input.focus": "Focus input",
-  "command.review.toggle": "Toggle review",
+  "command.review.toggle": "Toggle side panel",
   "command.sidebar.toggle": "Toggle sidebar",
   "command.sidebar.toggle.unread": "Toggle sidebar, unread sessions",
   "command.bottom.toggle": "Toggle bottom panel",

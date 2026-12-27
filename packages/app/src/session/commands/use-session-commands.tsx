@@ -722,7 +722,7 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
 
   const viewCmds = () => [
     viewCommand({
-      id: "review.toggle",
+      id: "side.toggle",
       title: language.t("command.review.toggle"),
       keybind: "mod+shift+r",
       onSelect: actions.region.toggle,
