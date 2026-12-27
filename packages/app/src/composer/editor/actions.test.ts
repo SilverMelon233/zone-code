@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { createStore, unwrap } from "solid-js/store"
-import { Skill } from "@zonecode/schema/skill"
+import { createStore } from "solid-js/store"
 import type { ComposerPersistedState } from "../types"
 import { createComposerEditorActions } from "./actions"
 
@@ -107,28 +106,6 @@ describe("Composer store", () => {
       { type: "file", path: "src/app.ts", content: "@src/app.ts", start: 3, end: 14 },
       { type: "text", content: " ", start: 14, end: 15 },
     ])
-  })
-
-  test("prepends a skill mention to an attachment-only draft without flattening it", () => {
-    const prompt = createPromptStore()
-    prompt.setPrompt([{ type: "file", path: "one", content: "@one", start: 0, end: 4 }], 4)
-    prompt.addMention(
-      {
-        type: "skill",
-        id: Skill.ID.make("show-me"),
-        name: Skill.Name.make("Show Me"),
-        content: "@show-me",
-        start: 0,
-        end: 0,
-      },
-      { start: 0, end: 0 },
-    )
-    expect(unwrap(prompt.state.prompt)).toMatchObject([
-      { type: "skill", id: "show-me", content: "@show-me", start: 0, end: 8 },
-      { type: "text", content: " ", start: 8, end: 9 },
-      { type: "file", path: "one", content: "@one", start: 9, end: 13 },
-    ])
-    expect(prompt.state.cursor).toBe(9)
   })
 
   test("inserts consecutive mentions without a range and replaces typed triggers after an existing mention", () => {

@@ -107,32 +107,26 @@ export function SettingsProjectRow(props: {
               <bdi class="truncate text-[13px] font-[530] leading-5 tracking-[-0.04px] text-v2-text-text-base">
                 {displayName(props.project)}
               </bdi>
+              <span class="truncate text-11-regular text-v2-text-text-muted">{props.project.worktree}</span>
               <Show when={props.zone}>
                 {(zone) => (
-                  <span class="truncate text-11-regular text-v2-text-text-muted">
-                    {props.project.worktree}
+                  <span
+                    data-slot="zone-row-limits"
+                    class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-11-regular text-v2-text-text-muted"
+                  >
+                    <span title={language.t("zone.limits.memory")}>
+                      {language.t("zone.limits.memory")}: {formatZoneMemory(language, zone().memoryMax)}
+                    </span>
+                    <span title={language.t("zone.limits.cpu")}>
+                      {language.t("zone.limits.cpu")}: {formatZoneCount(language, zone().cpuMax)}
+                    </span>
+                    <span title={language.t("zone.limits.pids")}>
+                      {language.t("zone.limits.pids")}: {formatZoneCount(language, zone().pidsMax)}
+                    </span>
                   </span>
                 )}
               </Show>
             </div>
-            <Show when={props.zone}>
-              {(zone) => (
-                <span
-                  data-slot="zone-row-limits"
-                  class="flex shrink-0 items-center gap-3 text-11-regular text-v2-text-text-muted"
-                >
-                  <span title={language.t("zone.limits.memory")}>
-                    {language.t("zone.limits.memory")}: {formatZoneMemory(language, zone().memoryMax)}
-                  </span>
-                  <span title={language.t("zone.limits.cpu")}>
-                    {language.t("zone.limits.cpu")}: {formatZoneCount(language, zone().cpuMax)}
-                  </span>
-                  <span title={language.t("zone.limits.pids")}>
-                    {language.t("zone.limits.pids")}: {formatZoneCount(language, zone().pidsMax)}
-                  </span>
-                </span>
-              )}
-            </Show>
           </button>
           <ProjectOptions
             server={props.server}

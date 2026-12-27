@@ -10,7 +10,6 @@ import { Job } from "../src/job.js"
 import { Mcp } from "../src/mcp.js"
 import { Model } from "../src/model.js"
 import { Project } from "../src/project.js"
-import { SkillAttachment } from "../src/prompt.js"
 import { Provider } from "../src/provider.js"
 import { Session } from "../src/session.js"
 import { SessionAsset } from "../src/session-asset.js"
@@ -18,7 +17,6 @@ import { SessionMessage } from "../src/session-message.js"
 import { SessionInbox } from "../src/session-inbox.js"
 import { FileDiff } from "../src/file-diff.js"
 import { Money } from "../src/money.js"
-import { Skill } from "../src/skill.js"
 import { Shell } from "../src/shell.js"
 import { Vcs } from "../src/vcs.js"
 import { Worktree } from "../src/worktree.js"
@@ -82,16 +80,6 @@ describe("contract hygiene", () => {
         time: { ...info.time, idle: DateTime.makeUnsafe(2), viewed: DateTime.makeUnsafe(1) },
       }).time,
     ).toEqual({ created: 0, updated: 0, idle: 2, viewed: 1 })
-  })
-
-  test("skill attachments retain legacy references while accepting prepared instructions", () => {
-    const reference = { id: Skill.ID.make("effect"), name: Skill.Name.make("Effect") }
-    expect(Schema.decodeUnknownSync(SkillAttachment)(reference)).toEqual(reference)
-    expect(Schema.encodeSync(SkillAttachment)({ ...reference, text: undefined })).toEqual(reference)
-    expect(Schema.decodeUnknownSync(SkillAttachment)({ ...reference, text: "Use Effect" })).toEqual({
-      ...reference,
-      text: "Use Effect",
-    })
   })
 
   test("session inbox items omit the internal enqueue sequence", () => {
@@ -308,16 +296,6 @@ describe("contract hygiene", () => {
         time: { created: DateTime.makeUnsafe(0) },
       }),
     ).not.toHaveProperty("shell")
-    expect(
-      SessionMessage.Skill.make({
-        id: SessionMessage.ID.make("msg_skill"),
-        type: "skill",
-        skill: Skill.ID.make("effect"),
-        name: Skill.Name.make("Effect"),
-        text: "Use Effect",
-        time: { created: DateTime.makeUnsafe(0) },
-      }),
-    ).toMatchObject({ skill: "effect", name: "Effect" })
     expect(
       SessionMessage.CompactionFailed.make({
         id: SessionMessage.ID.make("msg_compaction"),

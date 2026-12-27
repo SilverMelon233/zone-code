@@ -34,7 +34,6 @@ export const MessageTypes = {
   "location-switched": false,
   synthetic: false,
   system: false,
-  skill: false,
   shell: false,
   idle: false,
 } satisfies Record<SessionMessage.Type, boolean>

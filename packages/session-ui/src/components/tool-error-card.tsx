@@ -79,7 +79,6 @@ export function ToolErrorCard(props: ToolErrorCardProps) {
       ["execute", "ui.tool.execute"],
       ["edit", "ui.messagePart.title.edit"],
       ["write", "ui.messagePart.title.write"],
-      ["skill", "ui.tool.skill"],
       ["patch", "ui.tool.patch"],
       ["question", "ui.tool.questions"],
     ])

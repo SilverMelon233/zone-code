@@ -1,8 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { Skill } from "@zonecode/schema/skill"
 import { Session } from "@zonecode/schema/session"
 import type { ImageAttachmentPart, Prompt } from "@/composer/state"
-import type { FileSelection } from "@/workspaces/files/model"
 import { buildPromptRequest } from "./request"
 import { readPromptPresentation } from "./comment-note"
 
@@ -279,83 +277,6 @@ describe("buildPromptRequest", () => {
     })
 
     expect(result.text).toBe("> Only this")
-  })
-
-  test("keeps skill mentions out of file attachments", () => {
-    const skill = {
-      id: "skill-review",
-      name: "review",
-    }
-
-    const result = buildPromptRequest({
-      prompt: [
-        {
-          type: "skill",
-          id: Skill.ID.make(skill.id),
-          name: Skill.Name.make(skill.name),
-          content: "@review",
-          start: 0,
-          end: 7,
-        },
-      ],
-      context: [],
-      images: [],
-      text: "@review",
-      sessionDirectory: "/repo",
-    })
-
-    expect(result.files).toEqual([])
-    expect(result.skills).toEqual([{ id: skill.id, name: skill.name, mention: { start: 0, end: 7, text: "@review" } }])
-  })
-
-  test.each<{ dir: string; path: string; selection?: FileSelection; context?: true; uri: string }>([
-    { dir: "D:\\projects\\myapp", path: "src\\foo.ts", uri: "file:///D:/projects/myapp/src/foo.ts" },
-    {
-      dir: "C:\\Users\\test\\Documents",
-      path: "file#name.txt",
-      uri: "file:///C:/Users/test/Documents/file%23name.txt",
-    },
-    { dir: "/home/user/project", path: "src/app.ts", uri: "file:///home/user/project/src/app.ts" },
-    { dir: "C:\\current\\project", path: "D:\\other\\project\\file.ts", uri: "file:///D:/other/project/file.ts" },
-    {
-      dir: "C:\\project",
-      path: "src\\App.tsx",
-      selection: { startLine: 10, startChar: 0, endLine: 20, endChar: 5 },
-      uri: "file:///C:/project/src/App.tsx?start=10&end=20",
-    },
-    // `..` stays for the backend to normalize.
-    {
-      dir: "C:\\projects\\myapp\\src",
-      path: "..\\..\\shared\\util.ts",
-      uri: "file:///C:/projects/myapp/src/../../shared/util.ts",
-    },
-    {
-      dir: "D:\\workspace\\app",
-      path: "src\\utils\\helper.ts",
-      context: true,
-      uri: "file:///D:/workspace/app/src/utils/helper.ts",
-    },
-  ])("resolves $path in $dir to a file URI", (row) => {
-    const result = buildPromptRequest({
-      prompt: row.context
-        ? []
-        : [
-            {
-              type: "file",
-              path: row.path,
-              content: `@${row.path}`,
-              start: 0,
-              end: row.path.length + 1,
-              selection: row.selection,
-            },
-          ],
-      context: row.context ? [{ key: "ctx", type: "file", path: row.path }] : [],
-      images: [],
-      text: row.context ? "" : `@${row.path}`,
-      sessionDirectory: row.dir,
-    })
-
-    expect(result.files.map((file) => file.uri)).toEqual([row.uri])
   })
 
   test("attaches mentions to inline media and path attachments with serialized offsets", () => {

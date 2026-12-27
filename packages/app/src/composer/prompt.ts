@@ -12,7 +12,6 @@ import { buildPromptRequest } from "./request"
 import { contextItemKey, type FileContextItem } from "./schema"
 import { getFilename } from "@zonecode/util/path"
 import { createPathHelpers, decodeFilePath, stripFileProtocol, stripQueryAndHash } from "@/workspaces/files/path"
-import { Skill } from "@zonecode/schema/skill"
 import { Session } from "@zonecode/schema/session"
 import { sessionMentions } from "@zonecode/util/session-mention"
 
@@ -41,14 +40,6 @@ type Inline =
       end: number
       value: string
       name: string
-    }
-  | {
-      type: "skill"
-      start: number
-      end: number
-      value: string
-      id: Skill.ID
-      name: Skill.Name
     }
   | {
       type: "attachment"
@@ -80,14 +71,14 @@ function selectionFromFileUrl(url: string): Extract<Inline, { type: "file" }>["s
 
 // A user message or a pending inbox item: the materialized transcript row shares the inbox payload's shape.
 export type PromptSource = Omit<
-  Pick<SessionMessageUser, "id" | "text" | "files" | "agents" | "skills" | "metadata">,
+  Pick<SessionMessageUser, "id" | "text" | "files" | "agents" | "metadata">,
   "files"
 > & {
   files?: ReadonlyArray<PromptAttachment>
 }
 
 // Restores the composer content that produced a prompt, losing nothing it carried. File references
-// without a mention return as context through extractPromptContext; unmentioned agents and skills
+// without a mention return as context through extractPromptContext; unmentioned agents
 // return as trailing mentions, and inline files as attachments.
 export function extractPromptFromMessage(
   message: PromptSource,
@@ -225,15 +216,6 @@ export function extractPromptFromMessage(
     if (mention) inline.push({ ...part, start: mention.start, end: mention.end, value: mention.text })
   }
 
-  for (const attached of message.skills ?? []) {
-    const mention = attached.mention
-    const part = { type: "skill" as const, id: Skill.ID.make(attached.id), name: Skill.Name.make(attached.name) }
-
-    if (!mention) trailing.push({ ...part, start: -1, end: -1, value: `@${attached.id}` })
-
-    if (mention) inline.push({ ...part, start: mention.start, end: mention.end, value: mention.text })
-  }
-
   for (const [index, file] of (presentation?.attachments ?? []).entries()) {
     const id = `${message.id}:path:${index}`
     attachments.push({
@@ -345,12 +327,6 @@ function buildPrompt(
 
     if (item.type === "agent") {
       result.push({ type: "agent", name: item.name, ...span })
-
-      return
-    }
-
-    if (item.type === "skill") {
-      result.push({ type: "skill", id: item.id, name: item.name, ...span })
 
       return
     }

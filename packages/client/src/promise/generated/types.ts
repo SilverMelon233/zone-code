@@ -86,10 +86,6 @@ export type PromptFileSource = { type: "inline" } | { type: "uri"; uri: string }
 
 export type PromptMention = { start: number; end: number; text: string }
 
-export type SkillID = string
-
-export type SkillName = string
-
 export type SessionInboxDelivery = "steer" | "queue"
 
 export type SessionInboxSyntheticPayload = { text: string; description?: string; metadata?: { [x: string]: JsonValue } }
@@ -176,7 +172,6 @@ export type SessionContextUsageBucketID =
   | "media"
   | "compaction"
   | "notices"
-  | "skills"
   | "agents_global"
   | "agents_local"
   | "mcp"
@@ -666,27 +661,6 @@ export type PromptFileAttachment = {
 }
 
 export type PromptAgentAttachment = { name: string; mention?: PromptMention }
-
-export type PromptSkillAttachment = { id: SkillID; name: SkillName; text?: string; mention?: PromptMention }
-
-export type SessionMessageSkill = {
-  id: SessionMessageID
-  metadata?: { [x: string]: JsonValue }
-  time: { created: number }
-  type: "skill"
-  skill: SkillID
-  name: SkillName
-  text: string
-}
-
-export type SkillInfo = {
-  id: SkillID
-  name: SkillName
-  description?: string
-  autoinvoke?: boolean
-  path: AbsolutePath
-  content: string
-}
 
 export type SessionInboxSynthetic = {
   id: SessionMessageID
@@ -1542,16 +1516,6 @@ export type SessionSynthetic = {
   data: { sessionID: SessionID; text: string; description?: string; metadata?: { [x: string]: any } }
 }
 
-export type SessionSkillActivated = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "session.skill.activated"
-  durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
-  data: { sessionID: SessionID; id: SkillID; name: SkillName; text: string }
-}
-
 export type SessionStepFirstToken = {
   id: EventID
   created: number
@@ -2020,15 +1984,6 @@ export type ConfigUpdated = {
   data: {}
 }
 
-export type SkillUpdated = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "skill.updated"
-  location?: LocationRef
-  data: {}
-}
-
 export type ShellExited = {
   id: EventID
   created: number
@@ -2384,7 +2339,6 @@ export type SessionInboxUserPayload = {
   text: string
   files?: Array<PromptFileAttachment>
   agents?: Array<PromptAgentAttachment>
-  skills?: Array<PromptSkillAttachment>
   metadata?: { [x: string]: JsonValue }
 }
 
@@ -2395,7 +2349,6 @@ export type SessionMessageUser = {
   text: string
   files?: Array<PromptFileAttachment>
   agents?: Array<PromptAgentAttachment>
-  skills?: Array<PromptSkillAttachment>
   type: "user"
 }
 
@@ -2403,7 +2356,6 @@ export type SessionInboxUserPayload1 = {
   text: string
   files?: Array<PromptFileAttachment>
   agents?: Array<PromptAgentAttachment>
-  skills?: Array<PromptSkillAttachment>
   metadata?: { [x: string]: any }
 }
 
@@ -2830,7 +2782,6 @@ export type ConfigEntry =
             | "integration.connect"
             | "integration.use"
             | "mcp.use"
-            | "skill.use"
             | "plugin.use"
             | "websearch.use"
           resource: string
@@ -2923,7 +2874,6 @@ export type ConfigEntry =
           keep?: { tokens?: number }
           buffer?: ConfigCompactionPercent | number
         }
-        skills?: Array<string>
         commands?: {
           [x: string]: {
             template: string
@@ -3057,7 +3007,6 @@ export type ConfigEntry =
               | "integration.connect"
               | "integration.use"
               | "mcp.use"
-              | "skill.use"
               | "plugin.use"
               | "websearch.use"
             resource: string
@@ -3301,7 +3250,6 @@ export type SessionMessageInfo =
   | SessionMessageUser
   | SessionMessageSynthetic
   | SessionMessageSystem
-  | SessionMessageSkill
   | SessionMessageShell
   | SessionMessageAssistant
   | SessionMessageCompaction
@@ -3374,7 +3322,6 @@ export type SessionEventDurable =
   | SessionExecutionInterrupted
   | SessionInstructionsUpdated
   | SessionSynthetic
-  | SessionSkillActivated
   | SessionShellStarted
   | SessionShellEnded
   | SessionStepStarted
@@ -3434,7 +3381,6 @@ export type V2Event =
   | SessionExecutionInterrupted
   | SessionInstructionsUpdated
   | SessionSynthetic
-  | SessionSkillActivated
   | SessionShellStarted
   | SessionShellEnded
   | SessionStepStarted
@@ -3474,7 +3420,6 @@ export type V2Event =
   | WorktreeResolved
   | CommandUpdated
   | ConfigUpdated
-  | SkillUpdated
   | ShellCreated
   | ShellExited
   | ShellDeleted
@@ -3579,10 +3524,6 @@ export type ConflictError = {
 export const isConflictError = (value: unknown): value is ConflictError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ConflictError"
 
-export type SkillLoadError = { readonly _tag: "SkillLoadError"; readonly skill: string; readonly message: string }
-export const isSkillLoadError = (value: unknown): value is SkillLoadError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "SkillLoadError"
-
 export type CommandNotFoundError = {
   readonly _tag: "CommandNotFoundError"
   readonly command: string
@@ -3634,14 +3575,6 @@ export type FormAlreadySettledError = {
 }
 export const isFormAlreadySettledError = (value: unknown): value is FormAlreadySettledError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "FormAlreadySettledError"
-
-export type SkillNotFoundError = {
-  readonly _tag: "SkillNotFoundError"
-  readonly skill: string
-  readonly message: string
-}
-export const isSkillNotFoundError = (value: unknown): value is SkillNotFoundError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "SkillNotFoundError"
 
 export type InstructionEntryValueTooLargeError = {
   readonly _tag: "InstructionEntryValueTooLargeError"
@@ -3993,12 +3926,6 @@ export type SessionPromptInput = {
         readonly mention?: { readonly start: number; readonly end: number; readonly text: string }
       }>
     | undefined
-  readonly skills?:
-    | ReadonlyArray<{
-        readonly id: string
-        readonly mention?: { readonly start: number; readonly end: number; readonly text: string }
-      }>
-    | undefined
   readonly metadata?: { readonly [x: string]: JsonValue } | undefined
   readonly delivery?: ("steer" | "queue") | null | undefined
   readonly resume?: boolean | null | undefined
@@ -4022,12 +3949,6 @@ export type SessionCommandInput = {
   readonly agents?:
     | ReadonlyArray<{
         readonly name: string
-        readonly mention?: { readonly start: number; readonly end: number; readonly text: string }
-      }>
-    | undefined
-  readonly skills?:
-    | ReadonlyArray<{
-        readonly id: string
         readonly mention?: { readonly start: number; readonly end: number; readonly text: string }
       }>
     | undefined
@@ -4118,12 +4039,6 @@ export type SessionGenerateInput = {
         readonly source?: { readonly type: "inline" } | { readonly type: "uri"; readonly uri: string }
         readonly name?: string
         readonly description?: string
-        readonly mention?: { readonly start: number; readonly end: number; readonly text: string }
-      }>
-    | undefined
-  readonly skills?:
-    | ReadonlyArray<{
-        readonly id: string
         readonly mention?: { readonly start: number; readonly end: number; readonly text: string }
       }>
     | undefined
@@ -4465,14 +4380,6 @@ export type ExperimentalSessionExportInput = { readonly sessionID: string; reado
 
 export type ExperimentalSessionExportOutput = { data: SessionTransferData }["data"]
 
-export type ExperimentalSessionSkillInput = {
-  readonly sessionID: string
-  readonly id: string
-  readonly resume?: boolean | undefined
-}
-
-export type ExperimentalSessionSkillOutput = void
-
 export type ExperimentalSessionWaitInput = { readonly sessionID: string }
 
 export type ExperimentalSessionWaitOutput = void
@@ -4542,7 +4449,6 @@ export type MessageListInput = {
     | "user"
     | "synthetic"
     | "system"
-    | "skill"
     | "shell"
     | "assistant"
     | "compaction"
@@ -5074,20 +4980,6 @@ export type CommandListInput = {
 
 export type CommandListOutput = { location: LocationPublicRef; data: Array<CommandInfo> }
 
-export type SkillListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-
-export type SkillListOutput = { location: LocationPublicRef; data: Array<SkillInfo> }
-
-export type ExperimentalSkillFileInput = {
-  readonly skillID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly path: string
-}
-
-export type ExperimentalSkillFileOutput = globalThis.Uint8Array
-
 export type RpcCallInput = {
   readonly rpcID: string
   readonly method: string
@@ -5131,7 +5023,6 @@ export type EventSubscribeInput = {
         | "session.execution.interrupted"
         | "session.instructions.updated"
         | "session.synthetic"
-        | "session.skill.activated"
         | "session.shell.started"
         | "session.shell.ended"
         | "session.step.started"
@@ -5171,7 +5062,6 @@ export type EventSubscribeInput = {
         | "worktree.resolved"
         | "command.updated"
         | "config.updated"
-        | "skill.updated"
         | "shell.created"
         | "shell.exited"
         | "shell.deleted"
@@ -5744,12 +5634,6 @@ export type SessionExportInput = ExperimentalSessionExportInput
 
 /** @deprecated Use `ExperimentalSessionExportOutput`. Removed in the next minor. */
 export type SessionExportOutput = ExperimentalSessionExportOutput
-
-/** @deprecated Use `ExperimentalSessionSkillInput`. Removed in the next minor. */
-export type SessionSkillInput = ExperimentalSessionSkillInput
-
-/** @deprecated Use `ExperimentalSessionSkillOutput`. Removed in the next minor. */
-export type SessionSkillOutput = ExperimentalSessionSkillOutput
 
 /** @deprecated Use `ExperimentalSessionWaitInput`. Removed in the next minor. */
 export type SessionWaitInput = ExperimentalSessionWaitInput

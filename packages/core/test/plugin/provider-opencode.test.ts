@@ -31,7 +31,6 @@ import { OpencodePlugin } from "@zonecode/core/plugin/provider/opencode"
 import { Provider } from "@zonecode/core/provider"
 import { UsageLimits } from "@zonecode/core/usage-limits"
 import { Session } from "@zonecode/core/session"
-import { Skill } from "@zonecode/core/skill"
 import { WebSearch } from "@zonecode/core/websearch"
 import { withEnv } from "../fixture/env"
 import { drain } from "../lib/clock"
@@ -57,11 +56,6 @@ const consoleDocument = (config: Config.Interface) =>
       ),
     )
 const consoleSearch = { id: WebSearch.ID.make("opencode"), name: "OpenCode Web Search" }
-// A Console skill archive as the plugin downloads it: the version's files, with SKILL.md carrying the frontmatter.
-const skillBundle = {
-  slug: "deploy",
-  files: [{ path: "SKILL.md", content: "---\nname: Deploy\ndescription: Deploys the service.\n---\n\n# Deploy\n" }],
-}
 const consolePolicies = (config: Config.Interface) =>
   consoleDocument(config).pipe(Effect.map((document) => document?.info.policies ?? []))
 
@@ -1979,73 +1973,13 @@ describe("OpencodePlugin", () => {
     ),
   )
 
-  it.live("downloads a skill through a redirect without sending credentials to another origin", () =>
-    Effect.acquireUseRelease(
-      Effect.sync(() => {
-        const downloads: Array<{ path: string; search: string; authorization: string | null; orgID: string | null }> =
-          []
-        const server = Bun.serve({
-          port: 0,
-          fetch: (request) => {
-            const url = new URL(request.url)
-            downloads.push({
-              path: url.pathname,
-              search: url.search,
-              authorization: request.headers.get("authorization"),
-              orgID: request.headers.get("x-org-id"),
-            })
-            if (url.pathname === "/api/v2/config") return Response.json({ providers: {} }, withLists)
-            if (url.pathname === "/api/v2/skills") return Response.json({ skills: [{ slug: "deploy", version: "1" }] })
-            if (url.pathname === "/api/v2/skills/deploy") {
-              // Skill archives come from presigned storage on its own host, where the signature covers the encoding.
-              const target = new URL("/archive/deploy.json?expires=1&sig=a%20b~c", url)
-              target.hostname = "127.0.0.1"
-              return Response.redirect(target.toString(), 302)
-            }
-            return Response.json(skillBundle)
-          },
-        })
-        return { downloads, server }
-      }),
-      ({ downloads, server }) =>
-        Effect.gen(function* () {
-          const credentials = yield* Credential.Service
-          const skills = yield* Skill.Service
-          yield* credentials.create({
-            integrationID: Integration.ID.make("opencode"),
-            value: Credential.Key.make({
-              type: "key",
-              key: "secret",
-              metadata: { server: server.url.origin, orgID: "org_test" },
-            }),
-          })
-          yield* addPlugin()
 
-          yield* eventually(skills.list(), (list) => list.some((skill) => skill.id === Skill.ID.make("deploy")))
-          expect(downloads).toContainEqual({
-            path: "/api/v2/skills/deploy",
-            search: "",
-            authorization: "Bearer secret",
-            orgID: "org_test",
-          })
-          expect(downloads.at(-1)).toEqual({
-            path: "/archive/deploy.json",
-            search: "?expires=1&sig=a%20b~c",
-            authorization: null,
-            orgID: null,
-          })
-        }),
-      ({ server }) => Effect.promise(() => server.stop(true)),
-    ),
-  )
-
-  it.effect("withholds providers, instructions, skills, watches and artifacts when integration is Withheld", () =>
+  it.effect("withholds providers, instructions, watches and artifacts when integration is Withheld", () =>
     Effect.gen(function* () {
       const credentials = yield* Credential.Service
       const config = yield* Config.Test
       const catalog = yield* Provider.Service
       const discovery = yield* InstructionDiscovery.Service
-      const skills = yield* Skill.Service
       const tools = yield* Tool.Service
       const artifacts = yield* Artifact.Service
       const policies: ConfigPolicy.Info[] = [{ action: "tool.use", resource: "shell:sudo *", effect: "deny" }]
@@ -2081,7 +2015,6 @@ describe("OpencodePlugin", () => {
               )
             if (path === "/api/v2/instructions")
               return Response.json({ instructions: [{ id: "style", content: "Use tabs." }] })
-            if (path === "/api/v2/skills") return Response.json({ skills: [{ slug: "deploy", version: "1" }] })
             return new Response(null, { status: 404 })
           },
         }),
@@ -2093,18 +2026,16 @@ describe("OpencodePlugin", () => {
       expect(
         Array.isArray(instructions) ? instructions.filter((file) => file.path.startsWith("OpenCode Console")) : [],
       ).toEqual([])
-      expect(yield* skills.get(Skill.ID.make("deploy"))).toBeUndefined()
       expect((yield* tools.list()).some((tool) => tool.id.startsWith("console_watch"))).toBe(false)
       expect((yield* artifacts.providers()).some((provider) => provider.id === "console")).toBe(false)
       expect(requests.some((path) => path.startsWith("/api/event-watches"))).toBe(false)
     }),
   )
 
-  it.effect("keeps Console instructions and skills through an edit or a Console error, and clears them on 404", () =>
+  it.effect("keeps Console instructions through an edit or a Console error, and clears them on 404", () =>
     Effect.gen(function* () {
       const credentials = yield* Credential.Service
       const discovery = yield* InstructionDiscovery.Service
-      const skills = yield* Skill.Service
       const state = { instruction: "Use tabs.", lists: 200 }
       const server = {
         fetch: (request: Request) => {
@@ -2114,17 +2045,14 @@ describe("OpencodePlugin", () => {
             return new Response(null, { status: state.lists })
           if (path === "/api/v2/instructions")
             return Response.json({ instructions: [{ id: "style", content: state.instruction }] })
-          if (path === "/api/v2/skills") return Response.json({ skills: [{ slug: "deploy", version: "1" }] })
-          if (path === "/api/v2/skills/deploy") return Response.json(skillBundle)
           return new Response(null, { status: 404 })
         },
       }
-      const loaded = Effect.all([discovery.list(), skills.get(Skill.ID.make("deploy"))]).pipe(
-        Effect.map(([files, skill]) => ({
+      const loaded = discovery.list().pipe(
+        Effect.map((files) => ({
           instructions: Array.isArray(files)
             ? files.filter((file) => file.path.startsWith("OpenCode Console")).map((file) => file.content)
             : [],
-          skill: skill?.description,
         })),
       )
       yield* credentials.create({
@@ -2133,13 +2061,13 @@ describe("OpencodePlugin", () => {
       })
       yield* addPlugin().pipe(inProcess(server))
       yield* drain
-      expect(yield* loaded).toEqual({ instructions: ["Use tabs."], skill: "Deploys the service." })
+      expect(yield* loaded).toEqual({ instructions: ["Use tabs."] })
 
       // The config is unchanged, so config keeps the Console document it already holds.
       state.instruction = "Use spaces."
       yield* TestClock.adjust("6 minutes")
       yield* drain
-      expect(yield* loaded).toEqual({ instructions: ["Use spaces."], skill: "Deploys the service." })
+      expect(yield* loaded).toEqual({ instructions: ["Use spaces."] })
 
       // A Console error keeps both, through the retries.
       state.lists = 503
@@ -2147,18 +2075,18 @@ describe("OpencodePlugin", () => {
       yield* drain
       yield* TestClock.adjust("10 seconds")
       yield* drain
-      expect(yield* loaded).toEqual({ instructions: ["Use spaces."], skill: "Deploys the service." })
+      expect(yield* loaded).toEqual({ instructions: ["Use spaces."] })
 
       // A 404 means the workspace has none.
       state.lists = 404
       yield* TestClock.adjust("6 minutes")
       yield* drain
-      expect(yield* loaded).toEqual({ instructions: [], skill: undefined })
+      expect(yield* loaded).toEqual({ instructions: [] })
     }),
   )
 
   it.effect(
-    "applies Console policies while its instructions and skills fail, and keeps a list over a malformed one",
+    "applies Console policies while its instructions fail, and keeps a list over a malformed one",
     () =>
       Effect.gen(function* () {
         const credentials = yield* Credential.Service
@@ -2172,7 +2100,6 @@ describe("OpencodePlugin", () => {
             if (path === "/api/v2/config") return Response.json({ providers: {}, policies: [sudo] }, withLists)
             if (path !== "/api/v2/instructions" && path !== "/api/v2/skills") return new Response(null, { status: 404 })
             if (state.lists === "down") return new Response("Unavailable", { status: 503 })
-            if (path === "/api/v2/skills") return Response.json({ skills: [] })
             if (state.lists === "malformed") return Response.json({ instructions: [{ id: "style" }] })
             return Response.json({ instructions: [{ id: "style", content: "Use tabs." }] })
           },
@@ -2209,85 +2136,6 @@ describe("OpencodePlugin", () => {
         expect(yield* instructions).toEqual(["Use tabs."])
         expect(yield* consolePolicies(config)).toEqual([sudo])
       }),
-  )
-
-  it.effect("requests Console instructions and skills together", () =>
-    Effect.gen(function* () {
-      const credentials = yield* Credential.Service
-      const discovery = yield* InstructionDiscovery.Service
-      const requests: string[] = []
-      // Instructions answer only once skills were requested, so fetching the lists one after the other never finishes.
-      const skillsRequested = Promise.withResolvers<void>()
-      const server = {
-        fetch: async (request: Request) => {
-          const path = new URL(request.url).pathname
-          requests.push(path)
-          if (path === "/api/v2/config") return Response.json({ providers: {} }, withLists)
-          if (path === "/api/v2/instructions") {
-            await skillsRequested.promise
-            return Response.json({ instructions: [{ id: "style", content: "Use tabs." }] })
-          }
-          if (path === "/api/v2/skills") {
-            skillsRequested.resolve()
-            return Response.json({ skills: [] })
-          }
-          return new Response(null, { status: 404 })
-        },
-      }
-      yield* credentials.create({
-        integrationID: Integration.ID.make("opencode"),
-        value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: "https://console.test" } }),
-      })
-      const activation = yield* addPlugin().pipe(inProcess(server), Effect.forkChild({ startImmediately: true }))
-      yield* drain
-      expect(requests.toSorted()).toEqual(["/api/v2/config", "/api/v2/instructions", "/api/v2/skills"])
-      yield* Fiber.join(activation)
-      const files = yield* discovery.list()
-      expect(
-        Array.isArray(files)
-          ? files.filter((file) => file.path.startsWith("OpenCode Console")).map((file) => file.content)
-          : [],
-      ).toEqual(["Use tabs."])
-    }),
-  )
-
-  it.live("keeps credentials on a same-origin skill redirect", () =>
-    Effect.acquireUseRelease(
-      Effect.sync(() => {
-        const downloads: Array<{ path: string; authorization: string | null }> = []
-        const server = Bun.serve({
-          port: 0,
-          fetch: (request) => {
-            const url = new URL(request.url)
-            downloads.push({ path: url.pathname, authorization: request.headers.get("authorization") })
-            if (url.pathname === "/api/v2/config") return Response.json({ providers: {} }, withLists)
-            if (url.pathname === "/api/v2/skills") return Response.json({ skills: [{ slug: "deploy", version: "1" }] })
-            if (url.pathname === "/api/v2/skills/deploy")
-              return Response.redirect(`${url.origin}/assets/deploy.json`, 302)
-            return Response.json(skillBundle)
-          },
-        })
-        return { downloads, server }
-      }),
-      ({ downloads, server }) =>
-        Effect.gen(function* () {
-          const credentials = yield* Credential.Service
-          const skills = yield* Skill.Service
-          yield* credentials.create({
-            integrationID: Integration.ID.make("opencode"),
-            value: Credential.Key.make({
-              type: "key",
-              key: "secret",
-              metadata: { server: server.url.origin, orgID: "org_test" },
-            }),
-          })
-          yield* addPlugin()
-
-          yield* eventually(skills.list(), (list) => list.some((skill) => skill.id === Skill.ID.make("deploy")))
-          expect(downloads.at(-1)).toEqual({ path: "/assets/deploy.json", authorization: "Bearer secret" })
-        }),
-      ({ server }) => Effect.promise(() => server.stop(true)),
-    ),
   )
 
   it.live("closes a rejected hosted search response without waiting for its body", () =>

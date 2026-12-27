@@ -2155,16 +2155,6 @@
                 }
               }
             }
-          },
-          "502": {
-            "description": "SkillLoadError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SkillLoadErrorEncoded"
-                }
-              }
-            }
           }
         },
         "description": "Send a user message and start the agent unless resume is false. Returns once the message is queued, not when the agent finishes: wait with POST /api/experimental/session/:sessionID/wait or the session.execution.* events, then read the reply with GET /api/session/:sessionID/message.",
@@ -2199,12 +2189,6 @@
                     "type": "array",
                     "items": {
                       "$ref": "#/components/schemas/Prompt.AgentAttachment"
-                    }
-                  },
-                  "skills": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/PromptInput.SkillAttachment"
                     }
                   },
                   "metadata": {
@@ -2339,12 +2323,6 @@
                       "$ref": "#/components/schemas/Prompt.AgentAttachment"
                     }
                   },
-                  "skills": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/PromptInput.SkillAttachment"
-                    }
-                  },
                   "delivery": {
                     "anyOf": [
                       {
@@ -2357,117 +2335,6 @@
                   }
                 },
                 "required": ["name", "text"],
-                "additionalProperties": false
-              }
-            }
-          },
-          "required": true
-        }
-      }
-    },
-    "/api/experimental/session/{sessionID}/skill": {
-      "post": {
-        "tags": ["session"],
-        "operationId": "experimental.session.skill",
-        "parameters": [
-          {
-            "name": "sessionID",
-            "in": "path",
-            "schema": {
-              "$ref": "#/components/schemas/Session.ID"
-            },
-            "required": true
-          }
-        ],
-        "security": [],
-        "responses": {
-          "204": {
-            "description": "<No Content>"
-          },
-          "400": {
-            "description": "InvalidRequestError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UnauthorizedError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "SessionNotFoundError | SkillNotFoundError | LocationNotFoundError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/SessionNotFoundErrorEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/SkillNotFoundErrorEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "ConflictError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConflictErrorEncoded"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "SkillLoadError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SkillLoadErrorEncoded"
-                }
-              }
-            }
-          }
-        },
-        "description": "Activate a skill for a session by appending a skill message and resuming execution.",
-        "summary": "Activate skill",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "$ref": "#/components/schemas/Skill.ID"
-                  },
-                  "resume": {
-                    "anyOf": [
-                      {
-                        "type": "boolean"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": ["id"],
                 "additionalProperties": false
               }
             }
@@ -4230,16 +4097,6 @@
               }
             }
           },
-          "502": {
-            "description": "SkillLoadError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SkillLoadErrorEncoded"
-                }
-              }
-            }
-          },
           "503": {
             "description": "ServiceUnavailableError",
             "content": {
@@ -4266,12 +4123,6 @@
                     "type": "array",
                     "items": {
                       "$ref": "#/components/schemas/PromptInput.FileAttachment"
-                    }
-                  },
-                  "skills": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/PromptInput.SkillAttachment"
                     }
                   }
                 },
@@ -5306,7 +5157,6 @@
                     "user",
                     "synthetic",
                     "system",
-                    "skill",
                     "shell",
                     "assistant",
                     "compaction",
@@ -11817,224 +11667,6 @@
         "summary": "List commands"
       }
     },
-    "/api/skill": {
-      "get": {
-        "tags": ["skill"],
-        "operationId": "skill.list",
-        "parameters": [
-          {
-            "name": "location",
-            "in": "query",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "directory": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "description": "Absolute path of the directory."
-                },
-                "workspaceID": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
-                }
-              },
-              "additionalProperties": false
-            },
-            "required": false,
-            "style": "deepObject",
-            "explode": true,
-            "description": "Location to run the request in, sent as location[directory]. Omit to use the server's default location."
-          }
-        ],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "location": {
-                      "$ref": "#/components/schemas/Location.PublicRef"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Skill.Info"
-                      }
-                    }
-                  },
-                  "required": ["location", "data"],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "InvalidRequestError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UnauthorizedError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "LocationNotFoundError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
-                }
-              }
-            }
-          }
-        },
-        "description": "Retrieve currently registered skills.",
-        "summary": "List skills"
-      }
-    },
-    "/api/experimental/skill/{skillID}/file/*": {
-      "get": {
-        "tags": ["experimental"],
-        "operationId": "experimental.skill.file",
-        "parameters": [
-          {
-            "name": "skillID",
-            "in": "path",
-            "schema": {
-              "$ref": "#/components/schemas/Skill.ID"
-            },
-            "required": true
-          },
-          {
-            "name": "location",
-            "in": "query",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "directory": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "description": "Absolute path of the directory."
-                },
-                "workspaceID": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "description": "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment."
-                }
-              },
-              "additionalProperties": false
-            },
-            "required": false,
-            "description": "Location to run the request in, sent as location[directory]. Omit to use the server's default location."
-          }
-        ],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "InvalidRequestError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UnauthorizedError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "SkillNotFoundError | FileNotFoundError | LocationNotFoundError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/SkillNotFoundErrorEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/FileNotFoundErrorEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "SkillLoadError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SkillLoadErrorEncoded"
-                }
-              }
-            }
-          }
-        },
-        "description": "Read one file of a skill, loading it when the skill serves it on demand. SKILL.md returns the body without frontmatter. Experimental: may change without compatibility guarantees.",
-        "summary": "Read skill file"
-      }
-    },
     "/api/rpc/{rpcID}/{method}": {
       "post": {
         "tags": ["rpc"],
@@ -12211,7 +11843,6 @@
                     "session.execution.interrupted",
                     "session.instructions.updated",
                     "session.synthetic",
-                    "session.skill.activated",
                     "session.shell.started",
                     "session.shell.ended",
                     "session.step.started",
@@ -12251,7 +11882,6 @@
                     "worktree.resolved",
                     "command.updated",
                     "config.updated",
-                    "skill.updated",
                     "shell.created",
                     "shell.exited",
                     "shell.deleted",
@@ -12318,7 +11948,6 @@
                           "session.execution.interrupted",
                           "session.instructions.updated",
                           "session.synthetic",
-                          "session.skill.activated",
                           "session.shell.started",
                           "session.shell.ended",
                           "session.step.started",
@@ -12358,7 +11987,6 @@
                           "worktree.resolved",
                           "command.updated",
                           "config.updated",
-                          "skill.updated",
                           "shell.created",
                           "shell.exited",
                           "shell.deleted",
@@ -20792,7 +20420,6 @@
                     "integration.connect",
                     "integration.use",
                     "mcp.use",
-                    "skill.use",
                     "plugin.use",
                     "websearch.use"
                   ]
@@ -20991,12 +20618,6 @@
               }
             },
             "additionalProperties": false
-          },
-          "skills": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           },
           "commands": {
             "type": "object",
@@ -21292,7 +20913,6 @@
                         "integration.connect",
                         "integration.use",
                         "mcp.use",
-                        "skill.use",
                         "plugin.use",
                         "websearch.use"
                       ]
@@ -27103,25 +26723,6 @@
         "required": ["start", "end", "text"],
         "additionalProperties": false
       },
-      "Prompt.SkillAttachment": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Skill.ID"
-          },
-          "name": {
-            "$ref": "#/components/schemas/Skill.Name"
-          },
-          "text": {
-            "type": "string"
-          },
-          "mention": {
-            "$ref": "#/components/schemas/Prompt.Mention"
-          }
-        },
-        "required": ["id", "name"],
-        "additionalProperties": false
-      },
       "PromptInput.FileAttachment": {
         "type": "object",
         "properties": {
@@ -27143,19 +26744,6 @@
           }
         },
         "required": ["uri"],
-        "additionalProperties": false
-      },
-      "PromptInput.SkillAttachment": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Skill.ID"
-          },
-          "mention": {
-            "$ref": "#/components/schemas/Prompt.Mention"
-          }
-        },
-        "required": ["id"],
         "additionalProperties": false
       },
       "Provider.Cache": {
@@ -27943,9 +27531,6 @@
             "$ref": "#/components/schemas/session.synthetic"
           },
           {
-            "$ref": "#/components/schemas/session.skill.activated"
-          },
-          {
             "$ref": "#/components/schemas/session.shell.started"
           },
           {
@@ -28355,12 +27940,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Prompt.AgentAttachment"
-            }
-          },
-          "skills": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Prompt.SkillAttachment"
             }
           },
           "metadata": {
@@ -28932,9 +28511,6 @@
             "$ref": "#/components/schemas/Session.Message.System"
           },
           {
-            "$ref": "#/components/schemas/Session.Message.Skill"
-          },
-          {
             "$ref": "#/components/schemas/Session.Message.Shell"
           },
           {
@@ -29115,42 +28691,6 @@
           }
         },
         "required": ["id", "time", "type", "shellID", "command", "status"],
-        "additionalProperties": false
-      },
-      "Session.Message.Skill": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Session.Message.ID"
-          },
-          "metadata": {
-            "type": "object"
-          },
-          "time": {
-            "type": "object",
-            "properties": {
-              "created": {
-                "type": "number"
-              }
-            },
-            "required": ["created"],
-            "additionalProperties": false
-          },
-          "type": {
-            "type": "string",
-            "enum": ["skill"]
-          },
-          "skill": {
-            "$ref": "#/components/schemas/Skill.ID"
-          },
-          "name": {
-            "$ref": "#/components/schemas/Skill.Name"
-          },
-          "text": {
-            "type": "string"
-          }
-        },
-        "required": ["id", "time", "type", "skill", "name", "text"],
         "additionalProperties": false
       },
       "Session.Message.Synthetic": {
@@ -29344,12 +28884,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Prompt.AgentAttachment"
-            }
-          },
-          "skills": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Prompt.SkillAttachment"
             }
           },
           "type": {
@@ -29654,7 +29188,6 @@
           "media",
           "compaction",
           "notices",
-          "skills",
           "agents_global",
           "agents_local",
           "mcp",
@@ -30712,72 +30245,6 @@
         "required": ["_tag", "id", "message"],
         "additionalProperties": false
       },
-      "Skill.ID": {
-        "type": "string"
-      },
-      "Skill.Info": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Skill.ID"
-          },
-          "name": {
-            "$ref": "#/components/schemas/Skill.Name"
-          },
-          "description": {
-            "type": "string"
-          },
-          "autoinvoke": {
-            "type": "boolean"
-          },
-          "path": {
-            "$ref": "#/components/schemas/AbsolutePath"
-          },
-          "content": {
-            "type": "string",
-            "description": "The SKILL.md body. Empty for a skill whose body loads on demand, such as an MCP skill."
-          }
-        },
-        "required": ["id", "name", "path", "content"],
-        "additionalProperties": false
-      },
-      "Skill.Name": {
-        "type": "string"
-      },
-      "SkillLoadErrorEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": {
-            "type": "string",
-            "enum": ["SkillLoadError"]
-          },
-          "skill": {
-            "$ref": "#/components/schemas/Skill.ID"
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": ["_tag", "skill", "message"],
-        "additionalProperties": false
-      },
-      "SkillNotFoundErrorEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": {
-            "type": "string",
-            "enum": ["SkillNotFoundError"]
-          },
-          "skill": {
-            "$ref": "#/components/schemas/Skill.ID"
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": ["_tag", "skill", "message"],
-        "additionalProperties": false
-      },
       "Snapshot.ID": {
         "type": "string"
       },
@@ -31321,9 +30788,6 @@
             "$ref": "#/components/schemas/session.synthetic"
           },
           {
-            "$ref": "#/components/schemas/session.skill.activated"
-          },
-          {
             "$ref": "#/components/schemas/session.shell.started"
           },
           {
@@ -31439,9 +30903,6 @@
           },
           {
             "$ref": "#/components/schemas/config.updated"
-          },
-          {
-            "$ref": "#/components/schemas/skill.updated"
           },
           {
             "$ref": "#/components/schemas/shell.created"
@@ -35209,64 +34670,6 @@
         "required": ["id", "created", "type", "durable", "data"],
         "additionalProperties": false
       },
-      "session.skill.activated": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Event.ID"
-          },
-          "created": {
-            "type": "number"
-          },
-          "metadata": {
-            "type": "object"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["session.skill.activated"]
-          },
-          "durable": {
-            "type": "object",
-            "properties": {
-              "aggregateID": {
-                "type": "string"
-              },
-              "seq": {
-                "$ref": "#/components/schemas/Event.Seq"
-              },
-              "version": {
-                "$ref": "#/components/schemas/Event.VersionEncoded_c77c5abcb68d"
-              }
-            },
-            "required": ["aggregateID", "seq", "version"],
-            "additionalProperties": false
-          },
-          "location": {
-            "$ref": "#/components/schemas/Location.Ref"
-          },
-          "data": {
-            "type": "object",
-            "properties": {
-              "sessionID": {
-                "$ref": "#/components/schemas/Session.ID"
-              },
-              "id": {
-                "$ref": "#/components/schemas/Skill.ID"
-              },
-              "name": {
-                "$ref": "#/components/schemas/Skill.Name"
-              },
-              "text": {
-                "type": "string"
-              }
-            },
-            "required": ["sessionID", "id", "name", "text"],
-            "additionalProperties": false
-          }
-        },
-        "required": ["id", "created", "type", "durable", "data"],
-        "additionalProperties": false
-      },
       "session.step.ended": {
         "type": "object",
         "properties": {
@@ -36603,34 +36006,6 @@
         "required": ["id", "created", "type", "data"],
         "additionalProperties": false
       },
-      "skill.updated": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Event.ID"
-          },
-          "created": {
-            "type": "number"
-          },
-          "metadata": {
-            "type": "object"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["skill.updated"]
-          },
-          "location": {
-            "$ref": "#/components/schemas/Location.Ref"
-          },
-          "data": {
-            "not": {
-              "type": "null"
-            }
-          }
-        },
-        "required": ["id", "created", "type", "data"],
-        "additionalProperties": false
-      },
       "vcs.branch.updated": {
         "type": "object",
         "properties": {
@@ -36861,10 +36236,6 @@
     {
       "name": "command",
       "description": "Experimental command routes."
-    },
-    {
-      "name": "skill",
-      "description": "Experimental skill routes."
     },
     {
       "name": "rpc",

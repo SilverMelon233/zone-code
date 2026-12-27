@@ -32,7 +32,6 @@ import type {
   SessionInboxInfo,
   SessionInboxCompaction,
   ShellInfo,
-  SkillInfo,
   ToolContent,
   UsageLimitsInfo,
   VcsInfo,
@@ -122,7 +121,6 @@ type LocationData = {
   // Currently running shell commands for this location, keyed by shell id. Entries are removed
   // once the command exits or is deleted, so this only ever holds in-flight shells.
   shell?: Record<string, ShellWithLocation>
-  skill?: SkillInfo[]
   // Resolved feature flags the server reports for clients; a flag not listed is off.
   flags?: Record<string, boolean>
 }
@@ -166,7 +164,6 @@ const catalogEvents = [
   "model.updated",
   "agent.updated",
   "command.updated",
-  "skill.updated",
 ] as const
 type CatalogEvent = (typeof catalogEvents)[number]
 
@@ -1759,9 +1756,6 @@ export function createData(config: CreateDataInput) {
       case "model.updated":
       case "agent.updated":
       case "command.updated":
-      case "skill.updated":
-        refreshCatalog(event.type, location)
-        break
       case "vcs.branch.updated":
         // The event names only the current branch. Reload the rest: the default branch and provider can change with
         // it, and a read served before the location's VCS provider loaded has neither.
@@ -1851,7 +1845,6 @@ export function createData(config: CreateDataInput) {
     if (type === "model.updated") return refreshLocation("model", result.location.model, location)
     if (type === "agent.updated") return refreshLocation("agent", result.location.agent, location)
     if (type === "command.updated") return refreshLocation("command", result.location.command, location)
-    refreshLocation("skill", result.location.skill, location)
   }
 
   function refreshLocation<Field extends keyof LocationData>(
@@ -2824,7 +2817,6 @@ export function createData(config: CreateDataInput) {
           result.location.model.sync(location),
           result.location.provider.sync(location),
           result.location.reference.sync(location),
-          result.location.skill.sync(location),
           result.shell.sync(location),
           result.session.form.sync("global", location),
         ])
@@ -2842,7 +2834,6 @@ export function createData(config: CreateDataInput) {
         result.location.model.invalidate(location)
         result.location.provider.invalidate(location)
         result.location.reference.invalidate(location)
-        result.location.skill.invalidate(location)
         flags.invalidate(location)
         result.shell.invalidate(location)
         result.session.form.invalidate("global", location)
@@ -2884,7 +2875,6 @@ export function createData(config: CreateDataInput) {
           setStore("location", key, { websearch: providers.data })
         },
       },
-      skill: locationResource("skill", (location) => api().skill.list({ location })),
     },
   }
 

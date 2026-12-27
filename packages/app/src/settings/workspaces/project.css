@@ -395,3 +395,15 @@
     transition: none;
   }
 }
+
+
+.zone-step-slider {
+  accent-color: var(--v2-background-bg-contrast);
+  height: 20px;
+  cursor: pointer;
+}
+
+.zone-step-slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

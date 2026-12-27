@@ -2,7 +2,6 @@ export * as SessionErrors from "./error.js"
 
 import { Schema } from "effect"
 import { Agent } from "@zonecode/schema/agent"
-import { Skill } from "@zonecode/schema/skill"
 import { SessionMessage } from "./message.js"
 import { SessionSchema } from "./schema.js"
 import { SessionError } from "@zonecode/schema/session-error"
@@ -110,10 +109,6 @@ export class InboxConflictError extends Schema.TaggedError<InboxConflictError>()
 export class ShellStartError extends Schema.TaggedError<ShellStartError>()("Session.ShellStartError", {
   sessionID: SessionSchema.ID,
   message: Schema.String,
-}) {}
-
-export class SkillNotFoundError extends Schema.TaggedError<SkillNotFoundError>()("Session.SkillNotFoundError", {
-  skill: Skill.ID,
 }) {}
 
 export class ClosedError extends Schema.TaggedError<ClosedError>()("Session.ClosedError", {

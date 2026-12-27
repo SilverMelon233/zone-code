@@ -940,7 +940,7 @@ export function queuedPromptText(item: QueuedPrompt) {
 // Inline attachments are the files the composer added itself, so they return
 // to it as image parts (with their inline mention pills) that an edit can
 // remove or extend, and path references return as path parts. Non-composer
-// `file://` mentions, agents, and skills stay in the payload; see editedPromptInput.
+// `file://` mentions and agents stay in the payload; see editedPromptInput.
 export function queuedPromptFiles(item: QueuedPrompt): readonly PromptAttachment[] {
   // Opted-in reads leave stored files as `media:` refs, which the generated inbox type does not describe.
   return item.payload.files ?? []

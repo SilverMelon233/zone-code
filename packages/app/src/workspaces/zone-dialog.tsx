@@ -2,6 +2,7 @@ import { Button } from "@zonecode/ui/button"
 import { useDialog } from "@zonecode/ui/context/dialog"
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@zonecode/ui/dialog"
 import { TextInput } from "@zonecode/ui/text-input"
+import { ZONE_CPU_STEPS, ZONE_MEMORY_STEPS, ZONE_PIDS_STEPS, ZoneStepSlider } from "./zone-limits"
 import { uuid } from "@zonecode/util/uuid"
 import { createSignal, Show } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -30,12 +31,6 @@ export type CreatedZone = {
 
 const GIB = 1024 * 1024 * 1024
 
-function parseOptionalNumber(value: string | undefined) {
-  const raw = (value ?? "").trim()
-  if (!raw) return undefined
-  const n = Number(raw)
-  return Number.isFinite(n) && n >= 0 ? n : Number.NaN
-}
 
 /**
  * Opens the "new zone" dialog for a server. Every project is a new zone: zone-daemon creates it at
@@ -76,9 +71,9 @@ function CreateZoneDialog(props: {
   const global = useGlobal()
   const language = useLanguage()
   const [name, setName] = createSignal("")
-  const [memory, setMemory] = createSignal("")
-  const [cpu, setCpu] = createSignal("")
-  const [pids, setPids] = createSignal("")
+  const [memory, setMemory] = createSignal<number | undefined>(undefined)
+  const [cpu, setCpu] = createSignal<number | undefined>(undefined)
+  const [pids, setPids] = createSignal<number | undefined>(undefined)
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string | undefined>()
 
@@ -95,17 +90,9 @@ function CreateZoneDialog(props: {
       )
       return
     }
-    const memGiB = parseOptionalNumber(memory())
-    const cpuValue = parseOptionalNumber(cpu())
-    const pidsValue = parseOptionalNumber(pids())
-    if (
-      (memGiB !== undefined && Number.isNaN(memGiB)) ||
-      (cpuValue !== undefined && Number.isNaN(cpuValue)) ||
-      (pidsValue !== undefined && Number.isNaN(pidsValue))
-    ) {
-      setError(language.t("zone.limits.invalid"))
-      return
-    }
+    const memGiB = memory()
+    const cpuValue = cpu()
+    const pidsValue = pids()
     const ctx = global.serverCtx(ServerConnection.key(props.server))
     if (!ctx) {
       setError(language.t("common.requestFailed"))
@@ -150,52 +137,45 @@ function CreateZoneDialog(props: {
           />
           <div class="mt-1 flex min-w-0 flex-col gap-2 border-t border-v2-border-border-base pt-3">
             <span class="text-12-regular text-v2-text-text-muted">{language.t("workspace.zone.create.advanced")}</span>
-            <div class="grid grid-cols-3 gap-2">
-              <label class="flex min-w-0 flex-col gap-1">
-                <span class="text-11-regular text-v2-text-text-muted">{language.t("zone.limits.memory")}</span>
-                <TextInput
-                  type="number"
-                  min="0"
-                  step="0.1"
-                  value={memory()}
-                  placeholder="16"
-                  disabled={busy()}
-                  onInput={(event) => {
-                    setMemory(event.currentTarget.value)
-                    setError(undefined)
-                  }}
-                />
-              </label>
-              <label class="flex min-w-0 flex-col gap-1">
-                <span class="text-11-regular text-v2-text-text-muted">{language.t("zone.limits.cpu")}</span>
-                <TextInput
-                  type="number"
-                  min="0"
-                  step="0.1"
-                  value={cpu()}
-                  placeholder="4"
-                  disabled={busy()}
-                  onInput={(event) => {
-                    setCpu(event.currentTarget.value)
-                    setError(undefined)
-                  }}
-                />
-              </label>
-              <label class="flex min-w-0 flex-col gap-1">
-                <span class="text-11-regular text-v2-text-text-muted">{language.t("zone.limits.pids")}</span>
-                <TextInput
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={pids()}
-                  placeholder="8192"
-                  disabled={busy()}
-                  onInput={(event) => {
-                    setPids(event.currentTarget.value)
-                    setError(undefined)
-                  }}
-                />
-              </label>
+            <div class="flex flex-col gap-4">
+              <ZoneStepSlider
+                dataAction="zone-create-memory"
+                label={language.t("zone.limits.memory")}
+                hint={language.t("zone.limits.memoryHint")}
+                steps={ZONE_MEMORY_STEPS}
+                value={memory() ?? 0}
+                disabled={busy()}
+                format={(value) => (value <= 0 ? language.t("zone.limits.unlimited") : `${value} GiB`)}
+                onChange={(value) => {
+                  setMemory(value || undefined)
+                  setError(undefined)
+                }}
+              />
+              <ZoneStepSlider
+                dataAction="zone-create-cpu"
+                label={language.t("zone.limits.cpu")}
+                hint={language.t("zone.limits.cpuHint")}
+                steps={ZONE_CPU_STEPS}
+                value={cpu() ?? 0}
+                disabled={busy()}
+                format={(value) => (value <= 0 ? language.t("zone.limits.unlimited") : `${value} ${language.t("zone.limits.cpuUnit")}`)}
+                onChange={(value) => {
+                  setCpu(value || undefined)
+                  setError(undefined)
+                }}
+              />
+              <ZoneStepSlider
+                dataAction="zone-create-pids"
+                label={language.t("zone.limits.pids")}
+                hint={language.t("zone.limits.pidsHint")}
+                steps={ZONE_PIDS_STEPS}
+                value={pids() ?? 0}
+                disabled={busy()}
+                onChange={(value) => {
+                  setPids(value || undefined)
+                  setError(undefined)
+                }}
+              />
             </div>
           </div>
           <Show when={error()}>

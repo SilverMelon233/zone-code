@@ -14,7 +14,6 @@ export const execute = Effect.fn("SessionCommand.execute")(function* (input: {
   text: string
   files?: PromptInput.Prompt["files"]
   agents?: PromptInput.Prompt["agents"]
-  skills?: PromptInput.Prompt["skills"]
   delivery?: SessionInbox.Delivery
 }) {
   const instances = yield* Instance.Service
@@ -29,7 +28,6 @@ export const execute = Effect.fn("SessionCommand.execute")(function* (input: {
           text: input.text,
           files: input.files,
           agents: input.agents,
-          skills: input.skills,
         },
         delivery: input.delivery ?? "steer",
       },

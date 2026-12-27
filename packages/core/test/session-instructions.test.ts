@@ -33,7 +33,6 @@ import { SessionMessage } from "@zonecode/core/session/message"
 import { SessionProjector } from "@zonecode/core/session/projector"
 import { SessionStore } from "@zonecode/core/session/store"
 import { Session } from "@zonecode/core/session"
-import { Skill } from "@zonecode/core/skill"
 import { toLLMMessages } from "@zonecode/core/session/runner/to-llm-message"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
 import { Tool } from "@zonecode/core/tool"
@@ -56,7 +55,6 @@ const readToolNode = makeLocationNode({
     Permission.node,
     SessionInstructions.node,
     InstructionDiscovery.node,
-    Skill.node,
     FSUtil.node,
     Environment.node,
     Location.node,
@@ -84,7 +82,6 @@ const testLayer = AppNodeBuilder.build(
     PluginHooks.node,
     SessionInstructions.node,
     Machines.node,
-    Skill.node,
     Global.node,
     Image.node,
   ]),
@@ -723,8 +720,7 @@ describe("SessionInstructions", () => {
               Tool.node,
               PluginHooks.node,
               SessionInstructions.node,
-              Skill.node,
-              Global.node,
+                        Global.node,
               Image.node,
             ]),
             [
@@ -785,8 +781,7 @@ describe("SessionInstructions", () => {
           Tool.node,
           PluginHooks.node,
           SessionInstructions.node,
-          Skill.node,
-          Global.node,
+                Global.node,
           Image.node,
         ]),
         [

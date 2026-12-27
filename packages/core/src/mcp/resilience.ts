@@ -13,7 +13,6 @@ import type { McpClient } from "./client.js"
 export interface Retained {
   readonly tools: ReadonlyArray<McpClient.Tool>
   readonly instructions?: string
-  readonly skills: ReadonlyArray<McpClient.Skill>
 }
 
 export interface Retry {
@@ -95,8 +94,6 @@ export const savedKey = (input: {
 const Saved = Schema.Struct({
   updated: Schema.Number,
   instructions: Schema.optional(Schema.String),
-  // Checked against the SDK's skill schema when read back (`McpClient.decodeSkills`), since this module can't load the SDK.
-  skills: Schema.Array(Schema.Unknown).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   tools: Schema.Array(
     Schema.Struct({
       name: Schema.String,

@@ -1,10 +1,8 @@
 import { describe, expect } from "bun:test"
-import path from "path"
-import { Clock, Deferred, Duration, Effect, Layer, Schema, Stream } from "effect"
+import { Clock, Deferred, Duration, Effect, Layer, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import type { LanguageModelV3 } from "@ai-sdk/provider"
 import { define } from "@zonecode/plugin/effect/plugin"
-import { Directory, Document, Info } from "@zonecode/schema/config"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
@@ -22,7 +20,6 @@ import { Provider } from "@zonecode/core/provider"
 import { SdkPlugins } from "@zonecode/core/plugin/sdk"
 import { PluginUpdate } from "@zonecode/core/plugin/update"
 import { AbsolutePath } from "@zonecode/core/schema"
-import { Skill } from "@zonecode/core/skill"
 import { Database } from "../../src/database/database"
 import { Bus } from "../../src/bus"
 import { tempGlobalLayer } from "../fixture/global"
@@ -493,106 +490,6 @@ describe("PluginSupervisor", () => {
         Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory.path) }))),
       )
       expect(language).toBe(fakeLanguageModel)
-    }),
-  )
-
-  it.live("runs plugin skill transforms after disk and MCP skills and before policy", () =>
-    Effect.gen(function* () {
-      const directory = yield* tmpdirScoped()
-      const zonecode = path.join(directory.path, ".zonecode")
-      const agents = path.join(directory.path, ".agents")
-      const pluginFile = path.join(directory.path, "skill-scope.ts")
-      const markdown = (name: string, description: string) =>
-        `---\nname: ${name}\ndescription: ${description}\n---\n# ${name}\n`
-      yield* Effect.promise(() =>
-        Promise.all([
-          Bun.write(path.join(zonecode, "skills/disk-skill/SKILL.md"), markdown("disk-skill", "From .zonecode")),
-          Bun.write(path.join(zonecode, "skills/browser/SKILL.md"), markdown("browser", "Custom browser")),
-          Bun.write(path.join(agents, "skills/compat-skill/SKILL.md"), markdown("compat-skill", "From .agents")),
-          Bun.write(
-            pluginFile,
-            `export default {
-              id: "skill-scope",
-              async setup(ctx) {
-                await ctx.skill.transform((editor) => {
-                  editor.update("disk-skill", (skill) => {
-                    skill.autoinvoke = false
-                  })
-                  editor.update("compat-skill", (skill) => {
-                    skill.autoinvoke = false
-                  })
-                  editor.add({
-                    id: "denied-skill",
-                    name: "Denied",
-                    description: "Blocked by policy",
-                    path: "skill://denied-skill/SKILL.md",
-                    content: "denied",
-                  })
-                })
-              },
-            }`,
-          ),
-        ]),
-      )
-      config.layer = Config.testLayer(
-        [
-          new Directory({ type: "directory", path: AbsolutePath.make(zonecode) }),
-          new Document({
-            type: "document",
-            info: Schema.decodeUnknownSync(Info)({
-              policies: [{ action: "skill.use", resource: "denied-skill", effect: "deny" }],
-            }),
-          }),
-        ],
-        { claude: [], agents: [AbsolutePath.make(agents)] },
-      )
-      source.operations = [{ type: "add", target: pluginFile, options: {} }]
-      const locations = yield* LocationServiceMap.Service
-      const result = yield* Effect.gen(function* () {
-        const plugins = yield* Plugin.Service
-        const skills = yield* Skill.Service
-        yield* plugins.awaitActivation
-        const initial = {
-          disk: yield* skills.get(Skill.ID.make("disk-skill")),
-          compat: yield* skills.get(Skill.ID.make("compat-skill")),
-          browser: yield* skills.get(Skill.ID.make("browser")),
-          denied: yield* skills.get(Skill.ID.make("denied-skill")),
-        }
-        yield* skills.reload()
-        return {
-          initial,
-          reloadedDisk: yield* skills.get(Skill.ID.make("disk-skill")),
-          reloadedCompat: yield* skills.get(Skill.ID.make("compat-skill")),
-          order: (yield* plugins.list()).map((plugin) => plugin.id),
-        }
-      }).pipe(
-        Effect.scoped,
-        Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory.path) }))),
-        Effect.ensuring(
-          Effect.sync(() => {
-            source.operations = []
-            config.layer = undefined
-          }),
-        ),
-      )
-
-      expect(result.initial.disk?.autoinvoke).toBe(false)
-      expect(result.initial.compat?.autoinvoke).toBe(false)
-      expect(result.reloadedDisk?.autoinvoke).toBe(false)
-      expect(result.reloadedCompat?.autoinvoke).toBe(false)
-      expect(result.initial.browser?.description).toBe("Custom browser")
-      expect(result.initial.denied).toBeUndefined()
-
-      const index = (name: string) => result.order.indexOf(Plugin.ID.make(name))
-      expect(index("zonecode.skill")).toBeGreaterThanOrEqual(0)
-      expect(index("zonecode.skill")).toBeLessThan(index("zonecode.config.compatibility"))
-      expect(index("zonecode.config.compatibility")).toBeLessThan(index("zonecode.config.skill"))
-      expect(index("zonecode.config.skill")).toBeLessThan(index("zonecode.mcp.skill"))
-      expect(index("zonecode.mcp.skill")).toBeLessThan(index(id))
-      expect(index(id)).toBeLessThan(index("skill-scope"))
-      expect(index("skill-scope")).toBeLessThan(index("zonecode.config.policy"))
-      expect(index("zonecode.config.agent")).toBeGreaterThanOrEqual(0)
-      expect(index("zonecode.config.agent")).toBeLessThan(index("zonecode.browser"))
     }),
   )
 })

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { ConfigEntry } from "@zonecode/client/promise"
-import { consoleMcpLinks, consoleMcps, consoleSkillLink, consoleWorkspace } from "./console-extensions"
+import { consoleMcpLinks, consoleMcps } from "./console-extensions"
 
 type ServerConfig = NonNullable<
   NonNullable<Extract<ConfigEntry, { type: "document" }>["info"]["mcp"]>["servers"]
@@ -90,14 +90,3 @@ test("MCP links open the workspace's pages, or Console's home without a workspac
   expect(consoleMcpLinks(unnamed)).toEqual({ manage: consoleUrl, connect: consoleUrl })
 })
 
-test("skills link to Console only for virtual skills while signed in, except the built-ins", () => {
-  const workspace = consoleWorkspace(consoleMcps([document({ slack: gateway("slack") })]))
-
-  const deploy = { id: "deploy", path: "skill://deploy/SKILL.md" }
-
-  expect(consoleSkillLink(deploy, workspace, true)).toBe(`${consoleUrl}/org_1/extensions?kind=skills&search=deploy`)
-  expect(consoleSkillLink(deploy, undefined, true)).toBe(consoleUrl)
-  expect(consoleSkillLink(deploy, workspace, false)).toBeUndefined()
-  expect(consoleSkillLink({ id: "deploy", path: "/home/me/.skills/deploy/SKILL.md" }, workspace, true)).toBeUndefined()
-  expect(consoleSkillLink({ id: "report", path: "skill://report/SKILL.md" }, workspace, true)).toBeUndefined()
-})

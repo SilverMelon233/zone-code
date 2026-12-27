@@ -1,5 +1,4 @@
 import { Button } from "@zonecode/ui/button"
-import { TextInput } from "@zonecode/ui/text-input"
 import { createResource, createSignal, Show } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection } from "@/runtime/server/registry"
@@ -43,6 +42,71 @@ export function zoneNameFromHome(home: string) {
   return /^\/home\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\/?$/.exec(home)?.[1]
 }
 
+
+export const ZONE_MEMORY_STEPS = [0, 1, 2, 4, 8, 16, 32, 64, 128]
+export const ZONE_CPU_STEPS = [0, 1, 2, 4, 8, 16, 32, 64]
+export const ZONE_PIDS_STEPS = [0, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768]
+
+export function nearestStepIndex(steps: readonly number[], value: number) {
+  let best = 0
+  let distance = Infinity
+  steps.forEach((step, index) => {
+    const next = Math.abs(step - value)
+    if (next < distance) {
+      distance = next
+      best = index
+    }
+  })
+  return best
+}
+
+export function ZoneStepSlider(props: {
+  dataAction: string
+  label: string
+  hint: string
+  steps: readonly number[]
+  value: number
+  disabled?: boolean
+  format?: (value: number) => string
+  onChange: (value: number) => void
+}) {
+  const language = useLanguage()
+  const index = () => nearestStepIndex(props.steps, props.value)
+  const label = (value: number) =>
+    props.format ? props.format(value) : value <= 0 ? language.t("zone.limits.unlimited") : String(value)
+
+  return (
+    <label class="flex min-w-0 flex-col gap-1.5">
+      <span class="flex items-baseline justify-between gap-2">
+        <span class="text-11-regular text-v2-text-text-muted">
+          {props.label} · {props.hint}
+        </span>
+        <span class="text-12-medium tabular-nums text-v2-text-text-base" data-slot="zone-step-value">
+          {label(props.steps[index()] ?? 0)}
+        </span>
+      </span>
+      <input
+        data-action={props.dataAction}
+        type="range"
+        class="zone-step-slider w-full"
+        min="0"
+        max={String(props.steps.length - 1)}
+        step="1"
+        value={index()}
+        disabled={props.disabled}
+        aria-label={props.label}
+        aria-valuetext={label(props.steps[index()] ?? 0)}
+        onInput={(event) => props.onChange(props.steps[Number(event.currentTarget.value)] ?? 0)}
+      />
+      <span class="flex justify-between text-10-regular text-v2-text-text-faint" aria-hidden="true">
+        {props.steps.map((step) => (
+          <span>{label(step)}</span>
+        ))}
+      </span>
+    </label>
+  )
+}
+
 /**
  * Inline quota editor shown in the zone's edit page. Applies CPU / memory / PID limits immediately through
  * zone-daemon (cgroup v2) via zonecode's `/api/zone/:name/limits`.
@@ -62,9 +126,9 @@ export function ZoneQuotaEditor(props: { server: ServerConnection.Any; zoneName:
     { initialValue: undefined as ZoneLimitsInfo | undefined },
   )
 
-  const [memory, setMemory] = createSignal<string>()
-  const [cpu, setCpu] = createSignal<string>()
-  const [pids, setPids] = createSignal<string>()
+  const [memory, setMemory] = createSignal<number>(0)
+  const [cpu, setCpu] = createSignal<number>(0)
+  const [pids, setPids] = createSignal<number>(0)
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string | undefined>()
   const [saved, setSaved] = createSignal(false)
@@ -72,9 +136,9 @@ export function ZoneQuotaEditor(props: { server: ServerConnection.Any; zoneName:
   const sync = () => {
     const z = zone()
     if (!z) return
-    setMemory(String(toGib(z.memoryMax)))
-    setCpu(String(z.cpuMax))
-    setPids(String(z.pidsMax))
+    setMemory(toGib(z.memoryMax))
+    setCpu(z.cpuMax)
+    setPids(z.pidsMax)
   }
 
   // Fill the inputs whenever the zone loads or refetches.
@@ -93,20 +157,9 @@ export function ZoneQuotaEditor(props: { server: ServerConnection.Any; zoneName:
     if (busy()) return
     const z = current()
     if (!z) return
-    const memGiB = parseZoneLimit(memory())
-    const cpuValue = parseZoneLimit(cpu())
-    const pidsValue = parseZoneLimit(pids())
-    if (
-      memGiB === undefined ||
-      cpuValue === undefined ||
-      pidsValue === undefined ||
-      Number.isNaN(memGiB) ||
-      Number.isNaN(cpuValue) ||
-      Number.isNaN(pidsValue)
-    ) {
-      setError(language.t("zone.limits.invalid"))
-      return
-    }
+    const memGiB = memory()
+    const cpuValue = cpu()
+    const pidsValue = pids()
     const serverCtx = ctx()
     if (!serverCtx) {
       setError(language.t("common.requestFailed"))
@@ -141,61 +194,48 @@ export function ZoneQuotaEditor(props: { server: ServerConnection.Any; zoneName:
       >
         {(z) => (
           <>
-            <div class="grid grid-cols-3 gap-2">
-              <label class="flex min-w-0 flex-col gap-1">
-                <span class="text-11-regular text-v2-text-text-muted">
-                  {language.t("zone.limits.memory")} · {language.t("zone.limits.memoryHint")}
-                </span>
-                <TextInput
-                  data-action="zone-quota-memory"
-                  type="number"
-                  min="0"
-                  step="0.1"
-                  value={memory() ?? ""}
-                  disabled={busy()}
-                  onInput={(event) => {
-                    setMemory(event.currentTarget.value)
-                    setError(undefined)
-                    setSaved(false)
-                  }}
-                />
-              </label>
-              <label class="flex min-w-0 flex-col gap-1">
-                <span class="text-11-regular text-v2-text-text-muted">
-                  {language.t("zone.limits.cpu")} · {language.t("zone.limits.cpuHint")}
-                </span>
-                <TextInput
-                  data-action="zone-quota-cpu"
-                  type="number"
-                  min="0"
-                  step="0.1"
-                  value={cpu() ?? ""}
-                  disabled={busy()}
-                  onInput={(event) => {
-                    setCpu(event.currentTarget.value)
-                    setError(undefined)
-                    setSaved(false)
-                  }}
-                />
-              </label>
-              <label class="flex min-w-0 flex-col gap-1">
-                <span class="text-11-regular text-v2-text-text-muted">
-                  {language.t("zone.limits.pids")} · {language.t("zone.limits.pidsHint")}
-                </span>
-                <TextInput
-                  data-action="zone-quota-pids"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={pids() ?? ""}
-                  disabled={busy()}
-                  onInput={(event) => {
-                    setPids(event.currentTarget.value)
-                    setError(undefined)
-                    setSaved(false)
-                  }}
-                />
-              </label>
+            <div class="flex flex-col gap-4">
+              <ZoneStepSlider
+                dataAction="zone-quota-memory"
+                label={language.t("zone.limits.memory")}
+                hint={language.t("zone.limits.memoryHint")}
+                steps={ZONE_MEMORY_STEPS}
+                value={memory()}
+                disabled={busy()}
+                format={(value) => (value <= 0 ? language.t("zone.limits.unlimited") : `${value} GiB`)}
+                onChange={(value) => {
+                  setMemory(value)
+                  setError(undefined)
+                  setSaved(false)
+                }}
+              />
+              <ZoneStepSlider
+                dataAction="zone-quota-cpu"
+                label={language.t("zone.limits.cpu")}
+                hint={language.t("zone.limits.cpuHint")}
+                steps={ZONE_CPU_STEPS}
+                value={cpu()}
+                disabled={busy()}
+                format={(value) => (value <= 0 ? language.t("zone.limits.unlimited") : `${value} ${language.t("zone.limits.cpuUnit")}`)}
+                onChange={(value) => {
+                  setCpu(value)
+                  setError(undefined)
+                  setSaved(false)
+                }}
+              />
+              <ZoneStepSlider
+                dataAction="zone-quota-pids"
+                label={language.t("zone.limits.pids")}
+                hint={language.t("zone.limits.pidsHint")}
+                steps={ZONE_PIDS_STEPS}
+                value={pids()}
+                disabled={busy()}
+                onChange={(value) => {
+                  setPids(value)
+                  setError(undefined)
+                  setSaved(false)
+                }}
+              />
             </div>
             <Show when={error()}>
               <span class="text-12-regular text-v2-state-fg-danger" role="alert">

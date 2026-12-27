@@ -21,7 +21,7 @@ describe("settings route", () => {
       server: "local",
       project: "C:\\work folder",
       tab: "extensions",
-      subtab: "skills",
+      subtab: "plugins",
     }
 
     expect(parse(root)).toEqual({ ...root, server: undefined, subtab: undefined })

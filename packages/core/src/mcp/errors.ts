@@ -62,9 +62,3 @@ export class ReplyLostError extends Schema.TaggedError<ReplyLostError>()("MCP.Re
   }
 }
 
-/** A skill file the server served doesn't match its entry: not listed, or a different size, digest or frontmatter. */
-export class SkillMismatchError extends Schema.TaggedError<SkillMismatchError>()("McpClient.SkillMismatchError", {
-  uri: Schema.String,
-  check: Schema.Literals(["unlisted", "size", "digest", "frontmatter"]),
-  message: Schema.String,
-}) {}

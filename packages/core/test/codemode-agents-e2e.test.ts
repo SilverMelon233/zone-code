@@ -37,7 +37,6 @@ import { SessionRestart } from "@zonecode/core/session/execution/restart"
 import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
 import { SessionStore } from "@zonecode/core/session/store"
 import { SubagentJob } from "@zonecode/core/session/subagent-job"
-import { Skill } from "@zonecode/core/skill"
 import { Tool } from "@zonecode/core/tool"
 import { CodeModeAgentsPlugin } from "@zonecode/core/tool/plugin/codemode-agents"
 import { VideoID } from "@zonecode/schema/generate"
@@ -87,7 +86,6 @@ const pluginSupervisor = (captured: Ref.Ref<CodeModeAgents.Implementation | unde
       Session.node,
       SessionContext.node,
       LayerNodePlatform.aiClient,
-      Skill.node,
       Bus.node,
       SessionStore.node,
       SubagentJob.node,
@@ -1023,10 +1021,8 @@ describe("agent.start() worker handles", () => {
           tag(h.sessions.resume(workerID)),
           tag(h.sessions.compact({ sessionID: workerID })),
           tag(h.sessions.shell({ sessionID: workerID, command: "echo hi" })),
-          tag(h.sessions.skill({ sessionID: workerID, skill: Skill.ID.make("codemode-agents") })),
         ]),
       ).toEqual([
-        "Session.ClosedError",
         "Session.ClosedError",
         "Session.ClosedError",
         "Session.ClosedError",

@@ -3,7 +3,6 @@ import { ConfigIntegration } from "@zonecode/core/config/integration"
 import { ConfigPolicyPlugin } from "@zonecode/core/config/plugin/policy"
 import { Integration } from "@zonecode/core/integration"
 import { Mcp } from "@zonecode/core/mcp/index"
-import { Skill } from "@zonecode/core/skill"
 import { Info } from "@zonecode/schema/config"
 import { ConfigPolicy } from "@zonecode/schema/config/policy"
 import { ID } from "@zonecode/schema/event"
@@ -32,7 +31,6 @@ export const setOrganizationPolicy = Effect.fn(function* (policies: ConfigPolicy
 // Exercise the real policy plugin against supplied catalogs without unrelated provider/permission setup.
 export const registerIntegrationPolicy = Effect.fn(function* (input: {
   mcp?: Mcp.Interface
-  skill?: Skill.Interface
   events?: Stream.Stream<{ readonly type: string }, unknown>
 }) {
   yield* ConfigPolicyPlugin.Plugin.effect(
@@ -54,11 +52,6 @@ export const registerIntegrationPolicy = Effect.fn(function* (input: {
         list: () => Effect.die("unused mcp.list"),
         transform: (callback) => input.mcp?.transform(callback) ?? Effect.succeed({ dispose: Effect.void }),
         reload: () => input.mcp?.reload() ?? Effect.void,
-      },
-      skill: {
-        list: () => Effect.die("unused skill.list"),
-        transform: (callback) => input.skill?.transform(callback) ?? Effect.succeed({ dispose: Effect.void }),
-        reload: () => input.skill?.reload() ?? Effect.void,
       },
       permission: {
         hook: () => Effect.succeed({ dispose: Effect.void }),

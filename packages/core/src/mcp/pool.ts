@@ -85,7 +85,6 @@ type LocalKey = Omit<McpConnection.Spec, "name" | "directory" | "target"> & {
 export const key = (input: RemoteKey | LocalKey) => {
   const spec = {
     clientInfo: input.clientInfo ?? null,
-    skills: input.skills ?? false,
     apps: input.apps ?? false,
   } satisfies Record<keyof Omit<McpConnection.Spec, "name" | "directory" | "target">, Schema.Json>
   const timeout = {
@@ -265,7 +264,6 @@ export const layer = Layer.effect(
                 const snapshot = {
                   tools: slot.connection.tools,
                   instructions: slot.connection.client?.instructions,
-                  skills: slot.connection.skills,
                 }
                 yield* slot.connection.stop
                 for (const holder of holders) holder.closed(failure, snapshot)
@@ -425,9 +423,6 @@ export const layer = Layer.effect(
         },
         get prompts() {
           return live()?.prompts
-        },
-        get skills() {
-          return live()?.skills
         },
         start: Effect.gen(function* () {
           if (

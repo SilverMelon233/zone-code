@@ -1,6 +1,5 @@
 import { batch, createComputed, createEffect, createMemo, on, onCleanup, untrack } from "solid-js"
 import { createStore, produce, reconcile, unwrap } from "solid-js/store"
-import type { FileContent } from "@zonecode/plugin/gui"
 import { abort } from "@zonecode/util/abort"
 import { isFileNotFoundError } from "@zonecode/client/promise"
 import { createSimpleContext } from "@zonecode/ui/context"
@@ -11,7 +10,7 @@ import { useWorkspaceLocation } from "@/workspaces/location"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePluginAttachment } from "@/runtime/plugin/host-apis"
 import { createPathHelpers, machineFileMatches, splitMachineFile } from "./path"
-import { artifactKind, artifactMime } from "@zonecode/util/artifact"
+import { artifactKind } from "@zonecode/util/artifact"
 import { usePlatform } from "@/runtime/platform/platform"
 import { fileStreamUrl, machineFileStreamUrl, serverRelativeUrl } from "@/runtime/server/api"
 import { fileContentFromBytes, headStreamedFile, streamedFileContent, streamedKinds } from "./artifact"
@@ -28,7 +27,7 @@ import {
 } from "./content-machine"
 import { createFileViewCache } from "./view-cache"
 import { useServerSDK } from "@/runtime/server/client"
-import { useData, useServer } from "@/runtime/server/current"
+import { useServer } from "@/runtime/server/current"
 import { formatServerError } from "@/runtime/server/errors"
 import { createFileTreeStore } from "./tree-store"
 import { invalidateFromWatcher } from "./watcher"
@@ -45,7 +44,6 @@ export const { use: useFile, provider: FileProvider, context: FileContext } = cr
     const sdk = useWorkspaceLocation()
     const params = useParams()
     const serverSDK = useServerSDK()
-    const data = useData()
     const server = useServer()
     const platform = usePlatform()
     const language = useLanguage()
@@ -190,9 +188,7 @@ export const { use: useFile, provider: FileProvider, context: FileContext } = cr
       // The trailing separator from getDirectory keeps "/" and "C:/" valid, like readLocalImage.
       void Promise.resolve()
         .then(() =>
-          isVirtualSkill(file)
-            ? readBuiltin(file, directory)
-            : read(
+          read(
                 file,
                 path.absolute(file)
                   ? { path: getFilename(file), location: { directory: getDirectory(file) } }
@@ -318,32 +314,7 @@ export const { use: useFile, provider: FileProvider, context: FileContext } = cr
       })
     }
 
-    // Built-in and virtual skills register `skill://` (or legacy `/builtin/`) paths.
-    const isVirtualSkill = (file: string) => file.startsWith("skill://") || file.startsWith("/builtin/")
 
-    const builtinSkill = async (file: string, directory: string) => {
-      if (data.location.skill.list({ directory }) === undefined) {
-        await data.location.skill.sync({ directory })
-      }
-
-      return (data.location.skill.list({ directory }) ?? data.location.skill.list())?.find((item) => item.path === file)
-    }
-
-    // `skill://<id>/<file>` reads through the server, which loads files a skill serves on demand. Legacy `/builtin/`
-    // skills keep their content inline in `/api/skill`.
-    const readBuiltin = (file: string, directory: string): Promise<FileContent | undefined> => {
-      if (file.startsWith("skill://")) {
-        const [skillID, ...rest] = file.slice("skill://".length).split("/")
-
-        return serverSDK.api.experimental.skill
-          .file({ skillID, path: rest.join("/"), location: { directory } })
-          .then((data) => fileContentFromBytes(file, data))
-      }
-
-      return builtinSkill(file, directory).then((skill) =>
-        skill ? { type: "text", content: skill.content, mimeType: artifactMime(file) } : undefined,
-      )
-    }
 
     const load = (input: string, options?: { force?: boolean; silent?: boolean }) => {
       const file = path.normalize(input)
@@ -364,10 +335,6 @@ export const { use: useFile, provider: FileProvider, context: FileContext } = cr
       const file = path.normalize(input)
 
       if (!file) return Promise.resolve(false)
-
-      if (isVirtualSkill(file)) {
-        return builtinSkill(file, scope()).then(Boolean, () => false)
-      }
 
       if (isMachinePath(file)) {
         const target = splitMachineFile(file)

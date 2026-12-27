@@ -3,7 +3,6 @@ import fs from "node:fs/promises"
 import { Mcp } from "@zonecode/core/mcp/index"
 import { Permission } from "@zonecode/core/permission"
 import { Session } from "@zonecode/core/session"
-import { Skill } from "@zonecode/core/skill"
 import { Tool } from "@zonecode/core/tool"
 import { McpTool } from "@zonecode/core/tool/mcp"
 import { McpEventTools } from "@zonecode/core/tool/plugin/mcp-events"
@@ -228,7 +227,6 @@ describe("MCP tools", () => {
       yield* registerToolPlugin(McpResourceTools.Plugin).pipe(
         Effect.provideService(Tool.Service, tools),
         Effect.provideService(Mcp.Service, place.mcp),
-        Effect.provideService(Skill.Service, place.skills),
         Effect.provide(permission),
       )
       yield* registerToolPlugin(McpEventTools.Plugin).pipe(

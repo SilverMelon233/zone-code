@@ -427,10 +427,6 @@ function suggestionSelected(
     commands.push({
       type: "mention.add",
       item,
-      range:
-        item.kind === "skill" && item.label.startsWith("/")
-          ? { start: 0, end: state.popover.type === "command-menu" ? 0 : current.length }
-          : undefined,
     })
   }
 

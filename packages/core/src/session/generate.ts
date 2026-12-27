@@ -11,10 +11,9 @@ import type { Instructions } from "../instructions/index.js"
 import { SessionContext } from "./context.js"
 import { SessionEvent } from "./event.js"
 import type { PromptInput } from "@zonecode/schema/prompt-input"
-import type { Skill } from "../skill.js"
 import { SessionPrompt } from "./prompt.js"
 import { canInline, userContent } from "./runner/to-llm-message.js"
-import { type AgentNotFoundError, AttachmentError, type SkillNotFoundError } from "./error.js"
+import { type AgentNotFoundError, AttachmentError } from "./error.js"
 import { SessionCompaction } from "./compaction.js"
 import { SessionHistory } from "./history.js"
 import { SessionModelRequest } from "./model-request.js"
@@ -25,8 +24,6 @@ import { SessionUsage } from "./usage.js"
 
 export type Error =
   | AttachmentError
-  | SkillNotFoundError
-  | Skill.LoadError
   | AgentNotFoundError
   | Instructions.InitializationBlocked
   | SessionRunnerModel.Error
@@ -39,13 +36,12 @@ export interface Input {
   readonly session: SessionSchema.Info
   readonly prompt: string
   readonly files?: PromptInput.Prompt["files"]
-  readonly skills?: PromptInput.Prompt["skills"]
 }
 
 const userMessage = Effect.fnUntraced(function* (input: Input) {
-  if (!input.files?.length && !input.skills?.length) return Message.user(input.prompt)
+  if (!input.files?.length) return Message.user(input.prompt)
   const prompt = yield* SessionPrompt.materialize(
-    { text: input.prompt, files: input.files, skills: input.skills },
+    { text: input.prompt, files: input.files },
     { stage: false },
   )
   // Transient requests have no follow-up tool calls to read opaque binaries from disk.

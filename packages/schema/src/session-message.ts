@@ -14,7 +14,6 @@ import { Shell as ShellSchema } from "./shell.js"
 import { FinishReason } from "./llm.js"
 import { SessionError } from "./session-error.js"
 import { Agent } from "./agent.js"
-import { Skill as SkillSchema } from "./skill.js"
 import { Money } from "./money.js"
 import { Snapshot } from "./snapshot.js"
 import { TokenUsage } from "./token-usage.js"
@@ -81,7 +80,6 @@ export const User = Schema.Struct({
   text: Prompt.fields.text,
   files: Prompt.fields.files,
   agents: Prompt.fields.agents,
-  skills: Prompt.fields.skills,
   type: Schema.tag("user"),
 }).annotate({ identifier: "Session.Message.User" })
 
@@ -109,15 +107,6 @@ export const System = Schema.Struct({
   /** A short human-readable summary for transcript display. */
   description: Schema.String.pipe(optional),
 }).annotate({ identifier: "Session.Message.System" })
-
-export interface Skill extends Schema.Schema.Type<typeof Skill> {}
-export const Skill = Schema.Struct({
-  ...Base,
-  type: Schema.tag("skill"),
-  skill: SkillSchema.ID,
-  name: SkillSchema.Name,
-  text: Schema.String,
-}).annotate({ identifier: "Session.Message.Skill" })
 
 export interface Shell extends Schema.Schema.Type<typeof Shell> {}
 export const Shell = Schema.Struct({
@@ -322,7 +311,6 @@ export const Info = Schema.Union([
   User,
   Synthetic,
   System,
-  Skill,
   Shell,
   Assistant,
   Compaction,
@@ -335,7 +323,6 @@ export type Info =
   | User
   | Synthetic
   | System
-  | Skill
   | Shell
   | Assistant
   | Compaction
@@ -350,7 +337,6 @@ export const MediaInfo = Schema.Union([
   MediaUser,
   Synthetic,
   System,
-  Skill,
   Shell,
   Assistant,
   Compaction,

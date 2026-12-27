@@ -12,7 +12,6 @@ import type {
   Prompt,
   QuoteComment,
   QuoteContextItem,
-  SkillPart,
 } from "@/composer/state"
 import {
   formatAttachmentReference,
@@ -35,7 +34,6 @@ type PromptRequest = {
     mention?: { start: number; end: number; text: string }
   }[]
   agents: { name: string; mention?: { start: number; end: number; text: string } }[]
-  skills: { id: string; name: string; mention?: { start: number; end: number; text: string } }[]
   comments: PromptComment[]
   attachments: PromptAttachmentReference[]
 }
@@ -84,7 +82,6 @@ const isFileAttachment = (part: Prompt[number]): part is FileAttachmentPart => p
 
 const isAgentAttachment = (part: Prompt[number]): part is AgentPart => part.type === "agent"
 
-const isSkillAttachment = (part: Prompt[number]): part is SkillPart => part.type === "skill"
 
 /** The sent form of a note: optional display fields, link and live subject travel only when present. */
 export function noteComment(item: NoteContextItem, comment: string) {
@@ -127,11 +124,6 @@ export function buildPromptRequest(input: BuildPromptRequestInput): PromptReques
     ? prompt.map((part) => ("content" in part ? part.content : "")).join("")
     : input.text
 
-  const skills = prompt.filter(isSkillAttachment).map((attachment) => ({
-    id: attachment.id,
-    name: attachment.name,
-    mention: { start: attachment.start, end: attachment.end, text: attachment.content },
-  }))
 
   const files = prompt.filter(isFileAttachment).map((attachment) => {
     const path = absolute(input.sessionDirectory, attachment.path)
@@ -243,7 +235,6 @@ export function buildPromptRequest(input: BuildPromptRequestInput): PromptReques
     displayText: text,
     files: [...files, ...context, ...inline],
     agents,
-    skills,
     comments,
     attachments,
   }

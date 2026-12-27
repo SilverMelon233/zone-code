@@ -132,7 +132,6 @@ describe("public event manifest", () => {
         "session.execution.interrupted.1",
         "session.instructions.updated.2",
         "session.synthetic.1",
-        "session.skill.activated.1",
         "session.shell.started.1",
         "session.shell.ended.1",
         "session.step.started.1",
@@ -180,10 +179,6 @@ describe("public event manifest", () => {
     expect(EventManifest.Definitions.every((definition) => definition.durability !== undefined)).toBe(true)
   })
 
-  test("uses the current Session skill event as durable version 1", () => {
-    expect(EventManifest.Durable.get("session.skill.activated.1")).toBe(SessionEvent.Skill.Activated)
-    expect(EventManifest.Latest.get("session.skill.activated")).toBe(SessionEvent.Skill.Activated)
-  })
 
   test("keeps simplified session fragment and tool payloads on durable version 1", () => {
     const sessionID = SessionID.make("ses_test")

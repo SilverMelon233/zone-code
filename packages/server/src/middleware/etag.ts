@@ -12,7 +12,6 @@ const CACHEABLE_PATHS = new Set([
   "/api/model",
   "/api/provider",
   "/api/agent",
-  "/api/skill",
   "/api/project",
   "/api/location",
 ])

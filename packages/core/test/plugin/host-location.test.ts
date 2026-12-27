@@ -9,7 +9,6 @@ import { PluginHost } from "@zonecode/core/plugin/host"
 import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { WebSearch } from "@zonecode/core/websearch"
-import { Skill } from "@zonecode/schema/skill"
 import type { Plugin as PluginDefinition } from "@zonecode/plugin/effect"
 import { Context, Effect } from "effect"
 import { tmpdirScoped } from "../fixture/tmpdir"
@@ -48,7 +47,6 @@ const reads: Record<string, { readonly read: Read; readonly includes?: string }>
   "provider.list": { read: (host, input) => host.provider.list(input), includes: providerID },
   "provider.get": { read: (host, input) => host.provider.get({ ...input, providerID }), includes: providerID },
   "reference.list": { read: (host, input) => host.reference.list(input), includes: "other-reference" },
-  "skill.list": { read: (host, input) => host.skill.list(input), includes: "other-skill" },
   "vcs.get": { read: (host, input) => host.vcs.get(input), includes: "other-branch" },
   "vcs.base": { read: (host, input) => host.vcs.base(input), includes: "other-base" },
   "vcs.branch.list": { read: (host, input) => host.vcs.branch.list(input), includes: "other-branch" },
@@ -85,14 +83,6 @@ it.effect("reads from the requested location", () =>
     yield* other.integration.transform((editor) => editor.update(integrationID, () => {}))
     yield* other.reference.transform((editor) =>
       editor.add("other-reference", { type: "local", path: requested.location.directory }),
-    )
-    yield* other.skill.transform((editor) =>
-      editor.add({
-        id: Skill.ID.make("other-skill"),
-        name: Skill.Name.make("other-skill"),
-        path: requested.location.directory,
-        content: "",
-      }),
     )
     yield* other.vcs.transform((editor) => {
       editor.add({

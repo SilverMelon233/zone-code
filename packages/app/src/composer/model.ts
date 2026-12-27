@@ -20,7 +20,6 @@ import { useServerSDK } from "@/runtime/server/client"
 import { readLocalImage } from "@/runtime/server/image"
 import { showToast } from "@/shell/notifications/toast"
 import { formatServerError } from "@/runtime/server/errors"
-import { Skill } from "@zonecode/schema/skill"
 import { Session } from "@zonecode/schema/session"
 import { abort } from "@zonecode/util/abort"
 import { parseSessionMention } from "@zonecode/util/session-mention"
@@ -255,7 +254,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       })),
   )
 
-  const skills = createMemo(() => data.location.skill.list({ directory: sdk().directory }) ?? [])
 
   // Keep searched sessions local until one is actually picked, so opening `@` does not flush the global session
   // store once per search result across every open tab.
@@ -316,20 +314,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   const context = createMemo<ComposerSuggestion[]>(() => [
     ...attachedMentions(),
     ...references(),
-    ...skills().map((skill) => ({
-      id: `skill:${skill.id}`,
-      kind: "skill" as const,
-      label: `@${skill.id}`,
-      description: skill.description,
-      mention: {
-        type: "skill" as const,
-        id: Skill.ID.make(skill.id),
-        name: Skill.Name.make(skill.name),
-        content: `@${skill.id}`,
-        start: 0,
-        end: 0,
-      },
-    })),
     ...adapter
       .controls()
       .agents.available.filter((agent) => !agent.hidden && agent.mode !== "primary")

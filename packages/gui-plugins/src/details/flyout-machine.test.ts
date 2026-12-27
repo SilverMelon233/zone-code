@@ -90,9 +90,9 @@ describe("transitionFlyout", () => {
     expect(again.state).toBe(aimed.state)
     expect(again.effects).toEqual([{ type: "schedule-aim", attempt: 1, target: "plugins", delayMs: AIM_TIMEOUT_MS }])
 
-    const other = transitionFlyout(aimed.state, { ...aimPlugins, service: "skills" })
+    const other = transitionFlyout(aimed.state, { ...aimPlugins, service: "plugins" })
 
-    expect(other.state).toMatchObject({ status: "aiming", target: "skills", attempt: 2 })
+    expect(other.state).toMatchObject({ status: "aiming", target: "plugins", attempt: 2 })
 
     // The first target's timer is stale.
     const stale = transitionFlyout(other.state, { type: "aim.due", attempt: 1, anchor: pluginsRow })
@@ -158,29 +158,29 @@ describe("transitionFlyout", () => {
   test("activating a row by keyboard opens it and moves focus into its list", () => {
     const result = transitionFlyout(initialFlyoutState, {
       type: "row.activated",
-      service: "skills",
+      service: "plugins",
       focus: true,
       shown: true,
       anchor: mcpRow,
     })
 
     expect(result.effects).toEqual([
-      { type: "refresh", service: "skills" },
+      { type: "refresh", service: "plugins" },
       { type: "snap-open" },
-      { type: "focus-pane", service: "skills" },
+      { type: "focus-pane", service: "plugins" },
     ])
 
     // Activating it again only moves focus: the list already refreshed.
     const again = transitionFlyout(result.state, {
       type: "row.activated",
-      service: "skills",
+      service: "plugins",
       focus: true,
       shown: true,
       anchor: mcpRow,
     })
 
     expect(again.state).toBe(result.state)
-    expect(again.effects).toEqual([{ type: "focus-pane", service: "skills" }])
+    expect(again.effects).toEqual([{ type: "focus-pane", service: "plugins" }])
   })
 
   test("rows of hidden details do not open the flyout", () => {

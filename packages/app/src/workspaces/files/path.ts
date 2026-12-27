@@ -159,7 +159,6 @@ export function createPathHelpers(scope: () => string, home: () => string = () =
 
   /** Whether a normalized path points outside the workspace root, including a file on a paired machine. */
   const absolute = (path: string) =>
-    path.startsWith("skill://") ||
     /^[A-Za-z]:[/\\]/.test(path) ||
     path.startsWith("/") ||
     path.startsWith("\\\\") ||

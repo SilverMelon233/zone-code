@@ -179,18 +179,6 @@ export function update(adapter: Adapter, event: SessionEvent.DurableEvent): Effe
           time: { created },
         }),
       )
-    case "session.skill.activated":
-      return adapter.appendMessage(
-        SessionMessage.Skill.make({
-          id: SessionMessage.ID.fromEvent(event.id),
-          type: "skill",
-          skill: event.data.id,
-          name: event.data.name,
-          text: event.data.text,
-          metadata: event.metadata,
-          time: { created },
-        }),
-      )
     case "session.shell.started":
       return adapter.appendMessage(
         SessionMessage.Shell.make({

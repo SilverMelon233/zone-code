@@ -41,13 +41,12 @@ describe("Config.Entry", () => {
     expect(Schema.encodeSync(Config.Info)(Schema.decodeUnknownSync(Config.Info)(input))).toEqual(input)
   })
 
-  test("normalizes legacy prefixed integration.use statements into mcp.use, skill.use and plugin.use", () => {
+  test("normalizes legacy prefixed integration.use statements into mcp.use and plugin.use", () => {
     const decode = Schema.decodeUnknownSync(Schema.Array(ConfigPolicy.Info))
     expect(
       decode([
         { action: "integration.use", resource: "mcp:*", effect: "deny" },
         { action: "integration.use", resource: "mcp:github", effect: "allow" },
-        { action: "integration.use", resource: "skill:team:review", effect: "deny" },
         { action: "integration.use", resource: "plugin:@acme/plugin", effect: "deny" },
         { action: "integration.use", resource: "*", effect: "deny" },
         { action: "integration.use", resource: "zonecode#org_01", effect: "allow" },
@@ -58,7 +57,6 @@ describe("Config.Entry", () => {
     ).toEqual([
       { action: "mcp.use", resource: "*", effect: "deny" },
       { action: "mcp.use", resource: "github", effect: "allow" },
-      { action: "skill.use", resource: "team:review", effect: "deny" },
       { action: "plugin.use", resource: "@acme/plugin", effect: "deny" },
       // A bare wildcard keeps its action, which now means every integration.
       { action: "integration.use", resource: "*", effect: "deny" },
@@ -69,10 +67,10 @@ describe("Config.Entry", () => {
     ])
     // Config documents decode through the same schema, top-level and experimental alike.
     const config = Schema.decodeUnknownSync(Config.Info)({
-      policies: [{ action: "integration.use", resource: "skill:deploy", effect: "deny" }],
+      policies: [{ action: "integration.use", resource: "mcp:deploy", effect: "deny" }],
       experimental: { policies: [{ action: "integration.use", resource: "plugin:local", effect: "deny" }] },
     })
-    expect(config.policies).toEqual([{ action: "skill.use", resource: "deploy", effect: "deny" }])
+    expect(config.policies).toEqual([{ action: "mcp.use", resource: "deploy", effect: "deny" }])
     expect(config.experimental?.policies).toEqual([{ action: "plugin.use", resource: "local", effect: "deny" }])
   })
 

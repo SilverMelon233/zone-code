@@ -33,7 +33,6 @@ import { SessionInstructions } from "@zonecode/core/session/instructions"
 import { RipgrepBinary } from "@zonecode/core/ripgrep/binary"
 import { Shell } from "@zonecode/core/shell"
 import { ShellSelect } from "@zonecode/core/shell/select"
-import { Skill } from "@zonecode/core/skill"
 import { Tool } from "@zonecode/core/tool"
 import { EditTool } from "@zonecode/core/tool/plugin/edit"
 import { GlobTool } from "@zonecode/core/tool/plugin/glob"
@@ -97,7 +96,6 @@ const toolPlugins = makeLocationNode({
     RipgrepBinary.node,
     ShellSelect.node,
     Bus.node,
-    Skill.node,
     Tool.node,
   ],
 })
@@ -279,7 +277,6 @@ describe("EnvironmentPath", () => {
     ["local:/x", { environment: "local", path: "/x" }],
     ["C:/Users/x", undefined],
     ["C:\\x", undefined],
-    ["skill://thing", undefined],
     ["https://host/x", undefined],
     ["gpu:relative", undefined],
     ["gpu:", undefined],
@@ -331,7 +328,6 @@ describe("EnvironmentPath", () => {
     for (const allowed of [
       "HTTPS://host/x",
       "https://host/x",
-      "skill://thing",
       "C:/Users/x",
       "C:\\Users\\x",
       "./GPU:/work/x",

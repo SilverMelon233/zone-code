@@ -771,8 +771,6 @@ export function createNextTimelineRowRenderer(input: {
   const notice = (message: SessionMessageInfo) => {
     if (message.type === "agent-switched" || message.type === "model-switched") return undefined
 
-    if (message.type === "skill") return { label: i18n.t("ui.tool.skill"), data: message.name }
-
     if (message.type === "system") {
       const sources = Array.isArray(message.metadata?.instructionSources)
         ? message.metadata.instructionSources.filter(Predicate.isString)

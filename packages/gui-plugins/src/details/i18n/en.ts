@@ -18,8 +18,6 @@ export default {
   "mcp.manage": "Manage MCP servers",
   plugins: "Plugins",
   "plugins.empty": "No plugins configured",
-  skills: "Skills",
-  "skills.empty": "No skills configured",
   failed: "Failed",
   retry: "Retry",
   connecting: "Connecting…",
@@ -34,9 +32,6 @@ export default {
   "setup.plugins": "Add a plugin with ZoneCode",
   "setup.plugins.prompt":
     "Help me add a plugin to my global ZoneCode config. Ask me what I want it to do, suggest a plugin, then add it.",
-  "setup.skills": "New skill with ZoneCode",
-  "setup.skills.prompt":
-    "Help me write a new ZoneCode skill in my global config. Ask me what it should teach you, then write its SKILL.md.",
   loadingChanges: "Loading changes…",
   noChanges: "No changes",
   changesFailed: "Couldn't load changes",

@@ -6,7 +6,7 @@ type ConfigInfo = Extract<ConfigEntry, { type: "document" }>["info"]
  * The configuration file that holds a service's entries: the last one that lists any, else the last one that sets the
  * service, else the first. An empty `"mcp": {}` in a project file does not hide the servers the global file lists.
  */
-export function serviceConfigFile(entries: readonly ConfigEntry[], service: "mcp" | "plugins" | "skills") {
+export function serviceConfigFile(entries: readonly ConfigEntry[], service: "mcp" | "plugins") {
   const documents = configDocuments(entries)
 
   return (
@@ -36,7 +36,7 @@ function configDocuments(entries: readonly ConfigEntry[]) {
   )
 }
 
-function lists(info: ConfigInfo, service: "mcp" | "plugins" | "skills") {
+function lists(info: ConfigInfo, service: "mcp" | "plugins") {
   if (service === "mcp") return Object.keys(info.mcp?.servers ?? {}).length > 0
 
   return (info[service]?.length ?? 0) > 0

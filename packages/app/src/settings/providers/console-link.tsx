@@ -1,16 +1,15 @@
 import { Icon } from "@zonecode/ui/icon"
-import type { SkillInfo } from "@zonecode/client/promise"
 import { createEffect, onCleanup } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useServerSDK } from "@/runtime/server/client"
 import { useData } from "@/runtime/server/current"
 import { createExtensionLoad } from "@/settings/extension-load"
-import { consoleMcpLinks, consoleMcps, consoleSkillLink, consoleWorkspace } from "./console-extensions"
+import { consoleMcpLinks, consoleMcps } from "./console-extensions"
 import "@/settings/settings.css"
 
 /**
- * Which MCP servers and skills OpenCode Console delivers, read from config and the Console sign-in, for the Extensions
+ * Which MCP servers OpenCode Console delivers, read from config and the Console sign-in, for the Extensions
  * pages. `directory` is the Location whose config decides which same-named server wins; without one, the server's.
  */
 export function createConsoleSources(directory: () => string | undefined) {
@@ -44,12 +43,6 @@ export function createConsoleSources(directory: () => string | undefined) {
     void data.location.integration.sync(location()).catch(() => undefined)
   })
 
-  const signedIn = () =>
-    !!data.location.integration
-      .list(location())
-      ?.find((integration) => integration.id === "opencode")
-      ?.connections.some((connection) => connection.type === "credential")
-
   const mcps = () => {
     const current = sources.view()
 
@@ -80,7 +73,6 @@ export function createConsoleSources(directory: () => string | undefined) {
     // A Console server whose account isn't connected lists tools but can't run them, so it asks for the connection in
     // the switch's place, as a server that needs a sign-in does.
     connect: (name: string) => (managed(name)?.needsConnection ? links(name)?.connect : undefined),
-    skill: (skill: Pick<SkillInfo, "id" | "path">) => consoleSkillLink(skill, consoleWorkspace(mcps()), signedIn()),
   }
 }
 

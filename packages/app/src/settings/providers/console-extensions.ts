@@ -1,9 +1,7 @@
-import type { ConfigEntry, SkillInfo } from "@zonecode/client/promise"
+import type { ConfigEntry } from "@zonecode/client/promise"
 import type { ServerConfig } from "@zonecode/schema/mcp"
 import { Option, Result, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
-
-const CONSOLE_URL = "https://zonecode.ai/console"
 
 const decodeGatewayClaims = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ w: Schema.String })))
 
@@ -53,27 +51,6 @@ export function consoleMcpLinks(item: ConsoleMcp) {
     manage: `${root}/mcp/${encodeURIComponent(item.slug)}`,
     connect: `${root}?connect=${encodeURIComponent(item.slug)}`,
   }
-}
-
-/**
- * Where a Console skill is managed. Skills have no source field yet, so a virtual `skill://` skill counts as Console's
- * while Console is signed in, except the ones OpenCode ships. The page of one skill needs Console's internal ID, which
- * the app doesn't receive, so the link opens Console's skills filtered to this one.
- */
-export function consoleSkillLink(
-  skill: Pick<SkillInfo, "id" | "path">,
-  workspace: ReturnType<typeof consoleWorkspace>,
-  signedIn: boolean,
-) {
-  if (!signedIn) return
-
-  const slug = /^skill:\/\/([^/]+)\//.exec(skill.path)?.[1]
-
-  if (!slug || ["zonecode", "report", "browser"].includes(skill.id)) return
-
-  if (!workspace) return CONSOLE_URL
-
-  return `${workspace.server}/${encodeURIComponent(workspace.workspace)}/extensions?kind=skills&search=${encodeURIComponent(slug)}`
 }
 
 function gateway(config: ServerConfig) {

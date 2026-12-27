@@ -31,7 +31,6 @@ import { McpInstructions } from "../mcp/instructions.js"
 import { McpTool } from "../tool/mcp.js"
 import { EnvSecretInstructions } from "../env-secret/instructions.js"
 import { ReferenceInstructions } from "../reference/instructions.js"
-import { SkillInstructions } from "../skill/instructions.js"
 import { Tool } from "../tool.js"
 import { modelTools } from "../tool/model-policy.js"
 import { WebSearch } from "../websearch.js"
@@ -132,7 +131,6 @@ const layer = Layer.effect(
     const request = yield* SessionModelRequest.Service
     const envSecretInstructions = yield* EnvSecretInstructions.Service
     const referenceInstructions = yield* ReferenceInstructions.Service
-    const skillInstructions = yield* SkillInstructions.Service
     const store = yield* SessionStore.Service
     const registry = yield* Tool.Service
     const services = yield* CodeModeTool.services
@@ -255,7 +253,6 @@ const layer = Layer.effect(
           cwd: cwdInstructions.load(cwd, session.id),
           secrets: envSecretInstructions.load(),
           discovery: discovery.load(),
-          skills: skillInstructions.load(policy),
           references: referenceInstructions.load(),
           mcp: mcpInstructions.load(tools),
           machines: machineInstructions.load(),
@@ -274,7 +271,6 @@ const layer = Layer.effect(
           CodeModeAgents.instructions(codeModeAgents && tools.codeModeCatalog !== undefined, delegate),
           loaded.mcp,
           loaded.references,
-          loaded.skills,
           loaded.machines,
           loaded.discovery,
           loaded.builtins,
@@ -378,7 +374,6 @@ export const node = makeLocationNode({
     SessionRunnerModel.node,
     SessionModelRequest.node,
     SessionStore.node,
-    SkillInstructions.node,
     ThinkingSignature.node,
     Tool.node,
     WebSearch.node,

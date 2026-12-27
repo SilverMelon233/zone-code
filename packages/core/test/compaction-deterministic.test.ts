@@ -18,7 +18,6 @@ const user = (id: string, text: string): SessionMessage.Info => ({
   text,
   files: [],
   agents: [],
-  skills: [],
   time: { created: DateTime.makeUnsafe(0) },
 })
 

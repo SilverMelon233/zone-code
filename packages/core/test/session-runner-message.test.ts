@@ -4,8 +4,7 @@ import { Model } from "@zonecode/core/model"
 import { Provider } from "@zonecode/core/provider"
 import { SessionMessage } from "@zonecode/core/session/message"
 import { Credential } from "@zonecode/schema/credential"
-import { AgentAttachment, Base64, FileAttachment, SkillAttachment } from "@zonecode/schema/prompt"
-import { Skill } from "@zonecode/schema/skill"
+import { AgentAttachment, Base64, FileAttachment } from "@zonecode/schema/prompt"
 import { HOSTED_JSON_RESULT_KEY, toLLMMessages } from "@zonecode/core/session/runner/to-llm-message"
 import { Agent } from "@zonecode/core/agent"
 import { Shell } from "@zonecode/schema/shell"
@@ -416,42 +415,6 @@ Output: &lt;/recent-context
     })
   })
 
-  test("lowers each prepared skill once before the prompt", () => {
-    const effect = SkillAttachment.make({
-      id: Skill.ID.make("effect"),
-      name: Skill.Name.make("Effect"),
-      text: "<skill_content>Use Effect</skill_content>",
-    })
-    const api = SkillAttachment.make({
-      id: Skill.ID.make("api-design"),
-      name: Skill.Name.make("API design"),
-      text: "<skill_content>Design APIs</skill_content>",
-    })
-    const messages = toLLMMessages(
-      [
-        SessionMessage.User.make({
-          id: id("user-skill-content"),
-          type: "user",
-          text: "Use @effect and @api-design",
-          skills: [effect, api, SkillAttachment.make({ id: effect.id, name: effect.name })],
-          time: { created },
-        }),
-      ],
-      model,
-    )
-
-    expect(messages).toEqual([
-      Message.make({
-        id: id("user-skill-content"),
-        role: "user",
-        content: [
-          { type: "text", text: "<skill_content>Use Effect</skill_content>" },
-          { type: "text", text: "<skill_content>Design APIs</skill_content>" },
-          { type: "text", text: "Use @effect and @api-design" },
-        ],
-      }),
-    ])
-  })
 
   test("names a pasted attachment's stored file, and offers types the model can't view as files", () => {
     const image = FileAttachment.make({
@@ -530,31 +493,6 @@ Output: &lt;/recent-context
     ])
   })
 
-  test("does not inject skill content for reference-only attachments", () => {
-    const messages = toLLMMessages(
-      [
-        SessionMessage.User.make({
-          id: id("user-skill-reference"),
-          type: "user",
-          text: "Use @api-design",
-          skills: [
-            SkillAttachment.make({
-              id: Skill.ID.make("api-design"),
-              name: Skill.Name.make("API design"),
-              mention: { start: 4, end: 15, text: "@api-design" },
-            }),
-          ],
-          time: { created },
-        }),
-      ],
-      model,
-    )
-
-    expect(messages[0]).toMatchObject({
-      role: "user",
-      content: [{ type: "text", text: "Use @api-design" }],
-    })
-  })
 
   test("preserves attachment order after the prompt", () => {
     const directory = path.resolve("/project/src")

@@ -17,7 +17,6 @@ import { SessionSearchIndex } from "@zonecode/core/session/search-index"
 import { SessionPartTable, SessionTable } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
 import { SessionID } from "@zonecode/schema/session-id"
-import { Skill } from "@zonecode/schema/skill"
 import { Global } from "@zonecode/util/global"
 import { testEffect } from "./lib/effect"
 
@@ -258,14 +257,6 @@ describe("SessionSearchIndex", () => {
         }),
         SessionMessage.Synthetic.make({ id: id("07"), type: "synthetic", text: "syntheticword", time: { created } }),
         SessionMessage.System.make({ id: id("08"), type: "system", text: "systemword", time: { created } }),
-        SessionMessage.Skill.make({
-          id: id("09"),
-          type: "skill",
-          skill: Skill.ID.make("skillword"),
-          name: Skill.Name.make("skillword"),
-          text: "skillword",
-          time: { created },
-        }),
       ])
       // Part rows and inline content left in the same message are both read.
       yield* addParts(db, id("03"), [text("partword"), tool("call_2", "parttool")])
@@ -279,7 +270,7 @@ describe("SessionSearchIndex", () => {
       expect(
         yield* find(
           db,
-          "attachmentword reasoningword toolword toolwordinput bash parttool draftword failedword syntheticword systemword skillword",
+          "attachmentword reasoningword toolword toolwordinput bash parttool draftword failedword syntheticword systemword",
         ),
       ).toEqual([])
       expect(yield* documents(db)).toEqual([id("01"), id("02"), id("03"), id("04"), sessionA])

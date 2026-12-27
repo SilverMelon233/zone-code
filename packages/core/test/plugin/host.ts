@@ -139,11 +139,6 @@ export function host(overrides: Overrides = {}): Plugin.Context {
       transform: () => Effect.die("unused reference.transform"),
       reload: () => Effect.die("unused reference.reload"),
     },
-    skill: overrides.skill ?? {
-      list: () => Effect.die("unused skill.list"),
-      transform: () => Effect.die("unused skill.transform"),
-      reload: () => Effect.die("unused skill.reload"),
-    },
     storage: overrides.storage ?? {
       get: () => Effect.die("unused storage.get"),
       set: () => Effect.die("unused storage.set"),

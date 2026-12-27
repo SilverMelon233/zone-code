@@ -18,7 +18,7 @@ export type Effect = typeof Effect.Type
  * - `integration.use`: resource is `<integration>#<account>`, or the bare integration ID when the providers, models,
  *   web search, MCP servers, or config an integration supplies come from no account (env keys, local config, the
  *   signed-out free tier).
- * - `mcp.use`, `skill.use`, `plugin.use`: resource is an MCP server name, skill ID, or plugin target.
+ * - `mcp.use`, `plugin.use`: resource is an MCP server name or plugin target.
  * - `websearch.use`: resource is a web search provider ID, such as `zonecode` or `exa`.
  */
 export const Action = Schema.Literals([
@@ -30,7 +30,6 @@ export const Action = Schema.Literals([
   "integration.connect",
   "integration.use",
   "mcp.use",
-  "skill.use",
   "plugin.use",
   "websearch.use",
 ])
@@ -42,12 +41,11 @@ const Statement = Schema.Struct({
   effect: Effect,
 })
 
-// Before `mcp.use`, `skill.use` and `plugin.use` existed, `integration.use` covered them with a resource prefix.
+// Before `mcp.use` and `plugin.use` existed, `integration.use` covered them with a resource prefix.
 // Every policy source decodes through this schema, so this is the only place that knows the legacy form. Only prefixed
 // resources convert: a bare `integration.use` `*` keeps its action and now covers providers and accounts.
 const legacy = new Map<string, Action>([
   ["mcp", "mcp.use"],
-  ["skill", "skill.use"],
   ["plugin", "plugin.use"],
 ])
 

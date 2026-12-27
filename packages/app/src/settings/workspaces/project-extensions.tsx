@@ -21,7 +21,6 @@ import { useWorkspaceLocation } from "@/workspaces/location"
 import { useServerSDK } from "@/runtime/server/client"
 import { useData } from "@/runtime/server/current"
 import { pluginLabels } from "@/providers/catalog/plugin"
-import { ExternalLink } from "@/runtime/platform/external-link"
 import { usePlatform } from "@/runtime/platform/platform"
 import { ConsoleName, ConsoleReplaced, createConsoleSources } from "@/settings/providers/console-link"
 import { ProjectFolderMissing } from "./project-folder-missing"
@@ -30,14 +29,6 @@ import { SettingsList } from "@/settings/list"
 import { createExtensionLoad, ExtensionLoadFailed } from "@/settings/extension-load"
 import "@/shell/search-list.css"
 import "./project.css"
-
-type SkillItem = {
-  id: string
-  name: string
-  path: string
-}
-
-const skillKey = (item: SkillItem) => `${item.name}\n${item.path}`
 
 const ExtensionCard: Component<{ children: JSX.Element }> = (props) => (
   <SettingsList variant="catalog">{props.children}</SettingsList>
@@ -51,7 +42,7 @@ const statusLabels = {
 } as const
 
 const ExtensionRow: Component<{
-  icon?: "cube" | "post-skill" | "code"
+  icon?: "cube" | "code"
   /** An MCP server's status, shown as a dot in the icon's place, as on the server-wide page. */
   status?: string
   name: string
@@ -96,7 +87,7 @@ const ExtensionRow: Component<{
 )
 
 const ProjectSectionHeader: Component<{
-  kind: "mcps" | "plugins" | "skills"
+  kind: "mcps" | "plugins"
   empty: boolean
   action: JSX.Element
 }> = (props) => {
@@ -249,8 +240,8 @@ const ProjectLanguageServers: Component = () => {
 }
 
 export const ProjectSettingsExtensions: Component<{
-  subtab?: "mcps" | "plugins" | "skills" | "lsps"
-  onSubtab: (value: "mcps" | "plugins" | "skills" | "lsps") => void
+  subtab?: "mcps" | "plugins" | "lsps"
+  onSubtab: (value: "mcps" | "plugins" | "lsps") => void
 }> = (props) => {
   const language = useLanguage()
   const serverSDK = useServerSDK()
@@ -267,9 +258,7 @@ export const ProjectSettingsExtensions: Component<{
     const ref = { directory: directorySDK().directory }
     void Promise.all([
       data.location.mcp.server.sync(),
-      data.location.skill.sync(),
       data.location.mcp.server.sync(ref),
-      data.location.skill.sync(ref),
     ]).catch(() => undefined)
   })
 
@@ -334,16 +323,6 @@ export const ProjectSettingsExtensions: Component<{
     const shared = new Set(globalPlugins())
 
     return pluginLabels(pluginLists()?.[1] ?? []).filter((name) => !shared.has(name))
-  })
-
-  const serverSkills = createMemo(() => data.location.skill.list() ?? [])
-
-  const projectSkills = createMemo(() => {
-    const shared = new Set(serverSkills().map(skillKey))
-
-    return (data.location.skill.list({ directory: directorySDK().directory }) ?? []).filter(
-      (item) => !shared.has(skillKey(item)),
-    )
   })
 
   // A Console server whose account isn't connected answers but can't run its tools, so its dot asks for the connection.
@@ -422,11 +401,6 @@ export const ProjectSettingsExtensions: Component<{
 
   const pluginRows = (items: string[]) => <For each={items}>{(name) => <ExtensionRow icon="cube" name={name} />}</For>
 
-  const skillRows = (items: SkillItem[]) => (
-    <For each={items}>
-      {(item) => <ExtensionRow icon="post-skill" name={item.name} console={sources.skill(item)} />}
-    </For>
-  )
 
   return (
     <>
@@ -447,14 +421,13 @@ export const ProjectSettingsExtensions: Component<{
           variant="pill"
           value={props.subtab ?? "mcps"}
           onChange={(value) => {
-            if (value === "mcps" || value === "plugins" || value === "skills" || value === "lsps") props.onSubtab(value)
+            if (value === "mcps" || value === "plugins" || value === "lsps") props.onSubtab(value)
           }}
           class="project-settings-extension-tabs settings-subtabs"
         >
           <Tabs.List>
             <Tabs.Trigger value="mcps">{language.t("settings.extensions.tab.mcps")}</Tabs.Trigger>
             <Tabs.Trigger value="plugins">{language.t("settings.extensions.tab.plugins")}</Tabs.Trigger>
-            <Tabs.Trigger value="skills">{language.t("settings.extensions.tab.skills")}</Tabs.Trigger>
             <Tabs.Trigger value="lsps">{language.t("project.settings.extensions.tab.lsps")}</Tabs.Trigger>
           </Tabs.List>
 
@@ -503,30 +476,6 @@ export const ProjectSettingsExtensions: Component<{
             </div>
           </Tabs.Content>
 
-          <Tabs.Content value="skills">
-            <div class="project-settings-extension-section">
-              <ProjectSectionHeader
-                kind="skills"
-                empty={projectSkills().length === 0}
-                action={
-                  <ExternalLink class="settings-extension-link" href="https://zonecode.ai/docs/skills">
-                    {language.t("settings.extensions.addSkills")}
-                  </ExternalLink>
-                }
-              />
-              <Show when={projectSkills().length > 0}>
-                <ExtensionCard>{skillRows(projectSkills())}</ExtensionCard>
-              </Show>
-              <SharedSection count={serverSkills().length}>{skillRows(serverSkills())}</SharedSection>
-              <Show when={sources.view().status === "error"}>
-                <ExtensionLoadFailed
-                  message={language.t("settings.extensions.sources.loadFailed")}
-                  retry={language.t("common.retry")}
-                  onRetry={sources.retry}
-                />
-              </Show>
-            </div>
-          </Tabs.Content>
           <Tabs.Content value="lsps">
             <ProjectLanguageServers />
           </Tabs.Content>

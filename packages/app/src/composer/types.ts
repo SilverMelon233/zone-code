@@ -6,15 +6,12 @@ import type {
   ImageAttachmentPart,
   PathAttachmentPart,
   Prompt,
-  SkillPart,
   SessionPart,
 } from "./state"
 
 export type ComposerFilePart = FileAttachmentPart
 
 export type ComposerAgentPart = AgentPart
-
-export type ComposerSkillPart = SkillPart
 
 export type ComposerSessionPart = SessionPart
 
@@ -50,7 +47,7 @@ export type ComposerOption = {
 
 export type ComposerSuggestion = {
   id: string
-  kind: "agent" | "attachment" | "command" | "file" | "reference" | "resource" | "skill" | "session" | "history"
+  kind: "agent" | "attachment" | "command" | "file" | "reference" | "resource" | "session" | "history"
   label: string
   title?: string
   trigger?: string
@@ -63,7 +60,6 @@ export type ComposerSuggestion = {
   mention?:
     | ComposerFilePart
     | ComposerAgentPart
-    | ComposerSkillPart
     | ComposerSessionPart
     | ComposerAttachmentMentionPart
 }

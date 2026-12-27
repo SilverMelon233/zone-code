@@ -20,7 +20,6 @@ export type {
   RpcClient,
   WebSearchApi,
   SessionApi,
-  SkillApi,
 } from "./api.js"
 export { Agent } from "@zonecode/schema/agent"
 export { Command } from "@zonecode/schema/command"
@@ -46,7 +45,6 @@ export { AbsolutePath, RelativePath } from "@zonecode/schema/schema"
 export { Session } from "@zonecode/schema/session"
 export { SessionInbox } from "@zonecode/schema/session-inbox"
 export { SessionMessage } from "@zonecode/schema/session-message"
-export { Skill } from "@zonecode/schema/skill"
 export { Prompt } from "@zonecode/schema/prompt"
 export { PromptInput } from "@zonecode/schema/prompt-input"
 export type { ZoneCodeEvent } from "@zonecode/protocol/groups/event"

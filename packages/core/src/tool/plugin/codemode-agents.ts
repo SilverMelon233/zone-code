@@ -19,7 +19,6 @@ import { Generate } from "../../generate.js"
 import { Job } from "../../job.js"
 import { Model } from "../../model.js"
 import { Permission } from "../../permission.js"
-import { AbsolutePath } from "../../schema.js"
 import { Session } from "../../session.js"
 import { SessionBackground } from "../../session/background.js"
 import { SessionContext } from "../../session/context.js"
@@ -33,10 +32,8 @@ import { SessionStore } from "../../session/store.js"
 import { SessionStopTree } from "../../session/stop-tree.js"
 import { SessionUsage } from "../../session/usage.js"
 import { toSessionError } from "../../session/to-session-error.js"
-import { Skill } from "../../skill.js"
 import { CodeModeWorker } from "./codemode-worker.js"
 import { resolveModelRef } from "./subagent.js"
-import skillContent from "./codemode-agents.md" with { type: "text" }
 
 /** The tool an agent() child with a schema returns its result through. Only those children see it. */
 const OUTPUT_TOOL = CodeModeAgents.OUTPUT_TOOL
@@ -54,9 +51,6 @@ const schemaMissError = (sessionID: SessionSchema.ID) =>
 const assistantCallError = (sessionID: SessionSchema.ID, error: { readonly message: string; readonly type: string }) =>
   new CodeModeAgents.CallError({ message: `${error.message} (session ${sessionID})`, limit: isLimit(error.type) })
 
-const SkillDescription =
-  "Optional advanced patterns for Code Mode scripts that call agent(), agent.start() or llm(): fan-out, verification, schemas, retries and worker lifetimes."
-
 export const Plugin = {
   id: "zonecode.tool.codemode-agents",
   effect: Effect.fn("CodeModeAgentsPlugin")(function* (ctx: Context) {
@@ -72,7 +66,6 @@ export const Plugin = {
     const permission = yield* Permission.Service
     const models = yield* Model.Service
     const registry = yield* CodeModeAgents.Service
-    const skills = yield* Skill.Service
     const jobs = yield* Job.Service
     const repl = yield* CodeModeRepl.Service
     const pluginScope = yield* Effect.scope
@@ -809,17 +802,6 @@ export const Plugin = {
       llm: (input, execution) => llm(input, execution).pipe(Effect.mapError(callError)),
     })
 
-    yield* skills.transform((editor) => {
-      editor.add(
-        Skill.Info.make({
-          id: Skill.ID.make("codemode-agents"),
-          name: Skill.Name.make("Code Mode agents"),
-          description: SkillDescription,
-          path: AbsolutePath.make("skill://codemode-agents/SKILL.md"),
-          content: skillContent,
-        }),
-      )
-    })
   }),
 }
 

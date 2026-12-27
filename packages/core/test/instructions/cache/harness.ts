@@ -49,7 +49,6 @@ import { SessionStore } from "@zonecode/core/session/store"
 import { Instructions } from "@zonecode/core/instructions/index"
 import { InstructionBuiltIns } from "@zonecode/core/instructions/builtins"
 import { InstructionDiscovery } from "@zonecode/core/instruction-discovery"
-import { SkillInstructions } from "@zonecode/core/skill/instructions"
 import { ReferenceInstructions } from "@zonecode/core/reference/instructions"
 import { Mcp } from "@zonecode/core/mcp/index"
 import { Model } from "@zonecode/core/model"
@@ -642,7 +641,6 @@ export class App {
             .map((name) => ({ server: Mcp.ServerName.make(name), instructions: world.mcp[name]!.instructions })),
         ),
       awaitStartup: () => Effect.void,
-      skills: () => Effect.succeed([]),
       prompts: () => Effect.succeed([]),
     })
     const codeTools = Layer.effectDiscard(
@@ -756,9 +754,6 @@ export class App {
       LayerNodePlatform.aiClient.replace(llm),
       SessionRunnerModel.node.replace(models),
       Location.node.replace(Location.boundNode({ directory })),
-      SkillInstructions.node.replace(
-        Layer.mock(SkillInstructions.Service, { load: () => Effect.succeed(Instructions.empty) }),
-      ),
       ReferenceInstructions.node.replace(
         Layer.mock(ReferenceInstructions.Service, { load: () => Effect.succeed(Instructions.empty) }),
       ),
@@ -819,7 +814,6 @@ export class App {
         InstructionBuiltIns.node,
         InstructionDiscovery.node,
         InstructionEntry.node,
-        SkillInstructions.node,
         ReferenceInstructions.node,
         Config.node,
         Snapshot.node,

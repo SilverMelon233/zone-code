@@ -4,7 +4,6 @@ import type {
   ComposerAgentPart,
   ComposerAttachmentMentionPart,
   ComposerFilePart,
-  ComposerSkillPart,
   ComposerSessionPart,
   ComposerPersistedState,
   ComposerPrompt,
@@ -79,8 +78,7 @@ export function createComposerEditorActions(input: ComposerStateStoreInput) {
       mention:
         | ComposerFilePart
         | ComposerAgentPart
-        | ComposerSkillPart
-        | ComposerSessionPart
+            | ComposerSessionPart
         | ComposerAttachmentMentionPart,
       range?: { start: number; end: number },
     ) {
@@ -166,7 +164,6 @@ function insertMention(
   mention:
     | ComposerFilePart
     | ComposerAgentPart
-    | ComposerSkillPart
     | ComposerSessionPart
     | ComposerAttachmentMentionPart,
 ): ComposerPrompt {

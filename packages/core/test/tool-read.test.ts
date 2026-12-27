@@ -11,7 +11,6 @@ import { Location } from "@zonecode/core/location"
 import { Image } from "@zonecode/core/image"
 import { Permission } from "@zonecode/core/permission"
 import { Session } from "@zonecode/core/session"
-import { Skill } from "@zonecode/core/skill"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Global } from "@zonecode/util/global"
 import { FileAccess } from "@zonecode/core/file-access"
@@ -41,7 +40,6 @@ const readToolNode = makeLocationNode({
     Permission.node,
     SessionInstructions.node,
     InstructionDiscovery.node,
-    Skill.node,
     FSUtil.node,
     Environment.node,
     Location.node,
@@ -133,7 +131,7 @@ const unavailableImage = Layer.mock(Image.Service, {
 })
 const readLayer = (imageLayer: Layer.Layer<Image.Service>) =>
   Layer.mergeAll(
-    AppNodeBuilder.build(LayerNode.group([Tool.node, readToolNode, Skill.node]), [
+    AppNodeBuilder.build(LayerNode.group([Tool.node, readToolNode]), [
       Environment.node.replace(environment),
       Permission.node.replace(permission),
       Config.node.replace(config),
@@ -162,7 +160,7 @@ const readReal = (directory: string, file: string) =>
   }).pipe(
     Effect.provide(
       Layer.mergeAll(
-        AppNodeBuilder.build(LayerNode.group([Tool.node, readToolNode, Skill.node]), [
+        AppNodeBuilder.build(LayerNode.group([Tool.node, readToolNode]), [
           Environment.node.replace(hostEnvironmentLayer),
           Permission.node.replace(permission),
           Config.node.replace(config),
@@ -1262,155 +1260,4 @@ describe("ReadTool", () => {
     }),
   )
 
-  it.effect("reads virtual skill:// files and directories from Skill.Service without external_directory approval", () =>
-    Effect.gen(function* () {
-      const skills = yield* Skill.Service
-      const registry = yield* Tool.Service
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          yield* skills.transform((editor) =>
-            editor.add(
-              Skill.Info.make({
-                id: Skill.ID.make("guide"),
-                name: Skill.Name.make("Guide"),
-                description: "Guide",
-                path: AbsolutePath.make("skill://guide/SKILL.md"),
-                content: "# Guide\nRead references/style.md",
-              }),
-              {
-                "references/style.md": "Line 1\nLine 2",
-                "references/guide.pdf": "%PDF-1.7\nguide",
-              },
-            ),
-          )
-          yield* skills.transform((editor) =>
-            editor.add(
-              Skill.Info.make({
-                id: Skill.ID.make("disk"),
-                name: Skill.Name.make("Disk"),
-                path: AbsolutePath.make("/somewhere/disk/SKILL.md"),
-                content: "Disk",
-              }),
-            ),
-          )
-
-          const file = yield* executeTool(registry, {
-            sessionID,
-            ...toolIdentity,
-            call: {
-              type: "tool-call",
-              id: "call-skill-file",
-              name: "read",
-              input: { path: "skill://guide/references/style.md", offset: 2, limit: 1 },
-            },
-          })
-          expect(file).toMatchObject({
-            status: "completed",
-            output: { type: "text", content: "Line 2", offset: 2 },
-            content: [{ type: "text", text: "Read file skill://guide/references/style.md, lines 2-2\n2: Line 2" }],
-          })
-
-          const root = yield* executeTool(registry, {
-            sessionID,
-            ...toolIdentity,
-            call: { type: "tool-call", id: "call-skill-dir", name: "read", input: { path: "skill://guide/" } },
-          })
-          expect(root).toMatchObject({
-            status: "completed",
-            output: { type: "directory", entries: ["references/", "SKILL.md"] },
-            content: [
-              {
-                type: "text",
-                text: "Read directory skill://guide/, entries 1-2\nreferences/\nSKILL.md",
-              },
-            ],
-          })
-
-          for (const bad of [
-            "skill://",
-            "skill://guide/../SKILL.md",
-            "skill://guide/missing.md",
-            "skill://unknown",
-            "skill://disk/SKILL.md",
-          ]) {
-            expect(
-              yield* executeTool(registry, {
-                sessionID,
-                ...toolIdentity,
-                call: { type: "tool-call", id: `call-${bad}`, name: "read", input: { path: bad } },
-              }),
-            ).toEqual({
-              status: "error",
-              error: { type: "tool.execution", message: `File not found: ${bad}` },
-            })
-          }
-
-          expect(assertions).toMatchObject([
-            { sessionID, action: "skill", resources: ["guide"], save: ["guide"] },
-            { sessionID, action: "read", resources: ["skill://guide/references/style.md"], save: ["*"] },
-            { sessionID, action: "skill", resources: ["guide"], save: ["guide"] },
-            { sessionID, action: "read", resources: ["skill://guide"], save: ["*"] },
-            { sessionID, action: "skill", resources: ["guide"], save: ["guide"] },
-            { sessionID, action: "read", resources: ["skill://guide/missing.md"], save: ["*"] },
-          ])
-          expect(readPaths()).toEqual([])
-
-          const pdf = yield* executeTool(registry, {
-            sessionID,
-            ...toolIdentity,
-            call: {
-              type: "tool-call",
-              id: "call-skill-pdf",
-              name: "read",
-              input: { path: "skill://guide/references/guide.pdf" },
-            },
-          })
-          expect(pdf).toMatchObject({
-            status: "completed",
-            content: [
-              { type: "text", text: "PDF read successfully: skill://guide/references/guide.pdf [application/pdf]" },
-              {
-                type: "file",
-                uri: `data:application/pdf;base64,${Buffer.from("%PDF-1.7\nguide").toString("base64")}`,
-                mime: "application/pdf",
-                name: "skill://guide/references/guide.pdf",
-              },
-            ],
-          })
-          if (pdf.status !== "completed") return
-          expect(pdf.output).toEqual({
-            type: "media",
-            uri: "skill://guide/references/guide.pdf",
-            mime: "application/pdf",
-            name: "guide.pdf",
-          })
-
-          deniedResource = "guide"
-          expect(
-            yield* executeTool(registry, {
-              sessionID,
-              ...toolIdentity,
-              call: {
-                type: "tool-call",
-                id: "call-skill-denied",
-                name: "read",
-                input: { path: "skill://guide/SKILL.md" },
-              },
-            }),
-          ).toEqual({ status: "error", error: { type: "permission.rejected", message: "Permission denied: skill" } })
-
-          deniedResource = "skill://guide/SKILL.md"
-          for (const path of ["skill://guide/SKILL.md", "skill://guide/SKILL.md/"]) {
-            expect(
-              yield* executeTool(registry, {
-                sessionID,
-                ...toolIdentity,
-                call: { type: "tool-call", id: `call-skill-read-denied-${path}`, name: "read", input: { path } },
-              }),
-            ).toEqual({ status: "error", error: { type: "permission.rejected", message: "Permission denied: read" } })
-          }
-        }),
-      )
-    }),
-  )
 })

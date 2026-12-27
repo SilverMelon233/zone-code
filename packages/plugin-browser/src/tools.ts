@@ -11,10 +11,9 @@ import { BrowserFiles } from "./files.js"
 import { artifactKind } from "@zonecode/util/artifact"
 import { remotePath, workspacePrefix } from "./preview-path.js"
 import { Browser } from "./rpc.js"
-import { BrowserSkill } from "./skill.js"
 
 export const register = Effect.fn("BrowserTools.register")(function* (
-  ctx: Pick<Context, "tool" | "skill" | "location" | "permission">,
+  ctx: Pick<Context, "tool" | "location" | "permission">,
   connection: BrowserConnection.Connection,
 ) {
   // Element waits probe the page on every poll; other waits hold one command on the tab until they settle.
@@ -196,7 +195,6 @@ export const register = Effect.fn("BrowserTools.register")(function* (
     return yield* modelResult(output, response.files, saved)
   })
 
-  yield* ctx.skill.transform((editor) => editor.add(BrowserSkill.info))
   yield* ctx.tool
     .transform((editor) => {
       editor.namespace({

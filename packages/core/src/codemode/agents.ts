@@ -272,7 +272,7 @@ Independent calls run together when started before awaiting. When some may fail,
 const settled = await Promise.allSettled(items.map((item) => agent(\`Review \${item.id}\`, { label: item.id })))
 return settled.map((r, i) => r.status === "fulfilled" ? { item: items[i], reply: r.value } : { failed: items[i].id })
 \`\`\`
-If a later required step fails, return the requested failure value or propagate it rather than an earlier answer. Await every call whose result or cleanup matters. The \`codemode-agents\` skill has advanced fan-out, verification and reuse patterns.`
+If a later required step fails, return the requested failure value or propagate it rather than an earlier answer. Await every call whose result or cleanup matters.`
 
 // prettier-ignore
 const llmOnlyGuide = `## llm() in Code Mode

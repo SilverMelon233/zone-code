@@ -102,7 +102,6 @@ export function useOpenInApp(input: { session: MountedSession; path: () => strin
     () =>
       !!desktop &&
       input.session.server.local &&
-      !input.path().startsWith("skill://") &&
       !input.path().startsWith("/builtin/"),
   )
 

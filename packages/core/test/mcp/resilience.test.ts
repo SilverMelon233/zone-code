@@ -271,10 +271,10 @@ describe("MCP reconnect", () => {
     }),
   )
 
-  it.effect("retains instructions alongside skills after a drop", () =>
+  it.effect("retains instructions after a drop", () =>
     Effect.gen(function* () {
       const denied = { value: false }
-      const server = yield* serve({ era: "legacy", skills: true })
+      const server = yield* serve({ era: "legacy" })
       server.intercept((request) =>
         denied.value && request.headers.get("mcp-session-id") === null
           ? new Response(null, { status: 501 })
@@ -284,7 +284,6 @@ describe("MCP reconnect", () => {
         servers: { fixture: remote(server.url) },
       })
       yield* place.settled("fixture")
-      yield* until("the skills listing", place.skills.list(), (skills) => skills.length > 0)
       const instructions = yield* place.mcp.instructions()
       expect(instructions.length).toBeGreaterThan(0)
 

@@ -15,7 +15,6 @@ export const isFileTab = (id: string) => id.startsWith("//")
 export function resolveOpenInAppPath(root: string, path: string) {
   if (!path) return root
 
-  if (path.startsWith("skill://")) return path
 
   const windowsRoot = root.startsWith("\\\\") || /^[A-Za-z]:[\\/]/.test(root)
 

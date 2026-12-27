@@ -2,7 +2,6 @@ export * as SessionTransfer from "./transfer.js"
 
 import { SessionTransfer } from "@zonecode/schema/session-transfer"
 import { Tool } from "@zonecode/schema/tool"
-import { Skill } from "@zonecode/schema/skill"
 import { eq, inArray } from "drizzle-orm"
 import { Clock, Context, DateTime, Effect, Layer, Schema } from "effect"
 import { map } from "effect/Array"
@@ -317,14 +316,6 @@ function sanitizeMessage(message: SessionMessage.Info): SessionMessage.Info {
           ? { ...agent.mention, text: redact("agent-mention", String(index), agent.mention.text) }
           : undefined,
       })),
-      skills: message.skills?.map((skill, index) => ({
-        ...skill,
-        name: Skill.Name.make(redact("skill-name", String(index), skill.name)),
-        text: skill.text === undefined ? undefined : redact("skill", String(index), skill.text),
-        mention: skill.mention
-          ? { ...skill.mention, text: redact("skill-mention", String(index), skill.mention.text) }
-          : undefined,
-      })),
     }
   if (message.type === "synthetic")
     return {
@@ -337,7 +328,6 @@ function sanitizeMessage(message: SessionMessage.Info): SessionMessage.Info {
           : redact("synthetic-description", message.id, message.description),
     }
   if (message.type === "system") return { ...message, metadata: meta, text: redact("system", message.id, message.text) }
-  if (message.type === "skill") return { ...message, metadata: meta, text: redact("skill", message.id, message.text) }
   if (message.type === "shell")
     return {
       ...message,

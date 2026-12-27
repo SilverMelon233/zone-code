@@ -29,7 +29,6 @@ import { ConfigProviderPlugin } from "../config/plugin/provider.js"
 import { ConfigPolicyPlugin } from "../config/plugin/policy.js"
 import { ConfigReferencePlugin } from "../config/plugin/reference.js"
 import { ConfigSessionSearchPlugin } from "../config/plugin/session-search.js"
-import { ConfigSkillPlugin } from "../config/plugin/skill.js"
 import { VideoGeneration } from "../video-generation.js"
 import { Worktree } from "../worktree.js"
 import { WorktreeStrategies } from "../worktree/strategies.js"
@@ -75,8 +74,6 @@ import { SharedCache } from "../shared-cache.js"
 import { Shell } from "../shell.js"
 import { ShellSelect } from "../shell/select.js"
 import { Snapshot } from "../snapshot.js"
-import { Skill } from "../skill.js"
-import { SkillDiscovery } from "../skill/discovery.js"
 import { Watcher } from "../filesystem/watcher.js"
 import { PatchTool } from "../tool/plugin/patch.js"
 import { EditTool } from "../tool/plugin/edit.js"
@@ -100,7 +97,6 @@ import { SessionInterruptTool } from "../tool/plugin/session-interrupt.js"
 import { CancelTool } from "../tool/plugin/cancel.js"
 import { SessionSearchTools } from "../tool/plugin/session-search.js"
 import { ShellTool } from "../tool/plugin/shell.js"
-import { SkillTool } from "../tool/plugin/skill.js"
 import { SubagentTool } from "../tool/plugin/subagent.js"
 import { CodeModeAgentsPlugin } from "../tool/plugin/codemode-agents.js"
 import { CodeModeAgents } from "../codemode/agents.js"
@@ -127,8 +123,6 @@ import { DynamicProviderPlugin } from "./provider/dynamic.js"
 import { OpencodePlugin } from "./provider/opencode.js"
 import { ClaudeWebSearch } from "./provider/claude-agent/claude/websearch.js"
 import { WebSearchPlugins } from "./websearch/index.js"
-import { SkillPlugin } from "./skill.js"
-import { McpSkillPlugin } from "./mcp-skill.js"
 import { VcsHgPlugin } from "./vcs/hg.js"
 import { ToolInputRepairPlugin } from "./tool-input-repair.js"
 import { OptimizePlugin } from "./optimize.js"
@@ -202,8 +196,6 @@ const nodes = [
   Shell.node,
   ShellSelect.node,
   Snapshot.node,
-  Skill.node,
-  SkillDiscovery.node,
   Tool.node,
   ToolOutput.node,
   Watcher.node,
@@ -233,7 +225,6 @@ const pre = [
   PlanPlugin.Plugin,
   CommandPlugin.Plugin,
   GoalPlugin.Plugin,
-  SkillPlugin.Plugin,
   VcsHgPlugin.Plugin,
   ModelsDevPlugin,
   ...ProviderPlugins,
@@ -263,18 +254,12 @@ const pre = [
   SessionInterruptTool.Plugin,
   SessionSearchTools.Plugin,
   ShellTool.Plugin,
-  SkillTool.Plugin,
   SubagentTool.Plugin,
   CodeModeAgentsPlugin.Plugin,
   TodoTool.Plugin,
   WebSearchTool.Plugin,
   WriteTool.Plugin,
   WarmingPlugin.Plugin,
-  // After built-in skill plugins and before external plugins, so plugin `skill.transform` callbacks see disk and MCP
-  // skills while `ConfigPolicyPlugin` in `post` still enforces `skill.use` rules last.
-  ConfigSkillPlugin.CompatibilityPlugin,
-  ConfigSkillPlugin.Plugin,
-  McpSkillPlugin.Plugin,
 ] as const satisfies readonly InternalPlugin[]
 
 const post = [

@@ -7,7 +7,6 @@ import { runInNewContext } from "node:vm"
 import { Effect, Schema } from "effect"
 import { Browser } from "../src/rpc.js"
 import { BrowserFiles } from "../src/files.js"
-import { BrowserSkill } from "../src/skill.js"
 import { BrowserTools } from "../src/tools.js"
 
 const tabID = Browser.TabID.make(`tab_${crypto.randomUUID()}`)
@@ -30,10 +29,6 @@ test("model-written aliases decode to canonical desktop actions; conflicting cho
   expect(() => parse({ type: "find", tabID })).toThrow("Missing text")
   expect(() => parse({ type: "evaluate", tabID, expression: "1", code: "2" })).toThrow("Conflicting")
   expect(parse({ type: "evaluate", tabID, expression: "1", script: "1" })).toEqual({ type: "evaluate", tabID, script: "1" })
-})
-
-test("built-in browser skill uses a virtual skill:// URI", () => {
-  expect(String(BrowserSkill.info.path)).toBe("skill://browser/SKILL.md")
 })
 
 test("URL normalization refuses extension pages, which would run with the extension's privileges", () => {
@@ -97,7 +92,7 @@ test("a workspace file takes one route, whichever parameter names it", () => {
     expect(() => open(input)).toThrow("Pass the file's own path to browser.tabs.open({ path })")
     expect(() => move(input)).toThrow("Pass the file's own path to browser.navigate({ tabID, path })")
   }
-  for (const path of ["https://example.com/report.html", "skill://browser/SKILL.md", " "]) {
+  for (const path of ["https://example.com/report.html", " "]) {
     expect(() => open({ path })).toThrow("browser.tabs.open needs path to name a workspace file")
     expect(() => move({ path })).toThrow("browser.navigate needs path to name a workspace file")
   }
@@ -348,7 +343,7 @@ test("a workspace file's path resolves the way the file panel resolves it", asyn
     // A backslash is a separator on every server, as it is in the pane.
     for (const path of ["site/docs", "site\\docs"])
       expect(await locate(path)).toEqual({ absolute: join(directory, "site", "docs"), found: false, directory: true })
-    for (const path of ["https://example.com/report.html", "skill://browser/SKILL.md"])
+    for (const path of ["https://example.com/report.html"])
       expect(await locate(path)).toBeUndefined()
     // A workspace reached through a link (macOS's tmpdir is under /private) keeps its own spelling and asks once.
     const linked = `${directory}-link`

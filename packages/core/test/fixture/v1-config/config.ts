@@ -14,7 +14,6 @@ import { ConfigPermissionV1 } from "@zonecode/core/v1/config/permission"
 import { ConfigPluginV1 } from "@zonecode/core/v1/config/plugin"
 import { ConfigProviderV1 } from "@zonecode/core/v1/config/provider"
 import { ConfigServerV1 } from "./server"
-import { ConfigSkillsV1 } from "./skills"
 
 const LogLevelRef = Schema.Literals(["DEBUG", "INFO", "WARN", "ERROR"]).annotate({
   identifier: "LogLevel",
@@ -33,7 +32,6 @@ export const Info = Schema.Struct({
   command: Schema.optional(Schema.Record(Schema.String, ConfigCommandV1.Info)).annotate({
     description: "Command configuration, see https://zonecode.ai/docs/commands",
   }),
-  skills: Schema.optional(ConfigSkillsV1.Info).annotate({ description: "Additional skill folder paths" }),
   references: Schema.optional(ConfigReference.Info).annotate({
     description: "Named git or local directory references",
   }),

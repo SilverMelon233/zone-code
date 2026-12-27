@@ -85,7 +85,6 @@ export function activityLabel(parts: readonly ActivityGroupPart[], i18n: UiI18n,
       ["ui.timeline.activity.searches", summary.searches + codemodeSearches] as const,
       ["ui.timeline.activity.webSearches", summary.webSearches] as const,
       ["ui.timeline.activity.pages", summary.pages] as const,
-      ["ui.timeline.activity.skills", summary.skills] as const,
     ].flatMap(([key, value]) => (value > 0 ? [i18n.plural(key, value)] : []))
 
   // Commands are counted, never quoted: a command can be any length.
@@ -214,7 +213,6 @@ function toolTitle(name: string, i18n: UiI18n) {
     write: "ui.messagePart.title.write",
     patch: "ui.tool.patch",
     question: "ui.tool.questions",
-    skill: "ui.tool.skill",
   }[name]
 
   return key ? i18n.t(key) : name

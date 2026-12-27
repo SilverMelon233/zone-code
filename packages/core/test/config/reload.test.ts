@@ -11,7 +11,6 @@ import { ConfigCommandPlugin } from "@zonecode/core/config/plugin/command"
 import { ConfigPolicyPlugin } from "@zonecode/core/config/plugin/policy"
 import { ConfigProviderPlugin } from "@zonecode/core/config/plugin/provider"
 import { ConfigReferencePlugin } from "@zonecode/core/config/plugin/reference"
-import { ConfigSkillPlugin } from "@zonecode/core/config/plugin/skill"
 import { ConfigObservers } from "@zonecode/core/config/plugin/observers"
 import { Bus } from "@zonecode/core/bus"
 import { Integration } from "@zonecode/core/integration"
@@ -20,7 +19,6 @@ import { PluginHost } from "@zonecode/core/plugin/host"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { Provider } from "@zonecode/core/provider"
 import { Reference } from "@zonecode/core/reference"
-import { Skill } from "@zonecode/core/skill"
 import { State } from "@zonecode/core/state"
 import { WebSearch } from "@zonecode/core/websearch"
 import { ShellSelect } from "@zonecode/core/shell/select"
@@ -52,51 +50,6 @@ const decode = Schema.decodeUnknownSync(Info)
 const document = path.join(import.meta.dir, "zonecode.json")
 
 describe("config plugin reloads", () => {
-  for (const input of [
-    { root: ".agents", global: false },
-  ]) {
-    it.live(`loads skills when ${input.root} appears after startup`, () =>
-      Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
-        Effect.flatMap((tmp) =>
-          Effect.gen(function* () {
-            const project = path.join(tmp.path, "project")
-            const root = path.resolve(project, input.root)
-            const file = path.join(project, "zonecode.json")
-            yield* Effect.promise(async () => {
-              await fs.mkdir(path.join(project, "home"), { recursive: true })
-              await fs.mkdir(path.join(project, "global"))
-              await Bun.write(file, JSON.stringify({ shell: "initial" }))
-            })
-            return yield* Effect.gen(function* () {
-              const config = yield* Config.Service
-              const plugins = yield* Plugin.Service
-              const skills = yield* Skill.Service
-              const host = yield* PluginHost.make(plugins, "test")
-              yield* ConfigSkillPlugin.CompatibilityPlugin.effect(host)
-              expect(yield* skills.list()).toEqual([])
-
-              // Finish startup by observing an ordinary config reload before creating the root.
-              yield* Effect.promise(() => Bun.write(file, JSON.stringify({ shell: "ready" })))
-              yield* waitUntil(
-                config.entries().pipe(Effect.map((entries) => Config.latest(entries, "shell") === "ready")),
-              )
-              const skill = path.join(root, "skills", "probe", "SKILL.md")
-              yield* Effect.promise(() =>
-                Bun.write(skill, "---\nname: probe\ndescription: Hot reload\n---\nTest skill"),
-              )
-              yield* waitUntil(skills.list().pipe(Effect.map((items) => items.some((item) => item.id === "probe"))))
-              expect((yield* skills.list())[0]?.path).toBe(AbsolutePath.make(skill))
-              yield* Effect.promise(() => fs.rm(root, { recursive: true }))
-              yield* waitUntil(skills.list().pipe(Effect.map((items) => items.length === 0)))
-              yield* Effect.promise(() => Bun.write(skill, "---\nname: probe\ndescription: Recreated\n---\nTest skill"))
-              yield* waitUntil(skills.list().pipe(Effect.map((items) => items[0]?.description === "Recreated")))
-            }).pipe(Effect.provide(liveConfig(project, undefined, { global: input.global })))
-          }),
-        ),
-      ),
-    )
-  }
-
   it.live("retains readiness signalled synchronously during initial config startup", () =>
     Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
       Effect.flatMap((tmp) => {
@@ -278,20 +231,17 @@ describe("config plugin reloads", () => {
       const bus = yield* Bus.Service
       const plugins = yield* Plugin.Service
       const references = yield* Reference.Service
-      const skills = yield* Skill.Service
       const host = yield* PluginHost.make(plugins, "test")
       const test = yield* Config.Test
 
       yield* ConfigAgentPlugin.Plugin.effect(host)
       yield* ConfigCommandPlugin.Plugin.effect(host)
-      yield* ConfigSkillPlugin.Plugin.effect(host)
       yield* ConfigReferencePlugin.Plugin.effect(host)
       yield* ConfigProviderPlugin.Plugin.effect(host)
 
       expect((yield* agents.get(Agent.ID.make("first")))?.description).toBe("First agent")
       expect((yield* commands.get("first"))?.description).toBe("First command")
       expect(yield* integrations.get(Integration.ID.make("first"))).toBeDefined()
-      expect((yield* skills.list()).some((skill) => skill.id === "first")).toBe(true)
       expect((yield* references.list()).map((reference) => reference.name)).toEqual(["first"])
       expect(yield* providers.get(Provider.ID.make("first"))).toBeDefined()
 
@@ -309,15 +259,11 @@ describe("config plugin reloads", () => {
             (yield* integrations.get(Integration.ID.make("second"))) !== undefined &&
             (yield* references.list()).some((reference) => reference.name === "second") &&
             (yield* providers.get(Provider.ID.make("first"))) === undefined &&
-            (yield* providers.get(Provider.ID.make("second"))) !== undefined &&
-            (yield* skills.list()).every((skill) => skill.id !== "first") &&
-            (yield* skills.list()).some((skill) => skill.id === "second")
+            (yield* providers.get(Provider.ID.make("second"))) !== undefined
           )
         }),
       )
 
-      expect((yield* skills.list()).some((skill) => skill.id === "first")).toBe(false)
-      expect((yield* skills.list()).some((skill) => skill.id === "second")).toBe(true)
     }).pipe(
       Effect.provide(Config.testLayer([config("first")])),
       Effect.provideService(Global.Service, Global.Service.of(Global.make())),
@@ -335,7 +281,6 @@ describe("config plugin reloads", () => {
       const tracked = new Set<string>([
         Agent.Event.Updated.type,
         Command.Event.Updated.type,
-        Skill.Event.Updated.type,
         Reference.Event.Updated.type,
         WebSearch.Event.Updated.type,
         Integration.Event.Updated.type,
@@ -343,7 +288,7 @@ describe("config plugin reloads", () => {
         Credential.Event.Switched.type,
       ])
       const counts = new Map<string, number>()
-      const reloads = { agent: 0, command: 0, skill: 0, reference: 0, websearch: 0, integration: 0 }
+      const reloads = { agent: 0, command: 0, reference: 0, websearch: 0, integration: 0 }
       const count = (type: string) => counts.get(type) ?? 0
       yield* Effect.acquireRelease(
         bus.listen((event) =>
@@ -363,10 +308,6 @@ describe("config plugin reloads", () => {
         command: {
           ...baseHost.command,
           reload: () => baseHost.command.reload().pipe(Effect.tap(() => Effect.sync(() => void reloads.command++))),
-        },
-        skill: {
-          ...baseHost.skill,
-          reload: () => baseHost.skill.reload().pipe(Effect.tap(() => Effect.sync(() => void reloads.skill++))),
         },
         reference: {
           ...baseHost.reference,
@@ -391,8 +332,7 @@ describe("config plugin reloads", () => {
           )
           yield* ConfigAgentPlugin.Plugin.effect(host)
           yield* ConfigCommandPlugin.Plugin.effect(host)
-          yield* ConfigSkillPlugin.Plugin.effect(host)
-          yield* ConfigPolicyPlugin.Plugin.effect(host)
+              yield* ConfigPolicyPlugin.Plugin.effect(host)
           yield* ConfigReferencePlugin.Plugin.effect(host)
           yield* ConfigObservers.websearch.effect(host)
           yield* ConfigProviderPlugin.Plugin.effect(host)
@@ -401,7 +341,6 @@ describe("config plugin reloads", () => {
       expect(Object.fromEntries(counts)).toEqual({
         [Agent.Event.Updated.type]: 1,
         [Command.Event.Updated.type]: 1,
-        [Skill.Event.Updated.type]: 1,
         [Reference.Event.Updated.type]: 1,
         [WebSearch.Event.Updated.type]: 1,
         [Integration.Event.Updated.type]: 1,
@@ -415,7 +354,6 @@ describe("config plugin reloads", () => {
           () =>
             reloads.agent === 1 &&
             reloads.command === 1 &&
-            reloads.skill === 1 &&
             reloads.reference === 1 &&
             reloads.websearch === 1 &&
             reloads.integration === 1,
@@ -442,7 +380,6 @@ describe("config plugin reloads", () => {
           () =>
             reloads.agent === 2 &&
             reloads.command === 2 &&
-            reloads.skill === 2 &&
             reloads.reference === 2 &&
             reloads.websearch === 2 &&
             reloads.integration === 2,
@@ -459,7 +396,6 @@ describe("config plugin reloads", () => {
           () =>
             reloads.agent === 3 &&
             reloads.command === 3 &&
-            reloads.skill === 4 &&
             reloads.reference === 3 &&
             reloads.websearch === 4 &&
             reloads.integration === 3,
@@ -468,7 +404,6 @@ describe("config plugin reloads", () => {
       expect(Object.fromEntries(counts)).toEqual({
         [Agent.Event.Updated.type]: 1,
         [Command.Event.Updated.type]: 1,
-        [Skill.Event.Updated.type]: 1,
         [Reference.Event.Updated.type]: 1,
         [WebSearch.Event.Updated.type]: 1,
         [Integration.Event.Updated.type]: 1,
@@ -504,7 +439,6 @@ function config(name: string) {
     info: decode({
       agents: { [name]: { description: `${title(name)} agent`, mode: "subagent" } },
       commands: { [name]: { template: `${title(name)} command`, description: `${title(name)} command` } },
-      skills: [path.join(import.meta.dir, "fixture", "skills", `${name}-source`)],
       references: { [name]: `/references/${name}` },
       providers: { [name]: { models: { chat: { name: `${title(name)} model` } } } },
     }),

@@ -17,7 +17,6 @@ import { SessionError } from "./session-error.js"
 import { Instruction } from "./instruction.js"
 import { InstructionEntry } from "./instruction-entry.js"
 import { Agent } from "./agent.js"
-import { Skill as SkillSchema } from "./skill.js"
 import { Money } from "./money.js"
 import { Snapshot } from "./snapshot.js"
 import { TokenUsage } from "./token-usage.js"
@@ -293,19 +292,6 @@ export const Synthetic = Event.durable({
 })
 export type Synthetic = typeof Synthetic.Type
 
-export namespace Skill {
-  export const Activated = Event.durable({
-    type: "session.skill.activated",
-    ...options,
-    schema: {
-      ...Base,
-      id: SkillSchema.ID,
-      name: SkillSchema.Name,
-      text: Schema.String,
-    },
-  })
-  export type Activated = typeof Activated.Type
-}
 
 export namespace Shell {
   export const Started = Event.durable({
@@ -702,7 +688,6 @@ export const Definitions = Event.inventory(
   Execution.Interrupted,
   InstructionsUpdated,
   Synthetic,
-  Skill.Activated,
   Shell.Started,
   Shell.Ended,
   Step.Started,

@@ -4,7 +4,6 @@ import type { Permission } from "@zonecode/schema/permission"
 import type { Session } from "@zonecode/schema/session"
 import { Tool } from "@zonecode/schema/tool"
 import type { Browser } from "./rpc.js"
-import { BrowserSkill } from "./skill.js"
 import { Wildcard } from "./wildcard.js"
 
 /** How long one permission sync (`session.get` and, when needed, `session.update`) may take. The desktop waits 15 s. */
@@ -13,11 +12,8 @@ export const PERMISSION_SYNC_TIMEOUT_MS = 10_000
 /** How long a dispatched browser command may run before it times out and is cancelled on the desktop. */
 export const REQUEST_TIMEOUT_MS = 60_000
 
-/** The browser tools and their skill, which an attachment allows together. */
-export const ACCESS = [
-  { action: "browser", resource: "*" },
-  { action: "skill", resource: BrowserSkill.id },
-] as const
+/** The browser tools, which an attachment allows together. */
+export const ACCESS = [{ action: "browser", resource: "*" }] as const
 
 /** The one `session.permissions` sync in flight for a session: grant (`allow`) or revoke the browser rules. */
 export type PermissionSync = { readonly attempt: number; readonly allow: boolean }

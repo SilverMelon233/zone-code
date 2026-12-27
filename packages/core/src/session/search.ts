@@ -22,7 +22,7 @@ const SNIPPET_CONTEXT = 120
 const TOOL_SUMMARY_INPUT = 120
 const MAX_MATCHES_PER_SESSION = 3
 
-const VISIBLE_TYPES = ["user", "assistant", "compaction", "shell", "synthetic", "skill"] as const
+const VISIBLE_TYPES = ["user", "assistant", "compaction", "shell", "synthetic"] as const
 const VISIBLE_WITH_SYSTEM = [...VISIBLE_TYPES, "system"] as const
 
 class IndexUnavailableError extends Schema.TaggedError<IndexUnavailableError>()(
@@ -498,8 +498,7 @@ function formatMessage(
   if (
     message.type === "user" ||
     message.type === "synthetic" ||
-    message.type === "system" ||
-    message.type === "skill"
+    message.type === "system"
   ) {
     const text = nonEmpty(message.text)
     if (text !== undefined) base.text = text

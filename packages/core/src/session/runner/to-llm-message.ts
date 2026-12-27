@@ -160,7 +160,6 @@ const attachmentContent = (
 }
 
 export const userContent = (message: Prompt, paths?: AttachmentPaths) => [
-  ...(message.skills ?? []).flatMap((skill) => (skill.text === undefined ? [] : [TextPart.make(skill.text)])),
   ...(message.text === "" ? [] : [TextPart.make(message.text)]),
   ...userAttachmentContent(message.files ?? [], paths),
 ]
@@ -394,8 +393,6 @@ function toLLMMessage(
         }),
       ]
     case "synthetic":
-      return [Message.make({ id: message.id, role: "user", content: message.text })]
-    case "skill":
       return [Message.make({ id: message.id, role: "user", content: message.text })]
     case "system":
       return [Message.system(message.text)]

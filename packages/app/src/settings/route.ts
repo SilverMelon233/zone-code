@@ -33,7 +33,7 @@ export type SettingsProjectTab = "general" | "extensions"
 
 type SettingsViewState = {
   target?: string
-  subtab?: "mcps" | "plugins" | "skills" | "lsps"
+  subtab?: "mcps" | "plugins" | "lsps"
   searchActivation?: number
 }
 
@@ -76,7 +76,6 @@ const projectTabs: Record<SettingsProjectTab, true> = {
 const subtabs: Record<NonNullable<SettingsView["subtab"]>, true> = {
   mcps: true,
   plugins: true,
-  skills: true,
   lsps: true,
 }
 

@@ -14,9 +14,8 @@ import { Image } from "../image.js"
 import { Mime } from "../mime.js"
 import { Plugin } from "../plugin/service.js"
 import { PluginHooks } from "../plugin/hooks.js"
-import { Skill } from "../skill.js"
 import { SessionBlob } from "./blob.js"
-import { AttachmentError, SkillNotFoundError } from "./error.js"
+import { AttachmentError } from "./error.js"
 import { SessionStored } from "./stored.js"
 
 // Image types the resizer can decode; others such as HEIC and AVIF go to the provider unchanged.
@@ -26,7 +25,6 @@ export type Input = {
   text: string
   files?: PromptInput.Prompt["files"]
   agents?: PromptInput.Prompt["agents"]
-  skills?: PromptInput.Prompt["skills"]
   metadata?: Record<string, unknown>
   delivery?: SessionInbox.Delivery
 }
@@ -45,7 +43,6 @@ export const prepare = Effect.fn("SessionPrompt.prepare")(function* (request: {
       text: request.input.text,
       files: request.input.files?.slice(),
       agents: request.input.agents?.slice(),
-      skills: request.input.skills?.slice(),
     }),
     metadata: structuredClone(request.input.metadata),
     delivery: request.input.delivery ?? "steer",
@@ -65,32 +62,8 @@ export const materialize = Effect.fn("SessionPrompt.materialize")(function* (
   const files = input.files
     ? yield* Effect.forEach(input.files, (file) => materializeAttachment(file, options.stage), { concurrency: 8 })
     : undefined
-  const requested = input.skills
-  const selected = yield* Effect.gen(function* () {
-    if (!requested?.length) return undefined
-    const fs = yield* FSUtil.Service
-    const skillService = yield* Skill.Service
-    const prepared = new Map<Skill.ID, Skill.Name>()
-    return yield* Effect.forEach(requested, (attachment) =>
-      Effect.gen(function* () {
-        const name = prepared.get(attachment.id)
-        if (name !== undefined) return { id: attachment.id, name, mention: attachment.mention }
-        // Resolves an MCP skill named by its `<server>:<SKILL.md URI>` too, failing with why it couldn't load.
-        const skill = yield* skillService.resolve(attachment.id)
-        if (!skill) return yield* new SkillNotFoundError({ skill: attachment.id })
-        prepared.set(skill.id, skill.name)
-        const content = yield* skillService.instructions(skill.id)
-        const files = yield* skillService.files(skill.id)
-        return {
-          id: skill.id,
-          name: skill.name,
-          text: (yield* Skill.prepare(fs, { ...skill, content }, files).pipe(Effect.orDie)).output,
-          mention: attachment.mention,
-        }
-      }),
-    )
-  })
-  return { text: input.text, agents: input.agents, files, skills: selected?.length ? selected : undefined }
+  return { text: input.text, agents: input.agents, files }
+
 })
 
 const materializeAttachment = Effect.fn("SessionPrompt.materializeAttachment")(function* (

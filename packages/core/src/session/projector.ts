@@ -1035,7 +1035,6 @@ function projectSession(
             text: input.payload.text,
             files: input.payload.files,
             agents: input.payload.agents,
-            skills: input.payload.skills,
             time,
           })
         if (input.type === "synthetic")
@@ -1157,7 +1156,6 @@ function projectSession(
       })
     case SessionEvent.MessageContentUpdated.type:
     case SessionEvent.Synthetic.type:
-    case SessionEvent.Skill.Activated.type:
     case SessionEvent.Shell.Started.type:
     case SessionEvent.Shell.Ended.type:
     case SessionEvent.Step.FirstToken.type:

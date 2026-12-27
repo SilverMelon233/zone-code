@@ -32,7 +32,6 @@ const SOURCE_BUCKET: Readonly<Record<string, BucketID>> = {
   "core/codemode": "cm_catalog",
   "core/codemode-agents": "cm_catalog",
   "core/mcp-guidance": "mcp",
-  "core/skill-guidance": "skills",
   "core/instructions": "agents_local",
   "core/cwd-instructions": "agents_local",
 }
@@ -64,7 +63,6 @@ export function classifyToolCall(
     if (kinds.size === 1 && kinds.has("shell")) return { cat: "shell", label: compact(cmd) || "shell", isCm: false }
     return { cat: "codemode", label: tool ? `execute (${tool})` : "execute", isCm: true }
   }
-  if (name === "skill") return { cat: "skills", label: str(inp?.id) || "skill", isCm: false }
   if (name === "subagent" || name === "task")
     return { cat: "agents", label: compact(str(inp?.description)) || name, isCm: false }
   if (FILE_DIRECT.has(name))

@@ -122,7 +122,6 @@ describe("HomeMemoryPlugin", () => {
       expect(projectMemory?.path).toBe(homeMemory?.path)
       expect(homeMemory?.description).toContain(path.join(directory, "memory", "projects"))
       expect(homeMemory?.description).toContain(path.join(directory, "scripts"))
-      expect(homeMemory?.description).toContain(path.join("config", "skills", "<name>", "SKILL.md"))
 
       const folders = yield* Effect.promise(() => fs.readdir(directory))
       expect(folders.toSorted()).toEqual(["docs", "memory", "scripts"])
@@ -237,7 +236,6 @@ describe("HomeMemoryPlugin", () => {
         storage,
         session,
         directory: "/tmp/memory",
-        skills: "/tmp/skills",
         home: AbsolutePath.make("/tmp/home"),
       })
 

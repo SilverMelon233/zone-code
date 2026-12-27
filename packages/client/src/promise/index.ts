@@ -19,7 +19,6 @@ export type {
   RpcEventPayload,
   WebSearchApi,
   SessionApi,
-  SkillApi,
 } from "./api.js"
 export type { EventSubscribeOutput as ZoneCodeEvent } from "./generated/types.js"
 export type {

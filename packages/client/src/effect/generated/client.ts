@@ -94,8 +94,6 @@ import type {
   ExperimentalSessionImportOutput,
   ExperimentalSessionExportInput,
   ExperimentalSessionExportOutput,
-  ExperimentalSessionSkillInput,
-  ExperimentalSessionSkillOutput,
   ExperimentalSessionWaitInput,
   ExperimentalSessionWaitOutput,
   ExperimentalSessionContextUsageInput,
@@ -227,8 +225,6 @@ import type {
   ExperimentalFileUnwatchOutput,
   CommandListInput,
   CommandListOutput,
-  SkillListInput,
-  SkillListOutput,
   RpcCallInput,
   RpcCallOutput,
   EventSubscribeInput,
@@ -580,7 +576,6 @@ const EndpointSessionPrompt = (raw: RawClient["server.session"]) => (input: Sess
         text: input["text"],
         files: input["files"],
         agents: input["agents"],
-        skills: input["skills"],
         metadata: input["metadata"],
         delivery: input["delivery"],
         resume: input["resume"],
@@ -600,7 +595,6 @@ const EndpointSessionCommand = (raw: RawClient["server.session"]) => (input: Ses
         text: input["text"],
         files: input["files"],
         agents: input["agents"],
-        skills: input["skills"],
         delivery: input["delivery"],
       },
     }).pipe(Effect.mapError(mapClientError)),
@@ -710,7 +704,7 @@ const EndpointSessionGenerate = (raw: RawClient["server.session"]) => (input: Se
   preserveEffect<SessionGenerateOutput>()(
     raw["session.generate"]({
       params: { sessionID: input["sessionID"] },
-      payload: { prompt: input["prompt"], files: input["files"], skills: input["skills"] },
+      payload: { prompt: input["prompt"], files: input["files"] },
     }).pipe(
       Effect.mapError(mapClientError),
       Effect.map((value) => value.data),
@@ -875,14 +869,6 @@ const EndpointExperimentalSessionExport =
       ),
     )
 
-const EndpointExperimentalSessionSkill = (raw: RawClient["server.session"]) => (input: ExperimentalSessionSkillInput) =>
-  preserveEffect<ExperimentalSessionSkillOutput>()(
-    raw["session.skill"]({
-      params: { sessionID: input["sessionID"] },
-      payload: { id: input["id"], resume: input["resume"] },
-    }).pipe(Effect.mapError(mapClientError)),
-  )
-
 const EndpointExperimentalSessionWait = (raw: RawClient["server.session"]) => (input: ExperimentalSessionWaitInput) =>
   preserveEffect<ExperimentalSessionWaitOutput>()(
     raw["session.wait"]({ params: { sessionID: input["sessionID"] } }).pipe(Effect.mapError(mapClientError)),
@@ -972,7 +958,6 @@ const adaptGroupExperimentalSession = (raw: RawClient["server.session"]) => ({
   stats: EndpointExperimentalSessionStats(raw),
   import: EndpointExperimentalSessionImport(raw),
   export: EndpointExperimentalSessionExport(raw),
-  skill: EndpointExperimentalSessionSkill(raw),
   wait: EndpointExperimentalSessionWait(raw),
   contextUsage: EndpointExperimentalSessionContextUsage(raw),
   contextRaw: EndpointExperimentalSessionContextRaw(raw),
@@ -1613,13 +1598,6 @@ const EndpointCommandList = (raw: RawClient["server.command"]) => (input?: Comma
   )
 
 const adaptGroupCommand = (raw: RawClient["server.command"]) => ({ list: EndpointCommandList(raw) })
-
-const EndpointSkillList = (raw: RawClient["server.skill"]) => (input?: SkillListInput) =>
-  preserveEffect<SkillListOutput>()(
-    raw["skill.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const adaptGroupSkill = (raw: RawClient["server.skill"]) => ({ list: EndpointSkillList(raw) })
 
 const EndpointRpcCall = (raw: RawClient["server.rpc"]) => (input: RpcCallInput) =>
   preserveEffect<RpcCallOutput>()(
@@ -2407,7 +2385,6 @@ const adaptClient = (raw: RawClient) => {
     permission: adaptGroupPermission(raw["server.permission"]),
     file: adaptGroupFile(raw["server.fs"]),
     command: adaptGroupCommand(raw["server.command"]),
-    skill: adaptGroupSkill(raw["server.skill"]),
     rpc: adaptGroupRpc(raw["server.rpc"]),
     event: adaptGroupEvent(raw["server.event"]),
     shell: adaptGroupShell(raw["server.shell"]),
@@ -2428,8 +2405,6 @@ const adaptClient = (raw: RawClient) => {
       import: client.experimental.session.import,
       /** @deprecated Use `client.experimental.session.export`. Removed in the next minor. */
       export: client.experimental.session.export,
-      /** @deprecated Use `client.experimental.session.skill`. Removed in the next minor. */
-      skill: client.experimental.session.skill,
       /** @deprecated Use `client.experimental.session.wait`. Removed in the next minor. */
       wait: client.experimental.session.wait,
       /** @deprecated Use `client.experimental.session.instructions`. Removed in the next minor. */

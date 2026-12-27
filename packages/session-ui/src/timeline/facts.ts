@@ -111,7 +111,6 @@ const modes = new Map<string, FactMode>(
     grep: "explore",
     webfetch: "explore",
     websearch: "explore",
-    skill: "explore",
     codemode_search: "explore",
     edit: "edit",
     write: "edit",
@@ -450,7 +449,6 @@ export type Summary = {
   searches: number
   pages: number
   webSearches: number
-  skills: number
   commands: number
   /** Files changed, once each. */
   files: string[]
@@ -486,7 +484,6 @@ export function summarize(facts: readonly Fact[]): Summary {
     searches: count(["glob", "grep", "list"]),
     pages: count(["webfetch"]),
     webSearches: count(["websearch"]),
-    skills: count(["skill"]),
     commands: foreground.filter((call) => call.mode === "run").length,
     files: [...new Set(facts.flatMap((fact) => (fact.kind === "file" ? [fact.path] : [])))],
     thoughts: facts.filter((fact) => fact.kind === "thought").length,

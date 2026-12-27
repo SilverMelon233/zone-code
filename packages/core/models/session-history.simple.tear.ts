@@ -39,7 +39,6 @@ import { SessionSchema } from "@zonecode/core/session/schema"
 import { SessionInboxTable, SessionPartTable, SessionTable } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
 import { SessionStore } from "@zonecode/core/session/store"
-import { SkillInstructions } from "@zonecode/core/skill/instructions"
 import { Snapshot } from "@zonecode/core/snapshot"
 import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
@@ -134,7 +133,6 @@ export function buildSessionHistoryLayer(
     tools: () => Effect.succeed([]),
     instructions: () => Effect.succeed([]),
     awaitStartup: () => Effect.void,
-    skills: () => Effect.succeed([]),
     prompts: () => Effect.succeed([]),
   })
   const transportStub = Layer.succeed(
@@ -172,9 +170,6 @@ export function buildSessionHistoryLayer(
       SessionModelTransport.node.replace(transportStub),
       Snapshot.node.replace(Snapshot.noopLayer),
       Mcp.node.replace(mcpStub),
-      SkillInstructions.node.replace(
-        Layer.mock(SkillInstructions.Service, { load: () => Effect.succeed(Instructions.empty) }),
-      ),
       ReferenceInstructions.node.replace(
         Layer.mock(ReferenceInstructions.Service, { load: () => Effect.succeed(Instructions.empty) }),
       ),

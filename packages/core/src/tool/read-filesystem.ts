@@ -106,14 +106,13 @@ export const read = Effect.fn("ReadTool.read")(function* (
   resource: string,
   page: PageInput = {},
 ) {
-  const virtual = resource.startsWith("skill://")
   const first = yield* files.read(input, { offset: 0, length: FIRST_CHUNK }).pipe(
     Effect.catchTag("Environment.WrongKind", (error) =>
       Effect.gen(function* () {
         if (error.actual !== "directory") return yield* new PathKindError({ resource, expected: "a file or directory" })
         if (page.offset !== undefined && page.offset < 0) return yield* new DirectoryOffsetError({ resource })
         return yield* files.list(input).pipe(
-          Effect.map((entries) => list(entries, page, virtual ? "/" : path.sep)),
+          Effect.map((entries) => list(entries, page, path.sep)),
           Effect.catchTag("Environment.WrongKind", () =>
             Effect.fail(new PathKindError({ resource, expected: "a file or directory" })),
           ),
@@ -130,9 +129,9 @@ export const read = Effect.fn("ReadTool.read")(function* (
     const whole = yield* readFile(files, input, resource)
     return {
       type: "media" as const,
-      uri: virtual ? resource : pathToFileURL(input).href,
+      uri: pathToFileURL(input).href,
       mime: media,
-      name: virtual ? path.posix.basename(input) : path.basename(input),
+      name: path.basename(input),
       bytes: whole.bytes,
     }
   }

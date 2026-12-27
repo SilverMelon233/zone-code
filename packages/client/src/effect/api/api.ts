@@ -18,7 +18,6 @@ import type { FileDiff } from "@zonecode/schema/file-diff"
 import type { Money } from "@zonecode/schema/money"
 import type { Form } from "@zonecode/schema/form"
 import type { DateTime } from "effect"
-import type { Skill } from "@zonecode/schema/skill"
 import type { SessionContextUsage } from "@zonecode/schema/session-context-usage"
 import type { SessionAsset } from "@zonecode/schema/session-asset"
 import type { InstructionEntry } from "@zonecode/schema/instruction-entry"
@@ -218,7 +217,6 @@ export type SessionPromptInput = {
   readonly text: string
   readonly files?: ReadonlyArray<PromptInput.FileAttachment> | undefined
   readonly agents?: ReadonlyArray<AgentAttachment> | undefined
-  readonly skills?: ReadonlyArray<PromptInput.SkillAttachment> | undefined
   readonly metadata?: { readonly [x: string]: unknown } | undefined
   readonly delivery?: SessionInbox.Delivery | undefined
   readonly resume?: boolean | undefined
@@ -232,7 +230,6 @@ export type SessionCommandInput = {
   readonly text: string
   readonly files?: ReadonlyArray<PromptInput.FileAttachment> | undefined
   readonly agents?: ReadonlyArray<AgentAttachment> | undefined
-  readonly skills?: ReadonlyArray<PromptInput.SkillAttachment> | undefined
   readonly delivery?: SessionInbox.Delivery | undefined
 }
 export type SessionCommandOutput = void
@@ -329,7 +326,6 @@ export type SessionGenerateInput = {
   readonly sessionID: Session.ID
   readonly prompt: string
   readonly files?: ReadonlyArray<PromptInput.FileAttachment> | undefined
-  readonly skills?: ReadonlyArray<PromptInput.SkillAttachment> | undefined
 }
 export type SessionGenerateOutput = {
   readonly text: string
@@ -469,9 +465,6 @@ export interface SessionApi<E = never> {
   /** @deprecated Use `client.experimental.session.export`. Removed in the next minor. */
   readonly export: ExperimentalSessionExportOperation<E>
 
-  /** @deprecated Use `client.experimental.session.skill`. Removed in the next minor. */
-  readonly skill: ExperimentalSessionSkillOperation<E>
-
   /** @deprecated Use `client.experimental.session.wait`. Removed in the next minor. */
   readonly wait: ExperimentalSessionWaitOperation<E>
 
@@ -579,16 +572,6 @@ export type ExperimentalSessionExportOutput = {
 export type ExperimentalSessionExportOperation<E = never> = (
   input: ExperimentalSessionExportInput,
 ) => Effect.Effect<ExperimentalSessionExportOutput, E>
-
-export type ExperimentalSessionSkillInput = {
-  readonly sessionID: Session.ID
-  readonly id: Skill.ID
-  readonly resume?: boolean | undefined
-}
-export type ExperimentalSessionSkillOutput = void
-export type ExperimentalSessionSkillOperation<E = never> = (
-  input: ExperimentalSessionSkillInput,
-) => Effect.Effect<ExperimentalSessionSkillOutput, E>
 
 export type ExperimentalSessionWaitInput = { readonly sessionID: Session.ID }
 export type ExperimentalSessionWaitOutput = void
@@ -968,22 +951,6 @@ export type ExperimentalSessionLogOutput =
             readonly text: string
             readonly description?: string | undefined
             readonly metadata?: { readonly [x: string]: unknown } | undefined
-          }
-        }
-      | {
-          readonly id: Event.ID
-          readonly created: number
-          readonly metadata?: { readonly [x: string]: unknown } | undefined
-          readonly type: "session.skill.activated"
-          readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
-          readonly data: {
-            readonly sessionID: Session.ID
-            readonly id: Skill.ID
-            readonly name: Skill.Name
-            readonly text: string
           }
         }
       | {
@@ -1510,7 +1477,6 @@ export interface ExperimentalSessionApi<E = never> {
   readonly stats: ExperimentalSessionStatsOperation<E>
   readonly import: ExperimentalSessionImportOperation<E>
   readonly export: ExperimentalSessionExportOperation<E>
-  readonly skill: ExperimentalSessionSkillOperation<E>
   readonly wait: ExperimentalSessionWaitOperation<E>
   readonly contextUsage: ExperimentalSessionContextUsageOperation<E>
   readonly contextRaw: ExperimentalSessionContextRawOperation<E>
@@ -1537,7 +1503,6 @@ export type MessageListInput = {
     | "user"
     | "synthetic"
     | "system"
-    | "skill"
     | "shell"
     | "assistant"
     | "compaction"
@@ -2266,16 +2231,6 @@ export interface CommandApi<E = never> {
   readonly list: CommandListOperation<E>
 }
 
-export type SkillListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type SkillListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Skill.Info> }
-export type SkillListOperation<E = never> = (input?: SkillListInput) => Effect.Effect<SkillListOutput, E>
-
-export interface SkillApi<E = never> {
-  readonly list: SkillListOperation<E>
-}
-
 export type RpcCallInput = {
   readonly rpcID: string
   readonly method: string
@@ -2323,7 +2278,6 @@ export type EventSubscribeInput = {
         | "session.execution.interrupted"
         | "session.instructions.updated"
         | "session.synthetic"
-        | "session.skill.activated"
         | "session.shell.started"
         | "session.shell.ended"
         | "session.step.started"
@@ -2363,7 +2317,6 @@ export type EventSubscribeInput = {
         | "worktree.resolved"
         | "command.updated"
         | "config.updated"
-        | "skill.updated"
         | "shell.created"
         | "shell.exited"
         | "shell.deleted"
@@ -3245,15 +3198,6 @@ export type SessionExportOutput = ExperimentalSessionExportOutput
 /** @deprecated Use `ExperimentalSessionExportOperation`. Removed in the next minor. */
 export type SessionExportOperation<E = never> = ExperimentalSessionExportOperation<E>
 
-/** @deprecated Use `ExperimentalSessionSkillInput`. Removed in the next minor. */
-export type SessionSkillInput = ExperimentalSessionSkillInput
-
-/** @deprecated Use `ExperimentalSessionSkillOutput`. Removed in the next minor. */
-export type SessionSkillOutput = ExperimentalSessionSkillOutput
-
-/** @deprecated Use `ExperimentalSessionSkillOperation`. Removed in the next minor. */
-export type SessionSkillOperation<E = never> = ExperimentalSessionSkillOperation<E>
-
 /** @deprecated Use `ExperimentalSessionWaitInput`. Removed in the next minor. */
 export type SessionWaitInput = ExperimentalSessionWaitInput
 
@@ -3479,7 +3423,6 @@ export interface AppApi<E = never> {
   readonly permission: PermissionApi<E>
   readonly file: FileApi<E>
   readonly command: CommandApi<E>
-  readonly skill: SkillApi<E>
   readonly rpc: RpcApi<E>
   readonly event: EventApi<E>
   readonly shell: ShellApi<E>

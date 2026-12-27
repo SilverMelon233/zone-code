@@ -35,7 +35,6 @@ export type {
   PromptModel,
   QuoteComment,
   QuoteContextItem,
-  SkillPart,
   SessionPart,
   TextPart,
 } from "./schema"

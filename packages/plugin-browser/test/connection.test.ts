@@ -19,7 +19,6 @@ type ToolDefinition = { name: string; options?: { namespace?: string }; execute:
 
 const grant: Rule[] = [
   { action: "browser", resource: "*", effect: "allow" },
-  { action: "skill", resource: "browser", effect: "allow" },
 ]
 const rule = (resource: string, effect: Rule["effect"], action = "browser"): Rule => ({ action, resource, effect })
 const tabID = Browser.TabID.make(`tab_${"1".repeat(8)}-1111-1111-1111-${"1".repeat(12)}`)
@@ -107,7 +106,6 @@ function plugin(input: {
         }),
     },
     event: { subscribe: () => Stream.empty },
-    skill: { transform: () => Effect.void },
     tool: {
       transform: (fn: (editor: { namespace: () => void; add: (tool: ToolDefinition) => void }) => void) =>
         Effect.sync(() => fn({ namespace: () => undefined, add: (tool) => void tools.push(tool) })),

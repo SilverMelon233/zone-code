@@ -927,7 +927,6 @@ function sendCommand(
             mention: file.mention,
           })),
           agents: request.agents,
-          skills: request.skills,
           delivery: value.delivery,
         }),
       // What the request waits for is not part of its place in the chain's order. A send cancelled while it waits on
@@ -1062,7 +1061,6 @@ async function admitPrompt(
       mention: file.mention,
     })),
     agents: request.agents,
-    skills: request.skills,
     metadata,
     // The data layer runs this in the prompt's turn of the send chain. The selection's commit follows what the
     // plugins prepare, so a send cancelled meanwhile stops here and nothing of it reaches the server.

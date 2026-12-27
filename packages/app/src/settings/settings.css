@@ -1381,14 +1381,17 @@
 }
 
 .settings-project-row-shell:only-child .settings-project-card {
-  height: 48px;
+  min-height: 48px;
+  height: auto;
+  padding-block: 8px;
   padding-inline: 16px;
   border-radius: 8px;
 }
 
 .settings-project-card {
   display: flex;
-  height: 40px;
+  min-height: 40px;
+  height: auto;
   align-items: center;
   gap: 8px;
   padding-inline: 12px;

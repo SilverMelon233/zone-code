@@ -19,7 +19,7 @@ export const Plugin = define({
     const websearch = yield* WebSearch.Service
     const bus = yield* Bus.Service
     const reload = State.batch(
-      Effect.all([ctx.provider.reload(), ctx.mcp.reload(), ctx.skill.reload(), websearch.reload()], {
+      Effect.all([ctx.provider.reload(), ctx.mcp.reload(), websearch.reload()], {
         discard: true,
       }),
     )
@@ -86,12 +86,6 @@ export const Plugin = define({
       const statements = policies()
       for (const [name] of servers.list()) {
         if (ManagedPolicy.decision(statements, "mcp.use", name) === "deny") servers.remove(name)
-      }
-    })
-    yield* ctx.skill.transform((skills) => {
-      const statements = policies()
-      for (const skill of skills.list()) {
-        if (ManagedPolicy.decision(statements, "skill.use", skill.id) === "deny") skills.remove(skill.id)
       }
     })
   }),

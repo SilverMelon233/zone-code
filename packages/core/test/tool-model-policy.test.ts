@@ -18,7 +18,6 @@ import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionContext } from "@zonecode/core/session/context"
 import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
-import { SkillInstructions } from "@zonecode/core/skill/instructions"
 import { Tool } from "@zonecode/core/tool"
 import { modelTools } from "@zonecode/core/tool/model-policy"
 import { EditTool } from "@zonecode/core/tool/plugin/edit"
@@ -126,7 +125,6 @@ const makeContextLayer = (overrides: string | undefined) =>
           load: emptyInstructions,
         }),
       ),
-      SkillInstructions.node.replace(Layer.mock(SkillInstructions.Service, { load: emptyInstructions })),
       ReferenceInstructions.node.replace(Layer.mock(ReferenceInstructions.Service, { load: emptyInstructions })),
     ]),
   ).pipe(Layer.provide(Layer.succeed(Flag.Overrides, overrides)))

@@ -27,7 +27,7 @@ export const node = makeGlobalNode({
 export const origin = "http://zonecode.local"
 
 /**
- * Curated ZoneCode API endpoints exposed to `zonecode://` and documented in `skill://zonecode/api.md`, as
+ * Curated ZoneCode API endpoints exposed to `zonecode://`, as
  * `METHOD /path`. A trailing `*` matches the path itself or any child segment; `/*` matches only child segments.
  * Anything not listed, including new routes, stays out until it is added here.
  */
@@ -71,7 +71,6 @@ export const allowed = [
   "GET /api/info",
   "GET /api/agent*",
   "GET /api/command",
-  "GET /api/skill",
   "GET /api/model*",
   "GET /api/provider*",
   "GET /api/reference",
@@ -128,7 +127,7 @@ function matches(method: string, target: string, template: boolean) {
 }
 
 export function disallowed(method: string, route: string) {
-  return `zonecode:// does not expose ${method} ${route}. It only exposes a curated subset of the ZoneCode API (see skill://zonecode/api.md); use a built-in tool or the \`zonecode api\` CLI instead.`
+  return `zonecode:// does not expose ${method} ${route}. It only exposes a curated subset of the ZoneCode API ; use a built-in tool or the \`zonecode api\` CLI instead.`
 }
 
 // RFC 3986 unreserved characters (`A-Z`, `a-z`, `0-9`, `-`, `.`, `_`, `~`). `encodeURIComponent` never encodes them,

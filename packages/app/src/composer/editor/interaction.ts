@@ -346,8 +346,6 @@ export function createComposerEditor(input: {
 
       if (item.kind === "reference") return "reference"
 
-      if (item.kind === "skill") return "skill"
-
       if (item.kind === "agent") return "agent"
 
       if (item.kind === "resource") return "resource"
@@ -357,7 +355,7 @@ export function createComposerEditor(input: {
       return "file"
     },
     sortGroupsBy: (a, b) => {
-      const order = ["attachment", "skill", "agent", "session", "reference", "resource", "recent", "file"]
+      const order = ["attachment", "agent", "session", "reference", "resource", "recent", "file"]
 
       return order.indexOf(a.category) - order.indexOf(b.category)
     },

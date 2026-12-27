@@ -5,15 +5,12 @@ import {
   ResourceTemplate,
   type CallToolResult,
 } from "@modelcontextprotocol/server"
-import { skillEntry, SkillsExtension } from "@modelcontextprotocol/server/ext/skills"
 
 // The one MCP server every MCP test talks to. It is served in process over Streamable HTTP (both eras), over stdio by
 // ./stdio.ts, and over an in-memory transport, so each path is checked against the same surface. It imports only the
 // MCP server SDK, so the stdio child starts quickly.
 
 export interface Spec {
-  /** Offers MCP Skills: one `deploy` skill, or a skill at each folder given, below `skill://` or another base. */
-  readonly skills?: boolean | ReadonlyArray<{ readonly path: string; readonly base?: string }>
   /** Advertises MCP Events; the HTTP harness answers the events requests. */
   readonly events?: boolean
   /** Offers no resources. */
@@ -33,14 +30,9 @@ export type StdioSpec = Spec & { readonly era: Era; readonly silent?: boolean }
 export interface State {
   /** Tools added by the `change` tool, listed after the fixed ones. */
   readonly added: string[]
-  /** Serves skill files that no longer match their listed digests. */
   tampered?: boolean
-  /** Skill folders listed instead of the spec's, as by a server whose skills changed. */
-  skills?: ReadonlyArray<{ readonly path: string; readonly base?: string }>
 }
 
-export const SKILL = "---\nname: deploy\ndescription: Deploy the app\n---\n# Deploy\n\nRun scripts/run.sh.\n"
-export const SKILL_FILES = { "SKILL.md": SKILL, "scripts/run.sh": "echo run" }
 export const INSTRUCTIONS = "Use the fixture tools."
 export const README = { uri: "docs://readme", text: "hello", mimeType: "text/plain" }
 export const LOGO = { uri: "docs://logo", blob: "aGVsbG8=", mimeType: "image/png" }
@@ -53,10 +45,6 @@ export const CHART = {
 }
 
 const object = { type: "object" as const, properties: {} }
-const entries = skillEntry("deploy", SKILL_FILES).then((entry) => [entry])
-// Not listed, but confirmed by `skills/get`.
-export const DISPUTES = "---\nname: disputes\ndescription: Handle disputes\n---\n# Disputes\n"
-const unlisted = skillEntry("billing/disputes", { "SKILL.md": DISPUTES })
 
 /**
  * Tools: `echo` answers with what it received (arguments as structured content, `text` as text, plus the session and
@@ -229,39 +217,6 @@ export function make(spec: Spec, state: State, changed: () => void) {
     )
     if (spec.apps) server.registerResource("Chart", CHART.uri, {}, () => Promise.resolve({ contents: [CHART] }))
   }
-  const folders = state.skills ?? (Array.isArray(spec.skills) ? spec.skills : undefined)
-  const listed = folders
-    ? Promise.all(
-        folders.map((folder) =>
-          skillEntry(
-            folder.path,
-            { "SKILL.md": `---\nname: ${folder.path.split("/").at(-1)}\ndescription: ${folder.path}\n---\n` },
-            { baseUri: folder.base },
-          ),
-        ),
-      )
-    : entries
-  if (spec.skills)
-    new SkillsExtension({
-      source: {
-        list: () => listed.then((skills) => ({ skills })),
-        get: (uri) =>
-          Promise.all([listed, unlisted]).then(([skills, hidden]) =>
-            [...skills, hidden].find((skill) => skill.uri === uri),
-          ),
-        read: (uri) => {
-          const text =
-            uri === "skill://billing/disputes/SKILL.md"
-              ? DISPUTES
-              : uri.startsWith("skill://deploy/")
-                ? new Map(Object.entries(SKILL_FILES)).get(uri.slice("skill://deploy/".length))
-                : undefined
-          return Promise.resolve(
-            text === undefined ? undefined : { text: state.tampered ? `${text.slice(0, -1)}!` : text },
-          )
-        },
-      },
-    }).attach(server)
   return server
 }
 

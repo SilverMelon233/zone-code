@@ -50,8 +50,6 @@ import {
 } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
 import { SessionStore } from "@zonecode/core/session/store"
-import { Skill } from "@zonecode/core/skill"
-import { SkillInstructions } from "@zonecode/core/skill/instructions"
 import { Plugin } from "@zonecode/core/plugin"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
 import { PluginSupervisor } from "@zonecode/core/plugin/supervisor"
@@ -129,7 +127,6 @@ const discovery = Layer.mock(InstructionDiscovery.Service, {
   claude: true,
   load: () => Effect.succeed(Instructions.empty),
 })
-const skills = Layer.mock(SkillInstructions.Service, { load: () => Effect.succeed(Instructions.empty) })
 const references = Layer.mock(ReferenceInstructions.Service, { load: () => Effect.succeed(Instructions.empty) })
 const mcp = Layer.mock(McpInstructions.Service, { load: () => Effect.succeed(Instructions.empty) })
 const tools = Layer.mock(Tool.Service, {
@@ -163,7 +160,6 @@ const it = testEffect(
       InstructionBuiltIns.node,
       SessionContext.node,
       Image.node,
-      Skill.node,
       FSUtil.node,
       PluginHooks.node,
       aiClient,
@@ -174,7 +170,6 @@ const it = testEffect(
       SessionRunnerModel.node.replace(models),
       InstructionBuiltIns.node.replace(builtins),
       InstructionDiscovery.node.replace(discovery),
-      SkillInstructions.node.replace(skills),
       ReferenceInstructions.node.replace(references),
       McpInstructions.node.replace(mcp),
       PluginSupervisor.node.replace(Layer.empty),
@@ -243,7 +238,6 @@ const setup = Effect.gen(function* () {
   const instructionBuiltIns = yield* InstructionBuiltIns.Service
   const context = yield* SessionContext.Service
   const image = yield* Image.Service
-  const skill = yield* Skill.Service
   const store = yield* SessionStore.Service
   yield* agents.transform((editor) =>
     editor.update(Agent.ID.make("build"), (agent) => {
@@ -276,7 +270,6 @@ const setup = Effect.gen(function* () {
           Layer.mergeAll(
             Layer.succeed(SessionContext.Service, context),
             Layer.succeed(Image.Service, image),
-            Layer.succeed(Skill.Service, skill),
             Layer.mock(Plugin.Service, { awaitActivation: Effect.void }),
           ) as Layer.Layer<Instance.Services>,
         ),
@@ -495,34 +488,6 @@ it.effect("regenerates a failed partial answer without mutating Session history"
     // The retried attempt counts once.
     expect(recordedUsage(usageBefore, yield* usageState(db, sessionID))).toHaveLength(1)
   }).pipe(Effect.provide(TestLLM.layer())),
-)
-
-it.effect("includes the selected skill and rejects unknown skills before generation", () =>
-  Effect.gen(function* () {
-    requests.length = 0
-    const { session, instances } = yield* setup
-    const skills = yield* Skill.Service
-    const id = Skill.ID.make("review")
-    yield* skills.transform((editor) =>
-      editor.add(
-        Skill.Info.make({
-          id,
-          name: Skill.Name.make("review"),
-          path: AbsolutePath.make("/project/skills/review/SKILL.md"),
-          content: "Check for duplicate branches.",
-        }),
-      ),
-    )
-    const generate = (id: Skill.ID) =>
-      SessionGenerate.generate({ session, prompt: "Review this", skills: [{ id }] }).pipe(
-        Effect.provideService(Instance.Service, instances),
-      )
-    yield* generate(id)
-    expect(userTexts(requests[0])[0]).toContain("Check for duplicate branches.")
-    const error = yield* generate(Skill.ID.make("missing")).pipe(Effect.flip)
-    expect(error).toMatchObject({ _tag: "Session.SkillNotFoundError", skill: "missing" })
-    expect(requests).toHaveLength(1)
-  }),
 )
 
 it.effect("rejects files that would require a tool instead of answering without them", () =>

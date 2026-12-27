@@ -25,8 +25,6 @@ test("a project file that sets a service without entries does not hide the globa
 
   expect(serviceConfigFile(entries, "mcp")).toBe(global)
   expect(serviceConfigFile(entries, "plugins")).toBe(global)
-  // Nothing lists skills, so the first file, the global one, is where they would go.
-  expect(serviceConfigFile(entries, "skills")).toBe(global)
 })
 
 test("a file that only sets a service still wins over one that never mentions it", () => {

@@ -1,11 +1,11 @@
-/** How long one MCP, plugins or skills list load may run before it gives up. */
+/** How long one MCP or plugins list load may run before it gives up. */
 export const SERVICE_LOAD_TIMEOUT_MS = 15_000
 
 /** The server's data store a list loads from, compared by identity: a restarted server brings a new one. */
 export type ServiceStore = object
 
 /**
- * One Extensions service list's load (MCP, plugins or skills). Each load takes the next attempt number from `issued`,
+ * One Extensions service list's load (MCP or plugins). Each load takes the next attempt number from `issued`,
  * so a result whose attempt the state no longer holds is stale. `source` is the server's data store the list loads
  * from, and `shown` whether the details popover or drawer shows it.
  */
@@ -64,7 +64,7 @@ export type ServiceLoadEvent<T> =
   | { readonly type: "refresh.requested" }
   /** The error view's Retry. */
   | { readonly type: "retry.requested" }
-  /** The server announced a change to the list (`plugin.updated`, `skill.updated`). */
+  /** The server announced a change to the list (`plugin.updated`). */
   | { readonly type: "invalidated" }
   | { readonly type: "load.succeeded"; readonly attempt: number; readonly value: T }
   | { readonly type: "load.failed"; readonly attempt: number }

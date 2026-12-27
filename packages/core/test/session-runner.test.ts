@@ -74,7 +74,6 @@ import { SessionStore } from "@zonecode/core/session/store"
 import { Instructions } from "@zonecode/core/instructions/index"
 import { InstructionBuiltIns } from "@zonecode/core/instructions/builtins"
 import { InstructionDiscovery } from "@zonecode/core/instruction-discovery"
-import { SkillInstructions } from "@zonecode/core/skill/instructions"
 import { ReferenceInstructions } from "@zonecode/core/reference/instructions"
 import { McpInstructions } from "@zonecode/core/mcp/instructions"
 import { SessionSystemPrompt } from "@zonecode/core/session/system-prompt"
@@ -258,7 +257,6 @@ const makeRunnerState = (compaction?: SessionRunnerModel.Resolved["compaction"])
     systemUnavailable: false,
     systemLoadHook: Effect.void,
     activationHook: Effect.void,
-    skillBaselines: new Map<Agent.ID, string>(),
     authorizations: new Array<Tool.Context>(),
     executions: new Array<string>(),
     settlements: new Array<{
@@ -425,28 +423,6 @@ const layer = Layer.unwrap(
       claude: true,
       load: () => Effect.succeed(Instructions.empty),
     })
-    const skillInstructions = Layer.mock(SkillInstructions.Service, {
-      load: (policy) => {
-        // `setup` tags each agent's ruleset with a `skill` rule naming that agent.
-        const baseline = Permission.Policy.relevant(policy, "skill")
-          .map((rule) => state.skillBaselines.get(Agent.ID.make(rule.resource)))
-          .findLast((text) => text !== undefined)
-        return Effect.succeed(
-          baseline === undefined
-            ? Instructions.empty
-            : Instructions.make({
-                key: Instructions.Key.make("test/skill-guidance"),
-                codec: Schema.toCodecJson(Schema.String),
-                read: Effect.succeed(baseline),
-                render: {
-                  initial: String,
-                  changed: (_previous, current) => current,
-                  removed: () => "Skill guidance removed",
-                },
-              }),
-        )
-      },
-    })
     const referenceInstructions = Layer.mock(ReferenceInstructions.Service, {
       load: () => Effect.succeed(Instructions.empty),
     })
@@ -482,7 +458,6 @@ const layer = Layer.unwrap(
       InstructionBuiltIns.node.replace(systemContext),
       InstructionDiscovery.node.replace(instructionContext),
       Location.node.replace(Location.boundNode({ directory: AbsolutePath.make("/project") })),
-      SkillInstructions.node.replace(skillInstructions),
       ReferenceInstructions.node.replace(referenceInstructions),
       Permission.node.replace(permission),
       Config.node.replace(config),
@@ -565,7 +540,6 @@ const layer = Layer.unwrap(
         InstructionBuiltIns.node,
         InstructionDiscovery.node,
         InstructionEntry.node,
-        SkillInstructions.node,
         ReferenceInstructions.node,
         Config.node,
         Snapshot.node,
@@ -630,10 +604,8 @@ const setup = Effect.gen(function* () {
     editor.update(Agent.ID.make("build"), (agent) => {
       agent.mode = "primary"
     })
-    // Skill instructions receive only a ruleset, so tag each agent with a rule naming itself for the mock.
     for (const id of ["build", "reviewer"]) {
       editor.update(Agent.ID.make(id), (agent) => {
-        agent.permissions.push({ action: "skill", resource: id, effect: "allow" })
       })
     }
   })
@@ -2726,32 +2698,8 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests).toHaveLength(0)
   })
 
-  scenario("updates selected-agent skill instructions after an agent switch", function* (s) {
-    const agents = yield* Agent.Service
-    yield* agents.transform((editor) =>
-      editor.update(Agent.ID.make("reviewer"), (agent) => {
-        agent.mode = "primary"
-      }),
-    )
-    s.skillBaselines.set(Agent.ID.make("build"), "Build skills")
-    yield* s.runPrompt("First")
-    s.skillBaselines.set(Agent.ID.make("reviewer"), "Reviewer skills")
-    yield* s.bus.publish(SessionEvent.AgentSelected, {
-      sessionID,
-      agent: Agent.ID.make("reviewer"),
-    })
-    yield* s.runPrompt("Second")
-
-    expect(s.requests.map((request) => request.system.map((part) => part.text))).toEqual([
-      [defaultSystem, fakeIdentity, "Build skills\n\nInitial context"],
-      [defaultSystem, fakeIdentity, "Build skills\n\nInitial context"],
-    ])
-    expect(systemTexts(s.requests[1])).toContainEqual(expect.stringContaining("Reviewer skills"))
-  })
 
   scenario("keeps the sampled agent when selection changes during observation", function* (s) {
-    s.skillBaselines.set(Agent.ID.make("build"), "Build skills")
-    s.skillBaselines.set(Agent.ID.make("reviewer"), "Reviewer skills")
     let switched = false
     s.systemLoadHook = Effect.suspend(() => {
       if (switched) return Effect.void

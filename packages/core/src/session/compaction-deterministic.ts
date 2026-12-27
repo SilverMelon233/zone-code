@@ -143,7 +143,7 @@ export function foldEntries(messages: ReadonlyArray<SessionMessage.Info>): {
       entries.push({ id: message.id, role: "assistant", text, toolCalls, toolInput, toolResult })
       continue
     }
-    if (message.type === "user" || message.type === "synthetic" || message.type === "system" || message.type === "skill") {
+    if (message.type === "user" || message.type === "synthetic" || message.type === "system") {
       entries.push({ id: message.id, role: "user", text: message.text, toolCalls: 0, toolInput: 0, toolResult: 0 })
       continue
     }

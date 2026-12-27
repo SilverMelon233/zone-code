@@ -46,7 +46,6 @@ import { makeLocationServiceMap } from "./fixture/location-service-map"
 import type { LocationServices } from "@zonecode/core/location-services"
 import { Plugin } from "@zonecode/core/plugin"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
-import { Skill } from "@zonecode/core/skill"
 import { Config } from "@zonecode/core/config"
 import { Workspace } from "@zonecode/core/workspace"
 import path from "node:path"
@@ -278,7 +277,6 @@ const locations = makeGlobalNode({
                     Flag.node,
                     Location.node,
                     PluginHooks.node,
-                    Skill.node,
                     Tool.node,
                     Agent.node,
                     Permission.node,

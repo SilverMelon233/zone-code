@@ -32,18 +32,14 @@ import {
   MessageNotFoundError,
   ServiceUnavailableError,
   SessionBusyError,
-  SkillNotFoundError,
 } from "@zonecode/protocol/errors"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { inferZoneFromDirectory, locationErrors, validateZoneLocation } from "../location"
-import { failedMessageDecode, failedSnapshot, missingMessage, missingSession, skillLoadFailed } from "./session-error"
+import { failedMessageDecode, failedSnapshot, missingMessage, missingSession } from "./session-error"
 
 const promptErrors = {
   "Session.AttachmentError": (error: Session.AttachmentError) =>
     new InvalidRequestError({ message: error.message, field: "files" }),
-  "Session.SkillNotFoundError": (error: Session.SkillNotFoundError) =>
-    new InvalidRequestError({ message: `Skill not found: ${error.skill}`, field: "skills" }),
-  "Skill.LoadError": skillLoadFailed,
 }
 
 function missingForm(id: Form.ID) {
@@ -478,7 +474,6 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
                 text: ctx.payload.text,
                 files: ctx.payload.files,
                 agents: ctx.payload.agents,
-                skills: ctx.payload.skills,
                 metadata: ctx.payload.metadata,
                 delivery: ctx.payload.delivery,
                 resume: ctx.payload.resume,
@@ -510,7 +505,6 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
               text: ctx.payload.text,
               files: ctx.payload.files,
               agents: ctx.payload.agents,
-              skills: ctx.payload.skills,
               delivery: ctx.payload.delivery,
             })
             .pipe(
@@ -531,27 +525,6 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
                   }),
                 ),
               ),
-              locationErrors,
-            )
-          return HttpApiSchema.NoContent.make()
-        }),
-      )
-      .handle(
-        "session.skill",
-        Effect.fnUntraced(function* (ctx) {
-          yield* session
-            .skill({
-              sessionID: ctx.params.sessionID,
-              skill: ctx.payload.id,
-              resume: ctx.payload.resume,
-            })
-            .pipe(
-              Effect.catchTag("Session.NotFoundError", missingSession),
-              Effect.catchTag("Session.ClosedError", closedSession),
-              Effect.catchTag("Session.SkillNotFoundError", (error) =>
-                Effect.fail(new SkillNotFoundError({ skill: error.skill, message: `Skill not found: ${error.skill}` })),
-              ),
-              Effect.catchTag("Skill.LoadError", skillLoadFailed),
               locationErrors,
             )
           return HttpApiSchema.NoContent.make()

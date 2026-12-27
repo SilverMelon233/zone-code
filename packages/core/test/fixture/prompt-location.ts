@@ -6,7 +6,6 @@ import { makeLocationServiceMap } from "./location-service-map"
 import type { LocationServices } from "@zonecode/core/location-services"
 import { Plugin } from "@zonecode/core/plugin"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
-import { Skill } from "@zonecode/core/skill"
 import type { Location } from "@zonecode/schema/location"
 import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
@@ -21,7 +20,7 @@ export const promptLocationNode = makeGlobalNode({
       const bus = yield* Bus.Service
       return yield* makeLocationServiceMap(
         (_ref: Location.Ref) =>
-          LayerNode.compile(LayerNode.group([PluginHooks.node, Image.node, Skill.node, Plugin.node]), {
+          LayerNode.compile(LayerNode.group([PluginHooks.node, Image.node, Plugin.node]), {
             replacements: [
               Bus.node.replace(Layer.succeed(Bus.Service, bus)),
               Plugin.node.replace(Layer.mock(Plugin.Service, { awaitActivation: Effect.void })),

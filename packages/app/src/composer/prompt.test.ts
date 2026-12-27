@@ -205,7 +205,6 @@ describe("extractPromptFromMessage", () => {
         { data: "", mime: "text/plain", source: { type: "inline" }, name: "empty.txt" },
       ],
       agents: [{ name: "plan" }],
-      skills: [{ id: "review", name: "Review" }],
       time: { created: 1 },
     } satisfies SessionMessageUser
 
@@ -215,7 +214,6 @@ describe("extractPromptFromMessage", () => {
       { type: "text", content: " " },
       { type: "agent", content: "@plan", name: "plan" },
       { type: "text", content: " " },
-      { type: "skill", content: "@review", id: "review" },
       { type: "image", filename: "empty.txt", mime: "text/plain", blob: { url: "data:text/plain;base64," } },
       { type: "path", filename: "report.zip", path: "/repo/report.zip" },
     ])
@@ -243,26 +241,6 @@ describe("extractPromptFromMessage", () => {
       ["file:///repo/notes.md", "notes.md", "the failing version"],
       ["file:///repo/src", "src", undefined],
       ["file:///repo", "repo", undefined],
-    ])
-  })
-
-  test("restores skill mentions as structured Composer parts", () => {
-    const message = {
-      id: "msg_1",
-      type: "user",
-      text: "Use @review",
-      skills: [{ id: "review", name: "Review", mention: { text: "@review", start: 4, end: 11 } }],
-      time: { created: 1 },
-    } satisfies SessionMessageUser
-
-    expect(extractPromptFromMessage(message)).toMatchObject([
-      { type: "text", content: "Use " },
-      {
-        type: "skill",
-        id: "review",
-        name: "Review",
-        content: "@review",
-      },
     ])
   })
 

@@ -122,7 +122,7 @@ describe("settings search ranking", () => {
     expect(rankSettings("zonecode name", index({ selected: "remote" })).map((item) => item.server)).toEqual([
       "remote",
     ])
-    expect(rankSettings("zonecode skills", index()).map((item) => item.view.subtab)).toEqual(["skills"])
+    expect(rankSettings("zonecode plugins", index()).map((item) => item.view.subtab)).toEqual(["plugins"])
   })
 
   test("project names alone find projects, including names that are setting labels", () => {

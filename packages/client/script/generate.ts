@@ -49,7 +49,6 @@ import { SessionContextUsage } from "@zonecode/schema/session-context-usage"
 import { SessionMessage } from "@zonecode/schema/session-message"
 import { SessionInbox } from "@zonecode/schema/session-inbox"
 import { Shell } from "@zonecode/schema/shell"
-import { Skill } from "@zonecode/schema/skill"
 import { Snapshot } from "@zonecode/schema/snapshot"
 import { UsageLimits } from "@zonecode/schema/usage-limits"
 import { Vcs } from "@zonecode/schema/vcs"
@@ -111,7 +110,6 @@ const effectTypeReferences = [
   ...namespaceTypes("SessionMessage", "@zonecode/schema/session-message", SessionMessage),
   ...namespaceTypes("SessionInbox", "@zonecode/schema/session-inbox", SessionInbox),
   ...namespaceTypes("Shell", "@zonecode/schema/shell", Shell),
-  ...namespaceTypes("Skill", "@zonecode/schema/skill", Skill),
   ...namespaceTypes("Snapshot", "@zonecode/schema/snapshot", Snapshot),
   ...namespaceTypes("UsageLimits", "@zonecode/schema/usage-limits", UsageLimits),
   ...namespaceTypes("Vcs", "@zonecode/schema/vcs", Vcs),

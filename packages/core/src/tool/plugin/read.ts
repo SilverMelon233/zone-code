@@ -11,7 +11,6 @@ import { InstructionDiscovery } from "../../instruction-discovery.js"
 import { Permission } from "../../permission.js"
 import { SessionInstructions } from "../../session/instructions.js"
 import { AbsolutePath } from "../../schema.js"
-import { Skill } from "../../skill.js"
 import { ReadToolFileSystem } from "../read-filesystem.js"
 import { Environment } from "../../environment/index.js"
 
@@ -47,7 +46,6 @@ export const Plugin = {
   effect: Effect.fn("ReadTool.Plugin")(function* (ctx: Context) {
     const access = yield* FileAccess.Service
     const permission = yield* Permission.Service
-    const skills = yield* Skill.Service
     const sessionInstructions = yield* SessionInstructions.Service
     const environment = yield* Environment.Service
     const currentWorkingDirectory = yield* Environment.workingDirectoryResolver
@@ -67,64 +65,6 @@ export const Plugin = {
           execute: (input, context) => {
             return Effect.gen(function* () {
               const workingDirectory = yield* currentWorkingDirectory
-              if (Skill.isUri(input.path)) {
-                const parsed = Skill.parseAddress(input.path)
-                if (!parsed) return yield* new ToolFailure({ message: `File not found: ${input.path}` })
-                const id = parsed.id
-                const skill = yield* skills.get(id)
-                if (!skill || Skill.locate(skill)._tag !== "virtual")
-                  return yield* new ToolFailure({ message: `File not found: ${input.path}` })
-                const files = [Skill.manifest, ...((yield* skills.files(id)) ?? [])]
-                yield* permission.assert({
-                  action: "skill",
-                  ...(yield* skills.approval(skill.id)),
-                  ...Permission.invocation(context),
-                })
-                yield* permission.assert(
-                  {
-                    action: "read",
-                    resources: [parsed.uri],
-                    save: ["*"],
-                    ...Permission.invocation(context),
-                  },
-                  { aliases: {} },
-                )
-                const virtualFs = Environment.makeFiles(Environment.makeMemoryDriver())
-                // Only the requested file is loaded. The rest stay empty, which is enough for directory listings.
-                yield* Effect.forEach(
-                  files,
-                  (file) =>
-                    (file === parsed.file ? skills.read(id, file) : Effect.succeed(new Uint8Array())).pipe(
-                      Effect.mapError(
-                        (error) =>
-                          new ToolFailure({
-                            message:
-                              error._tag === "Skill.LoadError"
-                                ? `Unable to read ${input.path}: ${error.message}`
-                                : `File not found: ${input.path}`,
-                          }),
-                      ),
-                      Effect.flatMap((bytes) => virtualFs.write(AbsolutePath.make(`/${file}`), bytes)),
-                    ),
-                  { discard: true },
-                )
-                const output = yield* ReadToolFileSystem.read(
-                  virtualFs,
-                  AbsolutePath.make(`/${parsed.file ?? ""}`),
-                  input.path,
-                  {
-                    offset: input.offset,
-                    limit: input.limit,
-                  },
-                ).pipe(
-                  Effect.catchIf(
-                    (error) => error instanceof Environment.NotFound,
-                    () => Effect.fail(new ToolFailure({ message: `File not found: ${input.path}` })),
-                  ),
-                )
-                return { output, path: input.path }
-              }
-
               const read = (target: FileAccess.Target) =>
                 ReadToolFileSystem.read(target.environment.files, target.absolute, target.resource, {
                   offset: input.offset,

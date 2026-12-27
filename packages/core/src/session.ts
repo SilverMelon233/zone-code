@@ -45,7 +45,6 @@ import {
   NotFoundError,
   PromptConflictError,
   ShellStartError,
-  SkillNotFoundError,
   SyntheticConflictError,
 } from "./session/error.js"
 import { Node } from "@zonecode/util/effect/app-node"
@@ -129,7 +128,6 @@ export {
   NotFoundError,
   PromptConflictError,
   ShellStartError,
-  SkillNotFoundError,
   SyntheticConflictError,
 }
 type InboxItemRef = { readonly sessionID: SessionSchema.ID; readonly inboxID: SessionMessage.ID }
@@ -247,7 +245,6 @@ export interface Interface {
     text: string
     files?: PromptInput.Prompt["files"]
     agents?: PromptInput.Prompt["agents"]
-    skills?: PromptInput.Prompt["skills"]
     delivery?: SessionInbox.Delivery
   }) => Effect.Effect<
     void,
@@ -256,9 +253,6 @@ export interface Interface {
   readonly shell: (
     input: Parameters<Session.Handle["shell"]>[0] & { sessionID: SessionSchema.ID },
   ) => ReturnType<Session.Handle["shell"]>
-  readonly skill: (
-    input: Parameters<Session.Handle["skill"]>[0] & { sessionID: SessionSchema.ID },
-  ) => ReturnType<Session.Handle["skill"]>
   readonly compact: (
     input: CompactInput,
   ) => Effect.Effect<SessionInbox.Compaction, NotFoundError | ClosedError | CompactionConflictError>
@@ -572,7 +566,6 @@ const layer = Layer.effect(
         )
       }),
       shell: (input) => sessions.operations.shell(input.sessionID, input),
-      skill: (input) => sessions.operations.skill(input.sessionID, input),
       switchAgent: (input) => sessions.operations.switchAgent(input.sessionID, input),
       switchModel: (input) => sessions.operations.switchModel(input.sessionID, input),
       rename: (input) => sessions.operations.rename(input.sessionID, input),

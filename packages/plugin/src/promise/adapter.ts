@@ -244,7 +244,6 @@ export function fromPromise(plugin: Plugin) {
         const ProviderEndpoints = ClientApi.groups["server.provider"].endpoints
         const ReferenceEndpoints = ClientApi.groups["server.reference"].endpoints
         const SessionEndpoints = ClientApi.groups["server.session"].endpoints
-        const SkillEndpoints = ClientApi.groups["server.skill"].endpoints
         const VcsEndpoints = ClientApi.groups["server.vcs"].endpoints
         const WebSearchEndpoints = ClientApi.groups["server.websearch"].endpoints
         const WorktreeEndpoints = ClientApi.groups["server.worktree"].endpoints
@@ -584,11 +583,6 @@ export function fromPromise(plugin: Plugin) {
             reload: () => run(host.reference.reload()),
           },
           rpc: yield* rpcFromEffect(host.rpc, streams),
-          skill: {
-            list: adaptApiMethod(SkillEndpoints["skill.list"], host.skill.list),
-            transform: transform(host.skill),
-            reload: () => run(host.skill.reload()),
-          },
           storage: {
             get: (key) => run(host.storage.get(key)),
             set: (key, value) => run(host.storage.set(key, value)),

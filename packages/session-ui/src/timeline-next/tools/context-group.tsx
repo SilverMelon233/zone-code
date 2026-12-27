@@ -17,7 +17,6 @@ import {
 import { AssistantReasoningContent } from "../../message/message-content"
 import {
   CurrentReadToolGroup,
-  currentSkillName,
   displayFolder,
   scrollParent,
   toolInput,
@@ -448,9 +447,7 @@ function GroupItem(props: {
           }
         />
       </Match>
-      <Match when={props.tools.length > 1 && props.tools.every(loadsSkill)}>
-        <SkillsItem tools={props.tools} />
-      </Match>
+      
       <Match when={changesFiles(tool())}>
         <FileGroup
           tools={props.tools}
@@ -502,55 +499,6 @@ function SearchItem(props: { tool: SessionMessageAssistantTool; action?: JSX.Ele
   )
 }
 
-function SkillsItem(props: { tools: SessionMessageAssistantTool[] }) {
-  const i18n = useI18n()
-
-  const skills = createMemo(() =>
-    props.tools.flatMap((tool) => {
-      const name = currentSkillName(tool)
-
-      return name ? [name] : []
-    }),
-  )
-
-  const marker = "__ZONECODE_LOADED_SKILL__"
-  const loaded = createMemo(() => i18n.plural("ui.tool.loadedSkills", skills().length, { name: marker }))
-
-  return (
-    <div
-      data-component="tool-loaded-item"
-      data-timeline-part-ids={props.tools.map((item) => item.id).join(",")}
-      aria-label={i18n.plural("ui.tool.loadedSkills", skills().length, { name: skills().join(", ") })}
-    >
-      <span data-slot="tool-loaded-label" aria-hidden="true">
-        {loaded().split(marker)[0]?.trim()}
-      </span>
-      <span data-slot="tool-loaded-value" aria-hidden="true">
-        <For each={skills()}>
-          {(name, index) => (
-            <>
-              <Show when={index() > 0}>, </Show>
-              <TextShimmer
-                as="span"
-                text={name}
-                active={["streaming", "running"].includes(props.tools[index()]!.state.status)}
-              />
-            </>
-          )}
-        </For>
-      </span>
-      <Show when={loaded().split(marker)[1]?.trim()}>
-        {(suffix) => (
-          <span data-slot="tool-loaded-kind" aria-hidden="true">
-            {suffix()}
-          </span>
-        )}
-      </Show>
-    </div>
-  )
-}
-
-// A group with no calls says how many thoughts it holds, "Used 2 Thoughts", or else that it holds updates.
 function UsedTitle(props: { label: ReturnType<typeof usedLabel> }) {
   return (
     <span data-slot="context-tool-group-title">
@@ -655,8 +603,7 @@ function searchTrigger(tool: SessionMessageAssistantTool, i18n: UiI18n) {
 function joins(previous: SessionMessageAssistantTool, tool: SessionMessageAssistantTool) {
   return (
     (changesFiles(previous) && changesFiles(tool)) ||
-    (currentToolGroupedRead(previous) && currentToolGroupedRead(tool)) ||
-    (loadsSkill(previous) && loadsSkill(tool))
+    (currentToolGroupedRead(previous) && currentToolGroupedRead(tool))
   )
 }
 
@@ -664,6 +611,3 @@ function changesFiles(tool: SessionMessageAssistantTool) {
   return tool.state.status !== "error" && toolRule(tool).layout === "file"
 }
 
-function loadsSkill(tool: SessionMessageAssistantTool) {
-  return tool.name === "skill" && tool.state.status !== "error" && !!currentSkillName(tool)
-}

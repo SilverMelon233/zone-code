@@ -22,7 +22,6 @@ test.each([
 
 const grant = [
   { action: "browser", resource: "*", effect: "allow" },
-  { action: "skill", resource: "browser", effect: "allow" },
 ]
 
 // SAFETY: `attachesUnopened` reads only these fields of a session, its server and that server's session data.

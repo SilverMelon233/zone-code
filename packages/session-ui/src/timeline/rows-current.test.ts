@@ -138,7 +138,6 @@ describe("current session timeline rows", () => {
         metadata: { notice: "restart" },
         time: { created: 9 },
       },
-      { id: "msg_skill", type: "skill", skill: "review", name: "Review", text: "instructions", time: { created: 10 } },
       {
         id: "msg_compaction",
         type: "compaction",
@@ -159,7 +158,6 @@ describe("current session timeline rows", () => {
       "notice:msg_model",
       "assistant-part:part:part:msg_assistant_2:msg_assistant_2:text:0",
       "notice:msg_restart",
-      "notice:msg_skill",
       "notice:msg_compaction",
     ])
   })
@@ -538,7 +536,6 @@ describe("current session timeline rows", () => {
         time: { created: 2, completed: 3 },
       },
       { id: "msg_moved", type: "location-switched", location: { directory: "/tmp/next" }, time: { created: 4 } },
-      { id: "msg_skill", type: "skill", skill: "review", name: "Review", text: "instructions", time: { created: 5 } },
     ] satisfies SessionMessageInfo[]
 
     const rows = Timeline.constructSessionMessageRows(
@@ -556,7 +553,6 @@ describe("current session timeline rows", () => {
       "user-message:msg_user",
       "assistant-part:context:context:msg_assistant:tool_read",
       "notice:msg_moved",
-      "assistant-part:context:message:msg_skill",
     ])
   })
 

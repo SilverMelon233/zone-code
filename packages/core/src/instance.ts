@@ -51,8 +51,6 @@ import { SessionRunnerModel } from "./session/runner/model.js"
 import { SessionCompaction } from "./session/compaction.js"
 import { SessionTitle } from "./session/title.js"
 import { SessionContext } from "./session/context.js"
-import { Skill } from "./skill.js"
-import { SkillInstructions } from "./skill/instructions.js"
 import { Snapshot } from "./snapshot.js"
 import { InstructionDiscovery } from "./instruction-discovery.js"
 import { InstructionBuiltIns } from "./instructions/builtins.js"
@@ -94,7 +92,6 @@ const nodes = [
   FileSystem.node,
   ShellSelect.node,
   Shell.node,
-  Skill.node,
   InstructionBuiltIns.node,
   InstructionDiscovery.node,
   FileAccess.node,
@@ -107,7 +104,6 @@ const nodes = [
   CodeModeSnapshotSweep.node,
   ToolOutput.node,
   Image.node,
-  SkillInstructions.node,
   EnvSecretInstructions.node,
   ReferenceInstructions.node,
   Form.node,

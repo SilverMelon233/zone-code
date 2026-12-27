@@ -320,7 +320,6 @@ const taskInputMessages = (
 ) => {
   const users = messages
     .filter((message) => message.type === "user" || (message.type === "synthetic" && message.metadata?.source === "automation"))
-    .map((message) => ({ ...message, skills: undefined }))
   return SessionModelRequest.unsupportedParts(
     toLLMMessages(users, model.ref),
     model.capabilities,

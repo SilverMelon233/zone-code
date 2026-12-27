@@ -21,9 +21,7 @@ import { Location } from "@zonecode/core/location"
 import { Mcp } from "@zonecode/core/mcp/index"
 import { McpPool } from "@zonecode/core/mcp/pool"
 import { CommandPlugin } from "@zonecode/core/plugin/command"
-import { McpSkillPlugin } from "@zonecode/core/plugin/mcp-skill"
 import { AbsolutePath } from "@zonecode/core/schema"
-import { Skill } from "@zonecode/core/skill"
 import { State } from "@zonecode/core/state"
 import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
@@ -136,7 +134,6 @@ const plugins = (config: boolean) =>
           yield* ConfigMcpPlugin.register(bus.subscribe())
           yield* registerIntegrationPolicy({ mcp, events: bus.subscribe() })
         }
-        yield* McpSkillPlugin.Plugin.effect(host())
         yield* CommandPlugin.Plugin.effect(
           host({
             command: {
@@ -148,7 +145,7 @@ const plugins = (config: boolean) =>
         )
       }),
     ),
-    deps: [Bus.node, Config.node, Mcp.node, Skill.node, Command.node, Location.node],
+    deps: [Bus.node, Config.node, Mcp.node, Command.node, Location.node],
   })
 
 export interface Configuration {
@@ -230,7 +227,6 @@ const makeWorld = (options?: { readonly database?: string }) =>
             Integration.node,
             KV.node,
             Form.node,
-            Skill.node,
             Command.node,
             Location.node,
             Tool.node,
@@ -286,7 +282,6 @@ const makeWorld = (options?: { readonly database?: string }) =>
         integrations: Context.get(context, Integration.Service),
         kv: Context.get(context, KV.Service),
         forms: Context.get(context, Form.Service),
-        skills: Context.get(context, Skill.Service),
         commands: Context.get(context, Command.Service),
         tools: Context.get(context, Tool.Service),
         mcpTool: Context.get(context, McpTool.Service),

@@ -32,7 +32,6 @@ import { PushSender } from "../push/sender.js"
 import { Reference } from "../reference.js"
 import { Rpc } from "../rpc.js"
 import { AbsolutePath, type DeepMutable } from "../schema.js"
-import { Skill } from "../skill.js"
 import { Tool } from "../tool.js"
 import { Workspace } from "../workspace.js"
 import { Vcs } from "../vcs.js"
@@ -73,7 +72,6 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (plugin
   const location = yield* Location.Service
   const reference = yield* Reference.Service
   const rpc = yield* Rpc.Service
-  const skill = yield* Skill.Service
   const tools = yield* Tool.Service
   const vcs = yield* Vcs.Service
   const websearch = yield* WebSearch.Service
@@ -521,20 +519,6 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (plugin
           })
         }),
     },
-    skill: {
-      list: (input) => fromLocation(input, Skill.Service, skill, (skill) => skill.list()),
-      reload: skill.reload,
-      transform: (callback) =>
-        skill.transform((editor) => {
-          callback({
-            list: () => mutable(editor.list()),
-            get: editor.get,
-            add: (value) => editor.add(Schema.decodeUnknownSync(Skill.Info)(value)),
-            update: editor.update,
-            remove: editor.remove,
-          })
-        }),
-    },
     shell: {
       hook: (name, callback) => hooks.register("shell", name, callback),
     },
@@ -749,7 +733,6 @@ export const requirements = LayerNode.group([
   Location.node,
   Reference.node,
   Rpc.node,
-  Skill.node,
   Tool.node,
   Vcs.node,
   WebSearch.node,

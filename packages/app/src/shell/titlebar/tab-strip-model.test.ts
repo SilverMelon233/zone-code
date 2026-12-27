@@ -57,7 +57,6 @@ function createTestServer(options?: { readyLocation?: boolean; sync?: TabStripSe
         agent: { ...data.location.agent, list: () => (locationReady() ? [] : undefined) },
         provider: { ...data.location.provider, list: () => (locationReady() ? [] : undefined) },
         model: { ...data.location.model, list: () => (locationReady() ? [] : undefined) },
-        skill: { ...data.location.skill, list: () => (locationReady() ? [] : undefined) },
       },
     },
     sdk: {

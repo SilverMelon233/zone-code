@@ -386,7 +386,6 @@ export function createSessionQueue(input: {
                 mention: file.mention,
               })),
               agents: item.payload.agents,
-              skills: item.payload.skills,
               metadata: item.payload.metadata,
               delivery: "queue" as const,
               resume: false,
@@ -552,7 +551,7 @@ async function editedPromptInput(
   }
 
   // Structured mentions degrade to plain text in the editor, so an original
-  // agent or skill reference survives the edit as long as its mention text
+  // agent reference survives the edit as long as its mention text
   // still appears; newly typed structured mentions come from the request.
   const agents = [
     ...(payload?.agents?.filter(
@@ -561,14 +560,6 @@ async function editedPromptInput(
         !request.agents.some((entry) => entry.name === agent.name),
     ) ?? []),
     ...request.agents,
-  ]
-
-  const skills = [
-    ...(payload?.skills?.filter(
-      (skill) =>
-        (!skill.mention || text.includes(skill.mention.text)) && !request.skills.some((entry) => entry.id === skill.id),
-    ) ?? []),
-    ...request.skills,
   ]
 
   return {
@@ -597,7 +588,6 @@ async function editedPromptInput(
       })),
     ],
     agents: agents.map((agent) => ({ name: agent.name, mention: mention(agent.mention) })),
-    skills: skills.map((skill) => ({ id: skill.id, mention: mention(skill.mention) })),
     // Presentation metadata reads only with a comments list, which prompts from other clients lack.
     // Comments survive while their notes stay out of the edited text; when the editor showed the
     // notes as text (a prompt with no display text), the edit owns them and the comments go.

@@ -703,7 +703,6 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
     const root = files.root.replaceAll("\\", "/").replace(/\/+$/, "")
 
     if (
-      /^skill:\/\//i.test(value) ||
       /^[a-z]:\//i.test(value) ||
       /^(?:\/|~(?:\/|$))/.test(value) ||
       isMachinePath(value)

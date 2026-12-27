@@ -21,7 +21,6 @@ import { Location } from "@zonecode/core/location"
 import { Permission } from "@zonecode/core/permission"
 import { Session } from "@zonecode/core/session"
 import { SessionInstructions } from "@zonecode/core/session/instructions"
-import { Skill } from "@zonecode/core/skill"
 import { Tool } from "@zonecode/core/tool"
 import { EditTool } from "@zonecode/core/tool/plugin/edit"
 import { PatchTool } from "@zonecode/core/tool/plugin/patch"
@@ -56,7 +55,6 @@ const fileToolsNode = makeLocationNode({
     Permission.node,
     SessionInstructions.node,
     InstructionDiscovery.node,
-    Skill.node,
     FSUtil.node,
     Location.node,
     Config.node,

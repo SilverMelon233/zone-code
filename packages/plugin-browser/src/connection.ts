@@ -87,7 +87,7 @@ export const make = Effect.fn("BrowserConnection.make")(function* (
 
   // Each agent's rules from config and its definition, which an attachment's grant must not override.
   const configured = new Map<string, readonly Permission.Rule[]>()
-  // Appended after config, so every agent hides the browser tools and their skill until an attachment allows them.
+  // Appended after config, so every agent hides the browser tools until an attachment allows them.
   yield* ctx.agent.transform((editor) => {
     configured.clear()
     editor.list().forEach((agent) => {
@@ -101,7 +101,7 @@ export const make = Effect.fn("BrowserConnection.make")(function* (
     ...(session.permissions ?? []).filter((rule) => !BrowserMachine.isGrant(rule)),
   ]
   // The attachment's grant is a session rule, evaluated after every agent rule, so core resolves every browser call to
-  // allow, and lists the browser tools and their skill to every agent of an attached session, one whose own rules
+  // allow, and lists the browser tools to every agent of an attached session, one whose own rules
   // deny the browser included. This hook alone refuses such an agent's calls, by the rules from config, the agent's
   // definition and the session itself: a deny refuses the call. An ask rule is not applied in an attached session, as
   // on dev, and no matching rule leaves the call allowed.

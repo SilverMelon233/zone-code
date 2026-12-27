@@ -497,7 +497,7 @@ export const Plugin = define({
               yield* ctx.session.update({ sessionID: input.sessionID, title: truncate(text, 60) })
             const kickoff = render(KICKOFF, { objective: escape(text) })
             const metadata = { source: "goal", goalID: created.id }
-            const attached = [input.prompt.files, input.prompt.agents, input.prompt.skills].some(
+            const attached = [input.prompt.files, input.prompt.agents].some(
               (items) => items !== undefined && items.length > 0,
             )
             // Timelines show a described synthetic message as one notice row instead of the whole kickoff. Only a

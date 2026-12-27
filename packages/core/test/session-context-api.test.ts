@@ -19,7 +19,6 @@ import { ReferenceInstructions } from "@zonecode/core/reference/instructions"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionContext } from "@zonecode/core/session/context"
-import { SkillInstructions } from "@zonecode/core/skill/instructions"
 import { Workspace } from "@zonecode/core/workspace"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Effect, Layer } from "effect"
@@ -71,7 +70,6 @@ const makeLayer = (sandbox: boolean) =>
           load: emptyInstructions,
         }),
       ),
-      SkillInstructions.node.replace(Layer.mock(SkillInstructions.Service, { load: emptyInstructions })),
       ReferenceInstructions.node.replace(Layer.mock(ReferenceInstructions.Service, { load: emptyInstructions })),
     ]),
   )

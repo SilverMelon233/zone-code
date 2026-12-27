@@ -30,7 +30,6 @@ function prompt(message: SessionMessageUser, attachment: string): JumpPrompt {
     ...(presentation?.attachments ?? []).map((file) => file.name),
     ...(message.files ?? []).filter((file) => !file.mention).map((file) => file.name || attachment),
     ...(message.agents ?? []).filter((agent) => !agent.mention).map((agent) => `@${agent.name}`),
-    ...(message.skills ?? []).filter((skill) => !skill.mention).map((skill) => skill.name),
     ...(presentation?.comments ?? []).map((comment) => {
       if (comment.comment) return comment.comment
 

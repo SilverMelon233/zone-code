@@ -26,7 +26,6 @@ export function parseFileLink(href: string): ParsedFileLink {
 
 export function isAbsoluteLink(path: string) {
   return (
-    /^skill:\/\//i.test(path) ||
     /^[a-z]:\//i.test(path) ||
     path.startsWith("/") ||
     /^~(?:\/|$)/.test(path) ||
@@ -111,14 +110,11 @@ function normalizeRelativeSegments(input: string, decode: boolean): string {
 
   if (!trimmed) return ""
 
-  const skill = /^skill:\/\//i.test(trimmed)
-  const unc = !skill && trimmed.startsWith("//")
+  const unc = trimmed.startsWith("//")
   const driveMatch = trimmed.match(/^([a-z]:)\/(.*)$/i)
-  const prefix = skill ? "skill://" : unc ? "//" : driveMatch ? `${driveMatch[1]}/` : trimmed.startsWith("/") ? "/" : ""
+  const prefix = unc ? "//" : driveMatch ? `${driveMatch[1]}/` : trimmed.startsWith("/") ? "/" : ""
 
-  const rest = skill
-    ? trimmed.slice("skill://".length)
-    : unc
+  const rest = unc
       ? trimmed.slice(2)
       : driveMatch
         ? (driveMatch[2] ?? "")

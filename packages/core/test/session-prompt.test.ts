@@ -38,7 +38,6 @@ import { Image } from "@zonecode/core/image"
 import { Plugin } from "@zonecode/core/plugin"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
 import { Snapshot } from "@zonecode/core/snapshot"
-import { Skill } from "@zonecode/core/skill"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 import { Config } from "@zonecode/core/config"
@@ -102,7 +101,7 @@ const locations = makeGlobalNode({
           Layer.mergeAll(
             ref.directory === brokenDirectory ? Layer.effectDiscard(Effect.die("instance boot failed")) : Layer.empty,
             // Every real instance has its own config and flags, so the caller's never show through.
-            LayerNode.compile(LayerNode.group([App.node, Config.node, Flag.node, PluginHooks.node, Skill.node]), {
+            LayerNode.compile(LayerNode.group([App.node, Config.node, Flag.node, PluginHooks.node]), {
               replacements: [
                 App.node.replace(Layer.succeed(App.Service, app)),
                 Bus.node.replace(Layer.succeed(Bus.Service, bus)),

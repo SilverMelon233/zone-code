@@ -358,7 +358,6 @@ function projectMessages(
 
     if (m.type === "user") {
       const wm = wired[0]!
-      const skills = (m.skills ?? []).map((s, index) => ({ s, index })).filter((x) => x.s.text !== undefined)
       const seen = new Map<string, Set<string>>()
       const files = (m.files ?? []).flatMap((file, index) => {
         if (isMediaMime(file.mime) && file.source.type === "inline" && file.mention?.text) {
@@ -381,10 +380,7 @@ function projectMessages(
       }
       wm.content.forEach((p, pi) => {
         const put = makePut(items, wm.content.length > 1 ? `messages[${mi}].content[${pi}]` : `messages[${mi}]`, "user")
-        if (pi < skills.length && p.type === "text") {
-          const { s, index } = skills[pi]!
-          put("skills", s.name, p.text.length, estimateTokens(p.text.length), msgRef(m.id, { index, name: s.name }))
-        } else if (m.text !== "" && pi === skills.length && p.type === "text") {
+        if (m.text !== "" && pi === 0 && p.type === "text") {
           put("chat", snip(m.text) || "User message", p.text.length, estimateTokens(p.text.length), msgRef(m.id))
         } else if (p.type === "text" && p.text.startsWith("\n\nAttached ")) {
           const hit = pick((f) => f.mime === "text/plain" || f.mime === "application/x-directory", true)
@@ -431,14 +427,6 @@ function projectMessages(
           s.est,
           msgRef(m.id, s.source ? { source: s.source } : undefined),
         )
-    } else if (m.type === "skill") {
-      makePut(items, `messages[${mi}]`, "user")(
-        "skills",
-        m.name,
-        m.text.length,
-        estimateTokens(m.text.length),
-        msgRef(m.id, { name: m.name }),
-      )
     } else if (m.type === "shell") {
       const chars = wired[0]!.content.reduce((s, p) => s + partChars(p), 0)
       makePut(items, `messages[${mi}]`, "user")(

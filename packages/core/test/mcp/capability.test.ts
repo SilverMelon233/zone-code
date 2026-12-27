@@ -5,7 +5,6 @@ import { InMemoryTransport } from "@modelcontextprotocol/client"
 import { Mcp } from "@zonecode/core/mcp/index"
 import { McpEvent } from "@zonecode/schema/mcp-event"
 import { Session } from "@zonecode/core/session"
-import { Skill } from "@zonecode/core/skill"
 import { absurd, Effect, Fiber, Layer } from "effect"
 import { tmpdirScoped } from "../fixture/tmpdir"
 import { testEffect } from "../lib/effect"
@@ -81,11 +80,6 @@ describe("MCP capability contract", () => {
           ],
         })
 
-        // Skills are listed for every Location, loaded with their digests checked, alongside server instructions.
-        const deploy = Skill.ID.make("fixture:deploy")
-        for (const place of [a, b])
-          yield* until("the skill", place.skills.list(), (list) => list.some((skill) => skill.id === deploy))
-        expect(yield* b.skills.content(deploy)).toBe("# Deploy\n\nRun scripts/run.sh.\n")
         expect(yield* a.mcp.instructions()).toEqual([
           { server: Mcp.ServerName.make("fixture"), instructions: INSTRUCTIONS },
         ])

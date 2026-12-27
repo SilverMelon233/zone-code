@@ -6,7 +6,6 @@ import { DateTime, Effect, Layer, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { Money } from "@zonecode/schema/money"
 import { Shell } from "@zonecode/schema/shell"
-import { Skill } from "@zonecode/schema/skill"
 import { Agent } from "@zonecode/core/agent"
 import { and, asc, eq } from "drizzle-orm"
 import { Database } from "@zonecode/core/database/database"
@@ -1598,13 +1597,6 @@ describe("SessionTransfer", () => {
               id: sourceMessageID,
               type: "user",
               text: "Imported message",
-              skills: [
-                {
-                  id: Skill.ID.make("effect"),
-                  name: Skill.Name.make("Effect"),
-                  text: "Private skill instructions from /private/project",
-                },
-              ],
               time: { created: DateTime.makeUnsafe(100) },
             },
             {
@@ -1653,7 +1645,6 @@ describe("SessionTransfer", () => {
         {
           id: sourceMessageID,
           text: `[redacted:text:${sourceMessageID}]`,
-          skills: [{ id: "effect", name: "[redacted:skill-name:0]", text: "[redacted:skill:0]" }],
         },
         { id: errorMessageID, error: { type: "test_error", message: "Original error" } },
       ])

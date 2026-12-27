@@ -39,7 +39,6 @@ import { RipgrepBinary } from "@zonecode/core/ripgrep/binary"
 import { Shell } from "@zonecode/core/shell"
 import { ShellSelect } from "@zonecode/core/shell/select"
 import { Workspace } from "@zonecode/core/workspace"
-import { Skill } from "@zonecode/core/skill"
 import { Tool } from "@zonecode/core/tool"
 import { ReadTool } from "@zonecode/core/tool/plugin/read"
 import { ShellTool } from "@zonecode/core/tool/plugin/shell"
@@ -212,7 +211,6 @@ const toolPlugins = makeLocationNode({
     Shell.node,
     RipgrepBinary.node,
     ShellSelect.node,
-    Skill.node,
     Tool.node,
   ],
 })

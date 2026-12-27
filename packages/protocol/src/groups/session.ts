@@ -28,12 +28,9 @@ import {
   ServiceUnavailableError,
   SessionBusyError,
   SessionNotFoundError,
-  SkillLoadError,
-  SkillNotFoundError,
   UnknownError,
 } from "../errors.js"
 import { Agent } from "@zonecode/schema/agent"
-import { Skill } from "@zonecode/schema/skill"
 import { Model } from "@zonecode/schema/model"
 import { Permission } from "@zonecode/schema/permission"
 import { Location } from "@zonecode/schema/location"
@@ -406,7 +403,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
           }),
         }),
         success: Schema.Struct({ data: SessionInbox.User }),
-        error: [ConflictError, InvalidRequestError, SessionNotFoundError, SkillLoadError],
+        error: [ConflictError, InvalidRequestError, SessionNotFoundError],
       })
         .middleware(sessionLocationMiddleware)
         .annotateMerge(
@@ -439,25 +436,6 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
             summary: "Run command",
             description:
               "Run a named command in the session. Most commands send a prompt, so like session.prompt this returns before the agent finishes.",
-          }),
-        ),
-    )
-    .add(
-      HttpApiEndpoint.post("session.skill", "/api/experimental/session/:sessionID/skill", {
-        params: { sessionID: Session.ID },
-        payload: Schema.Struct({
-          id: Skill.ID,
-          resume: Schema.Boolean.pipe(Schema.optional),
-        }),
-        success: HttpApiSchema.NoContent,
-        error: [ConflictError, SessionNotFoundError, SkillNotFoundError, SkillLoadError],
-      })
-        .middleware(sessionLocationMiddleware)
-        .annotateMerge(
-          OpenApi.annotations({
-            identifier: "experimental.session.skill",
-            summary: "Activate skill",
-            description: "Activate a skill for a session by appending a skill message and resuming execution.",
           }),
         ),
     )
@@ -809,13 +787,12 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
         payload: Schema.Struct({
           prompt: Schema.String,
           files: PromptInput.Prompt.fields.files,
-          skills: PromptInput.Prompt.fields.skills,
         }),
         success: Schema.Struct({
           // Same `tokens` and `cost` an assistant message reports for a step.
           data: Schema.Struct({ text: Schema.String, tokens: TokenUsage.Info, cost: Money.USD }),
         }).annotate({ identifier: "SessionGenerateResponse" }),
-        error: [SessionNotFoundError, InvalidRequestError, SkillLoadError, ServiceUnavailableError],
+        error: [SessionNotFoundError, InvalidRequestError, ServiceUnavailableError],
       })
         .middleware(sessionLocationMiddleware)
         .annotateMerge(

@@ -1,5 +1,4 @@
 import { Schema } from "effect"
-import { Skill } from "@zonecode/schema/skill"
 import { Location } from "@zonecode/schema/location"
 
 export class LocationNotFoundError extends Schema.TaggedError<LocationNotFoundError>()(
@@ -170,24 +169,6 @@ export class MessageNotFoundError extends Schema.TaggedError<MessageNotFoundErro
     message: Schema.String,
   },
   { httpApiStatus: 404 },
-) {}
-
-export class SkillNotFoundError extends Schema.TaggedError<SkillNotFoundError>()(
-  "SkillNotFoundError",
-  {
-    skill: Skill.ID,
-    message: Schema.String,
-  },
-  { httpApiStatus: 404 },
-) {}
-
-export class SkillLoadError extends Schema.TaggedError<SkillLoadError>()(
-  "SkillLoadError",
-  {
-    skill: Skill.ID,
-    message: Schema.String,
-  },
-  { httpApiStatus: 502 },
 ) {}
 
 export class McpServerNotFoundError extends Schema.TaggedError<McpServerNotFoundError>()(

@@ -37,7 +37,6 @@ import type { Upload } from "../attachments/uploads"
 import { CommentCard, commentCardTarget, quoteTooltip } from "@zonecode/session-ui/comment-card"
 import { typeLabel } from "@zonecode/session-ui/message-file"
 import { getFilename } from "@zonecode/util/path"
-import { Skill } from "@zonecode/schema/skill"
 import type {
   ComposerAgentPart,
   ComposerAttachment,
@@ -46,7 +45,6 @@ import type {
   ComposerFilePart,
   ComposerOption,
   ComposerPrompt,
-  ComposerSkillPart,
   ComposerSuggestion,
 } from "../types"
 import type { ComposerEditorModel, ComposerSelectControl } from "./interaction"
@@ -704,11 +702,6 @@ function renderComposerEditor(editor: HTMLDivElement, prompt: ComposerPrompt) {
 
       if (part.type === "agent") mention.dataset.name = part.name
 
-      if (part.type === "skill") {
-        mention.dataset.id = part.id
-        mention.dataset.name = part.name
-      }
-
       if (part.type === "attachment") {
         mention.dataset.attachmentId = part.attachmentID
         mention.dataset.filename = part.filename
@@ -772,22 +765,6 @@ function parseComposerEditor(editor: HTMLDivElement) {
       }
 
       parts.push(original?.type === "agent" ? { ...original, ...agent } : agent)
-      position += content.length
-
-      return
-    }
-
-    if (element.dataset.mention === "skill") {
-      const skill: ComposerSkillPart = {
-        type: "skill",
-        id: Skill.ID.make(element.dataset.id ?? content.slice(1)),
-        name: Skill.Name.make(element.dataset.name ?? content.slice(1)),
-        content,
-        start: position,
-        end: position + content.length,
-      }
-
-      parts.push(original?.type === "skill" ? { ...original, ...skill } : skill)
       position += content.length
 
       return
@@ -2027,8 +2004,6 @@ function ComposerSuggestionIcon(props: {
   if (props.item.kind === "session") return <Icon name="comment" class="shrink-0" />
 
   if (props.item.kind === "agent") return <Icon name="brain" size="small" class="shrink-0 text-icon-info-active" />
-
-  if (props.item.kind === "skill") return <Icon name="post-skill" class="shrink-0" />
 
   if (props.item.kind === "command") return null
 

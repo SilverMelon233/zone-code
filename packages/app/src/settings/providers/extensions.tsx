@@ -12,7 +12,6 @@ import {
   type JSX,
 } from "solid-js"
 import { useDialog } from "@zonecode/ui/context/dialog"
-import { Icon } from "@zonecode/ui/icon"
 import { Button } from "@zonecode/ui/button"
 import { Switch } from "@zonecode/ui/switch"
 import { Tabs } from "@zonecode/ui/tabs"
@@ -27,7 +26,6 @@ import { useMcpController } from "@/providers/connect/mcp"
 import { mcpRowView } from "@/providers/connect/mcp-machine"
 import { DialogMcp } from "@/providers/connect/mcp-dialog"
 import { ExtensionPlugins } from "@/runtime/plugin/extension-plugins"
-import { ExternalLink } from "@/runtime/platform/external-link"
 import { usePlatform } from "@/runtime/platform/platform"
 import { SettingsList } from "@/settings/list"
 import { createExtensionLoad, ExtensionLoadFailed } from "@/settings/extension-load"
@@ -181,11 +179,6 @@ export const SettingsExtensions: Component<{
   // The desktop window runs the GUIs of its own server's plugins, so only that server's rows control them.
   const own = () => !!platform.plugins && ServerConnection.builtin(serverSdk.server)
 
-  createEffect(() => {
-    if (serverSdk.connection.status() !== "connected") return
-    void data.location.skill.sync().catch(() => undefined)
-  })
-  const skills = createMemo(() => (data.location.skill.list() ?? []).toSorted((a, b) => a.name.localeCompare(b.name)))
 
   return (
     <>
@@ -204,14 +197,13 @@ export const SettingsExtensions: Component<{
           variant="pill"
           value={props.subtab ?? "mcps"}
           onChange={(value) => {
-            if (value === "mcps" || value === "plugins" || value === "skills") props.onSubtab(value)
+            if (value === "mcps" || value === "plugins") props.onSubtab(value)
           }}
           class="settings-extensions-tabs settings-subtabs"
         >
           <Tabs.List>
             <Tabs.Trigger value="mcps">{language.t("settings.extensions.tab.mcps")}</Tabs.Trigger>
             <Tabs.Trigger value="plugins">{language.t("settings.extensions.tab.plugins")}</Tabs.Trigger>
-            <Tabs.Trigger value="skills">{language.t("settings.extensions.tab.skills")}</Tabs.Trigger>
           </Tabs.List>
 
           <Tabs.Content value="mcps">
@@ -378,46 +370,6 @@ export const SettingsExtensions: Component<{
             </div>
           </Tabs.Content>
 
-          <Tabs.Content value="skills">
-            <div class="settings-section">
-              <div class="flex items-center justify-between">
-                <span class="settings-extension-heading text-13-medium">
-                  {language.t("settings.extensions.availableAll")}
-                </span>
-                <ExternalLink class="settings-extension-link text-13-regular" href="https://zonecode.ai/docs/skills">
-                  {language.t("settings.extensions.addSkills")}
-                </ExternalLink>
-              </div>
-              <SettingsList variant="catalog">
-                <For each={skills()}>
-                  {(skill) => {
-                    const link = () => sources.skill(skill)
-
-                    return (
-                      <div class="settings-extension-row">
-                        <div class="settings-extension-lead">
-                          <Icon name="post-skill" class="text-v2-icon-icon-muted shrink-0" />
-                          <Show
-                            when={link()}
-                            fallback={<span class="settings-extension-name truncate">{skill.name}</span>}
-                          >
-                            {(href) => <ConsoleName name={skill.name} href={href()} />}
-                          </Show>
-                        </div>
-                      </div>
-                    )
-                  }}
-                </For>
-              </SettingsList>
-              <Show when={sources.view().status === "error"}>
-                <ExtensionLoadFailed
-                  message={language.t("settings.extensions.sources.loadFailed")}
-                  retry={language.t("common.retry")}
-                  onRetry={sources.retry}
-                />
-              </Show>
-            </div>
-          </Tabs.Content>
         </Tabs>
       </div>
     </>

@@ -88,8 +88,6 @@ import type {
   ExperimentalSessionImportOutput,
   ExperimentalSessionExportInput,
   ExperimentalSessionExportOutput,
-  ExperimentalSessionSkillInput,
-  ExperimentalSessionSkillOutput,
   ExperimentalSessionWaitInput,
   ExperimentalSessionWaitOutput,
   ExperimentalSessionContextUsageInput,
@@ -225,10 +223,6 @@ import type {
   ExperimentalFileUnwatchOutput,
   CommandListInput,
   CommandListOutput,
-  SkillListInput,
-  SkillListOutput,
-  ExperimentalSkillFileInput,
-  ExperimentalSkillFileOutput,
   RpcCallInput,
   RpcCallOutput,
   EventSubscribeInput,
@@ -798,13 +792,12 @@ export function make(options: ClientOptions) {
               text: input["text"],
               files: input["files"],
               agents: input["agents"],
-              skills: input["skills"],
               metadata: input["metadata"],
               delivery: input["delivery"],
               resume: input["resume"],
             },
             successStatus: 200,
-            declaredStatuses: [400, 401, 404, 409, 502],
+            declaredStatuses: [400, 401, 404, 409],
             empty: false,
           },
           requestOptions,
@@ -819,7 +812,6 @@ export function make(options: ClientOptions) {
               text: input["text"],
               files: input["files"],
               agents: input["agents"],
-              skills: input["skills"],
               delivery: input["delivery"],
             },
             successStatus: 204,
@@ -971,9 +963,9 @@ export function make(options: ClientOptions) {
           {
             method: "POST",
             path: `/api/session/${encodeURIComponent(input.sessionID)}/generate`,
-            body: { prompt: input["prompt"], files: input["files"], skills: input["skills"] },
+            body: { prompt: input["prompt"], files: input["files"] },
             successStatus: 200,
-            declaredStatuses: [400, 401, 404, 502, 503],
+            declaredStatuses: [400, 401, 404, 503],
             empty: false,
           },
           requestOptions,
@@ -1143,18 +1135,6 @@ export function make(options: ClientOptions) {
             },
             requestOptions,
           ).then((value) => value.data),
-        skill: (input: ExperimentalSessionSkillInput, requestOptions?: RequestOptions) =>
-          request<ExperimentalSessionSkillOutput>(
-            {
-              method: "POST",
-              path: `/api/experimental/session/${encodeURIComponent(input.sessionID)}/skill`,
-              body: { id: input["id"], resume: input["resume"] },
-              successStatus: 204,
-              declaredStatuses: [400, 401, 404, 409, 502],
-              empty: true,
-            },
-            requestOptions,
-          ),
         wait: (input: ExperimentalSessionWaitInput, requestOptions?: RequestOptions) =>
           request<ExperimentalSessionWaitOutput>(
             {
@@ -1559,21 +1539,6 @@ export function make(options: ClientOptions) {
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
               empty: true,
-            },
-            requestOptions,
-          ),
-      },
-      skill: {
-        file: (input: ExperimentalSkillFileInput, requestOptions?: RequestOptions) =>
-          request<ExperimentalSkillFileOutput>(
-            {
-              method: "GET",
-              path: `/api/experimental/skill/${encodeURIComponent(input.skillID)}/file/${encodePath(input.path)}`,
-              query: { location: input["location"] },
-              successStatus: 200,
-              declaredStatuses: [400, 401, 404, 502],
-              empty: false,
-              binary: true,
             },
             requestOptions,
           ),
@@ -2821,20 +2786,6 @@ export function make(options: ClientOptions) {
           requestOptions,
         ),
     },
-    skill: {
-      list: (input?: SkillListInput, requestOptions?: RequestOptions) =>
-        request<SkillListOutput>(
-          {
-            method: "GET",
-            path: `/api/skill`,
-            query: { location: input?.["location"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
-          requestOptions,
-        ),
-    },
     rpc: {
       call: (input: RpcCallInput, requestOptions?: RequestOptions) =>
         request<RpcCallOutput>(
@@ -3186,8 +3137,6 @@ export function make(options: ClientOptions) {
       import: client.experimental.session.import,
       /** @deprecated Use `client.experimental.session.export`. Removed in the next minor. */
       export: client.experimental.session.export,
-      /** @deprecated Use `client.experimental.session.skill`. Removed in the next minor. */
-      skill: client.experimental.session.skill,
       /** @deprecated Use `client.experimental.session.wait`. Removed in the next minor. */
       wait: client.experimental.session.wait,
       /** @deprecated Use `client.experimental.session.instructions`. Removed in the next minor. */

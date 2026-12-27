@@ -1,7 +1,6 @@
 import { Session } from "@zonecode/core/session"
 import type { Snapshot } from "@zonecode/core/snapshot"
-import { Skill } from "@zonecode/core/skill"
-import { MessageNotFoundError, SessionNotFoundError, SkillLoadError, UnknownError } from "@zonecode/protocol/errors"
+import { MessageNotFoundError, SessionNotFoundError, UnknownError } from "@zonecode/protocol/errors"
 import { Effect } from "effect"
 
 export function missingSession(error: Session.NotFoundError) {
@@ -9,10 +8,6 @@ export function missingSession(error: Session.NotFoundError) {
     sessionID: error.sessionID,
     message: `Session not found: ${error.sessionID}`,
   })
-}
-
-export function skillLoadFailed(error: Skill.LoadError) {
-  return new SkillLoadError({ skill: Skill.ID.make(error.skill), message: error.message })
 }
 
 export function missingMessage(error: Session.MessageNotFoundError) {

@@ -3,7 +3,6 @@ import type { SessionRef } from "@zonecode/plugin/gui"
 import type { ModelSelection } from "@/providers/models/selection"
 import { PROMPT_GATE_TIMEOUT_MS, settlePromptGates } from "@/runtime/plugin/prompt-gate"
 import type { SessionMessageHandoff } from "@/session/handoff"
-import { Skill } from "@zonecode/schema/skill"
 import { createRoot } from "solid-js"
 import type {
   ActiveComposerAdapter,
@@ -676,7 +675,6 @@ describe("Composer submission", () => {
         delivery,
         files: [{ uri: "file:///C:/repo/src/api.ts", name: "api.ts" }],
         agents: [],
-        skills: [],
         metadata: {
           displayText: "",
           comments: [{ type: "quote", text: "Selected passage", comment: "Compare @src/api.ts with @here" }],
@@ -1775,37 +1773,6 @@ describe("Composer submission", () => {
     expect(handoff[1]).toBe(handoff[0]!.replace("set:", `${row.result}:`))
   })
 
-  test("forwards structured mentions to custom commands", async () => {
-    const state = createMemoryComposerState().capture()
-    state.set([
-      { type: "text", content: "/review ", start: 0, end: 8 },
-      { type: "file", path: "src/app.ts", content: "@src/app.ts", start: 8, end: 19 },
-      { type: "text", content: " ", start: 19, end: 20 },
-      { type: "agent", name: "review", content: "@review", start: 20, end: 27 },
-      { type: "text", content: " ", start: 27, end: 28 },
-      {
-        type: "skill",
-        id: Skill.ID.make("effect"),
-        name: Skill.Name.make("Effect"),
-        content: "@effect",
-        start: 28,
-        end: 35,
-      },
-    ])
-    const sent = Promise.withResolvers<Parameters<ComposerSession["api"]["command"]>[0]>()
-    const target = session({ calls: [], command: async (value) => sent.resolve(value) })
-
-    await submitInput(active(state, target), undefined, "normal", () => [{ name: "review" }]).submit(
-      new Event("submit"),
-    )
-    const request = await sent.promise
-
-    expect(request.files).toMatchObject([{ name: "app.ts", mention: { text: "@src/app.ts" } }])
-    expect(request.agents).toMatchObject([{ name: "review", mention: { text: "@review" } }])
-    expect(request.skills).toMatchObject([{ id: "effect", name: "Effect", mention: { text: "@effect" } }])
-    expect(request.delivery).toBe("steer")
-  })
-
   test("captures commands before creating a session in a new worktree", async () => {
     const state = createMemoryComposerState({ prompt: "/review https://github.com/example/repo/pull/1" }).capture()
     const catalog = [{ name: "review" }]
@@ -1841,7 +1808,6 @@ describe("Composer submission", () => {
         text: "https://github.com/example/repo/pull/1",
         files: [],
         agents: [],
-        skills: [],
         delivery: "steer",
       },
     ])

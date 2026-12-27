@@ -11,7 +11,6 @@ import { CodeModeAgents } from "../codemode/agents.js"
 import { Database } from "../database/database.js"
 import { Instance } from "../instance/service.js"
 import { ShellResult } from "../shell/result.js"
-import type { Skill } from "../skill.js"
 import {
   BusyError,
   ClosedError,
@@ -29,7 +28,6 @@ import { SessionPrompt } from "./prompt.js"
 import { CodeModeRepl } from "../codemode/repl.js"
 import { SessionRevert } from "./revert.js"
 import { SessionShell } from "./shell.js"
-import { SessionSkill } from "./skill.js"
 import { SessionSchema } from "./schema.js"
 import { SessionStore } from "./store.js"
 import { SessionSynthetic } from "./synthetic.js"
@@ -260,30 +258,6 @@ export const make = Effect.fn("Session.make")(function* () {
     }).pipe(Effect.forkIn(scope, { startImmediately: true }))
     yield* Fiber.join(running)
   })
-  const skill = Effect.fn("Session.skill")(function* (
-    sessionID: SessionSchema.ID,
-    input: { messageID?: SessionMessage.ID; skill: Skill.ID; resume?: boolean },
-  ) {
-    const session = yield* get(sessionID)
-    yield* requireOpen(session)
-    const skill = yield* SessionSkill.get({ session, skill: input.skill }).pipe(
-      Effect.provideService(Instance.Service, instances),
-    )
-    yield* bus.publish(
-      SessionEvent.Skill.Activated,
-      {
-        sessionID,
-        id: skill.id,
-        name: skill.name,
-        text: skill.content,
-      },
-      { id: input.messageID ? Event.ID.make(input.messageID.replace(/^msg_/, "evt_")) : undefined },
-    )
-    if (input.resume !== false)
-      yield* execution
-        .resume(sessionID)
-        .pipe(Effect.ignore, Effect.forkIn(scope, { startImmediately: true }), Effect.asVoid)
-  })
   const compact = Effect.fn("Session.compact")(function* (
     sessionID: SessionSchema.ID,
     input: { id?: SessionMessage.ID; delivery?: SessionInbox.Delivery },
@@ -370,7 +344,6 @@ export const make = Effect.fn("Session.make")(function* () {
     prompt,
     synthetic,
     shell,
-    skill,
     compact,
     wait,
     resume,
@@ -396,7 +369,6 @@ export const make = Effect.fn("Session.make")(function* () {
     const prompt = operations.prompt.bind(undefined, sessionID)
     const synthetic = operations.synthetic.bind(undefined, sessionID)
     const shell = operations.shell.bind(undefined, sessionID)
-    const skill = operations.skill.bind(undefined, sessionID)
     const compact = operations.compact.bind(undefined, sessionID)
     const wait = operations.wait.bind(undefined, sessionID)
     const resume = operations.resume.bind(undefined, sessionID)
@@ -425,8 +397,7 @@ export const make = Effect.fn("Session.make")(function* () {
       prompt,
       synthetic,
       shell,
-      skill,
-      compact,
+        compact,
       wait,
       resume,
       interrupt,

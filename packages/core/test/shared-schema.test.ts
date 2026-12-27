@@ -20,8 +20,7 @@ import { Integration } from "@zonecode/schema/integration"
 import { LLM } from "@zonecode/schema/llm"
 import { Permission } from "@zonecode/schema/permission"
 import { Reference } from "@zonecode/schema/reference"
-import { Skill } from "@zonecode/schema/skill"
-import { AbsolutePath, optional, statics } from "@zonecode/schema/schema"
+import { optional, statics } from "@zonecode/schema/schema"
 
 test("Core reuses the canonical shared schemas", async () => {
   const schemaAgent = await import("@zonecode/schema/agent")
@@ -42,7 +41,6 @@ test("Core reuses the canonical shared schemas", async () => {
     coreReference,
     coreSessionInbox,
     coreSessionMessage,
-    coreSkill,
     coreSchema,
     coreWorkspace,
   ] = await Promise.all([
@@ -61,7 +59,6 @@ test("Core reuses the canonical shared schemas", async () => {
     import("@zonecode/core/reference"),
     import("@zonecode/core/session/inbox"),
     import("@zonecode/core/session/message"),
-    import("@zonecode/core/skill"),
     import("@zonecode/core/schema"),
     import("@zonecode/core/workspace"),
   ])
@@ -146,11 +143,6 @@ test("Core reuses the canonical shared schemas", async () => {
     [coreSessionMessage.Assistant, SessionMessage.Assistant],
     [coreSessionMessage.Compaction, SessionMessage.Compaction],
     [coreSessionMessage.Info, SessionMessage.Info],
-    [coreSkill.DirectorySource, Skill.DirectorySource],
-    [coreSkill.UrlSource, Skill.UrlSource],
-    [coreSkill.EmbeddedSource, Skill.EmbeddedSource],
-    [coreSkill.Source, Skill.Source],
-    [coreSkill.Info, Skill.Info],
     [coreSchema.optional, optional],
     [coreSchema.statics, statics],
     [coreWorkspace.ID, Workspace.ID],
@@ -161,9 +153,6 @@ test("Core reuses the canonical shared schemas", async () => {
     Model.Info.default(Provider.ID.make("test"), Model.ID.make("model")),
   )
   expect(coreProvider.Info.empty(coreProvider.ID.make("test"))).toEqual(Provider.Info.empty(Provider.ID.make("test")))
-  expect(Skill.Source.key(Skill.DirectorySource.make({ type: "directory", path: AbsolutePath.make("/tmp") }))).toBe(
-    "directory:/tmp",
-  )
 })
 
 test("shared record schemas construct and decode plain objects", () => {

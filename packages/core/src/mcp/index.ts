@@ -60,8 +60,6 @@ import { McpTarget } from "./target.js"
 export const ServerName = Schema.String.pipe(Schema.brand("MCP.ServerName"))
 export type ServerName = typeof ServerName.Type
 export const PromptsChanged = ephemeral({ type: "mcp.prompts.changed", schema: { server: Schema.String } })
-/** Experimental: a server's MCP Skills list changed. */
-export const SkillsChanged = ephemeral({ type: "mcp.skills.changed", schema: { server: Schema.String } })
 
 export const Status = Mcp.Status
 export type Status = Mcp.Status
@@ -78,11 +76,6 @@ export type ToolResultContent = McpClient.CallToolContent
 export type ToolResult = McpClient.CallToolResult
 export type Prompt = McpClient.Prompt & { readonly server: ServerName }
 export type PromptResult = McpClient.GetPromptResult
-/** Experimental: a skill entry a server lists through MCP Skills, a beta extension. */
-export interface Skill {
-  readonly server: ServerName
-  readonly entry: McpClient.Skill
-}
 
 export const Resource = Mcp.Resource
 export type Resource = Mcp.Resource
@@ -185,7 +178,6 @@ const changes = {
   tools: McpEvent.ToolsChanged,
   resources: McpEvent.ResourcesChanged,
   prompts: PromptsChanged,
-  skills: SkillsChanged,
 } satisfies Record<McpConnection.Kind, unknown>
 
 // Event IDs a subscription remembers to skip a duplicate the server replays.
@@ -246,22 +238,6 @@ export interface Interface extends State.Transformable<Editor> {
     readonly server: ServerName | string
     readonly uri: string
   }) => Effect.Effect<ResourceContent | undefined, Error>
-  /** Experimental: skills that connected servers list through MCP Skills. */
-  readonly skills: () => Effect.Effect<Skill[]>
-  /**
-   * Experimental: reads one verified file of a skill from the server that listed it, its `SKILL.md` when `ref` is
-   * omitted.
-   */
-  readonly readSkill: (input: {
-    readonly server: ServerName | string
-    readonly entry: McpClient.Skill
-    readonly ref?: string
-  }) => Effect.Effect<McpClient.SkillFile, NotFoundError | McpClient.SkillMismatchError | Error>
-  /** Experimental: one skill of a server by its `SKILL.md` URI, listed or not (`skills/get`). No file is read. */
-  readonly getSkill: (input: {
-    readonly server: ServerName | string
-    readonly uri: string
-  }) => Effect.Effect<McpClient.Skill, NotFoundError | Error>
   /** Experimental: MCP Events of a connected server that offers them. */
   readonly events: (server: ServerName | string) => Effect.Effect<McpClient.Events | undefined, NotFoundError>
   /**
@@ -641,11 +617,7 @@ export const layer = (options?: Options) =>
           })
           .pipe(Scope.provide(scope))
       })
-      // Retained tools and skills appear and vanish together.
-      const retainedChanged = (name: ServerName) =>
-        bus
-          .publish(McpEvent.ToolsChanged, { server: name })
-          .pipe(Effect.andThen(bus.publish(SkillsChanged, { server: name })))
+      const retainedChanged = (name: ServerName) => bus.publish(McpEvent.ToolsChanged, { server: name })
 
       const requireServer = Effect.fnUntraced(function* (name: ServerName) {
         const entry = entries.get(name)
@@ -742,10 +714,7 @@ export const layer = (options?: Options) =>
         for (const key of yield* savedKeys(entry, credential?.id)) {
           const saved = Option.getOrUndefined(McpResilience.decodeSaved(yield* kv.get(key)))
           if (!saved) continue
-          // Saved skills are checked with the SDK's skill schema, so the SDK loads only when there are some to use.
-          if (saved.skills.length === 0) return { tools: saved.tools, instructions: saved.instructions, skills: [] }
-          const { McpClient } = yield* Effect.promise(() => import("./client.js"))
-          return { tools: saved.tools, instructions: saved.instructions, skills: McpClient.decodeSkills(saved.skills) }
+          return { tools: saved.tools, instructions: saved.instructions }
         }
         return undefined
       })
@@ -764,14 +733,12 @@ export const layer = (options?: Options) =>
           updated: yield* Clock.currentTimeMillis,
           tools,
           instructions: entry.connection.client?.instructions,
-          skills: entry.connection.skills ?? McpLifecycle.retained(entry.phase)?.skills ?? [],
         })
         const keys = yield* savedKeys(entry, entry.credentialID ?? undefined)
-        // Connection callbacks are ordered. Awaiting both writes keeps a later skills/tools change from overtaking them.
         yield* Effect.forEach(keys, (key) => kv.set(key, value), { discard: true })
       })
 
-      // Captures the last listed tools, instructions and skills for retention across a drop or restart.
+      // Captures the last listed tools and instructions for retention across a drop or restart.
       // A shared connection may already have emptied its catalogs, so fall back to the last tagged list too.
       const snapshotOf = (
         entry: ServerEntry,
@@ -782,8 +749,7 @@ export const layer = (options?: Options) =>
         const instructions = snapshot
           ? snapshot.instructions
           : (entry.connection.client?.instructions ?? kept?.instructions)
-        const skills = (snapshot ? snapshot.skills : entry.connection.skills) ?? kept?.skills ?? []
-        return tools ? { tools, instructions, skills } : undefined
+        return tools ? { tools, instructions } : undefined
       }
 
       const fail = (
@@ -941,13 +907,8 @@ export const layer = (options?: Options) =>
               yield* bus.publish(McpEvent.StatusChanged, { server: name })
             }),
             connected: Effect.gen(function* () {
-              // Only skills the connection has yet to list still show the retained ones, until it lists them.
-              const kept = McpLifecycle.retained(entry.phase)
               entry.connected = true
-              advance(entry, {
-                _tag: "Reset",
-                retained: kept && !entry.connection.skills ? { tools: [], skills: kept.skills } : undefined,
-              })
+              advance(entry, { _tag: "Reset" })
               yield* save(entry)
               yield* Effect.logInfo("mcp connected", { server: name, tools: entry.connection.tools?.length })
               // Announce every list a consumer may read, since each reads them only on these events. A
@@ -1005,9 +966,7 @@ export const layer = (options?: Options) =>
             }),
             changed: (kind) =>
               Effect.gen(function* () {
-                if (kind === "skills" && entry.connection.skills && McpLifecycle.retained(entry.phase))
-                  advance(entry, { _tag: "Retain" })
-                if (kind === "tools" || kind === "skills") yield* save(entry)
+                if (kind === "tools") yield* save(entry)
                 yield* bus.publish(changes[kind], { server: name })
               }),
           },
@@ -1053,7 +1012,6 @@ export const layer = (options?: Options) =>
                 target: target.success,
                 directory: location.directory,
                 clientInfo: options?.clientInfo,
-                skills: true,
                 apps,
               }),
         }
@@ -1549,33 +1507,6 @@ export const layer = (options?: Options) =>
                 : { type: "blob", uri: part.uri, blob: part.blob, mimeType: part.mimeType, ...meta }
             }),
           })
-        }),
-        skills: Effect.fn("MCP.skills")(function* () {
-          return Array.from(entries).flatMap(([server, entry]) =>
-            (entry.connection.skills ?? McpLifecycle.retained(entry.phase)?.skills ?? []).map(
-              (skill): Skill => ({ server, entry: skill }),
-            ),
-          )
-        }),
-        getSkill: Effect.fn("MCP.getSkill")(function* (input) {
-          const name = ServerName.make(input.server)
-          const target = yield* connected(name)
-          if (!target.client) return yield* Effect.fail(new Error(McpLifecycle.unavailable(name, target.entry.phase)))
-          return yield* target.entry.connection.recovering(target.client, (connection) =>
-            connection.skills
-              ? connection.skills.get(input.uri)
-              : Effect.fail(new Error(`MCP server "${name}" does not offer skills`)),
-          )
-        }),
-        readSkill: Effect.fn("MCP.readSkill")(function* (input) {
-          const name = ServerName.make(input.server)
-          const target = yield* connected(name)
-          if (!target.client) return yield* Effect.fail(new Error(McpLifecycle.unavailable(name, target.entry.phase)))
-          return yield* target.entry.connection.recovering(target.client, (connection) =>
-            connection.skills
-              ? connection.skills.read(input.entry, input.ref)
-              : Effect.fail(new Error(`MCP server "${name}" does not offer skills`)),
-          )
         }),
         events: Effect.fn("MCP.events")(function* (server) {
           return (yield* connected(ServerName.make(server))).client?.events

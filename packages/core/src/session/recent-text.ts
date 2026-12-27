@@ -21,16 +21,12 @@ export const messageToText = (message: SessionMessage.Info | SessionStored.User)
       return ""
 
     case "user": {
-      const skills =
-        message.skills?.flatMap((skill) =>
-          skill.text === undefined ? [] : [`[Skill activated: ${skill.name}]\n${skill.text}`],
-        ) ?? []
       const files =
         message.files?.map((file) => {
           const name = file.name ?? (file.source.type === "uri" ? file.source.uri : "inline attachment")
           return `[Attached ${file.mime}: ${name}]`
         }) ?? []
-      return [...skills, `[User]: ${message.text}`, ...files].join("\n")
+      return [`[User]: ${message.text}`, ...files].join("\n")
     }
 
     case "location-switched":
@@ -56,9 +52,6 @@ export const messageToText = (message: SessionMessage.Info | SessionStored.User)
 
     case "synthetic":
       return `[Synthetic context]: ${message.text}`
-
-    case "skill":
-      return `[Skill activated: ${message.name}]\n${message.text}`
 
     case "shell":
       if (message.metadata?.background === true) return ""

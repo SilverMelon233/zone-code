@@ -16,7 +16,6 @@ import { Bus } from "../../bus.js"
 import { Config } from "../../config.js"
 import { ConfigIntegration } from "../../config/integration.js"
 import { ConfigProviderPlugin } from "../../config/plugin/provider.js"
-import { SkillFile } from "../../config/plugin/skill-file.js"
 import { ConsoleAccess } from "../../console-access.js"
 import { Credential } from "../../credential.js"
 import { Flag } from "../../flag.js"
@@ -24,10 +23,7 @@ import { InstructionDiscovery } from "../../instruction-discovery.js"
 import { Integration } from "../../integration.js"
 import { IntegrationConnection } from "../../integration/connection.js"
 import { Provider } from "../../provider.js"
-import { AbsolutePath } from "../../schema.js"
 import { SharedCache } from "../../shared-cache.js"
-import { Skill } from "../../skill.js"
-import { SkillDiscovery } from "../../skill/discovery.js"
 import { WebSearch } from "../../websearch.js"
 import { OpencodeArtifacts } from "./opencode-artifacts.js"
 import { OpencodeWatches } from "./opencode-watches.js"
@@ -63,23 +59,13 @@ const SsoRequired = Schema.Struct({
 const InvalidGrant = Schema.Struct({ error: Schema.Literal("invalid_grant") })
 // Console's 401 when the session behind the access token was revoked or expired.
 const Unauthorized = Schema.Struct({ _tag: Schema.Literal("Unauthorized") })
-// The workspace's instructions arrive whole, its skills as versions whose files download separately.
 const ConsoleInstructions = Schema.Struct({
   instructions: Schema.Array(Schema.Struct({ id: Schema.String, content: Schema.String })),
 })
-/** The `GET /api/v2/config` response header Console sends while the caller has workspace instructions and skills. */
+/** The `GET /api/v2/config` response header Console sends while the caller has workspace instructions. */
 const listsHeader = "x-opencode-instructions-skills"
-const ConsoleSkills = Schema.Struct({
-  skills: Schema.Array(Schema.Struct({ slug: Schema.String, version: Schema.String })),
-})
-const SkillBundle = Schema.Struct({
-  slug: Schema.String,
-  files: Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.String })),
-})
-type ConsoleSkill = { readonly skill: Skill.Info; readonly files: Record<string, string> }
 type ConsoleConfig = NonNullable<Effect.Success<ReturnType<typeof fetchConfig>>> & {
   readonly instructions: (typeof ConsoleInstructions.Type)["instructions"]
-  readonly skills: (typeof ConsoleSkills.Type)["skills"]
 }
 const signedOutMessage = "Reconnect OpenCode Console to continue"
 const ssoMessage = (organization: string | undefined) =>
@@ -205,7 +191,6 @@ export const OpencodePlugin = define<
   | InstructionDiscovery.Service
   | ProviderRefresh.Service
   | SharedCache.Service
-  | Skill.Service
   | Scope.Scope
 >({
   id: "opencode.provider.opencode",
@@ -218,7 +203,6 @@ export const OpencodePlugin = define<
     const config = yield* Config.Service
     const flags = yield* Flag.Service
     const discovery = yield* InstructionDiscovery.Service
-    const skills = yield* Skill.Service
     const cache = yield* SharedCache.Service
     const scope = yield* Scope.Scope
     const loading = Semaphore.makeUnsafe(1)
@@ -230,12 +214,6 @@ export const OpencodePlugin = define<
       organization: string | undefined
     } = { remote: undefined, connection: undefined, organization: undefined }
     let instructions: InstructionDiscovery.File[] = []
-    // Tagged with the account and workspace they were downloaded for, so a switch hides them right away.
-    let consoleSkills: { owner: string; items: ConsoleSkill[] } = { owner: "", items: [] }
-    const owner = (from: typeof snapshot) =>
-      `${IntegrationConnection.key(from.connection) ?? ""}:${from.organization ?? ""}`
-    // A newer config's skill download replaces one still in flight.
-    const skillDownload = yield* FiberHandle.make<void, never>()
     // Status last reported for the active connection, so inference failures can name the fix.
     let reported: IntegrationConnection.Status | undefined
     // When the last Go-active refusal forced a config refresh; later refusals inside the window reuse its answer.
@@ -286,24 +264,13 @@ export const OpencodePlugin = define<
               ),
               Effect.flatMap((remote) =>
                 remote?.lists
-                  ? Effect.all(
-                      {
-                        instructions: list(
-                          "instructions",
-                          fetchList(http, credential, "/api/v2/instructions", ConsoleInstructions).pipe(
-                            Effect.map((body) => body?.instructions ?? []),
-                          ),
-                        ),
-                        skills: list(
-                          "skills",
-                          fetchList(http, credential, "/api/v2/skills", ConsoleSkills).pipe(
-                            Effect.map((body) => body?.skills ?? []),
-                          ),
-                        ),
-                      },
-                      { concurrency: 2 },
-                    ).pipe(Effect.map((lists): ConsoleConfig => ({ ...remote, ...lists })))
-                  : Effect.succeed(remote && { ...remote, instructions: [], skills: [] }),
+                  ? list(
+                      "instructions",
+                      fetchList(http, credential, "/api/v2/instructions", ConsoleInstructions).pipe(
+                        Effect.map((body) => body?.instructions ?? []),
+                      ),
+                    ).pipe(Effect.map((instructions): ConsoleConfig => ({ ...remote, instructions })))
+                  : Effect.succeed(remote && { ...remote, instructions: [] }),
               ),
               Effect.map((remote) => ({
                 remote,
@@ -350,12 +317,12 @@ export const OpencodePlugin = define<
               ? { ...next.connection, id: Credential.ID.make(next.connection.id) }
               : next.connection,
           organization: next.organization,
-          // `make` keeps only the standard config keys, so instructions and skills stay here.
+          // `make` keeps only the standard config keys, so instructions stay here.
           info: next.remote,
         })
       const result = yield* integrate(document)
       const allowed = result._tag === "Applied"
-      yield* syncInstructionsAndSkills(next, allowed)
+      syncInstructions(next, allowed)
       const watching = allowed && next.remote?.watches === true && (yield* flags.enabled("console_watches"))
       yield* syncWatches(watching ? next.connection : undefined)
       yield* artifacts.sync(allowed && next.remote?.artifacts === true ? next.connection : undefined, watching)
@@ -382,66 +349,13 @@ export const OpencodePlugin = define<
       },
       Effect.catch((cause) => Effect.logWarning("failed to start Console event watches", { cause })),
     )
-    const syncInstructionsAndSkills = (next: typeof snapshot, allowed: boolean) => {
+    const syncInstructions = (next: typeof snapshot, allowed: boolean) => {
       const remote = allowed ? next.remote : undefined
       instructions = (remote?.instructions ?? []).map(
         (item) =>
           new InstructionDiscovery.File({ path: `OpenCode Console instruction ${item.id}`, content: item.content }),
       )
-      if (!allowed) consoleSkills = { owner: "", items: [] }
-      // Skills download in the background, so startup and config changes never wait on them. The current ones stay
-      // until the download replaces them.
-      return FiberHandle.run(
-        skillDownload,
-        loadSkills(next.connection, remote?.skills ?? []).pipe(
-          Effect.flatMap((loaded) => {
-            // A failed load keeps the skills already shown.
-            if (!loaded) return Effect.void
-            consoleSkills = { owner: owner(next), items: loaded }
-            return skills.reload()
-          }),
-        ),
-      )
     }
-    const loadSkills = Effect.fnUntraced(
-      function* (
-        connection: ActiveConnection,
-        listed: ReadonlyArray<{ readonly slug: string; readonly version: string }>,
-      ) {
-        if (listed.length === 0 || !connection) return []
-        const credential = yield* ctx.integration.connection.resolve(connection)
-        if (!credential || credential.type === "external") return []
-        const server = yield* normalizeServer(ConsoleAccess.server(credential))
-        const workspace = workspaceKey(connection, credential)
-        const loaded = yield* Effect.forEach(
-          listed,
-          (item) => {
-            const input = {
-              key: `opencode-console-skill:${workspace}:${item.slug}`,
-              interval: Duration.infinity,
-              load: downloadSkill(http, server, item.slug, ConsoleAccess.headers(credential)).pipe(
-                Effect.map((skill) => ({ version: item.version, skill })),
-              ),
-            }
-            // Every project shares one download per skill. Any other version, or a failure, downloads again; a failed
-            // download keeps the last copy that loaded.
-            return cache.get(input).pipe(
-              Effect.filterOrFail((cached) => cached.version === item.version),
-              Effect.catch(() => cache.get({ ...input, force: true })),
-              Effect.map((cached) => cached.skill),
-              Effect.catch((cause) =>
-                Effect.logWarning("failed to load Console skill", { slug: item.slug, cause }).pipe(
-                  Effect.as(undefined),
-                ),
-              ),
-            )
-          },
-          { concurrency: 8 },
-        )
-        return loaded.filter((item) => item !== undefined)
-      },
-      Effect.catch((cause) => Effect.logWarning("failed to load Console skills", { cause }).pipe(Effect.as(undefined))),
-    )
     const search = (providerID: WebSearch.ID, connection: NonNullable<ActiveConnection>) => ({
       id: providerID,
       name: "OpenCode Web Search",
@@ -532,18 +446,13 @@ export const OpencodePlugin = define<
         editor.add(search(provider, snapshot.connection))
     })
     yield* discovery.transform((editor) => instructions.forEach((file) => editor.add(file)))
-    yield* skills.transform((editor) => {
-      if (consoleSkills.owner !== owner(snapshot)) return
-      consoleSkills.items.forEach((item) => editor.add(item.skill, item.files))
-    })
-
     const apply = Effect.fn("OpencodePlugin.apply")(function* (next: typeof snapshot) {
       snapshot = next
       yield* publish(next)
       yield* guard(next)
       yield* Effect.all(
-        [ctx.provider.reload(), ctx.websearch.reload(), ctx.mcp.reload(), discovery.reload(), skills.reload()],
-        { concurrency: 5, discard: true },
+        [ctx.provider.reload(), ctx.websearch.reload(), ctx.mcp.reload(), discovery.reload()],
+        { concurrency: 4, discard: true },
       )
     })
     const refresh = () => loading.withPermit(load().pipe(Effect.andThen(apply)))
@@ -766,9 +675,9 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 // Headers that name or authenticate the caller. They stay with the Console's origin when a redirect leaves it.
 const CREDENTIAL_HEADERS = new Set(["authorization", "cookie", "proxy-authorization", "x-org-id"])
 
-// The Console answers skill downloads with a presigned-storage redirect and web search through a gateway that may
-// redirect too, so a redirect is a normal answer. Following it here, instead of letting fetch follow it, bounds the
-// hops and keeps the connection's credentials from crossing an origin boundary.
+// The Console answers web search through a gateway that may redirect, so a redirect is a normal answer. Following it
+// here, instead of letting fetch follow it, bounds the hops and keeps the connection's credentials from crossing an
+// origin boundary.
 function follow(
   http: HttpClient.HttpClient,
   request: HttpClientRequest.HttpClientRequest,
@@ -821,32 +730,6 @@ function redirected(request: HttpClientRequest.HttpClientRequest, target: URL, s
   return HttpClientRequest.make(get ? "GET" : (request.method as HttpMethod.HttpMethod))(target.href, {
     headers,
     body: get ? HttpBody.empty : request.body,
-  })
-}
-
-function downloadSkill(http: HttpClient.HttpClient, server: string, slug: string, headers: Record<string, string>) {
-  return Effect.gen(function* () {
-    if (!SkillDiscovery.isSafeSegment(slug)) return yield* Effect.fail(new Error(`unsafe skill slug: ${slug}`))
-    const bundle = yield* follow(
-      http,
-      HttpClientRequest.get(`${server}/api/v2/skills/${encodeURIComponent(slug)}`).pipe(
-        HttpClientRequest.acceptJson,
-        HttpClientRequest.setHeaders(headers),
-      ),
-    ).pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(SkillBundle)), Effect.scoped, Effect.timeout("30 seconds"))
-    if (bundle.slug !== slug) return yield* Effect.fail(new Error(`expected skill ${slug}, received ${bundle.slug}`))
-    const unsafe = bundle.files.find((file) => !SkillDiscovery.isSafeRelativePath(file.path))
-    if (unsafe) return yield* Effect.fail(new Error(`unsafe skill file path: ${unsafe.path}`))
-    const main = bundle.files.find((file) => file.path === "SKILL.md")
-    if (!main) return yield* Effect.fail(new Error(`skill ${slug} has no SKILL.md`))
-    const parsed = SkillFile.parse(`/${slug}`, `/${slug}/SKILL.md`, main.content)
-    if (parsed._tag !== "Parsed") return yield* Effect.fail(new Error(`skill ${slug} has an invalid SKILL.md`))
-    return {
-      skill: { ...parsed.skill, path: AbsolutePath.make(Skill.uri(slug, "SKILL.md")) },
-      files: Object.fromEntries(
-        bundle.files.filter((file) => file.path !== "SKILL.md").map((file) => [file.path, file.content]),
-      ),
-    } satisfies ConsoleSkill
   })
 }
 

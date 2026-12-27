@@ -54,8 +54,8 @@ describe("MCP pool keys", () => {
         ]),
       ),
     )
-  const key = (config: ConfigMCP.Remote, input: { credential?: string; skills?: boolean } = {}) =>
-    McpPool.key({ config, credential: input.credential, skills: input.skills })
+  const key = (config: ConfigMCP.Remote, input: { credential?: string } = {}) =>
+    McpPool.key({ config, credential: input.credential })
 
   test("are equal for equivalent remote configs and differ when a connection would behave differently", () =>
     FastCheck.assert(
@@ -75,7 +75,7 @@ describe("MCP pool keys", () => {
           ])
             expect(key(parse({ ...plain, ...changed }))).not.toBe(key(plain))
           expect(key(plain, { credential: "cred_a" })).not.toBe(key(plain))
-          expect(key(plain, { skills: true })).not.toBe(key(plain))
+          expect(key(plain, {  })).not.toBe(key(plain))
         },
       ),
     ))

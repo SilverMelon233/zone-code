@@ -49,8 +49,6 @@ import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { Permission } from "@zonecode/core/permission"
 import { Reference } from "@zonecode/core/reference"
 import { Rpc } from "@zonecode/core/rpc"
-import { Skill } from "@zonecode/core/skill"
-import { SkillDiscovery } from "@zonecode/core/skill/discovery"
 import { Watcher } from "@zonecode/core/filesystem/watcher"
 import { Tool } from "@zonecode/core/tool"
 import { Vcs } from "@zonecode/core/vcs"
@@ -167,8 +165,6 @@ export const makePluginTestLayer = (
       PushSender.node,
       Reference.node,
       Rpc.node,
-      Skill.node,
-      SkillDiscovery.node,
       Tool.node,
       Vcs.node,
       VideoGeneration.node,

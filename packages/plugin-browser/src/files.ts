@@ -129,7 +129,7 @@ export const locate = Effect.fn("BrowserFiles.locate")(function* (path: string, 
   return { absolute: physical, found: info.isFile(), directory: info.isDirectory() }
 })
 
-/** Whether a preview path is an address with a scheme, such as https:, skill: or file:. A drive letter is no scheme. */
+/** Whether a preview path is an address with a scheme, such as https: or file:. A drive letter is no scheme. */
 export function address(path: string) {
   return /^[a-z][a-z\d+.-]+:/i.test(path.trim())
 }

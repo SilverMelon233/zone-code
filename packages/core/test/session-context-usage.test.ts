@@ -153,15 +153,11 @@ describe("SessionContextUsage", () => {
 
         yield* insertMsg(db, sessionID, 1, mid("u1"), "user", {
           text: "Run a quick inspection.",
-          skills: [
-            { id: "sk_empty", name: "empty" },
-            { id: "sk_audit", name: "audit", text: "Always verify token math." },
-          ],
           time: { created: t0 },
         })
         yield* insertMsg(db, sessionID, 2, mid("sys1"), "system", {
           text: "<system-update>Catalog refreshed.</system-update>",
-          metadata: { instructionSources: ["core/codemode", "core/skill-guidance"] },
+          metadata: { instructionSources: ["core/codemode"] },
           time: { created: t0 + 1 },
         })
         // Step 1: initial request, produces encrypted reasoning + codemode execute call (mixed tools -> codemode) + 2 file reads

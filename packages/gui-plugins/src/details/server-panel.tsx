@@ -73,7 +73,6 @@ import {
 const services = [
   { type: "mcp", icon: "mcp", label: "mcp" },
   { type: "plugins", icon: "cube", label: "plugins" },
-  { type: "skills", icon: "post-skill", label: "skills" },
 ] as const satisfies readonly { type: Service; icon: string; label: string }[]
 
 type ServiceProps = {
@@ -156,7 +155,6 @@ function ServiceMenu(props: ServiceProps & { mobile?: boolean; name: string; mcp
   const sources: Record<Service, ServiceSource> = {
     mcp: useMcp(props, props.mcp, () => dispatch({ type: "close", focusRow: false })),
     plugins: usePlugins(props),
-    skills: useSkills(props),
   }
 
   // Memos, so a pointer aiming across rows, which replaces the state on each new target, rewrites nothing on screen.
@@ -748,35 +746,9 @@ function usePlugins(props: ServiceProps): ServiceSource {
   return useCatalog(props, "plugins", load, () => load.view().value ?? [])
 }
 
-function useSkills(props: ServiceProps): ServiceSource {
-  const data = () => props.session.server.data
-  const list = () => data().location.skill.list({ directory: props.directory })
-
-  // The list lives in the server's data store; the machine tracks only whether it loaded.
-  const load = useServiceLoad(props, {
-    cached: () => (list() === undefined ? undefined : true),
-    retain: false,
-    task: async () => {
-      const current = data()
-      const directory = props.directory
-
-      current.location.skill.invalidate({ directory })
-      await current.location.skill.sync({ directory })
-
-      return true
-    },
-  })
-
-  return useCatalog(props, "skills", load, () =>
-    (list() ?? []).map(
-      (skill): CatalogItem => ({ name: skill.name, status: undefined, error: undefined, path: skill.path }),
-    ),
-  )
-}
-
 function useCatalog(
   props: ServiceProps,
-  service: "plugins" | "skills",
+  service: "plugins",
   load: ServiceLoad<unknown>,
   items: () => readonly CatalogItem[],
 ): ServiceSource {
@@ -787,7 +759,7 @@ function useCatalog(
     () => props.session.server.data,
     (current) =>
       onCleanup(
-        current.on(service === "plugins" ? "plugin.updated" : "skill.updated", (event) => {
+        current.on("plugin.updated", (event) => {
           if (event.location?.directory === props.directory) load.invalidate()
         }),
       ),
@@ -808,7 +780,7 @@ function useCatalog(
     Body: () => (
       <Show
         when={list().length}
-        fallback={<ServiceEmpty title={ctx.t(service === "plugins" ? "plugins.empty" : "skills.empty")} />}
+        fallback={<ServiceEmpty title={ctx.t("plugins.empty")} />}
       >
         <For each={list()}>
           {(item) => (
@@ -852,9 +824,6 @@ function useCatalog(
       <Show when={list().length} fallback={<ServiceEmptyFooter owner={props} service={service} />}>
         <div class="session-service-footer">
           <span class="session-service-config-separator" role="separator" />
-          <Show when={service === "skills"}>
-            <ServiceSetup owner={props} service={service} />
-          </Show>
           <ServiceConfigLink owner={props} service={service} />
         </div>
       </Show>

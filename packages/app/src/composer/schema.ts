@@ -1,7 +1,6 @@
 import { Schema, SchemaGetter, Struct } from "effect"
 import { checksum } from "@zonecode/util/encode"
 import { SessionMessage } from "@zonecode/schema/session-message"
-import { Skill } from "@zonecode/schema/skill"
 import { Session } from "@zonecode/schema/session"
 import { Persistence } from "@/runtime/persistence/schema"
 import { FileSelection, SelectedLineRange } from "@/workspaces/files/types"
@@ -50,15 +49,6 @@ export type FileAttachmentPart = typeof FileAttachmentPart.Type
 export const AgentPart = Persistence.struct({ type: Schema.Literal("agent"), ...PartBase, name: Schema.String })
 
 export type AgentPart = typeof AgentPart.Type
-
-export const SkillPart = Persistence.struct({
-  type: Schema.Literal("skill"),
-  ...PartBase,
-  id: Skill.ID,
-  name: Skill.Name,
-})
-
-export type SkillPart = typeof SkillPart.Type
 
 export const SessionPart = Persistence.struct({
   type: Schema.Literal("session"),
@@ -139,7 +129,6 @@ export const ContentPart = Schema.Union([
   TextPart,
   FileAttachmentPart,
   AgentPart,
-  SkillPart,
   SessionPart,
   AttachmentMentionPart,
   ImageAttachmentPart,

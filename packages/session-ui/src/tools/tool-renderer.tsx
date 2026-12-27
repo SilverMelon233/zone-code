@@ -657,20 +657,6 @@ export function CurrentContextToolGroup(props: {
                     const tool = createMemo(() => group()[0]!)
                     const trigger = createMemo(() => currentContextToolTrigger(tool(), i18n))
 
-                    const skills = createMemo(() =>
-                      group().flatMap((item) => {
-                        const name = currentSkillName(item)
-
-                        return name ? [name] : []
-                      }),
-                    )
-
-                    const marker = "__ZONECODE_LOADED_SKILL__"
-
-                    const loaded = createMemo(() =>
-                      i18n.plural("ui.tool.loadedSkills", skills().length, { name: marker }),
-                    )
-
                     return (
                       <div data-slot="context-tool-group-item">
                         <Show
@@ -687,11 +673,6 @@ export function CurrentContextToolGroup(props: {
                           <Show
                             when={tool().state.status !== "error" && ["glob", "grep", "list"].includes(tool().name)}
                             fallback={
-                              <Show
-                                when={
-                                  tool().name === "skill" && group().length > 1 && skills().length === group().length
-                                }
-                                fallback={
                                   <Show
                                     when={isFileChangeTool(tool())}
                                     fallback={
@@ -727,43 +708,6 @@ export function CurrentContextToolGroup(props: {
                                       onSizeChange={props.onSizeChange}
                                     />
                                   </Show>
-                                }
-                              >
-                                <div
-                                  data-component="tool-loaded-item"
-                                  data-timeline-part-ids={group()
-                                    .map((item) => item.id)
-                                    .join(",")}
-                                  aria-label={i18n.plural("ui.tool.loadedSkills", skills().length, {
-                                    name: skills().join(", "),
-                                  })}
-                                >
-                                  <span data-slot="tool-loaded-label" aria-hidden="true">
-                                    {loaded().split(marker)[0]?.trim()}
-                                  </span>
-                                  <span data-slot="tool-loaded-value" aria-hidden="true">
-                                    <For each={skills()}>
-                                      {(name, index) => (
-                                        <>
-                                          <Show when={index() > 0}>, </Show>
-                                          <TextShimmer
-                                            as="span"
-                                            text={name}
-                                            active={["streaming", "running"].includes(group()[index()]!.state.status)}
-                                          />
-                                        </>
-                                      )}
-                                    </For>
-                                  </span>
-                                  <Show when={loaded().split(marker)[1]?.trim()}>
-                                    {(suffix) => (
-                                      <span data-slot="tool-loaded-kind" aria-hidden="true">
-                                        {suffix()}
-                                      </span>
-                                    )}
-                                  </Show>
-                                </div>
-                              </Show>
                             }
                           >
                             <div data-component="tool-trigger">
