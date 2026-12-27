@@ -2,7 +2,11 @@ export * as Agent from "./client.js"
 
 import { Cause, Effect, Queue, Schema, Stream } from "effect"
 import type { Scope } from "effect"
+import os from "node:os"
 import net from "node:net"
+import path from "node:path"
+import { readFileSync } from "node:fs"
+import { parse as parseJsonc } from "jsonc-parser"
 import type { EnvironmentDriver } from "../environment/driver.js"
 import { Machine } from "../machine/index.js"
 import { Link } from "../machine/link.js"
@@ -27,10 +31,7 @@ import { WorkerClient } from "../machine/worker-client.js"
 /** Workspace IDs keep the `wrk_zone_<agent>` convention. */
 export const agentIDPrefix = "wrk_zone_"
 
-export const defaultAgentDir = process.env.ZONECODE_AGENT_DIR || "/root/zones/agents"
-
-/** URL template for remote agents: `{zone}` is replaced by the agent name. */
-export const agentUrlTemplate = () => process.env.ZONECODE_AGENT_URL || undefined
+export const defaultAgentDir = "/root/zones/agents"
 
 export class AgentError extends Error {
   constructor(message: string) {
@@ -53,42 +54,81 @@ export interface AgentEndpoint {
   readonly token?: string
 }
 
-/** Parsed `ZONECODE_AGENTS` entries (`name=/path.sock` or `name=wss://...`). */
-const configuredAgents = (): Record<string, string> => {
-  const raw = process.env.ZONECODE_AGENTS
-  if (!raw) return {}
-  const out: Record<string, string> = {}
-  for (const entry of raw.split(",")) {
-    const idx = entry.indexOf("=")
-    if (idx <= 0) continue
-    const name = entry.slice(0, idx).trim()
-    const value = entry.slice(idx + 1).trim()
-    if (name && value) out[name] = value
-  }
-  return out
+/** `zone_agents` section of `~/.config/zonecode/zonecode.jsonc`. */
+export interface ZoneAgentsConfig {
+  readonly dir?: string
+  readonly url?: string
+  readonly token?: string
+  readonly token_dir?: string
+  readonly agents?: Record<string, string>
 }
 
-const readTokenFile = (agent: string): string | undefined => {
+/** Path of the global zonecode config file (`~/.config/zonecode/zonecode.jsonc`, falling back to `.json`). */
+export const globalConfigPath = (home: string = os.homedir()): string => {
+  const dir = path.join(home, ".config", "zonecode")
+  const jsonc = path.join(dir, "zonecode.jsonc")
+  const json = path.join(dir, "zonecode.json")
   try {
-    const dir = process.env.ZONECODE_AGENT_TOKEN_DIR || process.env.ZONECODE_AGENT_DIR || "/root/zones/agents"
-    const file = `${dir}/${agent}.token`
-    const token = require("node:fs").readFileSync(file, "utf8").trim()
+    readFileSync(jsonc)
+    return jsonc
+  } catch {
+    return json
+  }
+}
+
+/**
+ * Reads `zone_agents` from the global `~/.config/zonecode/zonecode.jsonc`.
+ * Zone agent configuration never comes from environment variables.
+ */
+export const readZoneAgentsConfig = (home?: string): ZoneAgentsConfig => {
+  try {
+    const parsed = parseJsonc(readFileSync(globalConfigPath(home), "utf8"), [], { allowTrailingComma: true }) as
+      | Record<string, unknown>
+      | undefined
+    const section = parsed?.zone_agents
+    if (!section || typeof section !== "object" || Array.isArray(section)) return {}
+    const raw = section as Record<string, unknown>
+    const agents: Record<string, string> = {}
+    if (raw.agents && typeof raw.agents === "object" && !Array.isArray(raw.agents)) {
+      for (const [name, value] of Object.entries(raw.agents as Record<string, unknown>)) {
+        if (typeof value === "string" && value.length > 0) agents[name] = value
+      }
+    }
+    return {
+      ...(typeof raw.dir === "string" && raw.dir.length > 0 ? { dir: raw.dir } : {}),
+      ...(typeof raw.url === "string" && raw.url.length > 0 ? { url: raw.url } : {}),
+      ...(typeof raw.token === "string" && raw.token.length > 0 ? { token: raw.token } : {}),
+      ...(typeof raw.token_dir === "string" && raw.token_dir.length > 0 ? { token_dir: raw.token_dir } : {}),
+      ...(Object.keys(agents).length > 0 ? { agents } : {}),
+    }
+  } catch {
+    return {}
+  }
+}
+
+const readTokenFile = (agent: string, config: ZoneAgentsConfig): string | undefined => {
+  try {
+    const dir = config.token_dir || config.dir || defaultAgentDir
+    const token = readFileSync(path.join(dir, `${agent}.token`), "utf8").trim()
     return token || undefined
   } catch {
     return undefined
   }
 }
 
-/** Resolve an agent name to its endpoint (Unix socket or WebSocket URL). */
-export const endpointFor = (agent: string): AgentEndpoint => {
-  const configured = configuredAgents()
-  const template = agentUrlTemplate()
-  const raw = configured[agent] ?? (template ? template.replaceAll("{zone}", agent) : undefined)
-  if (!raw) return { url: `unix:${defaultAgentDir}/${agent}.sock` }
-  const token = process.env.ZONECODE_AGENT_TOKEN || readTokenFile(agent)
+/** Resolve an agent name to its endpoint (Unix socket or WebSocket URL) from `zonecode.jsonc`. */
+export const endpointFor = (agent: string, config: ZoneAgentsConfig = readZoneAgentsConfig()): AgentEndpoint => {
+  const dir = config.dir || defaultAgentDir
+  const raw = config.agents?.[agent] ?? (config.url ? config.url.replaceAll("{zone}", agent) : undefined)
+  const token = config.token || readTokenFile(agent, config)
+  if (!raw) return { url: `unix:${dir}/${agent}.sock`, ...(token ? { token } : {}) }
   if (raw.startsWith("unix:")) return { url: raw, ...(token ? { token } : {}) }
   if (raw.startsWith("/")) return { url: `unix:${raw}`, ...(token ? { token } : {}) }
-  const url = raw.startsWith("http://") ? `ws://${raw.slice("http://".length)}` : raw.startsWith("https://") ? `wss://${raw.slice("https://".length)}` : raw
+  const url = raw.startsWith("http://")
+    ? `ws://${raw.slice("http://".length)}`
+    : raw.startsWith("https://")
+      ? `wss://${raw.slice("https://".length)}`
+      : raw
   return { url, ...(token ? { token } : {}) }
 }
 

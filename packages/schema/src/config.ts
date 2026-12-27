@@ -9,6 +9,7 @@ import { ConfigMedia } from "./config/media.js"
 import { ConfigCompaction } from "./config/compaction.js"
 import { ConfigCommand } from "./config/command.js"
 import { ConfigExperimental } from "./config/experimental.js"
+import { ConfigZoneAgents } from "./config/zone-agents.js"
 import { ConfigFormatter } from "./config/formatter.js"
 import { ConfigIdentity } from "./config/identity.js"
 import { ConfigLSP } from "./config/lsp.js"
@@ -123,6 +124,7 @@ export class Info extends Schema.Class<Info>("Config.Info")({
       "Named ways to get a token from a company identity provider, which providers and remote MCP servers name in `identity`.",
   }),
   experimental: ConfigExperimental.Info.pipe(optional),
+  zone_agents: ConfigZoneAgents.Info.pipe(optional),
 }) {}
 
 const AgentPatch = Schema.Struct({

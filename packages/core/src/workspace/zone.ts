@@ -10,12 +10,14 @@ import { WorkspaceProvider } from "./provider.js"
 export const providerName = "zone"
 
 export interface ZoneProviderOptions {
-  /** Override the endpoint resolver (defaults to `ZONECODE_AGENTS` / `ZONECODE_AGENT_URL` / `ZONECODE_AGENT_DIR`). */
+  /** Override the endpoint resolver (defaults to `zone_agents` in `~/.config/zonecode/zonecode.jsonc`). */
   readonly socket?: (agent: string) => string | Agent.AgentEndpoint
+  /** Override the zone agent configuration read from `zonecode.jsonc`. */
+  readonly config?: Agent.ZoneAgentsConfig
 }
 
 const endpointOf = (options: ZoneProviderOptions, agent: string): Agent.AgentEndpoint => {
-  const resolved = options.socket ? options.socket(agent) : Agent.endpointFor(agent)
+  const resolved = options.socket ? options.socket(agent) : Agent.endpointFor(agent, options.config)
   if (typeof resolved !== "string") return resolved
   return { url: resolved.startsWith("/") ? `unix:${resolved}` : resolved }
 }
