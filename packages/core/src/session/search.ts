@@ -11,7 +11,8 @@ import { Database } from "../database/database.js"
 import { SessionHistory } from "./history.js"
 import { SessionMessage } from "./message.js"
 import { SessionSearchIndex } from "./search-index.js"
-import { SessionMessageTable, SessionTable } from "./sql.js"
+import { SessionTable } from "./sql.js"
+import { SessionMessageTable } from "./message-table.js"
 
 type DatabaseService = Database.Interface["db"]
 

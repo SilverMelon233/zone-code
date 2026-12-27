@@ -13,7 +13,8 @@ import { TokenUsage } from "@opencode/schema/token-usage"
 import { Database } from "../database/database.js"
 import { DatabaseBatch } from "../database/batch.js"
 import { EventTable } from "../event/sql.js"
-import { SessionMessageTable, SessionPartTable, SessionTable } from "./sql.js"
+import { SessionPartTable, SessionTable } from "./sql.js"
+import { SessionMessageTable } from "./message-table.js"
 
 type Input = {
   readonly from?: number

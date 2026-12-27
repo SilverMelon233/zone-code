@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "84cdee43-fdf1-4e5d-a919-5e126244029f",
-  "prevIds": ["6814a1c8-6a05-4747-aee2-8518bfc79597"],
+  "id": "2a686dbd-09ef-40df-93be-f0931fd085ef",
+  "prevIds": ["84cdee43-fdf1-4e5d-a919-5e126244029f"],
   "ddl": [
     {
       "name": "account_state",
@@ -2218,6 +2218,16 @@
     },
     {
       "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "prev_id",
+      "entityType": "columns",
+      "table": "session_message"
+    },
+    {
+      "type": "text",
       "notNull": true,
       "autoincrement": false,
       "default": null,
@@ -2403,6 +2413,16 @@
       "default": null,
       "generated": null,
       "name": "fork_boundary",
+      "entityType": "columns",
+      "table": "session_v2"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "tip_id",
       "entityType": "columns",
       "table": "session_v2"
     },
@@ -3031,39 +3051,6 @@
       "name": "fk_session_inbox_session_id_session_v2_id_fk",
       "entityType": "fks",
       "table": "session_inbox"
-    },
-    {
-      "columns": ["session_id"],
-      "tableTo": "session_v2",
-      "columnsTo": ["id"],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_session_message_session_id_session_v2_id_fk",
-      "entityType": "fks",
-      "table": "session_message"
-    },
-    {
-      "columns": ["message_id"],
-      "tableTo": "session_message",
-      "columnsTo": ["id"],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_session_part_message_id_session_message_id_fk",
-      "entityType": "fks",
-      "table": "session_part"
-    },
-    {
-      "columns": ["session_id"],
-      "tableTo": "session_v2",
-      "columnsTo": ["id"],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_session_part_session_id_session_v2_id_fk",
-      "entityType": "fks",
-      "table": "session_part"
     },
     {
       "columns": ["project_id"],
@@ -3771,6 +3758,20 @@
     {
       "columns": [
         {
+          "value": "prev_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "session_message_prev_id_idx",
+      "entityType": "indexes",
+      "table": "session_message"
+    },
+    {
+      "columns": [
+        {
           "value": "session_id",
           "isExpression": false
         },
@@ -3787,28 +3788,6 @@
       "where": null,
       "origin": "manual",
       "name": "session_message_session_type_seq_idx",
-      "entityType": "indexes",
-      "table": "session_message"
-    },
-    {
-      "columns": [
-        {
-          "value": "session_id",
-          "isExpression": false
-        },
-        {
-          "value": "time_created",
-          "isExpression": false
-        },
-        {
-          "value": "id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "name": "session_message_session_time_created_id_idx",
       "entityType": "indexes",
       "table": "session_message"
     },
@@ -3979,6 +3958,13 @@
       "name": "space_tombstone_idx",
       "entityType": "indexes",
       "table": "space"
+    },
+    {
+      "definition": null,
+      "isExisting": true,
+      "error": null,
+      "name": "session_message_view",
+      "entityType": "views"
     }
   ],
   "renames": []

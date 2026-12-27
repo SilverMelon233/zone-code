@@ -12,7 +12,7 @@ import { MessageNotFoundError } from "./error.js"
 import { SessionMessage } from "./message.js"
 import { SessionSchema } from "./schema.js"
 import { SessionHistory } from "./history.js"
-import { SessionMessageTable } from "./sql.js"
+import { SessionMessageTable } from "./message-table.js"
 
 interface BoundaryInput {
   readonly sessionID: SessionSchema.ID

@@ -21,9 +21,9 @@ import {
   BlobRefTable,
   InstructionBlobTable,
   InstructionStateTable,
-  SessionMessageTable,
   SessionTable,
 } from "@opencode/core/session/sql"
+import { SessionMessageTable } from "../src/session/message-table.js"
 import { SessionStored } from "@opencode/core/session/stored"
 import type { Tool } from "@opencode/core/tool"
 import { LayerNode } from "@opencode/util/effect/layer-node"

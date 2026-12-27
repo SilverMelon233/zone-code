@@ -1,4 +1,4 @@
-import { SessionMessageTable } from "@opencode/core/session/sql"
+import { SessionMessageTable } from "../src/session/message-table.js"
 
 type MessageData = (typeof SessionMessageTable.$inferInsert)["data"]
 

@@ -27,7 +27,8 @@ import { SessionEvent } from "./event.js"
 import { SessionHistory } from "./history.js"
 import { SessionMessage } from "./message.js"
 import type { SessionSchema } from "./schema.js"
-import { BlobRefTable, SessionAssetTable, SessionMessageTable, SessionPartTable, SessionTable } from "./sql.js"
+import { BlobRefTable, SessionAssetTable, SessionPartTable, SessionTable } from "./sql.js"
+import { SessionMessageTable } from "./message-table.js"
 import { SessionStored } from "./stored.js"
 
 type DatabaseService = Database.Interface["db"]

@@ -29,7 +29,8 @@ import { SessionBlob } from "./blob.js"
 import { SessionMessage } from "./message.js"
 import { SessionSchema } from "./schema.js"
 import { SessionStored } from "./stored.js"
-import { SessionInboxTable, SessionMessageTable, SessionTable } from "./sql.js"
+import { SessionInboxTable, SessionTable } from "./sql.js"
+import { SessionMessageTable } from "./message-table.js"
 import { SessionHistory } from "./history.js"
 
 type DatabaseService = Database.Interface["db"]

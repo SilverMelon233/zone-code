@@ -15,7 +15,8 @@ import { Flag } from "../flag.js"
 import type { Instance } from "../instance/service.js"
 import type { SessionMessage } from "./message.js"
 import type { SessionSchema } from "./schema.js"
-import { BlobRefTable, LegacyBlobRefTable, LegacyBlobTable, SessionInboxTable, SessionMessageTable } from "./sql.js"
+import { BlobRefTable, LegacyBlobRefTable, LegacyBlobTable, SessionInboxTable } from "./sql.js"
+import { SessionMessageTable } from "./message-table.js"
 import { SessionStored } from "./stored.js"
 
 type DatabaseService = Database.Interface["db"]

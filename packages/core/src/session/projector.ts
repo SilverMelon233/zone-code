@@ -1,7 +1,7 @@
 export * as SessionProjector from "./projector.js"
 
 import { castDraft, produce, type WritableDraft } from "immer"
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm"
 import { DateTime, Effect, Layer, Option, Schema, Stream } from "effect"
 import path from "path"
 import { Config } from "../config.js"
@@ -17,7 +17,8 @@ import { SessionMessageUpdater } from "./message-updater.js"
 import { SessionInbox } from "./inbox.js"
 import { InstructionState } from "./instruction-state.js"
 import { SessionBlob } from "./blob.js"
-import { SessionInboxTable, SessionMessageTable, SessionPartTable, SessionTable, type SessionPartData } from "./sql.js"
+import { SessionInboxTable, SessionPartTable, SessionTable, type SessionPartData } from "./sql.js"
+import { SessionMessageTable } from "./message-table.js"
 import { SessionStored } from "./stored.js"
 import { InstructionEntry } from "./instruction-entry.js"
 import type { SQLiteUpdateSetSource } from "drizzle-orm/sqlite-core/query-builders/update"
@@ -49,8 +50,6 @@ type Usage = {
   cost: number
   tokens: TokenUsage.Info
 }
-
-const ForkBatchSize = 500
 
 const partRow = (
   sessionID: SessionSchema.ID,
@@ -151,8 +150,16 @@ const projectFork = Effect.fn("SessionProjector.projectFork")(function* (
     .get()
     .pipe(Effect.orDie)
   if (!parent) return yield* Effect.die(new Error(`Fork parent session not found: ${event.data.parentID}`))
+  // The fork shares the parent's chain: find the boundary node and point the child's tip at the
+  // newest settled message at or before it. No message rows are copied, so forking is O(1).
   const boundary = yield* db
-    .select({ seq: SessionMessageTable.seq })
+    .select({
+      id: SessionMessageTable.id,
+      seq: SessionMessageTable.seq,
+      prev_id: SessionMessageTable.prev_id,
+      type: SessionMessageTable.type,
+      data: SessionMessageTable.data,
+    })
     .from(SessionMessageTable)
     .where(
       and(
@@ -164,22 +171,36 @@ const projectFork = Effect.fn("SessionProjector.projectFork")(function* (
     .pipe(Effect.orDie)
   if (!boundary)
     return yield* Effect.die(new Error(`Fork boundary message not found: ${event.data.boundary.messageID}`))
-  const copied = yield* db
-    .select({ seq: SessionMessageTable.seq })
-    .from(SessionMessageTable)
-    .where(
-      and(
-        eq(SessionMessageTable.session_id, event.data.parentID),
-        event.data.boundary.type === "before"
-          ? lt(SessionMessageTable.seq, boundary.seq)
-          : lte(SessionMessageTable.seq, boundary.seq),
-      ),
-    )
-    .orderBy(desc(SessionMessageTable.seq))
-    .limit(1)
-    .get()
-    .pipe(Effect.orDie)
-  const copiedSeq = copied?.seq
+
+  const settled = (row: { type: string; data: unknown }) => {
+    if (row.type === "assistant") return (row.data as { time?: { completed?: unknown } }).time?.completed !== undefined
+    if (row.type === "shell") return (row.data as { status?: string }).status !== "running"
+    if (row.type === "compaction") return (row.data as { status?: string }).status !== "running"
+    return true
+  }
+  let tipID: SessionMessage.ID | null = event.data.boundary.type === "before" ? (boundary.prev_id ?? null) : boundary.id
+  let copiedSeq: number | undefined
+  while (tipID) {
+    const row = yield* db
+      .select({
+        id: SessionMessageTable.id,
+        seq: SessionMessageTable.seq,
+        prev_id: SessionMessageTable.prev_id,
+        type: SessionMessageTable.type,
+        data: SessionMessageTable.data,
+      })
+      .from(SessionMessageTable)
+      .where(eq(SessionMessageTable.id, tipID))
+      .get()
+      .pipe(Effect.orDie)
+    if (!row) break
+    if (settled(row)) {
+      copiedSeq = row.seq
+      break
+    }
+    tipID = row.prev_id ?? null
+  }
+  if (tipID === null) copiedSeq = undefined
 
   const stored = yield* db
     .insert(SessionTable)
@@ -188,6 +209,7 @@ const projectFork = Effect.fn("SessionProjector.projectFork")(function* (
       parent_id: null,
       fork_session_id: event.data.parentID,
       fork_boundary: event.data.boundary,
+      tip_id: (tipID ?? null) as SessionMessage.ID | null,
       project_id: parent.project_id,
       workspace_id: parent.workspace_id,
       slug: Slug.create(),
@@ -217,127 +239,29 @@ const projectFork = Effect.fn("SessionProjector.projectFork")(function* (
   if (event.data.instructionEntries)
     yield* InstructionEntry.initialize(db, event.data.sessionID, event.data.instructionEntries, event.created)
 
-  const forkedID = (seq: number) => SessionMessage.ID.make(`${SessionMessage.ID.fromEvent(event.id)}_${seq}`)
-  // The child stores the parent's inline media as blobs; the parent's rows are never rewritten.
-  const media = yield* SessionBlob.ForkMedia
-  let cursor = -1
-  while (copiedSeq !== undefined) {
-    const rows = yield* db
-      .select()
-      .from(SessionMessageTable)
-      .where(
-        and(
-          eq(SessionMessageTable.session_id, event.data.parentID),
-          gt(SessionMessageTable.seq, cursor),
-          lt(SessionMessageTable.seq, copiedSeq + 1),
-          // Terminal events for active projections stay on the parent, so forks copy only settled history.
-          sql`${SessionMessageTable.type} != 'assistant' or json_extract(${SessionMessageTable.data}, '$.time.completed') is not null`,
-          sql`${SessionMessageTable.type} != 'shell' or json_extract(${SessionMessageTable.data}, '$.status') != 'running'`,
-          sql`${SessionMessageTable.type} != 'compaction' or json_extract(${SessionMessageTable.data}, '$.status') != 'running'`,
-        ),
-      )
-      .orderBy(asc(SessionMessageTable.seq))
-      .limit(ForkBatchSize)
-      .all()
-      .pipe(Effect.orDie)
-    if (rows.length === 0) break
-
-    const values = yield* Effect.forEach(rows, (row) =>
-      Effect.gen(function* () {
-        const copy = {
-          id: forkedID(row.seq),
-          session_id: event.data.sessionID,
-          type: row.type,
-          seq: row.seq,
-          time_created: row.time_created,
-          time_updated: row.time_updated,
-          // Split parents' envelopes carry no content, so only unsplit parents' inline media moves here.
-          data: media ? yield* SessionBlob.externalizeRow(row.data) : row.data,
-        }
-        // A fork owns neither the original session's subagents nor its background jobs, and a summary
-        // references the first message it kept, which the fork copied under a new ID.
-        if (row.type !== "compaction" || !row.data.metadata) return copy
-        const hasLists = "subagents" in row.data.metadata || "background" in row.data.metadata
-        const { subagents: _, background: ___, ...rest } = row.data.metadata
-        const keepID = rest.keepID
-        const kept = Schema.is(SessionMessage.ID)(keepID)
-          ? yield* db
-              .select({ seq: SessionMessageTable.seq })
-              .from(SessionMessageTable)
-              .where(and(eq(SessionMessageTable.session_id, event.data.parentID), eq(SessionMessageTable.id, keepID)))
-              .get()
-              .pipe(Effect.orDie)
-          : undefined
-        if (!kept && !hasLists) return copy
-        const metadata = kept ? { ...rest, keepID: forkedID(kept.seq) } : rest
-        const { metadata: __, ...data } = copy.data
-        return {
-          ...copy,
-          data: Object.keys(metadata).length > 0 ? { ...data, metadata } : data,
-        }
-      }),
-    )
-    yield* Effect.forEach(
-      DatabaseBatch.insertBatches(SessionMessageTable, values),
-      (batch) => db.insert(SessionMessageTable).values(batch).run().pipe(Effect.orDie),
-      { discard: true },
-    )
-    yield* Effect.forEach(
-      values,
-      (value) =>
-        SessionBlob.recordRefs(
-          db,
-          { sessionID: event.data.sessionID, messageID: value.id, seq: value.seq },
-          value.data,
-        ),
-      { discard: true },
-    )
-
-    const assistantRows = rows.filter((row) => row.type === "assistant")
-    if (assistantRows.length > 0) {
-      const idMap = new Map(assistantRows.map((row) => [row.id, forkedID(row.seq)]))
-      const storedParts = yield* Effect.forEach(DatabaseBatch.batches([...idMap.keys()], 1, 1), (ids) =>
-        db
-          .select()
-          .from(SessionPartTable)
-          .where(and(eq(SessionPartTable.session_id, event.data.parentID), inArray(SessionPartTable.message_id, ids)))
-          .orderBy(asc(SessionPartTable.message_id), asc(SessionPartTable.ordinal))
-          .all()
-          .pipe(Effect.orDie),
-      ).pipe(Effect.map((batches) => batches.flat()))
-      const partValues: Array<typeof SessionPartTable.$inferInsert> = yield* Effect.forEach(storedParts, (part) =>
-        Effect.gen(function* () {
-          const data = media ? SessionBlob.split(part.data) : undefined
-          if (data?.moved) yield* SessionBlob.save(data.blobs)
-          return {
-            message_id: idMap.get(part.message_id)!,
-            session_id: event.data.sessionID,
-            ordinal: part.ordinal,
-            type: part.type,
-            call_id: part.call_id,
-            time_created: part.time_created,
-            time_updated: part.time_updated,
-            data: data?.data ?? part.data,
-          }
-        }),
-      )
-      yield* insertParts(db, partValues)
-      // Split parents' envelopes carry no content, so the parts' refs are recorded for each forked message here.
-      const partsByMessage = Map.groupBy(partValues, (part) => part.message_id)
-      yield* Effect.forEach(
-        assistantRows,
-        (row) => {
-          const messageID = idMap.get(row.id)!
-          const content = (partsByMessage.get(messageID) ?? []).map((part) => part.data)
-          return SessionBlob.recordRefs(db, { sessionID: event.data.sessionID, messageID, seq: row.seq }, { content })
-        },
-        { discard: true },
-      )
-    }
-
-    cursor = rows.at(-1)!.seq
-  }
   if (copiedSeq !== undefined) yield* Bus.reserveSequence(db, event.data.sessionID, copiedSeq)
+  // The fork shares the parent's message nodes, so copy only the per-session blob references
+  // (session-scoped for release accounting) for the shared prefix in one statement.
+  if (tipID) {
+    const chain = sql`WITH RECURSIVE chain(id, depth) AS (
+      SELECT ${tipID}, 0
+      UNION ALL
+      SELECT m.prev_id, c.depth + 1 FROM chain c JOIN session_message m ON m.id = c.id
+      WHERE c.depth < 100000 AND m.prev_id IS NOT NULL
+    ) SELECT id FROM chain`
+    yield* db.run(sql`
+      INSERT INTO blob_ref_v2 (session_id, message_id, blob_id, seq)
+      SELECT ${event.data.sessionID}, r.message_id, r.blob_id, r.seq
+      FROM blob_ref_v2 r WHERE r.session_id = ${event.data.parentID} AND r.message_id IN (${chain})
+      ON CONFLICT DO NOTHING
+    `).pipe(Effect.orDie)
+    yield* db.run(sql`
+      INSERT INTO blob_ref (session_id, message_id, hash, seq)
+      SELECT ${event.data.sessionID}, r.message_id, r.hash, r.seq
+      FROM blob_ref r WHERE r.session_id = ${event.data.parentID} AND r.message_id IN (${chain})
+      ON CONFLICT DO NOTHING
+    `).pipe(Effect.orDie)
+  }
   yield* repl.fork(db, event.data.parentID, event.data.sessionID, copiedSeq)
   if (event.data.instructions) {
     // The parent's state through the copied history keeps the fork's prompt identical to the parent's, so it reuses the
@@ -1196,7 +1120,7 @@ function projectSession(
     case SessionEvent.RevertEvent.Committed.type:
       return Effect.gen(function* () {
         const boundary = yield* db
-          .select({ seq: SessionMessageTable.seq })
+          .select({ seq: SessionMessageTable.seq, prev_id: SessionMessageTable.prev_id })
           .from(SessionMessageTable)
           .where(
             and(eq(SessionMessageTable.session_id, event.data.sessionID), eq(SessionMessageTable.id, event.data.to)),
@@ -1204,13 +1128,10 @@ function projectSession(
           .get()
           .pipe(Effect.orDie)
         if (!boundary) return yield* Effect.die(new Error(`Revert boundary message not found: ${event.data.to}`))
-        yield* db
-          .delete(SessionMessageTable)
-          .where(
-            and(eq(SessionMessageTable.session_id, event.data.sessionID), gte(SessionMessageTable.seq, boundary.seq)),
-          )
-          .run()
-          .pipe(Effect.orDie)
+        // A revert moves the session's chain tip to the message before the boundary. The
+        // abandoned nodes stay in the shared chain, so other forks that share them are unaffected.
+        yield* setSession(db, event.data.sessionID, { tip_id: boundary.prev_id ?? null })
+        yield* SessionHistory.evict(db, event.data.sessionID)
         yield* db
           .delete(SessionInboxTable)
           .where(

@@ -1,4 +1,4 @@
-import { blob, sqliteTable, text, integer, index, primaryKey, real, uniqueIndex } from "drizzle-orm/sqlite-core"
+import { blob, sqliteTable, sqliteView, text, integer, index, primaryKey, real, uniqueIndex } from "drizzle-orm/sqlite-core"
 import { sql } from "drizzle-orm"
 import { directoryColumn, pathColumn } from "../database/path.js"
 import { ProjectTable } from "../project/sql.js"
@@ -48,6 +48,8 @@ export const SessionTable = sqliteTable(
     parent_id: text().$type<SessionSchema.ID>(),
     fork_session_id: text().$type<SessionSchema.ID>(),
     fork_boundary: text({ mode: "json" }).$type<Session.ForkBoundary>(),
+    /** Chain tip: messages reachable by following prev_id from here belong to this session. */
+    tip_id: text().$type<SessionMessage.ID>(),
     slug: text().notNull(),
     directory: directoryColumn().notNull(),
     path: pathColumn(),
@@ -99,38 +101,48 @@ export const SessionTable = sqliteTable(
   ],
 )
 
+// The shared, append-only message chain: one physical row per message node.
+// `session_id` is the node's origin (the session that created it). A fork shares
+// its parent's chain and only points its `tip_id` at the fork boundary.
 export const SessionMessageTable = sqliteTable(
   "session_message",
   {
     id: text().$type<SessionMessage.ID>().primaryKey(),
-    session_id: text()
-      .$type<SessionSchema.ID>()
-      .notNull()
-      .references(() => SessionTable.id, { onDelete: "cascade" }),
+    session_id: text().$type<SessionSchema.ID>().notNull(),
+    prev_id: text().$type<SessionMessage.ID>(),
     type: text().$type<SessionMessage.Type>().notNull(),
+    /** Position in the chain from its root (1-based). Forked branches reuse the same positions. */
     seq: integer().notNull(),
     ...Timestamps,
     data: text({ mode: "json" }).notNull().$type<SessionMessageData>(),
   },
   (table) => [
     uniqueIndex("session_message_session_seq_idx").on(table.session_id, table.seq),
+    index("session_message_prev_id_idx").on(table.prev_id),
     index("session_message_session_type_seq_idx").on(table.session_id, table.type, table.seq),
-    index("session_message_session_time_created_id_idx").on(table.session_id, table.time_created, table.id),
     index("session_message_time_created_idx").on(table.time_created),
   ],
 )
 
+// Session-scoped view of the chain: one row per message reachable from the session's
+// tip, with `session_id` set to the viewing session. The view SQL and its INSTEAD OF
+// triggers live in migration 20261227053040_message_chain.
+export const SessionMessageView = sqliteView("session_message_view", {
+  id: text().$type<SessionMessage.ID>().notNull(),
+  session_id: text().$type<SessionSchema.ID>().notNull(),
+  prev_id: text().$type<SessionMessage.ID>(),
+  type: text().$type<SessionMessage.Type>().notNull(),
+  seq: integer().notNull(),
+  ...Timestamps,
+  data: text({ mode: "json" }).notNull().$type<SessionMessageData>(),
+}).existing()
+
 export const SessionPartTable = sqliteTable(
   "session_part",
   {
-    message_id: text()
-      .$type<SessionMessage.ID>()
-      .notNull()
-      .references(() => SessionMessageTable.id, { onDelete: "cascade" }),
-    session_id: text()
-      .$type<SessionSchema.ID>()
-      .notNull()
-      .references(() => SessionTable.id, { onDelete: "cascade" }),
+    message_id: text().$type<SessionMessage.ID>().notNull(),
+    /** Origin session of the message (denormalized; shared messages may be read by forks). */
+    session_id: text().$type<SessionSchema.ID>().notNull(),
     ordinal: integer().notNull(),
     type: text().$type<SessionMessage.AssistantContent["type"]>().notNull(),
     call_id: text(),

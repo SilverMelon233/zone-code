@@ -7,7 +7,8 @@ import type { Bus } from "../bus.js"
 import { Instructions } from "../instructions/index.js"
 import { SessionEvent } from "./event.js"
 import { SessionSchema } from "./schema.js"
-import { InstructionBlobTable, InstructionStateTable, SessionMessageTable } from "./sql.js"
+import { InstructionBlobTable, InstructionStateTable } from "./sql.js"
+import { SessionMessageTable } from "./message-table.js"
 
 type DatabaseService = Database.Interface["db"]
 

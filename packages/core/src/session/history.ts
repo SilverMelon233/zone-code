@@ -15,7 +15,8 @@ import { Instructions } from "../instructions/index.js"
 import { InstructionState } from "./instruction-state.js"
 import { SessionBlob } from "./blob.js"
 import { SessionRecentText } from "./recent-text.js"
-import { SessionMessageTable, SessionPartTable } from "./sql.js"
+import { SessionPartTable } from "./sql.js"
+import { SessionMessageTable } from "./message-table.js"
 import { SessionStored } from "./stored.js"
 
 type DatabaseService = Database.Interface["db"]
@@ -701,9 +702,16 @@ const WATCH_DDL = [
    END`,
   `CREATE TEMP TRIGGER IF NOT EXISTS session_history_msg_delete
    AFTER DELETE ON main.session_message
-   WHEN OLD.seq <= (SELECT seq FROM session_history_watch WHERE session_id = OLD.session_id)
    BEGIN
-     UPDATE session_history_watch SET seq = OLD.seq - 1 WHERE session_id = OLD.session_id;
+     UPDATE session_v2 SET tip_id = OLD.prev_id WHERE id = OLD.session_id AND tip_id = OLD.id;
+     UPDATE session_history_watch SET seq = min(seq, OLD.seq - 1)
+       WHERE session_id = OLD.session_id AND OLD.seq <= seq;
+   END`,
+  `CREATE TEMP TRIGGER IF NOT EXISTS session_history_session_delete
+   AFTER DELETE ON main.session_v2
+   WHEN EXISTS (SELECT 1 FROM session_history_watch WHERE session_id = OLD.id)
+   BEGIN
+     DELETE FROM session_history_watch WHERE session_id = OLD.id;
    END`,
   `CREATE TEMP TRIGGER IF NOT EXISTS session_history_part_insert
    AFTER INSERT ON main.session_part
@@ -879,6 +887,7 @@ const loadWindow = Effect.fnUntraced(function* (
         .select({
           id: SessionMessageTable.id,
           session_id: SessionMessageTable.session_id,
+          prev_id: SessionMessageTable.prev_id,
           type: SessionMessageTable.type,
           seq: SessionMessageTable.seq,
           time_created: SessionMessageTable.time_created,

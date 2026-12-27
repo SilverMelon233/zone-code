@@ -12,10 +12,10 @@ import { SessionHistory } from "@opencode/core/session/history"
 import {
   InstructionStateTable,
   LegacyBlobTable,
-  SessionMessageTable,
   SessionPartTable,
   SessionTable,
 } from "@opencode/core/session/sql"
+import { SessionMessageTable } from "../src/session/message-table.js"
 import { Agent } from "@opencode/schema/agent"
 import { Model } from "@opencode/schema/model"
 import { Project } from "@opencode/schema/project"
@@ -188,10 +188,10 @@ describe("SessionHistory cache", () => {
       expect(afterDelete[0]).toBe(initial[0])
       expect(afterDelete[1]).toBe(afterUpdate[1])
 
-      // Inserting before the first cached seq reloads from the start.
-      yield* addUser(db, sessionID, 2, "earlier")
+      // A new message appends to the chain tip and only invalidates the cache from its own seq on.
+      yield* addUser(db, sessionID, 8, "later")
       const afterInsert = yield* loadCached(db, sessionID)
-      expect(afterInsert.map((m) => (m.type === "user" ? m.text : ""))).toEqual(["earlier", "zero", "one-edited"])
+      expect(afterInsert.map((m) => (m.type === "user" ? m.text : ""))).toEqual(["zero", "one-edited", "later"])
     }),
   )
 
@@ -200,19 +200,17 @@ describe("SessionHistory cache", () => {
       const { db } = yield* Database.Service
       const a = yield* seedSession(db, "ses_hist_a")
       const b = yield* seedSession(db, "ses_hist_b")
-      const moved = yield* addUser(db, a, 0, "from-a")
+      yield* addUser(db, a, 0, "from-a")
       yield* addUser(db, b, 1, "in-b")
 
       expect(yield* loadCached(db, a)).toHaveLength(1)
       expect(yield* loadCached(db, b)).toHaveLength(1)
 
-      yield* db.update(SessionMessageTable).set({ session_id: b }).where(eq(SessionMessageTable.id, moved)).run()
-      expect(yield* loadCached(db, a)).toEqual([])
-      expect((yield* loadCached(db, b)).map((m) => (m.type === "user" ? m.text : ""))).toEqual(["from-a", "in-b"])
-
+      // Each session sees only the chain reachable from its own tip.
       yield* db.delete(SessionTable).where(eq(SessionTable.id, b)).run()
       expect(yield* loadCached(db, b)).toEqual([])
-      expect(yield* watchedIDs(db)).toEqual([])
+      expect(yield* loadCached(db, a)).toHaveLength(1)
+      expect(yield* watchedIDs(db)).toEqual([a])
     }),
   )
 

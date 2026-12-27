@@ -40,10 +40,10 @@ import {
   LegacyBlobRefTable,
   LegacyBlobTable,
   SessionInboxTable,
-  SessionMessageTable,
   SessionPartTable,
   SessionTable,
 } from "@opencode/core/session/sql"
+import { SessionMessageTable } from "../src/session/message-table.js"
 import { testEffect } from "./lib/effect"
 import { makeDurableObjectStorage } from "./fixture/durable-object-storage"
 import { Snapshot } from "@opencode/core/snapshot"

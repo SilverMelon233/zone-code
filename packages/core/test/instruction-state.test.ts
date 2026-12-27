@@ -18,9 +18,9 @@ import { SessionSchema } from "@opencode/core/session/schema"
 import {
   InstructionBlobTable,
   InstructionStateTable,
-  SessionMessageTable,
   SessionTable,
 } from "@opencode/core/session/sql"
+import { SessionMessageTable } from "../src/session/message-table.js"
 import { testEffect } from "./lib/effect"
 
 const it = testEffect(

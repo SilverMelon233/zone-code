@@ -40,9 +40,9 @@ import { Tool } from "@opencode/core/tool"
 import {
   InstructionBlobTable,
   InstructionStateTable,
-  SessionMessageTable,
   SessionTable,
 } from "@opencode/core/session/sql"
+import { SessionMessageTable } from "../../../src/session/message-table.js"
 import { InstructionState } from "@opencode/core/session/instruction-state"
 import { InstructionEntry } from "@opencode/core/session/instruction-entry"
 import { SessionStore } from "@opencode/core/session/store"

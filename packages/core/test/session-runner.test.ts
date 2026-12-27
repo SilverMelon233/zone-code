@@ -65,10 +65,10 @@ import type { Info as ToolInfo } from "@opencode/schema/tool"
 import {
   InstructionStateTable,
   SessionInboxTable,
-  SessionMessageTable,
   SessionPartTable,
   SessionTable,
 } from "@opencode/core/session/sql"
+import { SessionMessageTable } from "../src/session/message-table.js"
 import { InstructionEntry } from "@opencode/core/session/instruction-entry"
 import { SessionStore } from "@opencode/core/session/store"
 import { Instructions } from "@opencode/core/instructions/index"

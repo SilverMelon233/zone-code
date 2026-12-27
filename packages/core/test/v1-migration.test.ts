@@ -7,7 +7,8 @@ import { migrations } from "@opencode/core/database/migration.gen"
 import { V1Migration } from "@opencode/core/database/v1-migration"
 import { SessionMessage } from "@opencode/core/session/message"
 import { SessionSchema } from "@opencode/core/session/schema"
-import { SessionMessageTable, SessionTable } from "@opencode/core/session/sql"
+import { SessionTable } from "@opencode/core/session/sql"
+import { SessionMessageTable } from "../src/session/message-table.js"
 import { SessionHistory } from "@opencode/core/session/history"
 import { Project } from "@opencode/core/project"
 import { Agent } from "@opencode/schema/agent"
@@ -45,6 +46,7 @@ const session = (
   parent_id: null,
   fork_session_id: null,
   fork_boundary: null,
+  tip_id: null,
   slug: "test",
   directory: "/tmp/test",
   path: null,

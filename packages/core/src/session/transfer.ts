@@ -24,7 +24,8 @@ import { SessionBlob } from "./blob.js"
 import { SessionEvent } from "./event.js"
 import { SessionMessage } from "./message.js"
 import { SessionProjector } from "./projector.js"
-import { SessionMessageTable, SessionTable } from "./sql.js"
+import { SessionTable } from "./sql.js"
+import { SessionMessageTable } from "./message-table.js"
 
 export const Data = SessionTransfer.Data
 export type Data = SessionTransfer.Data

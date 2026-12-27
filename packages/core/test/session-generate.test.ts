@@ -45,10 +45,10 @@ import { SessionSchema } from "@opencode/core/session/schema"
 import {
   InstructionBlobTable,
   InstructionStateTable,
-  SessionMessageTable,
   SessionInboxTable,
   SessionTable,
 } from "@opencode/core/session/sql"
+import { SessionMessageTable } from "../src/session/message-table.js"
 import { SessionStore } from "@opencode/core/session/store"
 import { Skill } from "@opencode/core/skill"
 import { SkillInstructions } from "@opencode/core/skill/instructions"
