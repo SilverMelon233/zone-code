@@ -361,7 +361,7 @@ export const spawner = (zone: string, conn: Connection = connectionFor()) =>
 
           // Read the SSE output stream until `exit`.
           const abort = new AbortController()
-          const pump = Effect.forkScoped(
+          yield* Effect.forkScoped(
             Effect.tryPromise({
               try: async () => {
                 const res = await fetch(
@@ -492,7 +492,6 @@ export const spawner = (zone: string, conn: Connection = connectionFor()) =>
               unref: Effect.succeed(Effect.void),
             }),
             abort,
-            pump,
           }
         }),
         (resource) =>
@@ -622,6 +621,7 @@ export const subscribeEvents = (
           const reader = res.body.getReader()
           const decoder = new TextDecoder()
           let buffer = ""
+          let event = ""
           let dataLines: string[] = []
           try {
             for (;;) {
@@ -636,18 +636,23 @@ export const subscribeEvents = (
                 if (line === "") {
                   if (dataLines.length > 0) {
                     try {
-                      const ev = JSON.parse(dataLines.join("\n")) as ProcEvent
+                      const parsed = JSON.parse(dataLines.join("\n")) as ProcEvent
+                      const ev = { ...parsed, type: parsed.type ?? event } as ProcEvent
                       if (typeof ev.seq === "number" && ev.seq > lastSeq) lastSeq = ev.seq
                       Queue.offerUnsafe(queue, ev)
                     } catch {
                       // ignore malformed frame
                     }
                   }
+                  event = ""
                   dataLines = []
                   continue
                 }
                 if (line.startsWith(":")) continue
-                if (line.startsWith("event:")) continue
+                if (line.startsWith("event:")) {
+                  event = line.slice(6).trim()
+                  continue
+                }
                 if (line.startsWith("id:")) {
                   const n = Number(line.slice(3).trim())
                   if (Number.isFinite(n) && n > lastSeq) lastSeq = n
