@@ -743,6 +743,7 @@ export const dict = {
   "settings.tab.experimental": "实验",
   "settings.experimental.description": "尝试实验性功能",
   "settings.tab.about": "关于",
+  "settings.about.fork": "ZoneCode 是 OpenCode 的 fork。",
   "settings.about.version": "版本{{version}}",
   "settings.about.devVersion": "发展",
   "settings.about.license": "根据麻省理工学院许可证发布",

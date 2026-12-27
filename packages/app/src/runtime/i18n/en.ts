@@ -1405,6 +1405,7 @@ export const dict = {
   "settings.plugins.unsupported": "Not available on this system.",
   "settings.plugins.part.server": "Server",
   "settings.tab.about": "About",
+  "settings.about.fork": "ZoneCode is a fork of OpenCode.",
   "settings.about.version": "Version {{version}}",
   "settings.about.devVersion": "development",
   "settings.about.copyVersionFailed": "Failed to copy version",
