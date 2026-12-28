@@ -49,18 +49,18 @@ export function createServerProjects(input: {
 
   const closed = () => input.store.closedZoneIDs[input.scope()] ?? []
 
-  const use = (projectIDs: string[]) => {
+  const use = (zoneIDs: string[]) => {
     const current = used()
-    const next = [...new Set([...current, ...projectIDs])]
+    const next = [...new Set([...current, ...zoneIDs])]
 
     batch(() => {
       if (next.length !== current.length) input.setStore("usedZoneIDs", input.scope(), next)
 
-      if (closed().some((id) => projectIDs.includes(id)))
+      if (closed().some((id) => zoneIDs.includes(id)))
         input.setStore(
           "closedZoneIDs",
           input.scope(),
-          closed().filter((id) => !projectIDs.includes(id)),
+          closed().filter((id) => !zoneIDs.includes(id)),
         )
     })
   }
@@ -78,14 +78,14 @@ export function createServerProjects(input: {
     used,
     use,
     closed,
-    hide(projectIDs: string[]) {
+    hide(zoneIDs: string[]) {
       batch(() => {
         input.setStore(
           "usedZoneIDs",
           input.scope(),
-          used().filter((id) => !projectIDs.includes(id)),
+          used().filter((id) => !zoneIDs.includes(id)),
         )
-        input.setStore("closedZoneIDs", input.scope(), [...new Set([...closed(), ...projectIDs])])
+        input.setStore("closedZoneIDs", input.scope(), [...new Set([...closed(), ...zoneIDs])])
       })
     },
   }
