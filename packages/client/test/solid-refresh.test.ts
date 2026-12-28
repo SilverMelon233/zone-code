@@ -191,13 +191,13 @@ test("invalidations that land before a queued reload starts are absorbed by it",
     dispose,
   }))
   try {
-    const first = setup.data.location.agent.sync()
+    const first = setup.data.location.agent.sync(location)
     expect(pending).toHaveLength(1)
-    setup.data.location.agent.invalidate()
-    const second = setup.data.location.agent.sync()
-    setup.data.location.agent.invalidate()
-    const third = setup.data.location.agent.sync()
-    setup.data.location.agent.invalidate()
+    setup.data.location.agent.invalidate(location)
+    const second = setup.data.location.agent.sync(location)
+    setup.data.location.agent.invalidate(location)
+    const third = setup.data.location.agent.sync(location)
+    setup.data.location.agent.invalidate(location)
     expect(pending).toHaveLength(1)
     pending[0].resolve(Response.json({ zone: location, data: [] }))
     await first
@@ -206,7 +206,7 @@ test("invalidations that land before a queued reload starts are absorbed by it",
     pending[1].resolve(Response.json({ zone: location, data: [{ name: "reviewer" }] }))
     await Promise.all([second, third])
     expect(pending).toHaveLength(2)
-    await setup.data.location.agent.sync()
+    await setup.data.location.agent.sync(location)
     expect(pending).toHaveLength(2)
   } finally {
     setup.dispose()

@@ -246,7 +246,11 @@ export function DirectoryPickerDialog(props: DirectoryPickerDialogProps) {
       const timer = setTimeout(() => settle({ type: "location.timed-out", attempt: effect.attempt }), effect.timeoutMs)
 
       treeTimers.add(timer)
-      void Promise.try(() => sdk.api.location.get()).then(
+      void Promise.try(() =>
+        sdk.api.zone
+          .list()
+          .then((zones) => (zones[0] ? { directory: zones[0].home } : undefined)),
+      ).then(
         (current) => settle({ type: "location.resolved", attempt: effect.attempt, directory: current?.directory }),
         () => settle({ type: "location.failed", attempt: effect.attempt }),
       )

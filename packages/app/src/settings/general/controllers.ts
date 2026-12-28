@@ -125,8 +125,10 @@ export function createServerShellController(server: Accessor<ServerConnection.An
     initial: "",
     initialMeta: Array.of<ConfigShellOption>(),
     load: async (context) => {
+      const zone = (await context.sdk.api.zone.list().catch(() => []))[0]?.name
+      if (!zone) return { meta: [], value: "" }
       const [entries, shells] = await Promise.all([
-        context.sdk.api.config.get().catch(() => []),
+        context.sdk.api.config.get({ zone }).catch(() => []),
         context.sdk.api.config.shells().catch(() => []),
       ])
 

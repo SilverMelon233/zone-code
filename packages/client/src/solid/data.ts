@@ -1847,10 +1847,13 @@ export function createData(config: CreateDataInput) {
     return {
       list: (ref?: ZoneRef) => store.location[locationKey(ref ?? defaultLocation())]?.[field],
       sync: (ref?: ZoneRef) => {
-        const location = ref ?? defaultLocation()
+        const location = ref?.zone ? ref : defaultLocation()
         const id = locationKey(location)
         return sync.run(`location.${field}:${id}`, async () => {
-          const response = await load(location)
+          // Without an explicit zone, wait for the default zone resolution before loading.
+          const resolved = !location.zone ? ((await result.location.resolveDefault()) ?? location) : location
+          if (!resolved.zone) return
+          const response = await load(resolved)
           const key = response.zone?.zone ? locationKey(response.zone) : id
           publish(key, response.data)
           if (key !== id) publish(id, response.data)
@@ -2582,8 +2585,10 @@ export function createData(config: CreateDataInput) {
           const key = `session.form:${sessionID}:${sessionID === "global" ? locationKey(ref ?? defaultLocation()) : ""}`
           return sync.run(key, async () => {
             if (sessionID === "global") {
+              const resolved = ref ?? (defaultLocation().zone ? defaultLocation() : await result.location.resolveDefault())
+              if (!resolved?.zone) return
               const response = await api().form.list({
-                zone: (ref ?? defaultLocation()).zone,
+                zone: resolved.zone,
               })
               const location = response.zone
               const locationID = locationKey(location)
@@ -2740,9 +2745,10 @@ export function createData(config: CreateDataInput) {
         return resolved ?? (defaultLocation().zone ? defaultLocation() : undefined)
       },
       syncInfo(ref?: ZoneRef) {
-        return sync.run(`location:${locationKey(ref ?? defaultLocation())}`, async () => {
-          let current = ref ?? defaultLocation()
-          if (!ref && !current.zone) {
+        const requested = ref?.zone ? ref : undefined
+        return sync.run(`location:${locationKey(requested ?? defaultLocation())}`, async () => {
+          let current = requested ?? defaultLocation()
+          if (!current.zone) {
             const resolved = await result.location.resolveDefault()
             if (resolved) current = resolved
           }
@@ -2752,15 +2758,17 @@ export function createData(config: CreateDataInput) {
           if (!store.location[key]) setStore("location", key, {})
           setStore("location", key, "info", location)
 
-          if (!ref) {
+          if (!requested) {
             setDefaultLocation({ zone: location.zone, directory: location.directory })
             setDefaultResolved(true)
           }
         })
       },
       async sync(ref?: ZoneRef) {
-        await result.location.syncInfo(ref)
-        const location = ref ?? defaultLocation()
+        const requested = ref?.zone ? ref : undefined
+        await result.location.syncInfo(requested)
+        const location = requested ?? defaultLocation()
+        if (!location.zone) return
         await Promise.all([
           flags.sync(location),
           result.location.vcs.sync(location),
@@ -2775,7 +2783,7 @@ export function createData(config: CreateDataInput) {
         ])
       },
       invalidate(ref?: ZoneRef) {
-        const location = ref ?? defaultLocation()
+        const location = ref?.zone ? ref : defaultLocation()
         sync.invalidate(`location:${locationKey(location)}`)
         result.location.vcs.invalidate(location)
         result.location.agent.invalidate(location)
@@ -2810,7 +2818,9 @@ export function createData(config: CreateDataInput) {
           return store.location[locationKey(location ?? defaultLocation())]?.websearch
         },
         async refresh(ref?: ZoneRef) {
-          const input = { zone: (ref ?? defaultLocation()).zone }
+          const resolved = ref?.zone ? ref : (defaultLocation().zone ? defaultLocation() : await result.location.resolveDefault())
+          if (!resolved?.zone) return
+          const input = { zone: resolved.zone }
           const providers = await api().websearch.providers(input)
           const key = locationKey(providers.zone)
           if (!store.location[key]) setStore("location", key, {})
