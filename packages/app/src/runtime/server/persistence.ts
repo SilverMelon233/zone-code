@@ -29,29 +29,26 @@ const StoredServer = Schema.Union([ServerHttp, ServerHttpBase, Schema.String]).p
   }),
 )
 
-// Project data comes from the server; per server scope, the client keeps only which projects it has used or closed.
-// `projects` is the directory list older builds kept: each scope's entry is migrated to project IDs once the
-// server's list loads, then deleted. Stored `recentlyClosed` and directory-keyed `lastProject` fields are not part
-// of this schema, so decoding drops them.
+// Zone data comes from the server; per server scope, the client keeps only which zones it has used or closed.
+// Older builds' directory-keyed fields are not part of this schema, so decoding drops them.
 export const ServerState = Persistence.struct({
   list: Persistence.array(StoredServer),
   hidden: Schema.Record(
     Schema.String,
     Schema.mutableKey(Schema.Boolean.pipe(Schema.catchDecoding(() => Effect.succeed(Option.none())))),
   ),
-  lastProjectID: Schema.Record(
+  lastZoneID: Schema.Record(
     Schema.String,
     Schema.mutableKey(Schema.String.pipe(Schema.catchDecoding(() => Effect.succeed(Option.none())))),
   ),
-  usedProjectIDs: Persistence.record(Persistence.array(Schema.String)),
-  // Projects closed from this client, until they are used again.
-  closedProjectIDs: Persistence.record(Persistence.array(Schema.String)),
+  usedZoneIDs: Persistence.record(Persistence.array(Schema.String)),
+  // Zones closed from this client, until they are used again.
+  closedZoneIDs: Persistence.record(Persistence.array(Schema.String)),
   // The last hostname each server reported, so its name shows before the first health check answers.
   hostnames: Schema.Record(
     Schema.String,
     Schema.mutableKey(Schema.String.pipe(Schema.catchDecoding(() => Effect.succeed(Option.none())))),
   ),
-  projects: Persistence.record(Persistence.array(Persistence.struct({ worktree: Schema.String }))),
 })
 
 export const ModelState = Persistence.struct({

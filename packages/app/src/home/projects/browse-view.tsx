@@ -15,7 +15,7 @@ import { useGlobal, useServerCtx } from "@/runtime/server/runtime"
 import { sessionLabel } from "@/session/title"
 import { compareSessionTime } from "@/shell/layout/helpers"
 import { SessionTabAvatarView } from "@/shell/layout/session-tab-avatar"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { createProjectSessionActions } from "@/shell/tabs/project-sessions"
 import { pathKey } from "@/workspaces/path-key"
 import { HOME_SESSION_LIMIT, mergeHomeSessionIndex } from "../sessions/index"
@@ -120,7 +120,7 @@ function ProjectSessions(props: { target: ProjectBrowserTarget; back: () => void
 
   const context = useServerCtx(connection)
 
-  const project = createMemo<LocalProject>(
+  const project = createMemo<LocalZone>(
     () => context()?.projects.forDirectory(props.target.directory) ?? { worktree: props.target.directory },
   )
 

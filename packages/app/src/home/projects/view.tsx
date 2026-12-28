@@ -16,7 +16,7 @@ import { Button } from "@zonecode/ui/button"
 import { Loader } from "@zonecode/ui/loader"
 import { Menu } from "@zonecode/ui/menu"
 import { Tooltip } from "@zonecode/ui/tooltip"
-import type { HomeProjectSelection, LocalProject } from "@/shell/state/layout"
+import type { HomeProjectSelection, LocalZone } from "@/shell/state/layout"
 import { ServerConnection } from "@/runtime/server/registry"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerRowMenuView, serverMenuLabels } from "@/servers/registry/row-menu"
@@ -52,14 +52,14 @@ export type HomeProjectsViewProps = {
   dropdown?: boolean
   language: ReturnType<typeof useLanguage>
   servers: ServerConnection.Any[]
-  projects: LocalProject[]
+  projects: LocalZone[]
   selection: HomeProjectSelection
   serverHealth: (server: ServerConnection.Any) => ServerHealth | undefined
   serverLabel: (server: ServerConnection.Any) => string
-  projectsForServer: (server: ServerConnection.Any) => LocalProject[]
+  projectsForServer: (server: ServerConnection.Any) => LocalZone[]
   collapsed: (server: ServerConnection.Any) => boolean
   canRevealProject: (server: ServerConnection.Any) => boolean
-  hasUnread: (server: ServerConnection.Any, project: LocalProject) => boolean
+  hasUnread: (server: ServerConnection.Any, project: LocalZone) => boolean
   onWheel: (event: WheelEvent) => void
   onChooseProject: (server: ServerConnection.Any) => void
   onFocusServer: (server: ServerConnection.Any) => void
@@ -74,11 +74,11 @@ export type HomeProjectsViewProps = {
   onOpenProjectNewSession: (server: ServerConnection.Any, directory: string) => void
   canImportSession: boolean
   importingSession?: boolean
-  onImportSession: (server: ServerConnection.Any, project: LocalProject) => void
-  onEditProject: (server: ServerConnection.Any, project: LocalProject) => void
-  onRevealProject: (server: ServerConnection.Any, project: LocalProject) => void
-  onClearNotifications: (server: ServerConnection.Any, project: LocalProject) => void
-  onHideProject: (server: ServerConnection.Any, project: LocalProject) => void
+  onImportSession: (server: ServerConnection.Any, project: LocalZone) => void
+  onEditProject: (server: ServerConnection.Any, project: LocalZone) => void
+  onRevealProject: (server: ServerConnection.Any, project: LocalZone) => void
+  onClearNotifications: (server: ServerConnection.Any, project: LocalZone) => void
+  onHideProject: (server: ServerConnection.Any, project: LocalZone) => void
   onOpenSettings: () => void
   onOpenHelp: () => void
   /** With `dropdown`, opens the panel from a compact picker at the end of Home's search field. */
@@ -570,7 +570,7 @@ type HomeProjectsContextMenuProps = {
 type HomeProjectListProps = HomeProjectsViewProps &
   HomeProjectsContextMenuProps & {
     server: ServerConnection.Any
-    items: LocalProject[]
+    items: LocalZone[]
   }
 
 function HomeProjectList(props: HomeProjectListProps) {
@@ -607,7 +607,7 @@ function HomeProjectSlot(props: HomeProjectListProps & { worktree: string }) {
 
   if (!initial) return
 
-  const project = createMemo<LocalProject>(
+  const project = createMemo<LocalZone>(
     (previous) => props.items.find((item) => item.worktree === props.worktree) ?? previous,
     initial,
   )
@@ -645,7 +645,7 @@ function HomeProjectEmpty(props: HomeProjectsViewProps & { server: ServerConnect
 function HomeProjectRow(
   props: HomeProjectsViewProps &
     HomeProjectsContextMenuProps & {
-      project: LocalProject
+      project: LocalZone
       server: ServerConnection.Any
       selected: boolean
       unread: boolean
@@ -749,7 +749,7 @@ function HomeProjectNavButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>
   )
 }
 
-function HomeProjectAvatar(props: { project: LocalProject; outline?: boolean }) {
+function HomeProjectAvatar(props: { project: LocalZone; outline?: boolean }) {
   const name = createMemo(() => displayName(props.project))
 
   return (

@@ -1,4 +1,4 @@
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import {
   displayName,
   getProjectAvatarGenerated,
@@ -10,7 +10,7 @@ import {
 // The project avatar never changes while a session works: callers show `ActivityRing` at the row's trailing edge, as
 // session tabs do.
 export function SessionTabAvatarView(props: {
-  project?: LocalProject
+  project?: LocalZone
   directory: string
   unread: boolean
   label?: string

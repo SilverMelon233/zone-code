@@ -1,5 +1,5 @@
 import { getFilename } from "@zonecode/util/path"
-import type { Project } from "@/runtime/server/types"
+import type { Zone } from "@/runtime/server/types"
 import type { SessionInfo } from "@zonecode/client/promise"
 import { useDialog } from "@zonecode/ui/context/dialog"
 import { createMemo, createSignal, onCleanup, startTransition, untrack, useContext, type Accessor } from "solid-js"
@@ -9,7 +9,7 @@ import { FileContext } from "@/workspaces/files/model"
 import { useGlobal, type ServerCtx } from "@/runtime/server/runtime"
 import { isServerFailed } from "@/runtime/server/health-machine"
 import { useLanguage } from "@/runtime/i18n/language"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useTabs } from "@/shell/tabs/tabs"
 import { displayName } from "@zonecode/ui/project-avatar"
@@ -44,7 +44,7 @@ export type CommandPaletteEntry = {
   directory?: string
   sessionID?: string
   server?: ServerConnection.Key
-  project?: LocalProject
+  project?: LocalZone
   archived?: number
   updated?: number
   setting?: SettingsSearchResult
@@ -231,7 +231,7 @@ export function createServerSessionEntries(props: {
   known?: () => SessionInfo[]
   /** Hides sessions deleted since they were loaded and adds a pending send's bump. */
   apply?: (sessions: SessionInfo[]) => SessionInfo[]
-  projects: () => Project[]
+  projects: () => Zone[]
   load: (search: string, signal: AbortSignal) => Promise<{ data: SessionInfo[] }>
   get: (sessionID: string, signal: AbortSignal) => Promise<SessionInfo>
   untitled: () => string

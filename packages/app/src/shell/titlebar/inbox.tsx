@@ -30,7 +30,7 @@ import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useLanguage } from "@/runtime/i18n/language"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { SessionTabAvatarView } from "@/shell/layout/session-tab-avatar"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { sessionTabTitle } from "./tab-title"
 import { sessionLabel, sessionTitle } from "@/session/title"
 import { createSessionExporter } from "@/session/commands/export-session"
@@ -856,7 +856,7 @@ function SectionHeader(props: {
 }
 
 export function InboxDraftCard(props: {
-  project?: LocalProject
+  project?: LocalZone
   directory: string
   title: string
   selected: boolean
@@ -954,7 +954,7 @@ export function InboxSessionCard(props: {
   ref?: (element: HTMLButtonElement) => void
   // A session changing section remounts its card, and focus rescue follows this key to the new one.
   focusKey?: string
-  project?: LocalProject
+  project?: LocalZone
   directory: string
   title?: string
   status: InboxStatus

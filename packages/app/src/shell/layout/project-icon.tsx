@@ -7,12 +7,12 @@ import {
   type ProjectAvatarProps,
 } from "@zonecode/ui/project-avatar"
 import { splitProps } from "solid-js"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 
 type ProjectIconProps = Omit<ProjectAvatarProps, "fallback" | "src" | "variant"> & {
-  project: Partial<Pick<LocalProject, "id" | "name" | "worktree" | "icon">> & { worktree: string }
+  project: Partial<Pick<LocalZone, "id" | "name" | "worktree" | "icon">> & { worktree: string }
   fallback?: string
-  icon?: LocalProject["icon"]
+  icon?: LocalZone["icon"]
 }
 
 export function ProjectIcon(props: ProjectIconProps) {

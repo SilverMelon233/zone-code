@@ -36,7 +36,7 @@ export function createHomeController() {
           key,
           failed: isServerFailed(global.servers.health[key]),
           connected: ctx?.sdk.connection.status() === "connected",
-          projectsReady: !!ctx?.sync.project.ready() && servers.projects.forServer(key).legacy() === undefined,
+          projectsReady: !!ctx?.sync.project.ready(),
           usedProjects: (ctx?.projects.used() ?? []).map((project) => ({ id: project.id, worktree: project.worktree })),
         }
       }),

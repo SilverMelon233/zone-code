@@ -9,7 +9,7 @@ import { Select } from "@zonecode/ui/select"
 import { TextInput } from "@zonecode/ui/text-input"
 import { For, Show, createMemo, type Component } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { type ServerConnection, useServers } from "@/runtime/server/registry"
 import { useSettingsServers } from "@/settings/servers/inventory"
 import { useServerCtx } from "@/runtime/server/runtime"
@@ -24,7 +24,7 @@ import { ZoneQuotaEditor } from "@/workspaces/zone-limits"
 import "./project.css"
 
 export const SettingsProjectGeneral: Component<{
-  project: LocalProject
+  project: LocalZone
   server: ServerConnection.Any
   onOpenServer: () => void
 }> = (props) => {
@@ -186,7 +186,7 @@ export const SettingsProjectGeneral: Component<{
 }
 
 // A project uses the app-wide default unless it is explicitly turned on or off here.
-const AutoAcceptPermissionsSetting: Component<{ project: LocalProject; server: ServerConnection.Any }> = (props) => {
+const AutoAcceptPermissionsSetting: Component<{ project: LocalZone; server: ServerConnection.Any }> = (props) => {
   const language = useLanguage()
   const settings = useSettings()
   const serverCtx = useServerCtx(() => props.server)

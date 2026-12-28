@@ -48,14 +48,14 @@ export const DESKTOP_NATIVE_ENGLISH = {
     "ZoneCode uses your microphone for voice calls and lets websites you allow in the browser pane use it.",
   "desktop.cameraUsage": "ZoneCode lets websites you allow in the browser pane use your camera.",
   "desktop.documentsFolderUsage":
-    "ZoneCode uses files in your Documents folder for projects you open and commands you run there.",
-  "desktop.desktopFolderUsage": "ZoneCode uses files on your Desktop for projects you open and commands you run there.",
+    "ZoneCode uses files in your Documents folder for zones you open and commands you run there.",
+  "desktop.desktopFolderUsage": "ZoneCode uses files on your Desktop for zones you open and commands you run there.",
   "desktop.downloadsFolderUsage":
-    "ZoneCode uses files in your Downloads folder for projects you open and commands you run there.",
+    "ZoneCode uses files in your Downloads folder for zones you open and commands you run there.",
   "desktop.networkVolumesUsage":
-    "ZoneCode uses files on network volumes for projects you open and commands you run there.",
+    "ZoneCode uses files on network volumes for zones you open and commands you run there.",
   "desktop.removableVolumesUsage":
-    "ZoneCode uses files on removable volumes for projects you open and commands you run there.",
+    "ZoneCode uses files on removable volumes for zones you open and commands you run there.",
   "desktop.menu.app": "ZoneCode",
   "desktop.menu.file": "File",
   "desktop.menu.edit": "Edit",
@@ -69,7 +69,7 @@ export const DESKTOP_NATIVE_ENGLISH = {
   "desktop.menu.restart": "Restart",
   "desktop.menu.exportLogs": "Export Logs…",
   "desktop.menu.newSession": "New Session",
-  "desktop.menu.openProject": "Open Project…",
+  "desktop.menu.openProject": "Open Zone…",
   "desktop.menu.newWindow": "New Window",
   "desktop.menu.closeWindow": "Close Window",
   "desktop.menu.undo": "Undo",
@@ -92,8 +92,8 @@ export const DESKTOP_NATIVE_ENGLISH = {
   "desktop.menu.forward": "Forward",
   "desktop.menu.previousSession": "Previous Session",
   "desktop.menu.nextSession": "Next Session",
-  "desktop.menu.previousProject": "Previous Project",
-  "desktop.menu.nextProject": "Next Project",
+  "desktop.menu.previousProject": "Previous Zone",
+  "desktop.menu.nextProject": "Next Zone",
   "desktop.menu.minimize": "Minimize",
   "desktop.menu.maximize": "Maximize",
   "desktop.menu.documentation": "ZoneCode Documentation",
@@ -123,7 +123,7 @@ export const DESKTOP_NATIVE_ENGLISH = {
   "desktop.dialog.chooseFile": "Choose a file",
   "desktop.dialog.saveFile": "Save file",
   "desktop.dialog.files": "Files",
-  "desktop.onboarding.defaultProject": "Default Project",
+  "desktop.onboarding.defaultProject": "Default Zone",
 
   "desktop.picker.error.notSelected": "File was not selected by the picker",
   "desktop.picker.error.sizeLimit": "Selected attachments exceed the {{limit}} MB limit",

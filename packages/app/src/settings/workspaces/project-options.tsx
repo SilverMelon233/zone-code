@@ -6,7 +6,7 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useServer } from "@/runtime/server/current"
 import { ServerConnection } from "@/runtime/server/registry"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { fileManagerApp } from "@/home/projects/file-manager"
 import { useRevealProject } from "@/home/projects/reveal"
 import { createProjectSessionActions } from "@/shell/tabs/project-sessions"
@@ -14,7 +14,7 @@ import { pathKey } from "@/workspaces/path-key"
 
 export const ProjectOptions: Component<{
   server: ServerConnection.Any
-  project: LocalProject
+  project: LocalZone
   open?: boolean
   onOpenChange?: (open: boolean) => void
   onEdit?: () => void

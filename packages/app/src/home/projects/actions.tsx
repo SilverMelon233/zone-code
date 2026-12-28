@@ -11,7 +11,7 @@ import { useGlobal } from "@/runtime/server/runtime"
 import { useSettingsSurface } from "@/settings/surface"
 import { errorMessage } from "@/shell/layout/helpers"
 import { showToast } from "@/shell/notifications/toast"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { createProjectSessionActions } from "@/shell/tabs/project-sessions"
 import {
   INITIAL_PROJECT_IMPORT_STATE,
@@ -55,7 +55,7 @@ export function createProjectActions() {
     return true
   }
 
-  const directories = (project: LocalProject) => [project.worktree, ...(project.sandboxes ?? [])]
+  const directories = (project: LocalZone) => [project.worktree, ...(project.sandboxes ?? [])]
 
   const currentPath = () => location.pathname + location.search
   const [importState, setImportState] = createSignal(INITIAL_PROJECT_IMPORT_STATE)
@@ -164,26 +164,26 @@ export function createProjectActions() {
     },
     canImportSession: !!platform.openAttachmentPickerDialog,
     importingSession: () => selectProjectImporting(importState()),
-    importSession(conn: ServerConnection.Any, project: LocalProject) {
+    importSession(conn: ServerConnection.Any, project: LocalZone) {
       dispatchImport({
         type: "import.requested",
         target: { conn, worktree: project.worktree, originPath: currentPath() },
       })
     },
-    edit(conn: ServerConnection.Any, project: LocalProject) {
+    edit(conn: ServerConnection.Any, project: LocalZone) {
       settings.openProject({ server: ServerConnection.key(conn), project: project.worktree })
     },
-    hasUnread(conn: ServerConnection.Any, project: LocalProject) {
+    hasUnread(conn: ServerConnection.Any, project: LocalZone) {
       const notification = global.serverCtx(ServerConnection.key(conn))?.notification
 
       return !!notification && directories(project).some((directory) => notification.project.hasUnread(directory))
     },
-    clearNotifications(conn: ServerConnection.Any, project: LocalProject) {
+    clearNotifications(conn: ServerConnection.Any, project: LocalZone) {
       const notification = global.serverCtx(ServerConnection.key(conn))?.notification
 
       directories(project).forEach((directory) => notification?.project.markViewed(directory))
     },
-    hide: (conn: ServerConnection.Any, project: LocalProject) =>
+    hide: (conn: ServerConnection.Any, project: LocalZone) =>
       sessions.closeProject(ServerConnection.key(conn), project),
     canReveal: revealProject.available,
     reveal: revealProject.reveal,

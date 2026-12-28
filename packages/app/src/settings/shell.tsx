@@ -6,7 +6,7 @@ import { usePlatform } from "@/runtime/platform/platform"
 import { useTabs } from "@/shell/tabs/tabs"
 import { useGlobal, useServerCtx } from "@/runtime/server/runtime"
 import { ServerConnection } from "@/runtime/server/registry"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { DialogServer } from "@/servers/connect/dialog"
 import { ZoneProvider } from "@/workspaces/zone"
 import { SettingsGeneral } from "./general/general"
@@ -351,7 +351,7 @@ function RootSettings() {
   )
 }
 
-function ProjectSettings(props: { server: ServerConnection.Any; project: LocalProject }) {
+function ProjectSettings(props: { server: ServerConnection.Any; project: LocalZone }) {
   const language = useLanguage()
   const surface = useSettingsSurface()
 

@@ -63,7 +63,7 @@ export type RecentGroup<R extends RecentViewRow> = {
 }
 
 /**
- * Sorts and groups Recent's rows. Date groups follow the sort direction; Status groups keep their fixed order, Project
+ * Sorts and groups Recent's rows. Date groups follow the sort direction; Status groups keep their fixed order, Zone
  * groups go A to Z with sessions outside a zone last, and Server groups follow `servers`. Empty groups only show for
  * the fixed sets (date, status, server) and only when asked for.
  */

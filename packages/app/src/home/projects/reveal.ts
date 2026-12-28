@@ -3,7 +3,7 @@ import { usePlatform } from "@/runtime/platform/platform"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { displayName } from "@zonecode/ui/project-avatar"
 import { errorMessage } from "@/shell/layout/helpers"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { showToast } from "@/shell/notifications/toast"
 
 export function useRevealProject() {
@@ -16,7 +16,7 @@ export function useRevealProject() {
 
   return {
     available,
-    reveal(conn: ServerConnection.Any, project: LocalProject) {
+    reveal(conn: ServerConnection.Any, project: LocalZone) {
       if (!platform.revealPath || !available(conn)) return
       void platform
         .revealPath(project.worktree)

@@ -1,4 +1,4 @@
-import type { Config, Project } from "@/runtime/server/types"
+import type { Config, Zone } from "@/runtime/server/types"
 import type { ZoneListOutput } from "@zonecode/client/promise"
 import { retry } from "@zonecode/util/retry"
 import type { SetStoreFunction } from "solid-js/store"
@@ -18,7 +18,7 @@ type ZoneApi = {
 }
 
 /** Builds client project-shaped views from the server's zones, most recently active first. */
-export function projectsFromZones(zones: ZoneListOutput): Project[] {
+export function projectsFromZones(zones: ZoneListOutput): Zone[] {
   return zones.map((zone, index) => ({
     id: `zone:${zone.name}`,
     zone: zone.name,

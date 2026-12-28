@@ -1,7 +1,7 @@
 import fuzzysort from "fuzzysort"
 import type { IconProps } from "@zonecode/ui/icon"
 import type { SettingsView } from "./surface"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 
 export type SettingsSearchResult = {
   id: string
@@ -13,7 +13,7 @@ export type SettingsSearchResult = {
   server?: string
   project?: string
   zoneName?: string
-  projectInfo?: LocalProject
+  projectInfo?: LocalZone
   entity?: boolean
   topLevel?: boolean
   /** The page icon a top-level result shows. */

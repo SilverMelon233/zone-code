@@ -58,14 +58,14 @@ describe("persisted consumer schemas", () => {
       [
         {
           value: {
-            name: "Project",
+            name: "Zone",
             icon: { override: "data:image/png;base64,abc", color: "blue" },
             commands: { start: "bun dev" },
           },
         },
         {
           value: {
-            name: "Project",
+            name: "Zone",
             icon: { override: "data:image/png;base64,abc", color: "blue" },
             commands: { start: "bun dev" },
           },

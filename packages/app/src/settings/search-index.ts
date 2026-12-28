@@ -1,6 +1,6 @@
 import type { SettingsPage } from "@zonecode/plugin/gui"
 import type { useLanguage } from "@/runtime/i18n/language"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { displayName } from "@zonecode/ui/project-avatar"
 import { clientSettings, projectSettings, serverSettings } from "./search-catalog"
 import { pageIcons, pageLabels } from "./pages"
@@ -11,7 +11,7 @@ export type SettingsSearchServer = {
   key: string
   name: string
   connected: boolean
-  projects: readonly LocalProject[]
+  projects: readonly LocalZone[]
 }
 
 /** A plugin setting that applies to this platform. */

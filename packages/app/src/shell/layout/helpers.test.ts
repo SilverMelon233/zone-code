@@ -18,14 +18,14 @@ const session = (input: Partial<SessionInfo> & Pick<SessionInfo, "id"> & { direc
     directory: undefined,
   }) as SessionInfo
 
-type Project = {
+type Zone = {
   id: string
   worktree: string
   sandboxes: string[]
   worktrees?: { directory: string; strategy?: string }[]
 }
 
-const enriched: { name: string; project: Project }[] = [
+const enriched: { name: string; project: Zone }[] = [
   {
     name: "matching project id",
     project: {

@@ -6,11 +6,10 @@ import { Persistence } from "@/runtime/persistence/schema"
 const initial = {
   list: [],
   hidden: {},
-  lastProjectID: {},
-  usedProjectIDs: {},
-  closedProjectIDs: {},
+  lastZoneID: {},
+  usedZoneIDs: {},
+  closedZoneIDs: {},
   hostnames: {},
-  projects: {},
 }
 
 function serverSchema() {
@@ -18,7 +17,7 @@ function serverSchema() {
 }
 
 describe("server persistence schema", () => {
-  test("migrates legacy auth, keeps the old project directories for migration and writes only current server objects", () => {
+  test("migrates legacy auth and writes only current server objects", () => {
     const schema = serverSchema()
 
     const input = {
@@ -33,10 +32,7 @@ describe("server persistence schema", () => {
           http: { url: "https://nested.example", username: "legacy", password: "second" },
         },
       ],
-      projects: { local: [{ worktree: "/project", expanded: true }] },
-      recentlyClosed: { local: ["/closed"] },
-      lastProject: { local: "/project" },
-      lastProjectID: { local: "project" },
+      lastZoneID: { local: "zone" },
     }
 
     const state = Schema.decodeUnknownSync(schema)(input)
@@ -53,11 +49,10 @@ describe("server persistence schema", () => {
         },
       ],
       hidden: {},
-      lastProjectID: { local: "project" },
-      usedProjectIDs: {},
-      closedProjectIDs: {},
+      lastZoneID: { local: "zone" },
+      usedZoneIDs: {},
+      closedZoneIDs: {},
       hostnames: {},
-      projects: { local: [{ worktree: "/project" }] },
     })
     expect(input.list[1]).toHaveProperty("username", "legacy")
     const encoded = Schema.encodeSync(schema)(state)
@@ -68,20 +63,18 @@ describe("server persistence schema", () => {
   test("defaults missing or malformed fields and drops invalid entries independently", () => {
     const decode = Schema.decodeUnknownSync(serverSchema())
     expect(decode({})).toEqual(initial)
-    expect(decode({ list: null, hidden: [], lastProjectID: 1, usedProjectIDs: [], projects: "bad" })).toEqual(initial)
+    expect(decode({ list: null, hidden: [], lastZoneID: 1, usedZoneIDs: [] })).toEqual(initial)
     expect(
       decode({
         list: [null, 1, {}, { type: "http", http: { url: 12 } }, "https://valid.example"],
-        lastProjectID: { local: "project", remote: 1 },
-        usedProjectIDs: { local: ["project", 1, null], remote: "bad" },
-        projects: { local: [null, {}, { worktree: 1 }, { worktree: "/project", expanded: true }], remote: false },
+        lastZoneID: { local: "zone", remote: 1 },
+        usedZoneIDs: { local: ["zone", 1, null], remote: "bad" },
       }),
     ).toEqual({
       ...initial,
       list: [{ type: "http", http: { url: "https://valid.example" } }],
-      lastProjectID: { local: "project" },
-      usedProjectIDs: { local: ["project"], remote: [] },
-      projects: { local: [{ worktree: "/project" }], remote: [] },
+      lastZoneID: { local: "zone" },
+      usedZoneIDs: { local: ["zone"], remote: [] },
     })
   })
 })

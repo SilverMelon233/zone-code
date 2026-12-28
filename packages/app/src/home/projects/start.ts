@@ -1,7 +1,7 @@
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
-import type { Project } from "@/runtime/server/types"
+import type { Zone } from "@/runtime/server/types"
 import { canUseServer } from "@/runtime/server/health-machine"
 import { useSettingsSurface } from "@/settings/surface"
 import { useLayout } from "@/shell/state/layout"
@@ -14,7 +14,7 @@ import { createProjectActions } from "./actions"
 type StartTarget =
   | { type: "loading"; connection?: ServerConnection.Any; project?: undefined }
   | { type: "reconnect" | "add"; connection: ServerConnection.Any; project?: undefined }
-  | { type: "new"; connection: ServerConnection.Any; project: Project }
+  | { type: "new"; connection: ServerConnection.Any; project: Zone }
 
 export function useProjectStart() {
   const layout = useLayout()

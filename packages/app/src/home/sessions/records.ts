@@ -1,5 +1,5 @@
 import type { SessionInfo } from "@zonecode/client/promise"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { displayName } from "@zonecode/ui/project-avatar"
 import { compareSessionTime } from "@/shell/layout/helpers"
 import { pathKey } from "@/workspaces/path-key"
@@ -7,7 +7,7 @@ import { getFilename } from "@zonecode/util/path"
 
 export type HomeSessionRecord = {
   session: SessionInfo
-  project: LocalProject
+  project: LocalZone
   zoneName: string
 }
 
@@ -18,8 +18,8 @@ export function homeSessionLocation(directory: string, branch?: string) {
 export function buildHomeSessionRecords(input: {
   sessions: () => SessionInfo[]
   projectDirectories: () => string[] | undefined
-  projects: () => LocalProject[]
-  resolveProject?: (session: SessionInfo) => LocalProject | undefined
+  projects: () => LocalZone[]
+  resolveProject?: (session: SessionInfo) => LocalZone | undefined
 }) {
   const selected = input.projectDirectories()
   const directories = selected ? new Set(selected.map(pathKey)) : undefined

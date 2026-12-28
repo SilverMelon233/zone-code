@@ -32,7 +32,7 @@ import { useProjectBrowser } from "@/home/projects/browse"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { errorMessage } from "@/shell/layout/helpers"
-import { useLayout, type LocalProject } from "@/shell/state/layout"
+import { useLayout, type LocalZone } from "@/shell/state/layout"
 import { useProjectNavigation } from "@/shell/project-navigation"
 import { tabKey, useTabs } from "@/shell/tabs/tabs"
 import { useSettingsSurface } from "@/settings/surface"
@@ -106,7 +106,7 @@ export function SessionHeaderLayout(
  * actions.
  */
 export function SessionLocation(props: {
-  project?: Omit<LocalProject, "expanded">
+  project?: Omit<LocalZone, "expanded">
   directory?: string
   zone?: string
   /** Child sessions show only the project; their lineage follows. */

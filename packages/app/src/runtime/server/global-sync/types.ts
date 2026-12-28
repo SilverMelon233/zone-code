@@ -2,7 +2,7 @@ import type {
   Agent,
   Config,
   Path,
-  Project,
+  Zone,
   ProviderAuthResponse,
   ProviderListResponse,
 } from "@/runtime/server/types"
@@ -14,7 +14,7 @@ export type ProjectMeta = NonNullable<typeof ProjectState.Type.value>
 
 export type GlobalStore = {
   path: Path
-  project: Project[]
+  project: Zone[]
   provider_auth: ProviderAuthResponse
   config: Config
 }

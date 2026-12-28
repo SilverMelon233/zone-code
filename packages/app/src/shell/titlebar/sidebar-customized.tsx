@@ -14,7 +14,7 @@ import { Persistence } from "@/runtime/persistence/schema"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useGlobal, type ServerCtx } from "@/runtime/server/runtime"
-import type { Project } from "@/runtime/server/types"
+import type { Zone } from "@/runtime/server/types"
 import { projectSettingsKey, useSettings } from "@/settings/model"
 import { useSettingsSurface } from "@/settings/surface"
 import { sessionStatus } from "@/shell/layout/project-avatar-state"
@@ -72,7 +72,7 @@ type Row = SidebarRow & {
   conn: ServerConnection.Any | undefined
   tab: Tab | undefined
   session: SessionInfo | undefined
-  project: Project | undefined
+  project: Zone | undefined
 }
 
 type SectionFooter = { type: "group" | "row"; key: string }
@@ -314,7 +314,7 @@ export function SidebarCustomized(props: {
 
   // A project that spans servers takes its name and icon from the current server's copy when there is one.
   const projectLabels = createMemo(() => {
-    const byID = new Map<string, Project>()
+    const byID = new Map<string, Zone>()
 
     servers.visible.forEach((conn) => {
       ctxOf(ServerConnection.key(conn))
@@ -476,7 +476,7 @@ export function SidebarCustomized(props: {
       result().groups.flatMap((group): SectionPlan[] => {
         if (!group.children) return [leafPlan(group)]
 
-        // Server → Project keeps every row at one inset: the server reads as a section label above its projects.
+        // Server → Zone keeps every row at one inset: the server reads as a section label above its projects.
         if (!group.collapsed)
           return [
             { key: group.key, tabs: [], header: group.key, hideAvatars: false, footer: undefined },

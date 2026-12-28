@@ -4,7 +4,7 @@ import { getFilename } from "@zonecode/util/path"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useServer } from "@/runtime/server/current"
 import { ServerConnection } from "@/runtime/server/registry"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { displayName } from "@zonecode/ui/project-avatar"
 import { errorMessage } from "@/shell/layout/helpers"
 import { ProjectIcon } from "@/shell/layout/project-icon"
@@ -14,10 +14,10 @@ import { ProjectOptions } from "./project-options"
 import { formatZoneCount, formatZoneMemory, type ZoneLimitsInfo } from "@/workspaces/zone-limits"
 
 export function SettingsProjectRow(props: {
-  project: LocalProject
+  project: LocalZone
   server: ServerConnection.Any
   zone?: ZoneLimitsInfo
-  onOpen: (project: LocalProject) => void
+  onOpen: (project: LocalZone) => void
   onAdd?: () => void
   onMount?: (button: HTMLButtonElement) => void
 }) {

@@ -2,7 +2,7 @@ import { batch, startTransition } from "solid-js"
 import type { SessionInfo } from "@zonecode/client/promise"
 import { useGlobal, type ServerCtx } from "@/runtime/server/runtime"
 import { ServerConnection } from "@/runtime/server/registry"
-import type { Project } from "@/runtime/server/types"
+import type { Zone } from "@/runtime/server/types"
 import { pathKey } from "@/workspaces/path-key"
 import { tabKey, useTabs, type Tab } from "./tabs"
 
@@ -61,7 +61,7 @@ export function createProjectSessionActions() {
       })
     },
     // Closes the project's tabs on that server and takes it off this client's projects until it is used again.
-    closeProject(server: ServerConnection.Key, project: Pick<Project, "worktree">) {
+    closeProject(server: ServerConnection.Key, project: Pick<Zone, "worktree">) {
       const ctx = global.serverCtx(server)
 
       if (!ctx) return

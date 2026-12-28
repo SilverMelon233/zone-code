@@ -1,7 +1,7 @@
 import { createSimpleContext } from "@zonecode/ui/context"
 import { useLanguage } from "@/runtime/i18n/language"
 import { batch, createMemo } from "solid-js"
-import { reconcile, type SetStoreFunction, type Store } from "solid-js/store"
+import type { SetStoreFunction, Store } from "solid-js/store"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { ServerScope } from "@/runtime/server/scope"
 import { sameLoopbackServer } from "./loopback"
@@ -39,26 +39,26 @@ export function serverLabel(conn: ServerConnection.Any, current?: { hostname?: s
   return serverName(conn)
 }
 
-// Project data comes from the server; this keeps which projects this client has used and the last one.
+// Zone data comes from the server; this keeps which zones this client has used and the last one.
 export function createServerProjects(input: {
   scope: () => ServerScope
   store: Store<StoredState>
   setStore: SetStoreFunction<StoredState>
 }) {
-  const used = () => input.store.usedProjectIDs[input.scope()] ?? []
+  const used = () => input.store.usedZoneIDs[input.scope()] ?? []
 
-  const closed = () => input.store.closedProjectIDs[input.scope()] ?? []
+  const closed = () => input.store.closedZoneIDs[input.scope()] ?? []
 
   const use = (projectIDs: string[]) => {
     const current = used()
     const next = [...new Set([...current, ...projectIDs])]
 
     batch(() => {
-      if (next.length !== current.length) input.setStore("usedProjectIDs", input.scope(), next)
+      if (next.length !== current.length) input.setStore("usedZoneIDs", input.scope(), next)
 
       if (closed().some((id) => projectIDs.includes(id)))
         input.setStore(
-          "closedProjectIDs",
+          "closedZoneIDs",
           input.scope(),
           closed().filter((id) => !projectIDs.includes(id)),
         )
@@ -67,11 +67,11 @@ export function createServerProjects(input: {
 
   return {
     last() {
-      return input.store.lastProjectID[input.scope()]
+      return input.store.lastZoneID[input.scope()]
     },
     touch(zoneID: string) {
       batch(() => {
-        input.setStore("lastProjectID", input.scope(), zoneID)
+        input.setStore("lastZoneID", input.scope(), zoneID)
         use([zoneID])
       })
     },
@@ -81,25 +81,11 @@ export function createServerProjects(input: {
     hide(projectIDs: string[]) {
       batch(() => {
         input.setStore(
-          "usedProjectIDs",
+          "usedZoneIDs",
           input.scope(),
           used().filter((id) => !projectIDs.includes(id)),
         )
-        input.setStore("closedProjectIDs", input.scope(), [...new Set([...closed(), ...projectIDs])])
-      })
-    },
-    /** Directories an older build listed for this server, until `migrate` consumes them. */
-    legacy() {
-      return input.store.projects[input.scope()]?.map((project) => project.worktree)
-    },
-    migrate(projectIDs: string[]) {
-      const scope = input.scope()
-      batch(() => {
-        use(projectIDs)
-        input.setStore(
-          "projects",
-          reconcile(Object.fromEntries(Object.entries(input.store.projects).filter(([key]) => key !== scope))),
-        )
+        input.setStore("closedZoneIDs", input.scope(), [...new Set([...closed(), ...projectIDs])])
       })
     },
   }
@@ -242,7 +228,7 @@ export const { use: useServers, provider: ServersProvider } = createSimpleContex
         previousKey: "server.v3",
       },
       ServerState,
-      { list: [], hidden: {}, lastProjectID: {}, usedProjectIDs: {}, closedProjectIDs: {}, hostnames: {}, projects: {} },
+      { list: [], hidden: {}, lastZoneID: {}, usedZoneIDs: {}, closedZoneIDs: {}, hostnames: {} },
     )
 
     const language = useLanguage()

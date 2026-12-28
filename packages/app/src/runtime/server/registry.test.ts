@@ -17,11 +17,10 @@ function serverSchema() {
   return Persistence.withInitial(ServerState, {
     list: [],
     hidden: {},
-    lastProjectID: {},
-    usedProjectIDs: {},
-    closedProjectIDs: {},
+    lastZoneID: {},
+    usedZoneIDs: {},
+    closedZoneIDs: {},
     hostnames: {},
-    projects: {},
   })
 }
 
@@ -121,12 +120,8 @@ test("hidden servers are left out, but never every server: the built-in one, oth
 /** The server props a project store follows, which the test changes. */
 type ProjectScopeProps = { server: ServerConnection.Key; canonicalLocalServer?: ServerConnection.Key }
 
-test("used and last projects follow dynamic server scopes, and migration consumes only its scope", () => {
-  const [store, setStore] = createStore(
-    Schema.decodeUnknownSync(serverSchema())({
-      projects: { local: [{ worktree: "/a" }], other: [{ worktree: "/b" }] },
-    }),
-  )
+test("used and last zones follow dynamic server scopes", () => {
+  const [store, setStore] = createStore(Schema.decodeUnknownSync(serverSchema())({}))
 
   const props: ProjectScopeProps = { server: ServerConnection.Key.make("https://remote.example") }
 
@@ -136,22 +131,18 @@ test("used and last projects follow dynamic server scopes, and migration consume
     scope: () => ServerScope.fromServerKey(props.server, props.canonicalLocalServer),
   })
 
-  projects.touch("remote-project")
-  expect(projects.last()).toBe("remote-project")
-  expect(projects.used()).toEqual(["remote-project"])
-  expect(projects.legacy()).toBeUndefined()
+  projects.touch("remote-zone")
+  expect(projects.last()).toBe("remote-zone")
+  expect(projects.used()).toEqual(["remote-zone"])
   props.canonicalLocalServer = props.server
   expect(projects.last()).toBeUndefined()
-  expect(projects.legacy()).toEqual(["/a"])
-  projects.migrate(["a", "b"])
+  projects.use(["a", "b"])
   projects.touch("a")
   projects.hide(["b"])
-  expect(projects.legacy()).toBeUndefined()
-  expect(store.projects).toEqual({ other: [{ worktree: "/b" }] })
-  expect(store.lastProjectID).toEqual({ local: "a", [props.server]: "remote-project" })
-  expect(store.usedProjectIDs).toEqual({ local: ["a"], [props.server]: ["remote-project"] })
+  expect(store.lastZoneID).toEqual({ local: "a", [props.server]: "remote-zone" })
+  expect(store.usedZoneIDs).toEqual({ local: ["a"], [props.server]: ["remote-zone"] })
   expect(projects.closed()).toEqual(["b"])
-  expect(store.closedProjectIDs).toEqual({ local: ["b"] })
+  expect(store.closedZoneIDs).toEqual({ local: ["b"] })
 })
 
 test("closing a project keeps it closed until it is used again", () => {

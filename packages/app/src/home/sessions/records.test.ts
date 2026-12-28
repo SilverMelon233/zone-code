@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { SessionInfo } from "@zonecode/client/promise"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { buildHomeSessionRecords, homeSessionLocation } from "./records"
 
 const session = (id: string, directory: string, zoneID: string) =>
@@ -16,7 +16,7 @@ const session = (id: string, directory: string, zoneID: string) =>
   }) as SessionInfo
 
 describe("buildHomeSessionRecords", () => {
-  const opened: LocalProject = { id: "project-a", worktree: "/repo/a" }
+  const opened: LocalZone = { id: "project-a", worktree: "/repo/a" }
   const sessions = [session("a", "/repo/a", "project-a"), session("b", "/repo/b", "project-b")]
 
   test("includes sessions outside added projects when unfiltered", () => {
@@ -44,15 +44,15 @@ describe("buildHomeSessionRecords", () => {
     const records = buildHomeSessionRecords({
       sessions: () => [session("w", "/repo/a/.worktrees/feature", "project-a")],
       projectDirectories: () => undefined,
-      projects: () => [{ ...opened, name: "Project A" }],
+      projects: () => [{ ...opened, name: "Zone A" }],
     })
 
     expect(records[0]?.project).toMatchObject({ id: "project-a", worktree: "/repo/a" })
-    expect(records[0]?.zoneName).toBe("Project A")
+    expect(records[0]?.zoneName).toBe("Zone A")
   })
 
   test("prefers the added project whose directory matches over a sibling entry with the same ID", () => {
-    const nested: LocalProject = { id: "project-a", worktree: "/repo/a/packages/app" }
+    const nested: LocalZone = { id: "project-a", worktree: "/repo/a/packages/app" }
 
     const records = buildHomeSessionRecords({
       sessions: () => [session("n", "/repo/a/packages/app", "project-a")],

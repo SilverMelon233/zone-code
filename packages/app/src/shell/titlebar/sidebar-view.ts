@@ -47,7 +47,7 @@ export type SidebarGroup<R extends SidebarRow> = {
   collapsed: boolean
   /** Open top-level rows in the group, including nested groups. */
   open: number
-  /** Leaf groups: sorted rows, subagents right after their parent. Server → Project parents: empty. */
+  /** Leaf groups: sorted rows, subagents right after their parent. Server → Zone parents: empty. */
   rows: R[]
   /** A project group whose rows come from more than one server. */
   spansServers: boolean
@@ -179,7 +179,7 @@ function buildGroups<R extends SidebarRow>(top: R[], withChildren: (row: R) => R
   })
 }
 
-/** Project buckets in first-row order, with rows lacking a project in a trailing "other" bucket. */
+/** Zone buckets in first-row order, with rows lacking a project in a trailing "other" bucket. */
 function projectBuckets<R extends SidebarRow>(rows: R[], prefix: string, server: string | undefined): Bucket<R>[] {
   return [...Map.groupBy(rows, (row) => row.zoneID)]
     .toSorted(([a], [b]) => Number(a === undefined) - Number(b === undefined))

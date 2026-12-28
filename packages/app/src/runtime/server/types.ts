@@ -1,6 +1,6 @@
 /* oxlint-disable anti-slop/no-unsafe-dictionary-type -- option and settings bags are passed along as the server sends them */
 /** Client-side view of a zone, shaped like the former project record. */
-export type Project = {
+export type Zone = {
   id: string
   zone?: string
   canonical: string

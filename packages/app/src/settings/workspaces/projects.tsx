@@ -7,7 +7,7 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { useServer } from "@/runtime/server/current"
 import { ServerConnection } from "@/runtime/server/registry"
 import { displayName } from "@zonecode/ui/project-avatar"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { useCreateZone } from "@/workspaces/zone-dialog"
 import { addProjects } from "@/home/projects/add"
 import { SettingsSearchEmpty } from "../search-empty"
@@ -24,7 +24,7 @@ import "./project.css"
 export const SettingsProjects: Component<{
   server: ServerConnection.Any
   active: boolean
-  onOpenProject: (project: LocalProject) => void
+  onOpenProject: (project: LocalZone) => void
   headerAction?: JSX.Element
 }> = (props) => {
   const language = useLanguage()

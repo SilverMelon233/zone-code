@@ -2,7 +2,7 @@ import type { SessionInfo, SessionListInput } from "@zonecode/client/promise"
 import { hashKey, queryOptions, skipToken } from "@tanstack/solid-query"
 import type { ServerConnection } from "@/runtime/server/registry"
 import type { ServerCtx } from "@/runtime/server/runtime"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { isSessionNotFoundError } from "@/runtime/server/errors"
 import { looksLikeSessionID } from "@/session/search"
 import { HOME_SESSION_INDEX_LIMIT, loadHomeSessionIndex } from "./index"
@@ -94,7 +94,7 @@ export function homeSessionsQuery(conn: ServerConnection.Any | undefined, ctx: S
   })
 }
 
-export function projectSessionDirectories(project: LocalProject): string[] {
+export function projectSessionDirectories(project: LocalZone): string[] {
   return [project.canonical ?? project.worktree]
 }
 

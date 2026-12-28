@@ -46,7 +46,7 @@ import { timelinePreset } from "@zonecode/session-ui/timeline/detail"
 import type { SessionInfo } from "@zonecode/client/promise"
 import { projectForSession } from "@/shell/layout/helpers"
 import { isProjectDirectory } from "@/workspaces/paths"
-import type { Project } from "@/runtime/server/types"
+import type { Zone } from "@/runtime/server/types"
 
 export const { use: useGlobal, provider: GlobalProvider } = createSimpleContext({
   name: "Global",
@@ -277,7 +277,7 @@ function createServerController(
 
   // Projects whose repository has no root commit share the `global` ID; their name and icon stay local to the
   // directory because the server cannot tell them apart.
-  function withLocalMeta(project: Project): Project {
+  function withLocalMeta(project: Zone): Zone {
     if (project.id !== "global") return project
 
     return { ...project, ...(project.zone ? sync.child(project.zone, project.worktree)[0].projectMeta : {}) }
@@ -308,7 +308,7 @@ function createServerController(
     return unique().filter((project) => paths.has(pathKey(project.worktree)))
   })
 
-  const forDirectory = (directory: string): Project | undefined => {
+  const forDirectory = (directory: string): Zone | undefined => {
     const key = pathKey(directory)
 
     return (
@@ -320,14 +320,6 @@ function createServerController(
         .toSorted((a, b) => b.worktree.length - a.worktree.length)[0]
     )
   }
-
-  // Older builds kept opened directories locally; once the server's list loads they become used project IDs.
-  createEffect(() => {
-    const legacy = projects.legacy()
-
-    if (!legacy || !sync.project.ready()) return
-    untrack(() => projects.migrate(legacy.flatMap((directory) => forDirectory(directory)?.id ?? [])))
-  })
 
   // Every zone is its own project-shaped view; adding means creating the zone through zone-daemon.
   function add(zone: string, _directory = `/home/${zone}`) {
@@ -374,7 +366,7 @@ function createServerController(
       used,
       add,
       forDirectory,
-      forSession: (session: SessionInfo): Project | undefined => projectForSession(session, list()),
+      forSession: (session: SessionInfo): Zone | undefined => projectForSession(session, list()),
       last: () => list().find((project) => project.id === projects.last()),
       // Marks the project of a directory as used from this client, and as the last one.
       touch(directory: string) {
@@ -384,7 +376,7 @@ function createServerController(
       },
       closed: () => projects.closed(),
       // Removes a project from this client's used projects until it is used again; the server keeps it.
-      hide(project: Pick<Project, "worktree">) {
+      hide(project: Pick<Zone, "worktree">) {
         const key = pathKey(project.worktree)
         projects.hide(list().flatMap((item) => (pathKey(item.worktree) === key ? [item.id] : [])))
       },

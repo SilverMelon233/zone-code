@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, on, onCleanup, untrack } from "solid-js"
 import { useServer } from "@/runtime/server/current"
 import { useLanguage } from "@/runtime/i18n/language"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { ServerConnection } from "@/runtime/server/registry"
 import { showToast } from "@/shell/notifications/toast"
 import {
@@ -16,7 +16,7 @@ import {
   type ProjectTarget,
 } from "./project-machine"
 
-export function createEditProjectModel(props: { project: LocalProject; server: ServerConnection.Any }) {
+export function createEditProjectModel(props: { project: LocalZone; server: ServerConnection.Any }) {
   const language = useLanguage()
   const serverCtx = useServer().ctx
 

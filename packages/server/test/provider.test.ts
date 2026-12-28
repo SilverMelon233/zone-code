@@ -1,9 +1,7 @@
 import { expect } from "bun:test"
-import { Plugin } from "@zonecode/core/plugin"
-import { Context, Effect, Layer } from "effect"
-import { LocationServiceMap } from "@zonecode/core/location-service-map"
-import { Location } from "@zonecode/schema/location"
-import { AbsolutePath } from "@zonecode/schema/schema"
+import { SdkPlugins } from "@zonecode/core/plugin/sdk"
+import { Plugin } from "@zonecode/plugin/effect"
+import { Context, Deferred, Effect, Layer } from "effect"
 import { HttpEffect, HttpRouter, HttpServer } from "effect/http"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
@@ -14,6 +12,8 @@ it.live(
   () =>
     Effect.gen(function* () {
       const tmp = yield* tmpdirScoped("zonecode-provider-endpoints-")
+      const started = yield* Deferred.make<void>()
+      const release = yield* Deferred.make<void>()
       const context = yield* Layer.build(
         createRoutes({
           password: "secret",
@@ -37,6 +37,17 @@ it.live(
           },
         }).pipe(Layer.provide(HttpServer.layerServices)),
       )
+      const sdk = Context.get(context, SdkPlugins.Service)
+      yield* sdk.register(
+        Plugin.define({
+          id: "slow-plugin",
+          effect: () =>
+            Effect.gen(function* () {
+              yield* Deferred.succeed(started, undefined)
+              yield* Deferred.await(release)
+            }),
+        }),
+      )
       const handler = Context.get(context, HttpRouter.HttpRouter)
         .asHttpEffect()
         .pipe(HttpEffect.toWebHandlerWith(context))
@@ -52,11 +63,10 @@ it.live(
             }),
           )
         })
-      // Boot the Location, then hold plugin readiness as an in-flight reload would.
+      // Config providers and agents activate after SDK plugins. Reads return the current snapshot without waiting,
+      // and clients refresh on the matching *.updated events.
       yield* request("GET", "/api/provider").pipe(Effect.timeout("2 seconds"))
-      const locations = Context.get(context, LocationServiceMap.Service)
-      const ref = Location.Ref.make({ zone: tmp.zone, directory: AbsolutePath.make(tmp.path) })
-      const release = yield* Plugin.Service.use((plugin) => plugin.hold()).pipe(Effect.provide(locations.get(ref)))
+      yield* Deferred.await(started).pipe(Effect.timeout("2 seconds"))
       const list = yield* request("GET", "/api/provider").pipe(Effect.timeout("2 seconds"))
       expect(list.status).toBe(200)
       for (const route of ["/api/provider", "/api/agent", "/api/model", "/api/integration"]) {
@@ -72,7 +82,7 @@ it.live(
         _tag: "ProviderNotFoundError",
         providerID: "custom",
       })
-      yield* release
+      yield* Deferred.succeed(release, undefined)
     }),
   15_000,
 )

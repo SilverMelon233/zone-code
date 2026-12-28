@@ -288,7 +288,7 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     notifySessionTabsRemoved({ server: server.key, directory: info.zone.directory, sessionIDs: [info.id] })
   }
 
-  const copyProjectID = async () => {
+  const copyZoneID = async () => {
     const zoneID = actions.session.data.info()?.zone.zone
 
     if (!zoneID) return
@@ -518,7 +518,7 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
       id: "project.copyID",
       title: language.t("command.project.copyID"),
       disabled: !actions.session.data.info()?.zone.zone,
-      onSelect: copyProjectID,
+      onSelect: copyZoneID,
     }),
   ]
 

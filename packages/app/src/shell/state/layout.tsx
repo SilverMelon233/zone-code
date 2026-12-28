@@ -6,7 +6,7 @@ import { createSimpleContext } from "@zonecode/ui/context"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { usePlatform } from "@/runtime/platform/platform"
-import type { Project } from "@/runtime/server/types"
+import type { Zone } from "@/runtime/server/types"
 import { Persist, persisted, removePersisted } from "@/runtime/persistence/storage"
 import { Persistence } from "@/runtime/persistence/schema"
 import { TabStorage } from "@/shell/tabs/schema"
@@ -55,7 +55,7 @@ const DEFAULT_SESSION_WIDTH = 600
 
 const DEFAULT_DOCK_HEIGHT = 280
 
-export type LocalProject = Partial<Project> & { worktree: string }
+export type LocalZone = Partial<Zone> & { worktree: string }
 
 export type HomeProjectSelection = typeof layoutSchema.Type.home.selection
 

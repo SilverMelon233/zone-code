@@ -29,7 +29,7 @@ import {
   type SessionRenameDialogEffect,
   type SessionRenameDialogEvent,
 } from "./session-rename-dialog-machine"
-import type { Project } from "@/runtime/server/types"
+import type { Zone } from "@/runtime/server/types"
 import { ProjectIcon } from "@/shell/layout/project-icon"
 import {
   isSidebarSelectionModifier,
@@ -49,7 +49,7 @@ export function ProjectSessionRow(props: {
   /** Extra nesting steps of 14px, for subagent sessions and nested groups. */
   depth?: number
   /** Shows the project avatar in the leading slot, where no project header names it. */
-  project?: Project
+  project?: Zone
   /** Marks a session whose notifications are muted, in place of its unread dot. */
   muted?: boolean
   /** Menu items shown above the row's own. */

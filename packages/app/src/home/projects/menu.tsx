@@ -3,24 +3,24 @@ import { Menu } from "@zonecode/ui/menu"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { ServerConnection } from "@/runtime/server/registry"
-import type { LocalProject } from "@/shell/state/layout"
+import type { LocalZone } from "@/shell/state/layout"
 import { fileManagerApp } from "./file-manager"
 import type { ProjectBrowserTarget } from "./browse"
 
 export function ProjectMenuItems(props: {
   server: ServerConnection.Any
-  project: LocalProject
+  project: LocalZone
   unread: boolean
   onViewHistory?: (target: ProjectBrowserTarget) => void
   canImportSession: boolean
   importingSession?: boolean
   canRevealProject: (server: ServerConnection.Any) => boolean
   onOpenProjectNewSession: (server: ServerConnection.Any, directory: string) => void
-  onImportSession: (server: ServerConnection.Any, project: LocalProject) => void
-  onEditProject: (server: ServerConnection.Any, project: LocalProject) => void
-  onRevealProject: (server: ServerConnection.Any, project: LocalProject) => void
-  onClearNotifications: (server: ServerConnection.Any, project: LocalProject) => void
-  onHideProject: (server: ServerConnection.Any, project: LocalProject) => void
+  onImportSession: (server: ServerConnection.Any, project: LocalZone) => void
+  onEditProject: (server: ServerConnection.Any, project: LocalZone) => void
+  onRevealProject: (server: ServerConnection.Any, project: LocalZone) => void
+  onClearNotifications: (server: ServerConnection.Any, project: LocalZone) => void
+  onHideProject: (server: ServerConnection.Any, project: LocalZone) => void
 }) {
   const language = useLanguage()
 
