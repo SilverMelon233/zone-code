@@ -745,6 +745,30 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                       </Show>
                     )
 
+                    const mobileVerticalStrip = () => (
+                      <Show when={tabGroupsEnabled()} fallback={verticalTabStrip(undefined, closeMobileTabs)}>
+                        <TitlebarTabStrip
+                          orientation="vertical"
+                          sections={verticalSections()}
+                          customVerticalDrag={tabGroups.dragBinding}
+                          tabContextMenu={
+                            tabGroups.effectiveMode() === "none"
+                              ? (tab) => <TabAddToGroupMenuItems tab={tab} />
+                              : undefined
+                          }
+                          tabs={tabs.visible}
+                          currentTab={currentTab()}
+                          onNavigate={(tab) => {
+                            tabs.select(tab)
+                            closeMobileTabs()
+                          }}
+                          onClose={tabGroups.closeTab}
+                          onCloseTabs={(items, keep) => tabsStoreActions.closeTabs(items.map(tabKey), keep)}
+                          onReorder={(keys) => tabsStoreActions.reorder(keys)}
+                        />
+                      </Show>
+                    )
+
                     return (
                       <div
                         ref={titlebarRow}
@@ -838,22 +862,87 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                 <MobileDrawerLabel class="sr-only">{language.t("titlebar.tabs")}</MobileDrawerLabel>
                                 <div data-slot="mobile-tabs-drawer" data-corvu-no-drag>
                                   <div data-slot="mobile-tabs-drawer-list">
-                                    <TitlebarTabStrip
-                                      orientation="vertical"
-                                      tabs={tabs.visible}
-                                      currentTab={currentTab()}
-                                      onNavigate={(tab) => {
-                                        tabs.select(tab)
-                                        closeMobileTabs()
-                                      }}
-                                      onClose={(tab) => {
-                                        const index = tabsStore.findIndex((item) => tabKey(item) === tabKey(tab))
+                                    <Switch fallback={mobileVerticalStrip()}>
+                                      <Match when={navigationSessions() && navigationWindow()}>
+                                        {(navigation) => (
+                                          <NavigationSessions
+                                            navigation={navigation()}
+                                            groups={navigationGroups}
+                                            onNewSession={() => {
+                                              openNewTab()
+                                              closeMobileTabs()
+                                            }}
+                                            actions={
+                                              <>
+                                                {homeButton(true)}
+                                                {settingsButton()}
+                                              </>
+                                            }
+                                          />
+                                        )}
+                                      </Match>
+                                      <Match when={newNavigation()}>
+                                        <NavigationTabs
+                                          position="side"
+                                          currentTab={currentTab()}
+                                          groups={navigationGroups}
+                                        />
+                                      </Match>
+                                      <Match when={prototype() && settings.appearance.navigation() === "list"}>
+                                        <RecentSessions
+                                          organize={{
+                                            viewAll: () => {
+                                              if (layout.route().type !== "home") toggleHome()
+                                              closeMobileTabs()
+                                            },
+                                          }}
+                                          pinned={listPins}
+                                        />
+                                      </Match>
+                                      <Match when={prototype()}>{pinnedVerticalStrip()}</Match>
+                                      <Match when={settings.appearance.tabLayout() === "inbox"}>
+                                        <SidebarInbox />
+                                      </Match>
+                                      <Match when={settings.general.sidebarOrganize() === "customize"}>
+                                        <SidebarCustomized
+                                          currentTab={currentTab()}
+                                          onNewSession={() => {
+                                            openNewTab()
+                                            closeMobileTabs()
+                                          }}
+                                        >
+                                          {(grouped) => (
+                                            <TitlebarTabStrip
+                                              orientation="vertical"
+                                              sections={grouped.sections}
+                                              tabFooter={grouped.tabFooter}
+                                              tabLabel={grouped.tabLabel}
+                                              tabMenu={grouped.tabMenu}
+                                              tabMuted={grouped.tabMuted}
+                                              leading={grouped.leading}
+                                              tabs={tabs.visible}
+                                              currentTab={currentTab()}
+                                              onNavigate={(tab) => {
+                                                tabs.select(tab)
+                                                closeMobileTabs()
+                                              }}
+                                              onClose={(tab) => {
+                                                const index = tabsStore.findIndex((item) => tabKey(item) === tabKey(tab))
 
-                                        if (index !== -1) tabsStoreActions.closeTab(index)
-                                      }}
-                                      onCloseTabs={(items, keep) => tabsStoreActions.closeTabs(items.map(tabKey), keep)}
-                                      onReorder={(keys) => tabsStoreActions.reorder(keys)}
-                                    />
+                                                if (index !== -1) tabsStoreActions.closeTab(index)
+                                              }}
+                                              onCloseTabs={(items, keep) =>
+                                                tabsStoreActions.closeTabs(items.map(tabKey), keep)
+                                              }
+                                              onReorder={(keys) => tabsStoreActions.reorder(keys)}
+                                            />
+                                          )}
+                                        </SidebarCustomized>
+                                      </Match>
+                                      <Match when={settings.general.sidebarOrganize() === "recent"}>
+                                        <RecentSessions />
+                                      </Match>
+                                    </Switch>
                                   </div>
                                   <button
                                     type="button"

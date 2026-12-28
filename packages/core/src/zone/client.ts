@@ -353,6 +353,7 @@ const startProc = (
     env: Record<string, string>
     mode?: "stream" | "file"
     outputFile?: string
+    readOnly?: boolean
     stdin?: boolean
     detach?: boolean
     owner?: string
@@ -395,7 +396,11 @@ const waitProc = (conn: Connection, proc: string): Effect.Effect<any, ZoneError>
  * `GET /v1/procs/{id}/output?from=0` (SSE). Output, exit code and signals all
  * come from the daemon, which owns the process.
  */
-export const spawner = (zone: string, conn: Connection = connectionFor()) =>
+export const spawner = (
+  zone: string,
+  conn: Connection = connectionFor(),
+  spawnOptions?: { readonly readOnly?: boolean },
+) =>
   ChildProcessSpawner.make((command) =>
     Effect.gen(function* () {
       if (command._tag !== "StandardCommand")
@@ -417,6 +422,7 @@ export const spawner = (zone: string, conn: Connection = connectionFor()) =>
             cwd,
             env: envRecord(options),
             mode: "stream",
+            ...(spawnOptions?.readOnly ? { readOnly: true } : {}),
             stdin: piped,
           }).pipe(Effect.mapError((error) => platform("spawn", error.message, error)))
 
@@ -604,6 +610,7 @@ export const spawnToFile = (
       env: { ...input.env },
       mode: "file",
       outputFile: input.outputFile,
+      ...(input.readOnly ? { readOnly: true } : {}),
     }).pipe(Effect.mapError((error) => platform("spawnToFile", error.message, error)))
     return {
       pid: started.pid,

@@ -96,6 +96,8 @@ type CreateInput = Shell.CreateInput & {
   // Keep the finished command past the exited cap until `release`, so a call that has not read its result yet
   // (for example a suspended Code Mode call) still finds it.
   retain?: boolean
+  // Run the command with a read-only filesystem (used by read-only agents such as Plan).
+  readOnly?: boolean
   // Where the working directory lives, and so where the command runs. The Location's own environment when unset.
   environment?: Environment.Interface
 }
@@ -129,6 +131,7 @@ type RunCreateInput = {
   readonly env: Readonly<Record<string, string>>
   readonly timeout: number
   readonly retain: boolean | undefined
+  readonly readOnly?: boolean
   readonly outputPath: string
 }
 
@@ -757,6 +760,7 @@ const layer = () =>
           ),
           timeout: invocation.timeout,
           retain: input.retain,
+          ...(input.readOnly ? { readOnly: true } : {}),
           outputPath: storagePath,
         }
 
@@ -914,6 +918,7 @@ const spawnProcess = (
           cwd: input.info.cwd,
           env: input.env,
           outputFile: input.outputPath,
+          ...(input.readOnly ? { readOnly: true } : {}),
           forceKillAfter: STOP_GRACE,
         })
         .pipe(Effect.mapError(asProcessError))

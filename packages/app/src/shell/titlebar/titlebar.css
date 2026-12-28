@@ -52,8 +52,16 @@
 
 [data-slot="mobile-tabs-drawer-list"] {
   display: flex;
+  flex: 1;
   min-height: 0;
   flex-direction: column;
+  overflow: hidden;
+}
+
+/* The drawer's customised/navigation sidebars grow to fill the drawer and scroll within their strip. */
+[data-slot="mobile-tabs-drawer-list"] > [data-slot="vertical-tabs"],
+[data-slot="mobile-tabs-drawer-list"] [data-slot="vertical-tabs-sidebar"] {
+  min-height: 0;
 }
 
 [data-slot="mobile-tabs-drawer"] [data-slot="vertical-tabs"] {

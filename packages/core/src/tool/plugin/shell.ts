@@ -586,6 +586,8 @@ export const Plugin = {
             )
             // The rg the grep and glob tools use, if already there; the shell never downloads it.
             const rg = target.environment.local ? yield* ripgrep.installed : undefined
+            const agentInfo = yield* agents.resolve(context.agent)
+            const readOnly = agentInfo?.id === "plan"
             const preparedTarget: { value: FileAccess.Target | undefined } = { value: undefined }
             const info = yield* shell.create(
               {
@@ -605,6 +607,7 @@ export const Plugin = {
                 },
                 // Keep the finished shell until the call settles (for a Code Mode re-read).
                 ...(state.full_codemode.enabled || context.codemode === true ? { retain: true } : {}),
+                ...(readOnly ? { readOnly: true } : {}),
               },
               (invocation) =>
                 Effect.gen(function* () {

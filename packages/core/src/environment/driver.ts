@@ -15,6 +15,7 @@ export interface SpawnToFileInput {
   readonly cwd: string
   readonly env: Readonly<Record<string, string>>
   readonly outputFile: string
+  readonly readOnly?: boolean
   readonly forceKillAfter?: Duration.Input
 }
 
