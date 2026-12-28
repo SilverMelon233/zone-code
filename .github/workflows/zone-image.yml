@@ -1,7 +1,8 @@
 name: zone-image
 
-# Build the zone image with both the zonecode CLI and the Go zone-daemon binary.
-# The zone infrastructure (zone-daemon + runit/nix layout) comes from easydev-org/easy-agent-zones.
+# Build and push the lightweight glibc control-plane image (zonecode serve).
+# The zone sandbox image (zone-daemon + Ubuntu userland + runit) is built separately
+# from easydev-org/easy-agent-zones as ghcr.io/easydev-org/easy-agent-zones.
 on:
   push:
     branches: [feat/compact-and-message, dev]
@@ -11,6 +12,7 @@ on:
       - "bun.lock"
       - "patches/**"
       - ".github/workflows/zone-image.yml"
+      - ".github/zone-image/**"
   workflow_dispatch:
 
 concurrency:
@@ -19,8 +21,6 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/silvermelon233/zone-code
-  ZONES_REPO: easydev-org/easy-agent-zones
-  ZONES_REF: main
 
 permissions:
   contents: read
@@ -34,13 +34,6 @@ jobs:
       - name: Checkout zonecode
         uses: actions/checkout@v4
 
-      - name: Checkout zone infrastructure
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ env.ZONES_REPO }}
-          ref: ${{ env.ZONES_REF }}
-          path: zones
-
       - name: Setup Bun
         uses: ./.github/actions/setup-bun
 
@@ -52,19 +45,17 @@ jobs:
           bun run script/build.ts --single --skip-ripgrep
           ls -la dist/cli-linux-x64/bin/zonecode
 
-      - name: Assemble image context
+      - name: Assemble control-plane context
         run: |
           set -eux
-          cp packages/cli/dist/cli-linux-x64/bin/zonecode zones/zonecode
-          python3 .github/zone-image/inject.py zones/Containerfile
-          grep -n zonecode zones/Containerfile
+          cp packages/cli/dist/cli-linux-x64/bin/zonecode .github/zone-image/zonecode
 
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Test zonecode binary in ubuntu:26.04
+      - name: Test zonecode binary in ubuntu:24.04
         run: |
-          docker run --rm -v "$PWD/packages/cli/dist/cli-linux-x64/bin:/mnt:ro" ubuntu:26.04 \
+          docker run --rm -v "$PWD/packages/cli/dist/cli-linux-x64/bin:/mnt:ro" ubuntu:24.04 \
             sh -c 'set -e; cp /mnt/zonecode /tmp/zonecode-bin; chmod +x /tmp/zonecode-bin; /tmp/zonecode-bin --version'
 
       - name: Login to GHCR
@@ -77,8 +68,8 @@ jobs:
       - name: Build and push image
         uses: docker/build-push-action@v6
         with:
-          context: zones
-          file: zones/Containerfile
+          context: .github/zone-image
+          file: .github/zone-image/Dockerfile
           platforms: linux/amd64
           push: true
           tags: |
