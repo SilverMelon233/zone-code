@@ -366,7 +366,7 @@ export const dict = {
   "zone.list.previous": "上一页",
   "zone.list.next": "下一页",
   "zone.limits.invalid": "请输入非负的内存、CPU、PID 数值。",
-  "workspace.zone.create.advanced": "资源配额（可选，留空使用默认值）",
+  "workspace.zone.create.advanced": "资源配额",
   "workspace.zone.create.title": "添加区域",
   "workspace.zone.create.placeholder": "区域名称，例如 my-zone",
   "workspace.zone.create.button": "创建区域",

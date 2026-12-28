@@ -644,7 +644,7 @@ export const dict = {
   "zone.list.previous": "Previous page",
   "zone.list.next": "Next page",
   "zone.limits.invalid": "Enter non-negative numbers for memory, CPU and PIDs.",
-  "workspace.zone.create.advanced": "Resource quotas (optional, leave blank for defaults)",
+  "workspace.zone.create.advanced": "Resource quotas",
   "workspace.zone.create.title": "Add zone",
   "workspace.zone.create.placeholder": "Zone name, e.g. my-zone",
   "workspace.zone.create.button": "Create zone",
