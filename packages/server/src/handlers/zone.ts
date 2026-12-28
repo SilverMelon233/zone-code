@@ -13,7 +13,6 @@ const toZoneInfo = (zone: ZoneDaemon.ZoneSummary) => ({
   memoryMax: zone.memoryMax,
   cpuMax: zone.cpuMax,
   pidsMax: zone.pidsMax,
-  proxy: zone.proxy,
 })
 
 const validateName = (input: string) => {
@@ -36,22 +35,6 @@ const validateLimits = (limits: { memoryMax?: number; cpuMax?: number; pidsMax?:
   return limits
 }
 
-const validateProxy = (proxy: string | undefined) => {
-  if (proxy === undefined) return proxy
-  const value = proxy.trim()
-  if (!value) return ""
-  let parsed: URL
-  try {
-    parsed = new URL(value)
-  } catch {
-    return new InvalidRequestError({ message: "proxy must be a valid URL.", field: "proxy" })
-  }
-  const scheme = parsed.protocol.replace(/:$/, "").toLowerCase()
-  if (!["http", "https", "socks5", "socks5h"].includes(scheme) || !parsed.host)
-    return new InvalidRequestError({ message: "proxy must be an HTTP(S) or SOCKS URL.", field: "proxy" })
-  return value
-}
-
 export const ZoneHandler = HttpApiBuilder.group(Api, "server.zone", (handlers) =>
   handlers
     .handle(
@@ -68,14 +51,11 @@ export const ZoneHandler = HttpApiBuilder.group(Api, "server.zone", (handlers) =
         if (name instanceof Error) return yield* Effect.fail(name)
         const limits = validateLimits(ctx.payload)
         if (limits instanceof Error) return yield* Effect.fail(limits)
-        const proxy = validateProxy(ctx.payload.proxy)
-        if (proxy instanceof Error) return yield* Effect.fail(proxy)
         const created = yield* ZoneDaemon.create({
           name,
           ...(limits.memoryMax === undefined ? {} : { memoryMax: limits.memoryMax }),
           ...(limits.cpuMax === undefined ? {} : { cpuMax: limits.cpuMax }),
           ...(limits.pidsMax === undefined ? {} : { pidsMax: limits.pidsMax }),
-          ...(proxy === undefined ? {} : { proxy }),
         }).pipe(
           Effect.mapError((error) =>
             error.message.includes("already exists")
@@ -102,23 +82,6 @@ export const ZoneHandler = HttpApiBuilder.group(Api, "server.zone", (handlers) =
             error.message.includes("not found")
               ? new ConflictError({ message: error.message, resource: name })
               : new InvalidRequestError({ message: error.message, field: "limits" }),
-          ),
-        )
-        return { data: toZoneInfo(updated) }
-      }),
-    )
-    .handle(
-      "zone.updateProxy",
-      Effect.fnUntraced(function* (ctx) {
-        const name = validateName(ctx.params.name)
-        if (name instanceof Error) return yield* Effect.fail(name)
-        const proxy = validateProxy(ctx.payload.proxy)
-        if (proxy instanceof Error) return yield* Effect.fail(proxy)
-        const updated = yield* ZoneDaemon.updateProxy(name, proxy ?? "").pipe(
-          Effect.mapError((error) =>
-            error.message.includes("not found")
-              ? new ConflictError({ message: error.message, resource: name })
-              : new InvalidRequestError({ message: error.message, field: "proxy" }),
           ),
         )
         return { data: toZoneInfo(updated) }

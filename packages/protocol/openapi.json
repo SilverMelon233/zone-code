@@ -8231,17 +8231,6 @@
                       }
                     ],
                     "description": "Process/thread limit (0 = unlimited)."
-                  },
-                  "proxy": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Optional HTTP(S) or SOCKS proxy URL for this zone."
                   }
                 },
                 "required": ["name"],
@@ -8371,92 +8360,6 @@
                     "description": "Process/thread limit (0 = unlimited)."
                   }
                 },
-                "additionalProperties": false
-              }
-            }
-          },
-          "required": true
-        }
-      }
-    },
-    "/api/zone/{name}/proxy": {
-      "patch": {
-        "tags": ["zone"],
-        "operationId": "zone.updateProxy",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "schema": {
-              "type": "string"
-            },
-            "required": true
-          }
-        ],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Zone.Info"
-                    }
-                  },
-                  "required": ["data"],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "InvalidRequestError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UnauthorizedError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "ConflictError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConflictErrorEncoded"
-                }
-              }
-            }
-          }
-        },
-        "description": "Set or clear the optional HTTP(S)/SOCKS proxy URL for a single zone.",
-        "summary": "Update zone proxy",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "proxy": {
-                    "type": "string",
-                    "description": "Optional HTTP(S) or SOCKS proxy URL for this zone; empty string clears it."
-                  }
-                },
-                "required": ["proxy"],
                 "additionalProperties": false
               }
             }
@@ -28072,12 +27975,9 @@
                 "enum": ["Infinity", "-Infinity", "NaN"]
               }
             ]
-          },
-          "proxy": {
-            "type": "string"
           }
         },
-        "required": ["name", "home", "workspaceID", "memoryMax", "cpuMax", "pidsMax", "proxy"],
+        "required": ["name", "home", "workspaceID", "memoryMax", "cpuMax", "pidsMax"],
         "additionalProperties": false
       },
       "agent.updated": {

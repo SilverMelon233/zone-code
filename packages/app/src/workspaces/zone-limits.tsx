@@ -1,5 +1,4 @@
 import { Button } from "@zonecode/ui/button"
-import { TextInput } from "@zonecode/ui/text-input"
 import { createResource, createSignal, Show } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection } from "@/runtime/server/registry"
@@ -17,7 +16,6 @@ export type ZoneLimitsInfo = {
   readonly memoryMax: number
   readonly cpuMax: number
   readonly pidsMax: number
-  readonly proxy: string
 }
 
 const toMib = (bytes: number) => (bytes > 0 ? Math.round(bytes / MIB) : 0)
@@ -134,7 +132,6 @@ export function ZoneQuotaEditor(props: { server: ServerConnection.Any; zoneName:
   const [memory, setMemory] = createSignal<number>(0)
   const [cpu, setCpu] = createSignal<number>(0)
   const [pids, setPids] = createSignal<number>(0)
-  const [proxy, setProxy] = createSignal("")
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string | undefined>()
   const [saved, setSaved] = createSignal(false)
@@ -145,7 +142,6 @@ export function ZoneQuotaEditor(props: { server: ServerConnection.Any; zoneName:
     setMemory(toMib(z.memoryMax))
     setCpu(z.cpuMax)
     setPids(z.pidsMax)
-    setProxy(z.proxy ?? "")
   }
 
   // Fill the inputs whenever the zone loads or refetches.
@@ -182,7 +178,6 @@ export function ZoneQuotaEditor(props: { server: ServerConnection.Any; zoneName:
         cpuMax: cpuValue,
         pidsMax: Math.round(pidsValue),
       })
-      await serverCtx.sdk.api.zone.updateProxy({ name: z.name, proxy: proxy().trim() })
       setSaved(true)
       showToast({ title: language.t("zone.limits.saved"), description: z.name })
       filledFor = undefined
@@ -244,25 +239,6 @@ export function ZoneQuotaEditor(props: { server: ServerConnection.Any; zoneName:
                   setSaved(false)
                 }}
               />
-              <label class="flex min-w-0 flex-col gap-1.5">
-                <span class="text-11-regular text-v2-text-text-muted">
-                  {language.t("zone.proxy.label")} · {language.t("zone.proxy.hint")}
-                </span>
-                <TextInput
-                  data-action="zone-quota-proxy"
-                  type="text"
-                  appearance="base"
-                  value={proxy()}
-                  placeholder={language.t("zone.proxy.placeholder")}
-                  disabled={busy()}
-                  aria-label={language.t("zone.proxy.label")}
-                  onInput={(event) => {
-                    setProxy(event.currentTarget.value)
-                    setError(undefined)
-                    setSaved(false)
-                  }}
-                />
-              </label>
             </div>
             <Show when={error()}>
               <span class="text-12-regular text-v2-state-fg-danger" role="alert">

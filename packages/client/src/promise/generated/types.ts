@@ -338,7 +338,6 @@ export type ZoneInfo = {
   memoryMax: number
   cpuMax: number
   pidsMax: number
-  proxy: string
 }
 
 export type PermissionID = string
@@ -4487,7 +4486,6 @@ export type ZoneCreateInput = {
   readonly memoryMax?: number | undefined
   readonly cpuMax?: number | undefined
   readonly pidsMax?: number | undefined
-  readonly proxy?: string | undefined
 }
 
 export type ZoneCreateOutput = { data: ZoneInfo }["data"]
@@ -4500,10 +4498,6 @@ export type ZoneUpdateLimitsInput = {
 }
 
 export type ZoneUpdateLimitsOutput = { data: ZoneInfo }["data"]
-
-export type ZoneUpdateProxyInput = { readonly name: string; readonly proxy: string }
-
-export type ZoneUpdateProxyOutput = { data: ZoneInfo }["data"]
 
 export type FormListInput = {
   readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined

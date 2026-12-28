@@ -27,7 +27,6 @@ export type CreatedZone = {
   readonly memoryMax?: number
   readonly cpuMax?: number
   readonly pidsMax?: number
-  readonly proxy?: string
 }
 
 const MIB = 1024 * 1024
@@ -75,7 +74,6 @@ function CreateZoneDialog(props: {
   const [memory, setMemory] = createSignal<number | undefined>(undefined)
   const [cpu, setCpu] = createSignal<number | undefined>(undefined)
   const [pids, setPids] = createSignal<number | undefined>(undefined)
-  const [proxy, setProxy] = createSignal("")
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string | undefined>()
 
@@ -108,7 +106,6 @@ function CreateZoneDialog(props: {
         ...(memMib === undefined ? {} : { memoryMax: Math.round(memMib * MIB) }),
         ...(cpuValue === undefined ? {} : { cpuMax: cpuValue }),
         ...(pidsValue === undefined ? {} : { pidsMax: Math.round(pidsValue) }),
-        ...(proxy().trim() ? { proxy: proxy().trim() } : {}),
       })
       await props.onCreated(zone)
     } catch (cause) {
@@ -179,22 +176,6 @@ function CreateZoneDialog(props: {
                   setError(undefined)
                 }}
               />
-              <label class="flex min-w-0 flex-col gap-1.5">
-                <span class="text-11-regular text-v2-text-text-muted">{language.t("workspace.zone.create.proxy")}</span>
-                <TextInput
-                  data-action="zone-create-proxy"
-                  type="text"
-                  appearance="base"
-                  value={proxy()}
-                  placeholder={language.t("zone.proxy.placeholder")}
-                  disabled={busy()}
-                  aria-label={language.t("zone.proxy.label")}
-                  onInput={(event) => {
-                    setProxy(event.currentTarget.value)
-                    setError(undefined)
-                  }}
-                />
-              </label>
             </div>
           </div>
           <Show when={error()}>

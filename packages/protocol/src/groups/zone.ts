@@ -13,8 +13,6 @@ export const ZoneInfo = Schema.Struct({
   cpuMax: Schema.Number,
   /** Process/thread limit (0 = unlimited). */
   pidsMax: Schema.Number,
-  /** Optional per-zone HTTP(S) proxy URL (empty = none). */
-  proxy: Schema.String,
 }).annotate({ identifier: "Zone.Info" })
 export interface ZoneInfo extends Schema.Schema.Type<typeof ZoneInfo> {}
 
@@ -22,12 +20,6 @@ const ZoneLimitsInput = {
   memoryMax: Schema.Number.pipe(Schema.optional).annotate({ description: "Memory limit in bytes (0 = unlimited)." }),
   cpuMax: Schema.Number.pipe(Schema.optional).annotate({ description: "CPU limit in cores (0 = unlimited)." }),
   pidsMax: Schema.Number.pipe(Schema.optional).annotate({ description: "Process/thread limit (0 = unlimited)." }),
-}
-
-const ZoneProxyInput = {
-  proxy: Schema.String.annotate({
-    description: "Optional HTTP(S) or SOCKS proxy URL for this zone; empty string clears it.",
-  }),
 }
 
 
@@ -51,9 +43,6 @@ export const ZoneGroup = HttpApiGroup.make("server.zone")
           description: "Zone name: lowercase letters, digits and '-', at most 63 characters, no '--'.",
         }),
         ...ZoneLimitsInput,
-        proxy: Schema.String.pipe(Schema.optional).annotate({
-          description: "Optional HTTP(S) or SOCKS proxy URL for this zone.",
-        }),
       }),
       success: Schema.Struct({ data: ZoneInfo }),
       error: [InvalidRequestError, ConflictError],
@@ -78,20 +67,6 @@ export const ZoneGroup = HttpApiGroup.make("server.zone")
         summary: "Update zone limits",
         description:
           "Change a zone's memory (bytes), CPU (cores) and PID limits at runtime through zone-daemon's cgroup v2 controls.",
-      }),
-    ),
-  )
-  .add(
-    HttpApiEndpoint.patch("zone.updateProxy", "/api/zone/:name/proxy", {
-      params: { name: Schema.String },
-      payload: Schema.Struct(ZoneProxyInput),
-      success: Schema.Struct({ data: ZoneInfo }),
-      error: [InvalidRequestError, ConflictError],
-    }).annotateMerge(
-      OpenApi.annotations({
-        identifier: "zone.updateProxy",
-        summary: "Update zone proxy",
-        description: "Set or clear the optional HTTP(S)/SOCKS proxy URL for a single zone.",
       }),
     ),
   )

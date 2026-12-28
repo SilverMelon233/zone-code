@@ -1873,7 +1873,6 @@ export type ZoneListOutput = ReadonlyArray<{
   readonly memoryMax: number
   readonly cpuMax: number
   readonly pidsMax: number
-  readonly proxy: string
 }>
 export type ZoneListOperation<E = never> = () => Effect.Effect<ZoneListOutput, E>
 
@@ -1882,7 +1881,6 @@ export type ZoneCreateInput = {
   readonly memoryMax?: number | undefined
   readonly cpuMax?: number | undefined
   readonly pidsMax?: number | undefined
-  readonly proxy?: string | undefined
 }
 export type ZoneCreateOutput = {
   readonly name: string
@@ -1891,7 +1889,6 @@ export type ZoneCreateOutput = {
   readonly memoryMax: number
   readonly cpuMax: number
   readonly pidsMax: number
-  readonly proxy: string
 }
 export type ZoneCreateOperation<E = never> = (input: ZoneCreateInput) => Effect.Effect<ZoneCreateOutput, E>
 
@@ -1908,31 +1905,15 @@ export type ZoneUpdateLimitsOutput = {
   readonly memoryMax: number
   readonly cpuMax: number
   readonly pidsMax: number
-  readonly proxy: string
 }
 export type ZoneUpdateLimitsOperation<E = never> = (
   input: ZoneUpdateLimitsInput,
 ) => Effect.Effect<ZoneUpdateLimitsOutput, E>
 
-export type ZoneUpdateProxyInput = { readonly name: string; readonly proxy: string }
-export type ZoneUpdateProxyOutput = {
-  readonly name: string
-  readonly home: string
-  readonly workspaceID: string
-  readonly memoryMax: number
-  readonly cpuMax: number
-  readonly pidsMax: number
-  readonly proxy: string
-}
-export type ZoneUpdateProxyOperation<E = never> = (
-  input: ZoneUpdateProxyInput,
-) => Effect.Effect<ZoneUpdateProxyOutput, E>
-
 export interface ZoneApi<E = never> {
   readonly list: ZoneListOperation<E>
   readonly create: ZoneCreateOperation<E>
   readonly updateLimits: ZoneUpdateLimitsOperation<E>
-  readonly updateProxy: ZoneUpdateProxyOperation<E>
 }
 
 export type FormListInput = {
