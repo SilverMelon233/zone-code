@@ -1,0 +1,16 @@
+export default {
+  "command.title": "旁问",
+  "command.description": "提出一个一次性问题，不会加入对话",
+  "tab.title": "Btw",
+  "tab.unread": "新回答",
+  "question.required": "请在 /btw 后添加问题",
+  error: "无法回答这个问题",
+  "error.empty": "模型没有返回任何文本。",
+  retry: "重试",
+  copy: "复制回答",
+  "pill.running": "Btw 思考中…",
+  "pill.done": "Btw 已回答",
+  "pill.failed": "Btw 失败",
+  "pill.view": "查看回答",
+  "pill.clear": "清除",
+}
