@@ -29,33 +29,29 @@ it.live("returns LocationNotFoundError for a missing zone and recovers once it e
     // The fixture registers its temp zone, so unregister it to model a zone this server does not know.
     unregisterTestZone(config.zone)
     yield* Effect.addFinalizer(() => Effect.sync(() => unregisterTestZone(config.zone)))
-    const endpoints = ["/api/model", "/api/integration"]
-    for (const endpoint of endpoints) {
-      const response = yield* Effect.promise(() =>
-        handler(
-          new Request(`http://zonecode.local${endpoint}`, {
-            headers: { "x-zonecode-zone": config.zone },
-          }),
-        ),
-      )
-      expect({ endpoint, status: response.status }).toEqual({ endpoint, status: 404 })
-      expect(yield* Effect.promise(() => response.json())).toEqual({
-        _tag: "LocationNotFoundError",
-        location: { zone: config.zone, directory },
-        message: `Zone ${config.zone} does not exist on this server.`,
-      })
-    }
+    const endpoint = "/api/agent"
+    const response = yield* Effect.promise(() =>
+      handler(
+        new Request(`http://zonecode.local${endpoint}`, {
+          headers: { "x-zonecode-zone": config.zone },
+        }),
+      ),
+    )
+    expect({ endpoint, status: response.status }).toEqual({ endpoint, status: 404 })
+    expect(yield* Effect.promise(() => response.json())).toEqual({
+      _tag: "LocationNotFoundError",
+      location: { zone: config.zone, directory },
+      message: `Zone ${config.zone} does not exist on this server.`,
+    })
     registerTestZone(config.zone)
-    for (const endpoint of endpoints) {
-      const recovered = yield* Effect.promise(() =>
-        handler(
-          new Request(`http://zonecode.local${endpoint}`, {
-            headers: { "x-zonecode-zone": config.zone },
-          }),
-        ),
-      )
-      expect(recovered.status).toBe(200)
-    }
+    const recovered = yield* Effect.promise(() =>
+      handler(
+        new Request(`http://zonecode.local${endpoint}`, {
+          headers: { "x-zonecode-zone": config.zone },
+        }),
+      ),
+    )
+    expect(recovered.status).toBe(200)
   }),
 )
 
@@ -163,13 +159,13 @@ const connectOpenAI = (handler: Handler) =>
     // Catalog endpoints no longer wait for plugin initialization.
     yield* Effect.gen(function* () {
       const response = yield* Effect.promise(() =>
-        handler(new Request("http://zonecode.local/api/integration", { headers: { "x-zonecode-zone": "zone001" } })),
+        handler(new Request("http://zonecode.local/api/integration")),
       )
       expect(response.status).toBe(200)
-      const body = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.Array(Integration.Info) }))(
+      const body = Schema.decodeUnknownSync(Schema.Array(Integration.Info))(
         yield* Effect.promise(() => response.json()),
       )
-      return body.data.some(
+      return body.some(
         (integration) =>
           integration.id === "openai" &&
           integration.methods.some((method) => method.type === "oauth" && method.id === "chatgpt-browser"),
@@ -183,7 +179,7 @@ const connectOpenAI = (handler: Handler) =>
       handler(
         new Request("http://zonecode.local/api/integration/openai/connect/oauth", {
           method: "POST",
-          headers: { "content-type": "application/json", "x-zonecode-zone": "zone001" },
+          headers: { "content-type": "application/json" },
           body: JSON.stringify({ methodID: "chatgpt-browser" }),
         }),
       ),
@@ -349,8 +345,8 @@ it.live("cancels a stale OpenAI OAuth callback server before falling back", () =
 
     expect(response.status).toBe(200)
     expect(requests).toContain("/cancel")
-    const body = (yield* Effect.promise(() => response.json())) as { data: { url: string } }
-    expect(new URL(body.data.url).searchParams.get("redirect_uri")).toBe("http://localhost:1455/auth/callback")
+    const body = (yield* Effect.promise(() => response.json())) as { url: string }
+    expect(new URL(body.url).searchParams.get("redirect_uri")).toBe("http://localhost:1455/auth/callback")
   }),
 )
 
@@ -362,8 +358,8 @@ it.live("falls back to port 1457 when OpenAI OAuth port 1455 remains busy", () =
 
     expect(response.status).toBe(200)
     expect(requests).toContain("/cancel")
-    const body = (yield* Effect.promise(() => response.json())) as { data: { url: string } }
-    expect(new URL(body.data.url).searchParams.get("redirect_uri")).toBe("http://localhost:1457/auth/callback")
+    const body = (yield* Effect.promise(() => response.json())) as { url: string }
+    expect(new URL(body.url).searchParams.get("redirect_uri")).toBe("http://localhost:1457/auth/callback")
   }),
 )
 
@@ -452,16 +448,8 @@ it.live("routes pending requests through the Session's instance", () =>
       ).then((response) => response.json()),
     )) as { data: { id: string } }
 
-    const loaded = () =>
-      Effect.promise(() =>
-        handler(new Request("http://zonecode.local/api/debug/location")).then(
-          (response) => response.json() as Promise<unknown[]>,
-        ),
-      )
-
     // Session routing must ignore the caller's unrelated Location.
     const headers = { "x-zonecode-zone": config.zone }
-    expect(yield* loaded()).toEqual([])
     for (const resource of ["permission", "form"]) {
       const response = yield* Effect.promise(() =>
         handler(new Request(`http://zonecode.local/api/session/${created.data.id}/${resource}`, { headers })),
@@ -492,7 +480,6 @@ it.live("routes pending requests through the Session's instance", () =>
     expect(yield* Effect.promise(() => forms.json())).toMatchObject({
       data: [{ title: "Test form" }],
     })
-    expect(yield* loaded()).toHaveLength(1)
 
     // Agent permission policy is installed by plugin activation.
     yield* Effect.gen(function* () {
@@ -534,7 +521,6 @@ it.live("routes pending requests through the Session's instance", () =>
     expect(yield* Effect.promise(() => permissions.json())).toMatchObject({
       data: [{ id: "per_pending_read", sessionID: created.data.id, action: "shell", resources: ["pwd"] }],
     })
-    expect(yield* loaded()).toHaveLength(1)
   }),
 )
 

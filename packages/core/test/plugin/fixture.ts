@@ -51,11 +51,8 @@ import { Reference } from "@zonecode/core/reference"
 import { Rpc } from "@zonecode/core/rpc"
 import { Watcher } from "@zonecode/core/filesystem/watcher"
 import { Tool } from "@zonecode/core/tool"
-import { Vcs } from "@zonecode/core/vcs"
 import { VideoGeneration } from "@zonecode/core/video-generation"
 import { WebSearch } from "@zonecode/core/websearch"
-import { Worktree } from "@zonecode/core/worktree"
-import { WorktreeStrategies } from "@zonecode/core/worktree/strategies"
 import { Effect, Layer } from "effect"
 import { ChildProcessSpawner } from "effect/process"
 import { CrossSpawnSpawner } from "@zonecode/util/cross-spawn-spawner"
@@ -181,12 +178,9 @@ export const makePluginTestLayer = (
       Reference.node,
       Rpc.node,
       Tool.node,
-      Vcs.node,
       VideoGeneration.node,
       Watcher.node,
       WebSearch.node,
-      Worktree.node,
-      WorktreeStrategies.node,
     ]),
     [
       Location.node.replace(sessionLocationLayer),

@@ -384,4 +384,4 @@ export type HiddenUntilReply = Record<NavigationKey, number>
 export const SUBAGENT_LIMIT = 3
 
 /** Selects the next row that needs you, wrapping. Unlike `session.next.unseen`, it skips unread rows. */
-export const NEXT_ATTENTION_COMMAND = { id: "session.next.attention", keybind: "alt+j" }
+export const NEXT_ATTENTION_COMMAND = { id: "session.next.attention" }

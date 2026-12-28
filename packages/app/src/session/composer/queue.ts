@@ -11,7 +11,7 @@ import { pinPromptMedia } from "@/composer/media"
 import { extractPromptContext, extractPromptFromMessage } from "@/composer/prompt"
 import { useData } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { useLanguage } from "@/runtime/i18n/language"
 import { showToast } from "@/shell/notifications/toast"
 import {
@@ -42,7 +42,7 @@ export function createSessionQueue(input: {
 }) {
   const data = useData()
   const server = useServerSDK()
-  const location = useWorkspaceLocation()
+  const location = useZone()
   const language = useLanguage()
 
   const queued = createMemo(() =>

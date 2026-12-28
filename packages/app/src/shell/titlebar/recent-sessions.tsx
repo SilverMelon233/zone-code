@@ -78,7 +78,7 @@ import { RecentViewMenu } from "./recent-view-menu"
 import { notifySessionTabsRemoved } from "./session-events"
 import { isSidebarSelectionModifier, useSidebarSelection } from "./sidebar-selection"
 import { TabNavItem } from "./tab-nav"
-import { createSessionRowNavigation, syncInactiveSession } from "./tab-strip"
+import { syncInactiveSession } from "./tab-strip"
 import { sessionTabTitle } from "./tab-title"
 
 const RecentSidebarState = Persistence.struct({
@@ -873,27 +873,6 @@ export function RecentSessions(
     })
   }
 
-  // Rows take the side tabs' shortcuts, numbered and stepped through in the order shown.
-  const rowRefs = new Map<string, HTMLDivElement>()
-
-  // The prototype's pinned rows are numbered first, so ⌘1–9 continue from them into these rows.
-  const pinnedKeys = () => input.pinned?.keys() ?? []
-
-  const hints = createSessionRowNavigation({
-    keys: () => [...pinnedKeys(), ...rows().map((item) => item.key)],
-    current: () => rows().find(selected)?.key ?? input.pinned?.current(),
-    unread: (key) => (pinnedKeys().includes(key) ? !!input.pinned?.unread(key) : !!unread[key]),
-    navigate: (key, reveal) => {
-      if (pinnedKeys().includes(key)) return input.pinned?.navigate(key)
-      const item = rows().find((entry) => entry.key === key)
-
-      if (!item) return
-      open(item)
-
-      if (reveal) rowRefs.get(key)?.scrollIntoView({ behavior: "instant", block: "nearest" })
-    },
-  })
-
   // Tells the closed sidebar's toggle whether any row here shows its unread dot, which the selected row never does.
   createEffect(() => {
     setSidebarUnread(rows().some((item) => !selected(item) && !!unread[item.key]))
@@ -976,8 +955,9 @@ export function RecentSessions(
     )
   }
 
+  const rowRefs = new Map<string, HTMLDivElement>()
+
   const row = (item: () => RecentSession, index?: () => number) => {
-    const position = () => rows().findIndex((entry) => entry.key === item().key)
     const key = item().key
 
     onCleanup(() => rowRefs.delete(key))
@@ -985,11 +965,6 @@ export function RecentSessions(
     const props = {
       item,
       selected: () => selected(item()),
-      shortcut: () => {
-        const index = position() + pinnedKeys().length
-
-        return position() >= 0 && index < 9 ? index + 1 : undefined
-      },
       ref: (element: HTMLDivElement) => rowRefs.set(key, element),
       onUnreadChange: (value: boolean) => setUnread(item().key, value),
       meta: () => meta(item()),
@@ -1026,7 +1001,6 @@ export function RecentSessions(
   return (
     <div
       data-slot="sidebar-recent"
-      data-shortcut-hints={hints() ? "" : undefined}
       class="flex min-h-0 flex-1 flex-col [app-region:no-drag]"
     >
       <div data-scrollable class="no-scrollbar flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pb-1">
@@ -1266,7 +1240,6 @@ function SectionHeader(props: { id: string; label: string }) {
 export type RecentSessionTabProps = {
   item: () => RecentSession
   selected: () => boolean
-  shortcut: () => number | undefined
   ref: (element: HTMLDivElement) => void
   onUnreadChange: (unread: boolean) => void
   meta: () => string | undefined
@@ -1420,7 +1393,6 @@ export function RecentSessionTab(props: RecentSessionTabProps & { dragging?: boo
       unread={unread()}
       attention={status.attention()}
       loading={status.loading()}
-      shortcut={props.shortcut()}
       onNavigate={props.onOpen}
       active={props.selected()}
       dragging={!!props.dragging}

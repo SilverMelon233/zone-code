@@ -2,7 +2,6 @@ export * as CdTool from "./cd.js"
 
 import { ToolFailure } from "@zonecode/ai/effect"
 import type { Context } from "@zonecode/plugin/effect/plugin"
-import { FSUtil } from "@zonecode/util/fs-util"
 import { Effect, Schema } from "effect"
 import { Environment } from "../../environment/index.js"
 import { FileAccess } from "../../file-access.js"
@@ -56,14 +55,8 @@ export const Plugin = {
 
               const target = yield* access.resolve({ path: trimmed, kind: "directory" })
               // Authorize leaving the current boundary before probing the target filesystem so denied calls
-              // cannot probe external paths or cold-wake a lazy sandbox. Only host-local project worktrees are exempt.
-              if (target.externalDirectory) {
-                const worktrees = target.environment.local
-                  ? yield* ctx.worktree.list({ projectID: ctx.location.project.id })
-                  : []
-                if (!worktrees.some((worktree) => FSUtil.contains(worktree.directory, target.absolute)))
-                  yield* access.authorizeExternal([target], context, { cd: true })
-              }
+              // cannot probe external paths or cold-wake a lazy sandbox.
+              if (target.externalDirectory) yield* access.authorizeExternal([target], context, { cd: true })
 
               const type = yield* Environment.typeFollowing(target.environment.files, target.absolute).pipe(
                 Effect.catchTag("Environment.NotFound", () =>

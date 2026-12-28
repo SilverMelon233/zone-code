@@ -32,7 +32,7 @@ import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { isServerIncompatible } from "@/runtime/server/health-machine"
 import { sessionInWorkspace, sessionProject, type SessionModel } from "@/session/model"
 import { useFile } from "@/workspaces/files/model"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { pathKey } from "@/workspaces/path-key"
 import { usePluginAttachment } from "./host-apis"
 import {
@@ -68,7 +68,7 @@ export function createMountedSession(session: SessionModel) {
   const local = useLocal()
   const server = useServer()
   const servers = useServers()
-  const location = useWorkspaceLocation()
+  const location = useZone()
   const attachment = usePluginAttachment()
   // The composer region owns background tasks and is created after the view.
   const [background, setBackground] = createSignal<Accessor<readonly BackgroundTask[]>>()

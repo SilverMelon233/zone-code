@@ -21,7 +21,6 @@ import {
 import { Dynamic } from "solid-js/web"
 import { CommandProvider } from "@/shell/commands/command"
 import { DesktopCommands } from "@/shell/commands/desktop"
-import { KeySequenceHint } from "@/shell/commands/key-sequence"
 import { ProjectIconsProvider } from "@/shell/layout/project-icons"
 import { GlobalProvider } from "@/runtime/server/runtime"
 import { SessionTitleRegeneratorProvider } from "@/session/commands/regenerate-title"
@@ -125,7 +124,6 @@ export function AppInterface(props: {
                 {rootProps.children}
                 <VoiceOverlay />
               </VoiceProvider>
-              <KeySequenceHint />
             </CommandProvider>
           </ProjectIconsProvider>
         </SessionTitleRegeneratorProvider>

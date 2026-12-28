@@ -1,7 +1,7 @@
 import type { SessionInfo, SessionMessageInfo, SessionMessageUser } from "@zonecode/client/promise"
 import { createMediaQuery } from "@solid-primitives/media"
 import { createMemo } from "solid-js"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { useData } from "@/runtime/server/current"
 import { same } from "@/runtime/persistence/equality"
 import { containsDirectory, sameDirectory } from "@zonecode/util/path"
@@ -22,7 +22,7 @@ export function useSessionModel() {
   const server = useServer()
   const shellTabs = useTabs()
   const layout = useSessionLayout()
-  const location = useWorkspaceLocation()
+  const location = useZone()
   const isDesktop = createMediaQuery("(min-width: 768px)")
   const sessionID = createMemo(() => layout.params.id)
 

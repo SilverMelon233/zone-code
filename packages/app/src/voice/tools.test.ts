@@ -91,7 +91,7 @@ function setup(
           inbox: { list: async () => [] },
         },
         message: { list: async () => empty },
-        model: { list: async () => ({ data: models }) },
+        model: { list: async () => models },
       },
     },
     data: {

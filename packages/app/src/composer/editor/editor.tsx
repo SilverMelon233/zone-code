@@ -26,7 +26,6 @@ import { ProviderModelIcon } from "@/providers/models/provider-group"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useI18n } from "@zonecode/ui/context/i18n"
 import { Button } from "@zonecode/ui/button"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Menu } from "@zonecode/ui/menu"
 import { MenuScroll } from "@zonecode/ui/menu-scroll"
 import { Tooltip } from "@zonecode/ui/tooltip"
@@ -107,19 +106,8 @@ export type ComposerEditorProps = {
   modelControlsVisible?: boolean
   /** The model control sets the variant and speed itself, so their own selects stay out of the composer. */
   modelControlTunes?: boolean
-  attachKeybind?: string[]
-  attachShortcut?: string
-  alternateKeybind?: string[]
-  queueFirstKeybind?: string[]
   queueFirstLabel?: string
-  exitShellKeybind?: string[]
   suggestionBoundary?: () => HTMLElement | undefined
-  secrets?: readonly ComposerSecretItem[]
-  secretEditor?: JSX.Element
-  secretLabel?: string
-  onAddSecret?: () => void
-  onSecretClick?: (secret: ComposerSecretItem) => void
-  onSecretRemove?: (name: string) => void
 }
 
 export function ComposerEditor(props: ComposerEditorProps) {
@@ -343,16 +331,12 @@ export function ComposerEditor(props: ComposerEditorProps) {
           onScroll={updateScroll}
         >
           <Show when={mode() === "normal"}>
-            <Show when={props.secretEditor}>
-              <div class="px-2 pt-2">{props.secretEditor}</div>
-            </Show>
             <ComposerAttachments
               attachments={props.controller.attachments()}
               uploads={props.controller.uploads()}
               comments={props.controller.comments()}
               files={props.controller.files()}
               activeAttachmentID={activeAttachmentID()}
-              secrets={props.secrets}
               activeCommentID={state.activeContextID}
               removeLabel={i18n.t("ui.promptInput.removeAttachment")}
               onAttachmentClick={props.controller.openAttachment}
@@ -363,8 +347,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
               onCommentClick={(comment) => props.controller.toggleContext(comment.key)}
               onCommentRemove={(comment) => props.controller.removeContext(comment.key)}
               onFileRemove={(file) => props.controller.removeContext(file.key)}
-              onSecretClick={props.onSecretClick}
-              onSecretRemove={props.onSecretRemove}
               quoteComment={props.controller.quoteComment}
               onQuoteFocus={props.controller.focusQuotePrompt}
               onQuoteComment={(quote, comment) => props.controller.commentQuote(quote.key, comment)}
@@ -553,15 +535,11 @@ export function ComposerEditor(props: ComposerEditorProps) {
               <ComposerEditorAddMenu
                 disabled={view.draftOnly || mode() === "shell"}
                 title={i18n.t("ui.promptInput.add")}
-                keybind={props.attachKeybind ?? ["Mod", "U"]}
                 attachLabel={i18n.t("ui.promptInput.attachments")}
-                attachShortcut={props.attachShortcut ?? "Mod+U"}
-                secretLabel={props.secretLabel}
                 commandsLabel={i18n.t("ui.promptInput.commands")}
                 contextLabel={i18n.t("ui.promptInput.context")}
                 shellLabel={i18n.t("ui.promptInput.shell")}
                 onAttach={props.controller.attach}
-                onAddSecret={props.onAddSecret}
                 onCommands={props.controller.openCommands}
                 onContext={props.controller.openContext}
                 onShell={props.controller.openShell}
@@ -588,7 +566,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
                   <ComposerEditorConfiguredSelect
                     fitMenuToOptions
                     title={i18n.t("ui.promptInput.chooseAgent")}
-                    keybind={["Mod", "."]}
                     control={control}
                   />
                 )}
@@ -601,7 +578,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
                       <ComposerEditorConfiguredSelect
                         mobileDrawer
                         title={i18n.t("ui.promptInput.chooseVariant")}
-                        keybind={["Shift", "Mod", "D"]}
                         control={control}
                         class={control.current() === "default" ? "composer-variant-default" : undefined}
                       />
@@ -629,8 +605,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
               <Show when={mode() === "normal"}>
                 <ComposerEditorAlternateDelivery
                   controller={props.controller}
-                  keybind={props.alternateKeybind ?? ["Mod", "Enter"]}
-                  firstKeybind={props.queueFirstKeybind ?? ["Alt", "Enter"]}
                   firstLabel={props.queueFirstLabel}
                 />
               </Show>
@@ -648,9 +622,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
                   }}
                 >
                   {i18n.t("ui.promptInput.exitShell")}
-                  <span class="hidden sm:block">
-                    <Keybind keys={props.exitShellKeybind ?? ["ESC"]} variant="neutral" />
-                  </span>
                 </Button>
               </Show>
               <ComposerEditorSubmitButton
@@ -854,7 +825,6 @@ function ComposerAttachments(props: {
   // Files attached without a mention, such as one restored from a prompt another client sent.
   files?: Extract<ComposerComment, { type: "file" }>[]
   activeAttachmentID?: string
-  secrets?: readonly ComposerSecretItem[]
   activeCommentID?: string
   removeLabel: string
   onAttachmentClick?: (attachment: ComposerAttachment, origin: HTMLElement) => void
@@ -865,8 +835,6 @@ function ComposerAttachments(props: {
   onCommentClick?: (comment: ComposerComment) => void
   onCommentRemove?: (comment: ComposerComment) => void
   onFileRemove?: (file: Extract<ComposerComment, { type: "file" }>) => void
-  onSecretClick?: (secret: ComposerSecretItem) => void
-  onSecretRemove?: (name: string) => void
   quoteComment: QuoteCommentController
   onQuoteFocus?: () => void
   onQuoteComment?: (quote: Extract<ComposerComment, { type: "quote" }>, comment: string) => void
@@ -898,8 +866,7 @@ function ComposerAttachments(props: {
         props.attachments.length > 0 ||
         (props.uploads?.length ?? 0) > 0 ||
         (props.comments?.length ?? 0) > 0 ||
-        (props.files?.length ?? 0) > 0 ||
-        (props.secrets?.length ?? 0) > 0
+        (props.files?.length ?? 0) > 0
       }
     >
       <div data-component="composer-attachments" data-slot="composer-attachments" data-focus-scope class="relative">
@@ -938,33 +905,6 @@ function ComposerAttachments(props: {
                 <button
                   type="button"
                   onClick={() => props.onCommentRemove?.(comment)}
-                  class="absolute -top-1 -end-1 size-4 rounded-full bg-v2-icon-icon-muted outline-solid outline-1 outline-v2-icon-icon-contrast flex items-center justify-center hover-reveal group-hover:opacity-100"
-                  aria-label={props.removeLabel}
-                >
-                  <Icon name="close" class="text-v2-icon-icon-contrast" />
-                </button>
-              </div>
-            )}
-          </For>
-          <For each={props.secrets ?? []}>
-            {(secret) => (
-              <div class="relative group shrink-0" data-slot="composer-secret-card">
-                <Tooltip value={i18n.t("ui.secret.card.tooltip")} placement="top">
-                  <AttachmentCard
-                    title={secret.name}
-                    surface="base"
-                    clickable
-                    onClick={() => props.onSecretClick?.(secret)}
-                  >
-                    <Icon name="lock" />
-                    <span data-slot="attachment-card-label">
-                      {secret.scope === "project" ? i18n.t("ui.secret.card.project") : i18n.t("ui.secret.card.global")}
-                    </span>
-                  </AttachmentCard>
-                </Tooltip>
-                <button
-                  type="button"
-                  onClick={() => props.onSecretRemove?.(secret.name)}
                   class="absolute -top-1 -end-1 size-4 rounded-full bg-v2-icon-icon-muted outline-solid outline-1 outline-v2-icon-icon-contrast flex items-center justify-center hover-reveal group-hover:opacity-100"
                   aria-label={props.removeLabel}
                 >
@@ -1168,15 +1108,11 @@ function ComposerAttachments(props: {
 function ComposerEditorAddMenu(props: {
   disabled?: boolean
   title: string
-  keybind?: string[]
   attachLabel: string
-  attachShortcut?: string
-  secretLabel?: string
   commandsLabel: string
   contextLabel: string
   shellLabel: string
   onAttach: () => void
-  onAddSecret?: () => void
   onCommands: () => void
   onContext: () => void
   onShell: () => void
@@ -1186,12 +1122,7 @@ function ComposerEditorAddMenu(props: {
   return (
     <Tooltip
       placement="top"
-      value={
-        <>
-          {props.title}
-          <Keybind keys={props.keybind ?? []} variant="neutral" />
-        </>
-      }
+      value={props.title}
     >
       <Menu gutter={6} modal={false} placement="top-start">
         <Menu.Trigger
@@ -1208,27 +1139,13 @@ function ComposerEditorAddMenu(props: {
         <Menu.Portal>
           <Menu.Content
             onCloseAutoFocus={focus.onCloseAutoFocus}
-            class="[&_[data-slot=menu-v2-item-shortcut]]:w-5 [&_[data-slot=menu-v2-item-shortcut]]:justify-center"
             style={{ "min-width": "180px" }}
           >
-            <Menu.Item onSelect={props.onAttach} shortcut={props.attachShortcut}>
-              {props.attachLabel}
-            </Menu.Item>
-            <Show when={props.onAddSecret}>
-              <Menu.Item onSelect={() => props.onAddSecret?.()}>
-                {props.secretLabel}
-              </Menu.Item>
-            </Show>
+            <Menu.Item onSelect={props.onAttach}>{props.attachLabel}</Menu.Item>
             <Menu.Separator />
-            <Menu.Item onSelect={props.onCommands} shortcut="/">
-              {props.commandsLabel}
-            </Menu.Item>
-            <Menu.Item onSelect={props.onContext} shortcut="@">
-              {props.contextLabel}
-            </Menu.Item>
-            <Menu.Item onSelect={props.onShell} shortcut="!">
-              {props.shellLabel}
-            </Menu.Item>
+            <Menu.Item onSelect={props.onCommands}>{props.commandsLabel}</Menu.Item>
+            <Menu.Item onSelect={props.onContext}>{props.contextLabel}</Menu.Item>
+            <Menu.Item onSelect={props.onShell}>{props.shellLabel}</Menu.Item>
           </Menu.Content>
         </Menu.Portal>
       </Menu>
@@ -1268,7 +1185,6 @@ function ComposerEditorConfiguredSelect(props: {
   mobileDrawer?: boolean
   fitMenuToOptions?: boolean
   title: string
-  keybind?: string[]
   control: ComposerSelectControl
   model?: boolean
   class?: string
@@ -1282,7 +1198,6 @@ function ComposerEditorConfiguredSelect(props: {
       fitMenuToOptions={props.fitMenuToOptions}
       title={props.title}
       class={props.class}
-      keybind={props.control.keybind?.() ?? props.keybind}
       options={props.control.options()}
       current={current()}
       currentIcon={
@@ -1300,7 +1215,6 @@ function ComposerEditorSelect(props: {
   /** Size the menu to its longest option instead of the shared 160px minimum, with room before the check. */
   fitMenuToOptions?: boolean
   title: string
-  keybind?: string[]
   options: ComposerOption[]
   current: string
   currentIcon?: JSX.Element
@@ -1340,12 +1254,7 @@ function ComposerEditorSelect(props: {
     <Tooltip
       inactive={props.mobileDrawer && mobile()}
       placement="top"
-      value={
-        <>
-          {props.title}
-          <Keybind keys={props.keybind ?? []} variant="neutral" />
-        </>
-      }
+      value={props.title}
     >
       <Show
         when={props.mobileDrawer && mobile()}
@@ -1655,9 +1564,6 @@ function ComposerEditorPopover(props: {
                         <span class="min-w-0 truncate text-v2-text-text-muted">{item().description}</span>
                       </Show>
                     </div>
-                    <Show when={item().keybind?.length}>
-                      <span class="shrink-0 text-v2-text-text-muted">{item().keybind?.join("+")}</span>
-                    </Show>
                   </button>
                   <Show when={lastAttachmentID() === item().id}>
                     <div
@@ -1695,8 +1601,6 @@ function composerSuggestionMaxHeight(boundaryHeight: number, search: boolean, hi
 // disappears on its own when the current turn ends.
 function ComposerEditorAlternateDelivery(props: {
   controller: ComposerEditorModel
-  keybind: string[]
-  firstKeybind: string[]
   firstLabel?: string
 }) {
   const i18n = useI18n()
@@ -1719,23 +1623,7 @@ function ComposerEditorAlternateDelivery(props: {
         <Tooltip
           placement="top"
           inactive={delivery !== "steer" && !view.submit.queue?.count()}
-          value={
-            <Show
-              when={view.submit.queue?.count() && !view.submit.queue?.editing() && props.firstLabel}
-              fallback={i18n.t("ui.promptInput.steerHint")}
-            >
-              <div class="flex flex-col gap-1">
-                <div class="flex items-center justify-between gap-4">
-                  <span>{delivery === "steer" ? i18n.t("ui.promptInput.steer") : i18n.t("ui.promptInput.queue")}</span>
-                  <Keybind keys={props.keybind} variant="neutral" />
-                </div>
-                <div class="flex items-center justify-between gap-4">
-                  <span>{props.firstLabel}</span>
-                  <Keybind keys={props.firstKeybind} variant="neutral" />
-                </div>
-              </div>
-            </Show>
-          }
+          value={i18n.t("ui.promptInput.steerHint")}
         >
           <Button
             data-action="composer-alternate-delivery"
@@ -1746,9 +1634,6 @@ function ComposerEditorAlternateDelivery(props: {
             onClick={() => props.controller.submit({ alternate: true })}
           >
             {delivery === "steer" ? i18n.t("ui.promptInput.steer") : i18n.t("ui.promptInput.queue")}
-            <span class="hidden sm:block">
-              <Keybind keys={props.keybind} variant="neutral" />
-            </span>
           </Button>
         </Tooltip>
       )}

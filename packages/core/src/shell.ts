@@ -37,8 +37,6 @@ import { Location } from "./location.js"
 import { PluginHooks } from "./plugin/hooks.js"
 import { SessionEnvironment } from "./session/environment.js"
 import { SessionSchema } from "./session/schema.js"
-import { EnvSecret } from "./env-secret.js"
-import { Flag } from "./flag.js"
 import { ShellCapture } from "./shell/capture.js"
 import { ShellResult } from "./shell/result.js"
 import { ShellSelect } from "./shell/select.js"
@@ -435,8 +433,6 @@ const layer = () =>
       const hooks = yield* PluginHooks.Service
       const environments = yield* SessionEnvironment.Service
       const config = yield* Config.Service
-      const envSecrets = yield* EnvSecret.Service
-      const flags = yield* Flag.Service
       // Command fibers belong to the Location: closing it interrupts them, which releases (kills) their processes.
       const runFork = yield* FiberSet.makeRuntime()
       const outputDir = path.join(global.data, DIRECTORY, location.project.id)
@@ -536,51 +532,9 @@ const layer = () =>
         const last = ToolOutput.splitCharacter(bytes, to, running)
         const end = last && last.start === first && last.end !== undefined ? last.end : (last?.start ?? to)
         const nextCursor = offset + Math.max(first, end)
-        if (!(yield* flags.enabled("env_secrets"))) {
-          return {
-            output: bytes.toString("utf8", first, end),
-            cursor: nextCursor,
-            size,
-            truncated: false,
-          }
-        }
-        const redactor = yield* envSecrets.redactor(location.project.id)
-        if (!redactor.active) {
-          return {
-            output: bytes.toString("utf8", first, end),
-            cursor: nextCursor,
-            size,
-            truncated: false,
-          }
-        }
-        // Hold back trailing bytes up to the longest secret needle while the process is still writing so a
-        // half-flushed secret at EOF cannot be returned unredacted before the remaining bytes arrive.
-        const overlap = redactor.maxNeedleLength
-        const safeByteLimit = running ? Math.max(start, size - overlap) : size
-        const safeEnd = Math.min(end, Math.max(first, safeByteLimit - offset))
-        const safeCursor = offset + Math.max(first, safeEnd)
-        const body = bytes.toString("utf8", first, safeEnd)
-        if (body.length === 0) {
-          return {
-            output: "",
-            cursor: start,
-            size,
-            truncated: false,
-          }
-        }
-        const absStart = offset + first
-        const absEnd = offset + safeEnd
-        const prefixStart = Math.max(0, absStart - overlap)
-        const suffixEnd = Math.min(size, absEnd + overlap)
-        const [prefixBytes, suffixBytes] = yield* Effect.all([
-          run.process.output.read(prefixStart, absStart - prefixStart),
-          run.process.output.read(absEnd, suffixEnd - absEnd),
-        ])
         return {
-          output: redactor.window(prefixBytes.toString("utf8"), body, suffixBytes.toString("utf8"), {
-            emitLeading: false,
-          }),
-          cursor: safeCursor,
+          output: bytes.toString("utf8", first, end),
+          cursor: nextCursor,
           size,
           truncated: false,
         }
@@ -629,9 +583,6 @@ const layer = () =>
               })
             : written
           const whole = all && size <= maxBytes ? all.subarray(0, size) : undefined
-          const redactor = (yield* flags.enabled("env_secrets"))
-            ? yield* envSecrets.redactor(location.project.id)
-            : undefined
           const formatStoppedEarly = () => {
             const outputError = store.error()
             return outputError ? `\n\n[output file ${info.file} stopped early: ${outputError}]` : ""
@@ -644,7 +595,7 @@ const layer = () =>
           ) {
             const stoppedEarly = formatStoppedEarly()
             const rawText = whole.toString("utf8")
-            const text = redactor?.active ? redactor.text(rawText) : rawText
+            const text = rawText
             // One blank line before the notice, whether or not the output ended with a newline.
             const shown = stoppedEarly && text.endsWith("\n") ? text.slice(0, -1) : text
             return { output: shown ? `${shown}${stoppedEarly}` : stoppedEarly.trimStart(), truncated: false, ...killed }
@@ -668,23 +619,6 @@ const layer = () =>
               : newlines + (tail.at(-1) === 10 ? 0 : 1)
           let startText = ends.start.toString("utf8")
           let endText = ends.end.toString("utf8")
-          if (redactor?.active) {
-            const overlap = redactor.maxNeedleLength
-            const startSuffixLen = Math.min(size - ends.start.length, overlap)
-            const endAbsStart = size - ends.end.length
-            const endPrefixStart = Math.max(0, endAbsStart - overlap)
-            const [startSuffix, endPrefix] = yield* Effect.all(
-              [
-                startSuffixLen > 0 ? store.read(ends.start.length, startSuffixLen) : Effect.succeed(Buffer.alloc(0)),
-                endAbsStart > endPrefixStart
-                  ? store.read(endPrefixStart, endAbsStart - endPrefixStart)
-                  : Effect.succeed(Buffer.alloc(0)),
-              ],
-              { concurrency: "unbounded" },
-            )
-            startText = redactor.window("", startText, startSuffix.toString("utf8"), { emitLeading: true })
-            endText = redactor.window(endPrefix.toString("utf8"), endText, "", { emitLeading: true })
-          }
           return {
             output:
               [startText, ToolOutput.cutNote(ends, total, `full output saved to ${info.file}`), endText]
@@ -995,8 +929,6 @@ export const node = makeLocationNode({
     PluginHooks.node,
     SessionEnvironment.node,
     Config.node,
-    EnvSecret.node,
-    Flag.node,
     cleanupNode,
   ],
 })

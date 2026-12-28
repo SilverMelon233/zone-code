@@ -1,12 +1,12 @@
 import type { Rpc } from "@zonecode/schema/rpc"
 import type { make, RequestOptions } from "./generated/client.js"
 import { isRpcError, isRpcInternalError } from "./generated/types.js"
-import type { EventSubscribeOutput, LocationGetInput, RpcCallInput } from "./generated/types.js"
+import type { EventSubscribeOutput, RpcCallInput } from "./generated/types.js"
 
 type RpcEvent = Extract<EventSubscribeOutput, { type: `rpc.${string}` }>
 
 export interface RpcCallOptions extends RequestOptions {
-  readonly zone?: LocationGetInput["zone"]
+  readonly zone?: string
 }
 
 export type RpcArguments<Input, Options> = unknown extends Input
@@ -111,7 +111,7 @@ export function makeRpc(
                   // SAFETY: The method schema defines the accepted input; this assertion bridges it to the generic JSON transport.
                   // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
                   input: input as RpcCallInput["input"],
-                  zone: options?.zone,
+                  zone: options?.zone ?? "",
                 },
                 { signal: options?.signal, headers: options?.headers },
               )

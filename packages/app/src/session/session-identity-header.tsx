@@ -139,18 +139,7 @@ export function SessionLocation(props: {
     displayName(project() ?? { worktree: props.directory ?? props.project?.worktree ?? "" }),
   )
 
-  const git = () => !!project()?.vcs
-
   const label = createMemo(() => projectName())
-
-  const branch = () =>
-    props.directory ? server.ctx.data.location.vcs.info({ zone: props.zone ?? "", directory: props.directory })?.branch.current : undefined
-
-  const baseBranch = () => {
-    const current = project()
-
-    return current ? server.ctx.data.location.vcs.info({ zone: current.zone ?? "", directory: current.worktree })?.branch.current : undefined
-  }
 
   // Revealing a path only makes sense on the machine the app runs on.
   const canReveal = () =>
@@ -158,14 +147,6 @@ export function SessionLocation(props: {
 
   const onOpenChange = (open: boolean) => {
     setStore("open", open)
-
-    if (!open || !props.directory || !git()) return
-    void server.ctx.data.location.vcs.sync({ zone: props.zone ?? "", directory: props.directory }).catch(() => undefined)
-
-    const current = project()
-
-    if (current && current.worktree !== props.directory)
-      void server.ctx.data.location.vcs.sync({ zone: current.zone ?? "", directory: current.worktree }).catch(() => undefined)
   }
 
   const copyText = async (text: string) => {
@@ -268,65 +249,6 @@ export function SessionLocation(props: {
                 {projectName()}
               </bdi>
             </Menu.Item>
-            <Show when={git()}>
-              <Show
-                when={branch()}
-                fallback={
-                  <SessionLocationDetail icon="branch">
-                    <span class="flex min-w-0 items-center gap-1.5">
-                      <span class="shrink-0 whitespace-nowrap">{language.t("session.location.noBranch")}</span>
-                      <Show when={baseBranch()}>
-                        {(base) => (
-                          <>
-                            <span class="text-v2-text-text-muted">·</span>
-                            <span class="truncate text-v2-text-text-faint">
-                              {language.t("session.summary.basedOn", { branch: base() })}
-                            </span>
-                          </>
-                        )}
-                      </Show>
-                    </span>
-                  </SessionLocationDetail>
-                }
-              >
-                {(name) => (
-                  <Menu.Sub gutter={4} overflowPadding={16} overlap>
-                    <Menu.SubTrigger class="[&_[data-slot=menu-v2-item-chevron]]:text-v2-icon-icon-muted">
-                      <Icon name="branch" class="shrink-0 text-v2-icon-icon-muted" />
-                      <bdi dir="auto" class="min-w-0 truncate">
-                        {name()}
-                      </bdi>
-                    </Menu.SubTrigger>
-                    <Menu.Portal>
-                      <Menu.SubContent class="w-max min-w-[172px] max-w-[calc(100vw-32px)]" aria-label={name()}>
-                        <Menu.Item onSelect={() => void copyText(name())}>
-                          <Icon name="copy" class="text-v2-icon-icon-muted" />
-                          {language.t("session.location.copyBranch")}
-                        </Menu.Item>
-                        <Show when={props.context}>
-                          {(context) => (
-                            <PluginSlot
-                              at="session.location.branch.menu"
-                              input={{
-                                get session() {
-                                  return context().session
-                                },
-                                get screen() {
-                                  return context().screen
-                                },
-                                get shown() {
-                                  return store.open
-                                },
-                              }}
-                            />
-                          )}
-                        </Show>
-                      </Menu.SubContent>
-                    </Menu.Portal>
-                  </Menu.Sub>
-                )}
-              </Show>
-            </Show>
             <Show when={props.context}>
               {(context) => (
                 <PluginSlot

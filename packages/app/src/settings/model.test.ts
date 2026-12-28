@@ -107,7 +107,6 @@ describe("settings schema", () => {
         sidebarOrganize: "list",
         mobileTitlebarPosition: "top",
         followUpBehavior: "steer",
-        questionSubmitKey: "enter",
       },
       appearance: {
         fontSize: 14,
@@ -117,7 +116,6 @@ describe("settings schema", () => {
         tabLayout: "horizontal",
         reduceMotion: "system",
       },
-      keybinds: {},
       permissions: { autoApprove: false, autoApproveProjects: {} },
       notifications: { agent: false, permissions: true, questions: true, errors: false },
       sounds: {
@@ -159,7 +157,6 @@ describe("settings schema", () => {
         releaseNotes: undefined,
         reasoningMode: 3,
         followUpBehavior: "invalid",
-        questionSubmitKey: "invalid",
         backgroundActivity: "invalid",
         timelineWidth: "invalid",
         questionComposer: "invalid",
@@ -177,7 +174,6 @@ describe("settings schema", () => {
       autoSave: false,
       timelineDetail: timelinePresets[2].value,
       followUpBehavior: "steer",
-      questionSubmitKey: "enter",
       backgroundActivity: "left",
       timelineWidth: "comfortable",
       sidebarOrganize: "list",
@@ -191,7 +187,6 @@ describe("settings schema", () => {
       reduceMotion: "system",
     })
     expect(settings.permissions).toEqual({ autoApprove: true, autoApproveProjects: { on: true, off: false } })
-    expect(settings.keybinds).toEqual({ good: "ctrl+k" })
     expect(settings.notifications).toEqual({ agent: false, permissions: true, questions: true, errors: true })
     expect(settings.sounds).toMatchObject({ agent: "custom", agentEnabled: false, permissions: "staplebops-02" })
     expect(decode(encode(settings))).toEqual(settings)

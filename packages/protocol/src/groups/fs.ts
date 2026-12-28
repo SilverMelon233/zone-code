@@ -1,20 +1,19 @@
 import { FileSystem } from "@zonecode/schema/filesystem"
-import { Location } from "@zonecode/schema/location"
 import { PositiveInt } from "@zonecode/schema/schema"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 import { FileNotFoundError, ServiceUnavailableError } from "../errors.js"
-import { LocationQuery, locationQueryOpenApi } from "./location.js"
+import { ZoneQuery, zoneQueryOpenApi, ZoneResponse } from "./query.js"
 
 const ListQuery = Schema.Struct({
-  ...LocationQuery.fields,
+  ...ZoneQuery.fields,
   path: Schema.String.pipe(Schema.optional).annotate({
     description: "An absolute path or a path relative to the requested location. Defaults to the location directory.",
   }),
 })
 
 const WriteQuery = Schema.Struct({
-  ...LocationQuery.fields,
+  ...ZoneQuery.fields,
   path: Schema.String.annotate({
     description:
       "An absolute path or a path relative to the requested location. Missing parent directories are created.",
@@ -26,7 +25,7 @@ const WatchPayload = Schema.Struct({
 })
 
 const FindQuery = Schema.Struct({
-  ...LocationQuery.fields,
+  ...ZoneQuery.fields,
   query: FileSystem.FindInput.fields.query,
   type: FileSystem.FindInput.fields.type,
   limit: Schema.NumberFromString.pipe(Schema.decodeTo(PositiveInt), Schema.optional),
@@ -35,11 +34,11 @@ const FindQuery = Schema.Struct({
 export const FileSystemGroup = HttpApiGroup.make("server.fs")
   .add(
     HttpApiEndpoint.get("fs.read", "/api/fs/read/*", {
-      query: LocationQuery,
+      query: ZoneQuery,
       success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
       error: [FileNotFoundError, ServiceUnavailableError],
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "fs.read",
@@ -52,10 +51,10 @@ export const FileSystemGroup = HttpApiGroup.make("server.fs")
   .add(
     HttpApiEndpoint.get("fs.list", "/api/fs/list", {
       query: ListQuery,
-      success: Location.response(Schema.Array(FileSystem.Entry)),
+      success: ZoneResponse(Schema.Array(FileSystem.Entry)),
       error: [FileNotFoundError, ServiceUnavailableError],
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "fs.list",
@@ -68,10 +67,10 @@ export const FileSystemGroup = HttpApiGroup.make("server.fs")
   .add(
     HttpApiEndpoint.get("fs.find", "/api/fs/find", {
       query: FindQuery,
-      success: Location.response(Schema.Array(FileSystem.Entry)),
+      success: ZoneResponse(Schema.Array(FileSystem.Entry)),
       error: ServiceUnavailableError,
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "fs.find",
@@ -84,10 +83,10 @@ export const FileSystemGroup = HttpApiGroup.make("server.fs")
     HttpApiEndpoint.post("fs.write", "/api/experimental/fs/write", {
       query: WriteQuery,
       payload: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
-      success: Location.response(FileSystem.Write),
+      success: ZoneResponse(FileSystem.Write),
       error: ServiceUnavailableError,
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "experimental.fs.write",
@@ -99,12 +98,12 @@ export const FileSystemGroup = HttpApiGroup.make("server.fs")
   )
   .add(
     HttpApiEndpoint.post("fs.watch", "/api/experimental/fs/watch", {
-      query: LocationQuery,
+      query: ZoneQuery,
       payload: WatchPayload,
       success: HttpApiSchema.NoContent,
       error: [FileNotFoundError, ServiceUnavailableError],
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "experimental.fs.watch",
@@ -116,11 +115,11 @@ export const FileSystemGroup = HttpApiGroup.make("server.fs")
   )
   .add(
     HttpApiEndpoint.delete("fs.unwatch", "/api/experimental/fs/watch", {
-      query: LocationQuery,
+      query: ZoneQuery,
       payload: WatchPayload,
       success: HttpApiSchema.NoContent,
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "experimental.fs.unwatch",

@@ -1,4 +1,4 @@
-import type { AgentListOutput, ModelListOutput, ProviderListOutput } from "@zonecode/client/promise"
+import type { AgentInfo, ModelListOutput, ProviderListOutput } from "@zonecode/client/promise"
 import type { Agent, Project, Provider, ProviderListResponse } from "@/runtime/server/types"
 import type { Project as CurrentProject } from "@zonecode/client/promise"
 import { unwrap } from "solid-js/store"
@@ -6,18 +6,14 @@ import { unwrap } from "solid-js/store"
 export { pathKey as directoryKey, type PathKey as DirectoryKey } from "@/workspaces/path-key"
 
 const providerCatalogs = new WeakMap<
-  ProviderListOutput["data"],
-  WeakMap<ModelListOutput["data"], ProviderListResponse>
+  ProviderListOutput,
+  WeakMap<ModelListOutput, ProviderListResponse>
 >()
 
-function isLegacyAgentList(input: AgentListOutput["data"] | Agent[]): input is Agent[] {
-  return input.every((agent) => !("request" in agent))
-}
+export function normalizeAgentList(input: AgentInfo[] | Agent[]): Agent[] {
+  if (input.every((agent) => !("request" in agent))) return input as Agent[]
 
-export function normalizeAgentList(input: AgentListOutput["data"] | Agent[]): Agent[] {
-  if (isLegacyAgentList(input)) return input
-
-  return input.map((agent) => ({
+  return (input as AgentInfo[]).map((agent) => ({
     name: agent.id,
     description: agent.description,
     mode: agent.mode,
@@ -41,8 +37,8 @@ export function normalizeAgentList(input: AgentListOutput["data"] | Agent[]): Ag
 }
 
 export function normalizeProviderList(
-  input: ProviderListOutput["data"] | ProviderListResponse,
-  catalog?: ModelListOutput["data"],
+  input: ProviderListOutput | ProviderListResponse,
+  catalog?: ModelListOutput,
 ): ProviderListResponse {
   if (!Array.isArray(input)) return input
   // Client sync replaces whole catalog lists. Track those reads at the caller,
@@ -138,7 +134,7 @@ export function normalizeProviderList(
   }
 
   if (models) {
-    const cache = providerCatalogs.get(providers) ?? new WeakMap<ModelListOutput["data"], ProviderListResponse>()
+    const cache = providerCatalogs.get(providers) ?? new WeakMap<ModelListOutput, ProviderListResponse>()
     cache.set(models, result)
     providerCatalogs.set(providers, cache)
   }
@@ -152,7 +148,6 @@ export function normalizeProjectInfo(project: Project | CurrentProject): Project
   return {
     ...project,
     worktree,
-    worktrees: "worktrees" in project ? project.worktrees : [{ directory: worktree }],
   }
 }
 
@@ -161,6 +156,5 @@ export function updateProjectInfo(project: Project, update: CurrentProject): Pro
     ...project,
     ...update,
     worktree: update.canonical,
-    worktrees: project.worktrees,
   }
 }

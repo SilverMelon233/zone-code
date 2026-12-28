@@ -1,7 +1,5 @@
 import { createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, type JSX } from "solid-js"
-import { createEventListener } from "@solid-primitives/event-listener"
 import { useCommand, type CommandOption } from "@/shell/commands/command"
-import { adjacentTabKey } from "@/shell/titlebar/tab-order"
 import { useDialog } from "@zonecode/ui/context/dialog"
 import { previewSelectedLines } from "@zonecode/session-ui/pierre/selection-bridge"
 import { useFile, selectionFromLines, type FileSelection } from "@/workspaces/files/model"
@@ -16,30 +14,16 @@ import { useSessionExporter } from "@/session/commands/export-session"
 import { usePlatform } from "@/runtime/platform/platform"
 import type { SessionModel } from "@/session/model"
 import type { SessionRevert } from "@/session/revert"
-import { usePluginClaims, usePluginScoped } from "@/runtime/plugin/commands"
 import type { Region } from "@/runtime/plugin/panels"
-import { sideTabShortcuts } from "@/runtime/plugin/closed-tabs"
-import { useTabs } from "@/shell/tabs/tabs"
 import { notifySessionTabsRemoved } from "@/shell/titlebar/session-events"
 import { useQueryClient } from "@tanstack/solid-query"
 import {
-  createCloseTabGuardState,
   createSessionCommandsState,
-  selectCloseTabSwallowed,
-  transitionCloseTabGuard,
   transitionSessionCommands,
-  type CloseTabGuardEvent,
   type SessionCommandsEffect,
   type SessionCommandsEvent,
   type SessionDialogKind,
 } from "@/session/commands/machine"
-
-// Shared by every dispatch: pointer, focus and key events arrive constantly while the guard is disarmed.
-const POINTER_DOWN: CloseTabGuardEvent = { type: "pointer.down" }
-
-const FOCUS_IN: CloseTabGuardEvent = { type: "focus.in" }
-
-const WINDOW_BLUR: CloseTabGuardEvent = { type: "window.blur" }
 
 type SessionCommandSource = {
   identity: SessionModel["identity"]
@@ -102,12 +86,9 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
   const serverSDK = useServerSDK()
   const server = useServer()
   const data = useData()
-  const settings = useSettings()
   const platform = usePlatform()
+  const settings = useSettings()
   const exporter = useSessionExporter()
-  const pluginScoped = usePluginScoped()
-  const pluginClaims = usePluginClaims()
-  const tabs = useTabs()
   const queryClient = useQueryClient()
 
   // The file the selected side tab shows; other tabs have no line selection.
@@ -120,86 +101,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     const entry = actions.region.selected()
 
     return entry && !entry.tab.pinned ? entry.key : undefined
-  }
-
-  const inSide = actions.region.focus
-  // ⌘T inside the side region opens one of its tabs, unless the focused panel binds the key itself there.
-  const sideKey = (event: KeyboardEvent) => inSide(event) && !pluginClaims(event)
-
-  // As in a browser, ⌘⇧T reopens whichever tab closed last, side or session.
-  const reopensSideTab = () => {
-    const side = actions.region.lastClosedTime()
-
-    if (side === undefined) return false
-    const session = tabs.lastClosedTime()
-
-    return session === undefined || side >= session
-  }
-
-  // ⌘W on the side panel's last tab, or on a panel with nothing left to close, closes the panel and moves focus out of
-  // it, where one press too many would close the session tab; the guard swallows that press.
-  const [closeGuard, setCloseGuard] = createSignal(createCloseTabGuardState())
-  let settleFrame: number | undefined
-  let quietTimer: ReturnType<typeof setTimeout> | undefined
-
-  const dispatchCloseGuard = (event: CloseTabGuardEvent) => {
-    const next = transitionCloseTabGuard(closeGuard(), event)
-
-    if (next.state !== closeGuard()) setCloseGuard(next.state)
-    next.effects.forEach((effect) => {
-      if (effect.type === "quiet.schedule" || effect.type === "quiet.cancel") {
-        clearTimeout(quietTimer)
-        quietTimer = undefined
-
-        if (effect.type === "quiet.cancel") return
-        const attempt = effect.attempt
-        quietTimer = setTimeout(() => {
-          quietTimer = undefined
-          dispatchCloseGuard({ type: "quiet.elapsed", attempt })
-        }, effect.timeoutMs)
-
-        return
-      }
-
-      if (settleFrame !== undefined) cancelAnimationFrame(settleFrame)
-      settleFrame = undefined
-
-      if (effect.type === "settle.cancel") return
-      const attempt = effect.attempt
-      settleFrame = requestAnimationFrame(() => {
-        settleFrame = undefined
-        dispatchCloseGuard({ type: "settle.completed", attempt })
-      })
-    })
-  }
-
-  createEventListener(document, "pointerdown", () => dispatchCloseGuard(POINTER_DOWN), { capture: true })
-  createEventListener(document, "focusin", () => dispatchCloseGuard(FOCUS_IN), { capture: true })
-  createEventListener(window, "blur", () => dispatchCloseGuard(WINDOW_BLUR))
-  createEventListener(
-    document,
-    "keydown",
-    (event) =>
-      dispatchCloseGuard({ type: "key.down", key: event.key, matchesClose: command.matches("file.close", event) }),
-    { capture: true },
-  )
-  createEffect(
-    on(
-      () => [actions.session.layout.tabKey(), actions.session.layout.view().side.opened()] as const,
-      ([tabKey, sideOpened]) => dispatchCloseGuard({ type: "layout.synced", tabKey, sideOpened }),
-      { defer: true },
-    ),
-  )
-  onCleanup(() => dispatchCloseGuard({ type: "disposed" }))
-  const cycleSideTabs = () => actions.session.layout.view().side.opened() && actions.region.keys().length > 1
-
-  const sideFocused = (target: EventTarget | null) => {
-    const element =
-      target instanceof Element && target !== document.body && target !== document.documentElement
-        ? target
-        : document.activeElement
-
-    return element instanceof Element && !!element.closest("#review-panel") && !pluginScoped(element)
   }
 
   const selectionPreview = (path: string, selection: FileSelection) => {
@@ -437,32 +338,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     actions.region.toggle()
   }
 
-  const openSideTab = () => actions.region.openAddMenu(focusedPane())
-
-  const selectAdjacentSideTab = (offset: -1 | 1) => {
-    const key = adjacentTabKey(actions.region.keys(), actions.region.active(), offset)
-
-    if (key) selectSideTab(key)
-  }
-
-  const selectSideTab = (key: string) => {
-    actions.region.select(key)
-
-    const panel = document.getElementById("review-panel")
-
-    if (!panel) return
-
-    const active = document.activeElement
-
-    if (
-      active instanceof HTMLElement &&
-      panel.contains(active) &&
-      !active.closest('[role="tab"][aria-selected="false"], [inert], .hidden')
-    )
-      return
-    ;(panel.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ?? panel).focus({ preventScroll: true })
-  }
-
   const addSelection = () => {
     const path = activeFile()
 
@@ -573,7 +448,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     sessionCommand({
       id: "session.background",
       title: language.t("command.session.background"),
-      keybind: "ctrl+b",
       disabled: !blocking(),
       onSelect: actions.background.move,
     }),
@@ -604,8 +478,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     sessionCommand({
       id: "session.archive",
       title: language.t("command.session.archive"),
-      keybind: "mod+shift+s",
-      // Toggles, so one shortcut archives a session and brings an archived one back.
       disabled: !archivable() && !unarchivable(),
       onSelect: () => (unarchivable() ? unarchiveSession() : archiveSession()),
     }),
@@ -619,7 +491,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
 
   const fileCmds = () => {
     const tab = closableTab()
-    const cycle = cycleSideTabs()
     const side = actions.session.layout.view().side.opened()
 
     return [
@@ -627,72 +498,18 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
         id: "file.open",
         title: language.t("command.file.open"),
         description: language.t("palette.search.placeholder"),
-        keybind: "mod+p",
-        slash: "open",
+          slash: "open",
         onSelect: openFile,
       }),
       fileCommand({
         id: "file.close",
         title: language.t("command.tab.close"),
-        keybind: "mod+w",
-        follows: "tab.close",
         hidden: !tab,
-        // While the side region is open, ⌘W closes its tabs wherever focus is.
-        when: (event) => (side ? !pluginClaims(event) : selectCloseTabSwallowed(closeGuard())),
-        onSelect: (source) => {
+        onSelect: () => {
           if (!side) return
           closeTab()
-          dispatchCloseGuard({
-            type: "close.completed",
-            keybind: source === "keybind",
-            tabKey: actions.session.layout.tabKey(),
-            sideOpened: actions.session.layout.view().side.opened(),
-          })
         },
       }),
-      side &&
-        fileCommand({
-          id: "file.tab.new",
-          title: "",
-          keybind: settings.keybinds.get("tab.new") ?? "mod+t",
-          hidden: true,
-          when: sideKey,
-          onSelect: openSideTab,
-        }),
-      fileCommand({
-        id: "file.tab.reopen",
-        title: "",
-        keybind: settings.keybinds.get("tab.reopenClosed") ?? "mod+shift+t",
-        hidden: true,
-        when: (event) => reopensSideTab() && !pluginClaims(event),
-        onSelect: () => actions.region.reopen(),
-      }),
-      cycle &&
-        fileCommand({
-          id: "file.tab.prev",
-          title: "",
-          keybind: settings.keybinds.get("tab.prev") ?? "mod+option+ArrowLeft,ctrl+shift+tab",
-          hidden: true,
-          when: (event) => sideFocused(event.target),
-          onSelect: () => selectAdjacentSideTab(-1),
-        }),
-      cycle &&
-        fileCommand({
-          id: "file.tab.next",
-          title: "",
-          keybind: settings.keybinds.get("tab.next") ?? "mod+option+ArrowRight,ctrl+tab",
-          hidden: true,
-          when: (event) => sideFocused(event.target),
-          onSelect: () => selectAdjacentSideTab(1),
-        }),
-      ...(actions.session.layout.view().side.opened()
-        ? sideTabShortcuts({
-            keys: actions.region.keys,
-            active: actions.region.active,
-            select: selectSideTab,
-            when: inSide,
-          }).map(fileCommand)
-        : []),
     ].filter((v) => !!v)
   }
 
@@ -710,7 +527,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
       id: "context.addSelection",
       title: language.t("command.context.addSelection"),
       description: language.t("command.context.addSelection.description"),
-      keybind: "mod+shift+l",
       disabled: !canAddSelectionContext(),
       onSelect: addSelection,
     }),
@@ -720,7 +536,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     viewCommand({
       id: "side.toggle",
       title: language.t("command.review.toggle"),
-      keybind: "mod+shift+r",
       onSelect: actions.region.toggle,
     }),
     ...(actions.region.pane("bottom").keys().length > 0
@@ -728,7 +543,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
           viewCommand({
             id: "bottom.toggle",
             title: language.t("command.bottom.toggle"),
-            keybind: "mod+j",
             onSelect: () => {
               const bottom = actions.session.layout.view().bottom
               bottom.setOpened(!bottom.opened())
@@ -739,7 +553,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     viewCommand({
       id: "input.focus",
       title: language.t("command.input.focus"),
-      keybind: "ctrl+l",
       onSelect: focusInput,
     }),
   ]
@@ -749,7 +562,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
       id: "session.jumpToMessage",
       title: language.t("dialog.jump.title"),
       description: language.t("command.session.jumpToMessage.description"),
-      keybind: "mod+alt+g",
       disabled: !actions.session.identity.params.id,
       onSelect: () => openDialog("jump"),
     }),
@@ -757,7 +569,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
       id: "message.previous",
       title: language.t("command.message.previous"),
       description: language.t("command.message.previous.description"),
-      keybind: "mod+alt+[",
       disabled: !actions.session.identity.params.id,
       onSelect: () => navigateMessageByOffset(-1),
     }),
@@ -765,7 +576,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
       id: "message.next",
       title: language.t("command.message.next"),
       description: language.t("command.message.next.description"),
-      keybind: "mod+alt+]",
       disabled: !actions.session.identity.params.id,
       onSelect: () => navigateMessageByOffset(1),
     }),
@@ -780,7 +590,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
         : sessionProject()
           ? language.t("command.permissions.autoaccept.project")
           : language.t("command.permissions.autoaccept.enable"),
-      keybind: "mod+shift+a",
       disabled: false,
       onSelect: toggleAutoAccept,
     }),

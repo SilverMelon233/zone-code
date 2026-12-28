@@ -99,7 +99,7 @@ export const Output = Schema.Record(
 export const Plugin = {
   id: "zonecode.tool.classify",
   effect: Effect.fn("ClassifyTool.Plugin")(function* (ctx: Context) {
-    const available = ctx.model.list({ types: ["decision"] }).pipe(Effect.map((response) => response.data))
+    const available = ctx.model.list({ types: ["decision"] })
 
     const resolveModel = Effect.fn("ClassifyTool.resolveModel")(function* (
       input: string | undefined,

@@ -172,7 +172,7 @@ const confined = testEffect(
   ]),
 )
 
-confined.effect("withholds session moves and worktrees from a confined workspace environment", () =>
+confined.effect("withholds session moves from a confined workspace environment", () =>
   Effect.gen(function* () {
     const plugins = yield* Plugin.Service
     const hooks = yield* PluginHooks.Service
@@ -184,11 +184,7 @@ confined.effect("withholds session moves and worktrees from a confined workspace
     expect(paths).toContain("zonecode_session_rename")
     expect(paths).toContain("zonecode_models")
     expect(paths).not.toContain("zonecode_session_move")
-    expect(paths).not.toContain("zonecode_worktree_create")
-    expect(paths).not.toContain("zonecode_worktree_list")
-    expect(paths).not.toContain("zonecode_worktree_remove")
 
-    // The worktree hint names tools this environment does not register.
     const event = yield* hooks.trigger("session", "context", {
       sessionID: Session.ID.make("ses_zonecode_confined"),
       agent: toolIdentity.agent,

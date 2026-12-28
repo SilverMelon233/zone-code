@@ -1,17 +1,16 @@
 import { Agent } from "@zonecode/schema/agent"
-import { Location } from "@zonecode/schema/location"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
-import { LocationQuery, locationQueryOpenApi } from "./location.js"
+import { ZoneQuery, zoneQueryOpenApi, ZoneResponse } from "./query.js"
 import { AgentNotFoundError } from "../errors.js"
 
 export const AgentGroup = HttpApiGroup.make("server.agent")
   .add(
     HttpApiEndpoint.get("agent.list", "/api/agent", {
-      query: LocationQuery,
-      success: Location.response(Schema.Array(Agent.Info)),
+      query: ZoneQuery,
+      success: ZoneResponse(Schema.Array(Agent.Info)),
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "agent.list",
@@ -23,11 +22,11 @@ export const AgentGroup = HttpApiGroup.make("server.agent")
   .add(
     HttpApiEndpoint.get("agent.get", "/api/agent/:agentID", {
       params: { agentID: Agent.ID },
-      query: LocationQuery,
-      success: Location.response(Agent.Info),
+      query: ZoneQuery,
+      success: ZoneResponse(Agent.Info),
       error: AgentNotFoundError,
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "agent.get",

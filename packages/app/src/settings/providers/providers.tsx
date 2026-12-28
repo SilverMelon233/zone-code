@@ -81,7 +81,6 @@ export const SettingsProviders: Component<{
           <DialogConnectProvider
             directory={props.directory}
             zone={props.zone}
-            defaultLocation={props.zone === undefined && props.directory === undefined}
             controller={providerConnect}
             onConnected={(providerID) => dispatch({ type: "provider.reconnected", providerID })}
           />
@@ -121,10 +120,9 @@ export const SettingsProviders: Component<{
       void serverSdk.api.integration
         .get({
           integrationID: effect.integrationID,
-          zone: props.directory ? props.directory.replace(/^\/home\//, "") : undefined,
         })
         .then(async (integration) => {
-          const credentials = integration.data?.connections.filter((item) => item.type === "credential") ?? []
+          const credentials = integration?.connections.filter((item) => item.type === "credential") ?? []
 
           if (credentials.length === 0) {
             dispatch({ type: "disconnect.failed", attempt: effect.attempt, reason: { kind: "no-credentials" } })

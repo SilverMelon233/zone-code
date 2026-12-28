@@ -7,7 +7,6 @@ import { Location } from "@zonecode/schema/location"
 import { Model } from "@zonecode/schema/model"
 import { Provider } from "@zonecode/schema/provider"
 import { Project } from "@zonecode/schema/project"
-import { Worktree } from "@zonecode/schema/worktree"
 import { Prompt } from "@zonecode/schema/prompt"
 import { SessionInbox } from "@zonecode/schema/session-inbox"
 import { SessionMessage } from "@zonecode/schema/session-message"
@@ -35,7 +34,6 @@ test("Core reuses the canonical shared schemas", async () => {
     coreAI,
     coreModel,
     corePermission,
-    coreWorktree,
     coreProject,
     coreProvider,
     coreReference,
@@ -53,7 +51,6 @@ test("Core reuses the canonical shared schemas", async () => {
     import("@zonecode/ai/effect"),
     import("@zonecode/core/model"),
     import("@zonecode/core/permission"),
-    import("@zonecode/core/worktree"),
     import("@zonecode/core/project/schema"),
     import("@zonecode/core/provider"),
     import("@zonecode/core/reference"),
@@ -104,11 +101,6 @@ test("Core reuses the canonical shared schemas", async () => {
     [corePermission.Effect, Permission.Effect],
     [corePermission.Rule, Permission.Rule],
     [corePermission.Ruleset, Permission.Ruleset],
-    [coreWorktree.CreateInput, Worktree.CreateInput],
-    [coreWorktree.RemoveInput, Worktree.RemoveInput],
-    [coreWorktree.Info, Worktree.Info],
-    [coreWorktree.List, Worktree.List],
-    [coreWorktree.Event, Worktree.Event],
     [coreProject.ID, Project.ID],
     [coreProject.Current, Project.Current],
     [coreReference.LocalSource, Reference.LocalSource],

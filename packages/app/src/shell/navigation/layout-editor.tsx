@@ -175,7 +175,6 @@ export function NavigationLayoutDialog(props: { layout: RowLayout; onSave: (layo
     now,
     layout: layout(),
     narrow: false,
-    shortcut: () => undefined,
     remove: noop,
     focusRow: noop,
   })

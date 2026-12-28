@@ -122,14 +122,12 @@ function placeFact(fact: Placeable, detail: TimelineDetail, timeline: TimelineKi
     // The current timeline reads a call's own name, so v1 commands and patches keep their old rows.
     const failed = fact.status === "error" || (fact.failed && fact.tool !== "bash")
 
-    // A secret request is the user's prompt to act, so it always stands on its own.
     const shows =
       failed ||
-      fact.tool === "request_secret" ||
       (fact.tool !== "todowrite" && (fact.tool === "question" ? settled : setting !== "hidden"))
 
     const group: PlaceGroup =
-      (fact.tool === "question" && !failed) || fact.tool === "request_secret"
+      fact.tool === "question" && !failed
         ? "part"
         : setting === "grouped"
           ? "context"
@@ -157,7 +155,7 @@ function placeFact(fact: Placeable, detail: TimelineDetail, timeline: TimelineKi
   const shows =
     fact.name !== "todowrite" &&
     !(fact.stopped && !fact.called) &&
-    (fact.name === "request_secret" || (fact.name === "question" ? settled : setting !== "hidden"))
+    ((fact.name === "question" ? settled : setting !== "hidden"))
 
   const group: PlaceGroup =
     category === "subagents"
@@ -166,7 +164,7 @@ function placeFact(fact: Placeable, detail: TimelineDetail, timeline: TimelineKi
         ? setting === "grouped" && !fact.failed
           ? "context"
           : "events"
-        : (fact.name === "question" && !fact.failed) || fact.name === "request_secret"
+        : fact.name === "question" && !fact.failed
           ? "part"
           : setting === "grouped"
             ? "context"

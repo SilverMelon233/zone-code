@@ -9,7 +9,6 @@ import { TextInput } from "@zonecode/ui/text-input"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useGlobal } from "@/runtime/server/runtime"
-import { createEnvSecretsEnabled } from "@/secrets/enabled"
 import { ProjectIcon } from "@/shell/layout/project-icon"
 import { useCommand } from "@/shell/commands/command"
 import { useSettingsServers } from "./servers/inventory"
@@ -53,7 +52,6 @@ export function SettingsSearch() {
     {
       id: "settings.search.focus",
       title: language.t("settings.search.placeholder"),
-      keybind: "mod+f",
       hidden: true,
       onSelect: () => {
         // A root pick in a wide window closes the results but keeps focus, so focusing again would not reopen them.
@@ -258,12 +256,6 @@ export function createSettingsSearchCatalog() {
   const surface = useSettingsSurface()
   const settings = useSettings()
 
-  const envSecrets = createEnvSecretsEnabled(() => {
-    const key = surface.server()?.key
-
-    return key ? global.serverCtx(key)?.data : undefined
-  })
-
   const mobile = createMediaQuery("(max-width: 767px)")
 
   const inventory = createMemo(() =>
@@ -289,7 +281,6 @@ export function createSettingsSearchCatalog() {
       mobile: mobile(),
       classicQuestions: !settings.general.questionComposer(),
       modelRoles: settings.general.modelRoles(),
-      envSecrets: envSecrets(),
       translate: language.t,
       plugins: surface.plugins.items(),
     }),

@@ -41,7 +41,7 @@ function sameSet<T>(a: ReadonlySet<T>, b: ReadonlySet<T>) {
 }
 
 export type TabStripServerCtx = {
-  data: Pick<Data, "session" | "location">
+  data: Pick<Data, "session" | "zone" | "provider" | "model">
   sdk: { connection: Pick<ServerCtx["sdk"]["connection"], "status"> }
 }
 
@@ -299,9 +299,9 @@ export function createTabStripModel(input: TabStripModelInput) {
 
     if (
       !active ||
-      server.data.location.agent.list(active.zone) === undefined ||
-      server.data.location.provider.list(active.zone) === undefined ||
-      server.data.location.model.list(active.zone) === undefined
+      server.data.zone.agent.list(active.zone) === undefined ||
+      server.data.provider.list() === undefined ||
+      server.data.model.list() === undefined
     )
       return current.server
 

@@ -9,7 +9,7 @@ import type { ServerScope } from "@/runtime/server/scope"
 import { createScopedCache } from "@/runtime/server/scoped-cache"
 import { uuid } from "@zonecode/util/uuid"
 import type { SelectedLineRange } from "@/workspaces/files/model"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import {
   COMMENT_FOCUS_TIMEOUT_MS,
   commentActiveTarget,
@@ -225,7 +225,7 @@ export const { use: useComments, provider: CommentsProvider } = createSimpleCont
   gate: false,
   init: () => {
     const params = useParams()
-    const sdk = useWorkspaceLocation()
+    const sdk = useZone()
     const serverSDK = useServerSDK()
 
     const cache = createScopedCache(

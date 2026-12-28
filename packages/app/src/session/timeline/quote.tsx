@@ -5,7 +5,6 @@ import { makeEventListener } from "@solid-primitives/event-listener"
 import { createMediaQuery } from "@solid-primitives/media"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { Button } from "@zonecode/ui/button"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Tooltip } from "@zonecode/ui/tooltip"
 import type { ComposerQuoteAnchor } from "@zonecode/plugin/gui"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -40,8 +39,6 @@ import {
   timelineSelection,
   type TimelineSelection,
 } from "./quote-text"
-
-const IS_MAC = /(Mac|iPod|iPhone|iPad)/.test(navigator.platform)
 
 const SHORT_LINES = 3
 
@@ -445,12 +442,7 @@ export function TimelineQuote(props: { controller: Pick<TimelineQuoteController,
               </span>
             </Show>
             <Tooltip
-              value={
-                <>
-                  {language.t("session.quote.addWithoutComment")}
-                  <Keybind keys={[IS_MAC ? "⌥" : language.t("common.key.alt")]} variant="neutral" />
-                </>
-              }
+              value={language.t("session.quote.addWithoutComment")}
               placement="top"
               openDelay={800}
             >

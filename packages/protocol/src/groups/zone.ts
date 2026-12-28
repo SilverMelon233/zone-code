@@ -32,7 +32,7 @@ export const ZoneGroup = HttpApiGroup.make("server.zone")
         identifier: "zone.list",
         summary: "List zones",
         description:
-          "List the zones zone-daemon serves with their resource limits. A zone is a workspace (wrk_zone_<zone>) with root /home/<zone>; the frontend uses the first one as its default location.",
+          "List the zones zone-daemon serves with their resource limits. A zone is a workspace (wrk_zone_<zone>) with root /home/<zone>.",
       }),
     ),
   )

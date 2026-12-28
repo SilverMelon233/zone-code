@@ -3,7 +3,6 @@ import { HttpApiBuilder } from "effect/http-api"
 import { Api } from "../api"
 import { makeArtifact } from "./artifact"
 import { makeBlob } from "./blob"
-import { makeEnvSecret } from "./env-secret"
 import { makeJob } from "./job"
 import { makeMachine, makeMachineLink } from "./machine"
 import { makeMediaGet } from "./media"
@@ -20,7 +19,6 @@ export const ExperimentalHandler = HttpApiBuilder.group(Api, "server.experimenta
     const machine = yield* makeMachine
     const machineLink = yield* makeMachineLink
     const push = yield* makePush
-    const envSecret = yield* makeEnvSecret
 
     return handlers
       .handleRaw("media.get", (ctx) => mediaGet(ctx.params.hash, ctx.request))
@@ -56,9 +54,6 @@ export const ExperimentalHandler = HttpApiBuilder.group(Api, "server.experimenta
       .handle("space.subscribe", (ctx) => space.subscribe(ctx.payload))
       .handle("space.unsubscribe", (ctx) => space.unsubscribe(ctx.payload))
       .handle("space.reset", () => space.reset())
-      .handle("secret.list", (ctx) => envSecret.list(ctx.query, ctx.request))
-      .handle("secret.set", (ctx) => envSecret.set(ctx.payload, ctx.request))
-      .handle("secret.remove", (ctx) => envSecret.remove(ctx.query, ctx.request))
       .handle("artifacts.providers", (ctx) => artifact.providers(ctx.query, ctx.request))
       .handle("artifacts.list", (ctx) => artifact.list(ctx.query, ctx.request))
       .handle("artifacts.create", (ctx) => artifact.create(ctx.query, ctx.payload, ctx.request))

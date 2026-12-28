@@ -661,8 +661,7 @@ function applyPatch(text: string, patch: Patch) {
         withShell,
       )
     : withShell
-  if (patch.experimental?.env_secrets === undefined) return withAgents
-  return editConfigJson(withAgents, ["experimental", "env_secrets"], patch.experimental.env_secrets ?? undefined)
+  return withAgents
 }
 
 function applyAgentModelPatch(text: string, id: string, model: string | null) {

@@ -25,7 +25,7 @@ import { uuid } from "@zonecode/util/uuid"
 import { contextItemKey } from "@/composer/schema"
 import type { QuoteSource } from "@/composer/quote-source"
 import type { ComposerDelivery, ComposerQuoteAnchor } from "@zonecode/plugin/gui"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { requireServerKey, sessionHref } from "@/shell/routes/session"
 import { useComposerCommands } from "@/composer/commands"
 import { useSessionCommands } from "../commands/use-session-commands"
@@ -75,7 +75,7 @@ export function createActiveSessionRegion(input: {
   const dialog = useDialog()
   const language = useLanguage()
   const local = useLocal()
-  const location = useWorkspaceLocation()
+  const location = useZone()
   const navigate = useNavigate()
   const platform = usePlatform()
   const prompt = useComposerState()
@@ -453,7 +453,7 @@ export function ActiveSessionComposerRegion(props: {
   model: SessionComposerController
   suggestionBoundary: () => HTMLElement | undefined
 }) {
-  const location = useWorkspaceLocation()
+  const location = useZone()
   const data = useData()
   const server = useServerSDK()
   const language = useLanguage()
@@ -545,8 +545,8 @@ export function ActiveSessionComposerRegion(props: {
   // old `todowrite` calls, so without this check their last plan would come back.
 
   const todoEnabled = () =>
-    data.location.config
-      .list(location().ref)
+    data.config
+      .list()
       ?.flatMap((entry) => (entry.type === "document" && entry.info.experimental ? [entry.info.experimental] : []))
       .at(-1)?.todo === true
 

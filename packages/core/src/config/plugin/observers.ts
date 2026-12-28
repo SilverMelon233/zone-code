@@ -3,20 +3,14 @@ export * as ConfigObservers from "./observers.js"
 import { define } from "@zonecode/plugin/effect/plugin"
 import type { Context, Plugin } from "@zonecode/plugin/effect/plugin"
 import type { Entry } from "@zonecode/schema/config"
-import { FSUtil } from "@zonecode/util/fs-util"
-import { Global } from "@zonecode/util/global"
 import { Effect, type Scope } from "effect"
-import path from "path"
 import { Config } from "../../config.js"
 import { LocationWatcherPolicy } from "../../filesystem/location-watcher-policy.js"
 import { Image } from "../../image.js"
-import { Location } from "../../location.js"
-import { AbsolutePath } from "../../schema.js"
 import { SessionCompaction } from "../../session/compaction.js"
 import { ShellSelect } from "../../shell/select.js"
 import { Snapshot } from "../../snapshot.js"
 import { ToolOutput } from "../../tool-output.js"
-import { WorktreeStrategies } from "../../worktree/strategies.js"
 import { ConfigIntegration } from "../integration.js"
 import { ConfigEntryObserver } from "./entry-observer.js"
 
@@ -139,26 +133,5 @@ export const locationWatcher = observer({
         if (entry.type !== "document" || !entry.info.watcher?.ignore) continue
         editor.add(entry.info.watcher.ignore)
       }
-    }),
-})
-
-export const worktree = observer({
-  id: "zonecode.config.worktree",
-  service: () => WorktreeStrategies.Service,
-  apply: (worktrees, loaded) =>
-    Effect.gen(function* () {
-      const location = yield* Location.Service
-      const global = yield* Global.Service
-      yield* worktrees.transform((editor) => {
-        for (const entry of loaded.entries) {
-          if (entry.type !== "document" || !entry.info.worktree) continue
-          const directory = entry.info.worktree.directory
-          editor.configure({
-            directory: AbsolutePath.make(
-              path.resolve(location.project.canonical, FSUtil.expandHome(directory, global.home)),
-            ),
-          })
-        }
-      })
     }),
 })

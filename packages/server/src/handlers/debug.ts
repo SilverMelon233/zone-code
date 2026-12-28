@@ -1,12 +1,10 @@
-import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { InvalidRequestError, UnknownError } from "@zonecode/protocol/errors"
 import { Global } from "@zonecode/util/global"
 import { HeapSnapshot } from "@zonecode/util/heap-snapshot"
-import { Effect, Option } from "effect"
+import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import path from "node:path"
 import { Api } from "../api"
-import { requestRef } from "../location"
 
 export const DebugHandler = HttpApiBuilder.group(Api, "server.debug", (handlers) =>
   Effect.gen(function* () {
@@ -35,22 +33,6 @@ export const DebugHandler = HttpApiBuilder.group(Api, "server.debug", (handlers)
               )
             }),
           )
-        }),
-      )
-      .handle(
-        "debug.location",
-        Effect.fnUntraced(function* () {
-          const locations = Option.getOrThrow(yield* Effect.serviceOption(LocationServiceMap.Service))
-          return yield* locations.keys
-        }),
-      )
-      .handle(
-        "debug.location.evict",
-        Effect.fnUntraced(function* (ctx) {
-          const locations = Option.getOrThrow(yield* Effect.serviceOption(LocationServiceMap.Service))
-          // Resolve through requestRef so the key matches the shape the location
-          // middleware cached the services under.
-          yield* locations.invalidate(requestRef(ctx.request))
         }),
       )
   }),

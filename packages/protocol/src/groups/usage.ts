@@ -1,18 +1,17 @@
-import { Location } from "@zonecode/schema/location"
 import { UsageLimits } from "@zonecode/schema/usage-limits"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 import { ServiceUnavailableError } from "../errors.js"
-import { LocationQuery, locationQueryOpenApi } from "./location.js"
+import { ZoneQuery, zoneQueryOpenApi, ZoneResponse } from "./query.js"
 
 export const UsageGroup = HttpApiGroup.make("server.usage")
   .add(
     HttpApiEndpoint.get("usage.limits", "/api/experimental/usage/limits", {
-      query: LocationQuery,
-      success: Location.response(Schema.NullOr(UsageLimits.Info)),
+      query: ZoneQuery,
+      success: ZoneResponse(Schema.NullOr(UsageLimits.Info)),
       error: ServiceUnavailableError,
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "experimental.usage.limits",

@@ -342,13 +342,15 @@ function createServerController(
 
       return Promise.resolve(undefined)
     }
-    return sdk.api.location
-      .get({ zone })
-      .then(async (location) => {
+    return sdk.api.zone
+      .list()
+      .then(async (zones) => {
+        const found = zones.find((item) => item.name === zone)
+        if (!found) throw new Error(`Zone ${zone} not found`)
         await sync.project.refresh()
-        projects.touch(location.project.id)
-
-        return list().find((project) => project.id === location.project.id)
+        const project = list().find((item) => item.zone === zone || item.worktree === found.home)
+        if (project) projects.touch(project.id)
+        return project
       })
       .catch((error) => {
         showToast({

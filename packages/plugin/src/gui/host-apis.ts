@@ -1,5 +1,5 @@
 import type { Data } from "@zonecode/client/solid"
-import type { ZoneRef, ZoneCodeClient, ProjectListOutput, WorktreeDirectory } from "@zonecode/client/promise"
+import type { ZoneRef, ZoneCodeClient, ProjectListOutput } from "@zonecode/client/promise"
 import type { Schema } from "effect"
 import type { JSX } from "solid-js"
 import type { Store } from "solid-js/store"
@@ -52,12 +52,10 @@ export interface SessionRef {
   readonly location: ZoneRef | undefined
 }
 
-/** A project as the sidebar lists it, with the worktrees found on disk and the user's local name and icon. */
+/** A project as the sidebar lists it, with the user's local name and icon. */
 export type Project = Omit<ProjectListOutput[number], "canonical"> & {
   /** The project's root directory. */
   worktree: string
-  /** The project's worktrees. */
-  worktrees: WorktreeDirectory[]
 }
 
 /** A file's content as the server read it. */
@@ -1243,29 +1241,6 @@ export interface Router {
   path(): string
 }
 
-/** The effective keybinds of published commands. */
-export interface Keybinds {
-  /**
-   * Display parts of a published command's effective keybind, e.g. ["Ctrl", "K"]. Empty when unbound. Reactive.
-   *
-   * @param command - A published command id, `${plugin}.${id}`.
-   */
-  keybind(command: string): readonly string[]
-  /**
-   * Display parts of a chord the app does not own, e.g. "mod+shift+c" that a page handles itself.
-   *
-   * @param bind - A chord in keybind syntax.
-   */
-  keys(bind: string): readonly string[]
-  /**
-   * The event matches a published command's effective keybind.
-   *
-   * @param command - A published command id.
-   * @param event - The keyboard event.
-   */
-  matches(command: string, event: KeyboardEvent): boolean
-}
-
 /** The servers the app lists. */
 export interface Servers {
   /** Ids of the servers the app lists (`ServerRef.id`). Reactive. */
@@ -1580,7 +1555,7 @@ export interface Attention {
   notify(options: NotifyOptions): Promise<NotifyResult>
 }
 
-/** The commands the app runs from its command palette, keybinds and slash menu. */
+/** The commands the app runs from its command palette and slash menu. */
 export interface Commands {
   /**
    * Runs a command as choosing it in the command palette does: a published plugin command (`${plugin}.${id}`, any
@@ -1795,8 +1770,6 @@ export interface UiIconButtonProps {
 export interface UiTooltipProps {
   /** What the tooltip shows: usually translated text. */
   readonly value: JSX.Element
-  /** Keys shown after `value`, such as `ctx.keybinds.keybind(command)`. Omit it, or pass an empty list, for none. */
-  readonly keys?: readonly string[]
   /** Where the tooltip opens from the element. Defaults to `top`; it flips when there is no room. */
   readonly placement?: "top" | "bottom" | "left" | "right"
   /** The element that shows the tooltip while the pointer rests on it or it has keyboard focus. */
@@ -1811,8 +1784,6 @@ export interface UiMenuItem {
   readonly label: string
   /** An icon before the text. Omit it for none. */
   readonly icon?: IconName
-  /** Keys shown at the end of the row, such as `ctx.keybinds.keybind(command)`. Omit it for none. */
-  readonly keys?: readonly string[]
   /** The action cannot be chosen. Defaults to false. */
   readonly disabled?: boolean
   /** Runs when the user chooses the action; the menu then closes. */
@@ -1970,14 +1941,6 @@ export interface UiTextInputProps {
   readonly class?: string
 }
 
-/** Props of `Ui.Keybind`. */
-export interface UiKeybindProps {
-  /** The keys, one chip each, as `Keybinds.keybind` and `Keybinds.keys` return them. Empty shows nothing. */
-  readonly keys: readonly string[]
-  /** Classes of the chips' row, for layout. */
-  readonly class?: string
-}
-
 /** Props of `Ui.Markdown`. */
 export interface UiMarkdownProps {
   /** The Markdown source. */
@@ -2121,7 +2084,7 @@ export interface Ui {
    *
    * @example
    * ```tsx
-   * <ctx.ui.Tooltip value={ctx.t("toggle")} keys={ctx.keybinds.keybind(`${ctx.id}.toggle`)}>
+   * <ctx.ui.Tooltip value={ctx.t("toggle")}>
    *   <ctx.ui.IconButton icon="sidebar" label={ctx.t("toggle")} onClick={toggle} />
    * </ctx.ui.Tooltip>
    * ```
@@ -2140,7 +2103,7 @@ export interface Ui {
   Menu(props: UiMenuProps): JSX.Element
   /**
    * One action row of a menu the host renders, such as the `session.location.menu` slot, so your rows look and
-   * behave like the host's: keyboard navigation, the muted icon, shortcut chips, and the menu closing on a pick. It
+   * behave like the host's: keyboard navigation, the muted icon, and the menu closing on a pick. It
    * also renders inside `Ui.MenuGroup` and `Ui.MenuSub`. It takes the fields of an entry of `UiMenuProps.items`.
    * Outside a menu it throws, so the host records the error and the contribution renders nothing.
    *
@@ -2265,17 +2228,6 @@ export interface Ui {
    * ```
    */
   Select<T extends string>(props: UiSelectProps<T>): JSX.Element
-  /**
-   * Keys shown as chips, as menus and tooltips show shortcuts.
-   *
-   * @param props - The keys.
-   *
-   * @example
-   * ```tsx
-   * <ctx.ui.Keybind keys={ctx.keybinds.keybind(`${ctx.id}.toggle`)} />
-   * ```
-   */
-  Keybind(props: UiKeybindProps): JSX.Element
   /**
    * Markdown rendered as the timeline renders a message: headings, lists, tables, links, math and highlighted code
    * blocks with a copy button. On the session screen, links to local files open through the LinkHandler

@@ -1,8 +1,5 @@
 import type {
   ServerInfoOutput,
-  LocationGetInput,
-  LocationGetOutput,
-  LocationReloadOutput,
   AgentListInput,
   AgentListOutput,
   AgentGetInput,
@@ -100,7 +97,6 @@ import type {
   MessageListOutput,
   ModelListInput,
   ModelListOutput,
-  ModelDefaultInput,
   ModelDefaultOutput,
   ExperimentalGenerateTextInput,
   ExperimentalGenerateTextOutput,
@@ -119,11 +115,9 @@ import type {
   ExperimentalVoiceModelsOutput,
   ExperimentalVoiceSessionInput,
   ExperimentalVoiceSessionOutput,
-  ProviderListInput,
   ProviderListOutput,
   ProviderGetInput,
   ProviderGetOutput,
-  IntegrationListInput,
   IntegrationListOutput,
   IntegrationGetInput,
   IntegrationGetOutput,
@@ -229,12 +223,6 @@ import type {
   ExperimentalArtifactsDeleteOutput,
   ExperimentalArtifactsViewInput,
   ExperimentalArtifactsViewOutput,
-  ExperimentalSecretListInput,
-  ExperimentalSecretListOutput,
-  ExperimentalSecretSetInput,
-  ExperimentalSecretSetOutput,
-  ExperimentalSecretRemoveInput,
-  ExperimentalSecretRemoveOutput,
   ExperimentalJobListInput,
   ExperimentalJobListOutput,
   ExperimentalJobCancelInput,
@@ -290,40 +278,14 @@ import type {
   ShellRemoveOutput,
   ReferenceListInput,
   ReferenceListOutput,
-  WorktreeListInput,
-  WorktreeListOutput,
-  WorktreeCreateInput,
-  WorktreeCreateOutput,
-  WorktreeRemoveInput,
-  WorktreeRemoveOutput,
-  WorktreeRefreshInput,
-  WorktreeRefreshOutput,
-  VcsInitInput,
-  VcsInitOutput,
-  VcsGetInput,
-  VcsGetOutput,
-  VcsBaseInput,
-  VcsBaseOutput,
-  VcsStatusInput,
-  VcsStatusOutput,
-  VcsBranchListInput,
-  VcsBranchListOutput,
-  VcsDiffInput,
-  VcsDiffOutput,
   DebugHeapDumpInput,
   DebugHeapDumpOutput,
-  DebugLocationListOutput,
-  DebugLocationEvictInput,
-  DebugLocationEvictOutput,
   WebsearchProvidersInput,
   WebsearchProvidersOutput,
   WebsearchQueryInput,
   WebsearchQueryOutput,
   ExperimentalUsageLimitsInput,
   ExperimentalUsageLimitsOutput,
-  ExperimentalFlagGetInput,
-  ExperimentalFlagGetOutput,
-  ConfigGetInput,
   ConfigGetOutput,
   ConfigShellsOutput,
   ExperimentalConfigUpdateInput,
@@ -485,31 +447,6 @@ export function make(options: ClientOptions) {
       info: (requestOptions?: RequestOptions) =>
         request<ServerInfoOutput>(
           { method: "GET", path: `/api/info`, successStatus: 200, declaredStatuses: [400, 401], empty: false },
-          requestOptions,
-        ),
-    },
-    location: {
-      get: (input?: LocationGetInput, requestOptions?: RequestOptions) =>
-        request<LocationGetOutput>(
-          {
-            method: "GET",
-            path: `/api/location`,
-            query: { zone: input?.["zone"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      reload: (requestOptions?: RequestOptions) =>
-        request<LocationReloadOutput>(
-          {
-            method: "POST",
-            path: `/api/location/reload`,
-            successStatus: 204,
-            declaredStatuses: [400, 401, 503],
-            empty: true,
-          },
           requestOptions,
         ),
     },
@@ -1296,10 +1233,9 @@ export function make(options: ClientOptions) {
               {
                 method: "POST",
                 path: `/api/experimental/integration/wellknown`,
-                query: { zone: input["zone"] },
                 body: { url: input["url"] },
                 successStatus: 204,
-                declaredStatuses: [400, 401, 404],
+                declaredStatuses: [400, 401],
                 empty: true,
               },
               requestOptions,
@@ -1538,49 +1474,6 @@ export function make(options: ClientOptions) {
               declaredStatuses: [400, 401, 403, 404, 503],
               empty: false,
               binary: true,
-            },
-            requestOptions,
-          ),
-      },
-      secret: {
-        list: (input?: ExperimentalSecretListInput, requestOptions?: RequestOptions) =>
-          request<{ readonly data: ExperimentalSecretListOutput }>(
-            {
-              method: "GET",
-              path: `/api/experimental/secret`,
-              query: { projectID: input?.["projectID"], scope: input?.["scope"] },
-              successStatus: 200,
-              declaredStatuses: [400, 401, 403],
-              empty: false,
-            },
-            requestOptions,
-          ).then((value) => value.data),
-        set: (input: ExperimentalSecretSetInput, requestOptions?: RequestOptions) =>
-          request<{ readonly data: ExperimentalSecretSetOutput }>(
-            {
-              method: "PUT",
-              path: `/api/experimental/secret`,
-              body: {
-                name: input["name"],
-                value: input["value"],
-                scope: input["scope"],
-                projectID: input["projectID"],
-              },
-              successStatus: 200,
-              declaredStatuses: [400, 401, 403],
-              empty: false,
-            },
-            requestOptions,
-          ).then((value) => value.data),
-        remove: (input: ExperimentalSecretRemoveInput, requestOptions?: RequestOptions) =>
-          request<ExperimentalSecretRemoveOutput>(
-            {
-              method: "DELETE",
-              path: `/api/experimental/secret`,
-              query: { name: input["name"], scope: input["scope"], projectID: input["projectID"] },
-              successStatus: 204,
-              declaredStatuses: [400, 401, 403],
-              empty: true,
             },
             requestOptions,
           ),
@@ -1899,29 +1792,15 @@ export function make(options: ClientOptions) {
             requestOptions,
           ),
       },
-      flag: {
-        get: (input?: ExperimentalFlagGetInput, requestOptions?: RequestOptions) =>
-          request<ExperimentalFlagGetOutput>(
-            {
-              method: "GET",
-              path: `/api/experimental/flag`,
-              query: { zone: input?.["zone"] },
-              successStatus: 200,
-              declaredStatuses: [400, 401, 404],
-              empty: false,
-            },
-            requestOptions,
-          ),
-      },
       config: {
         update: (input?: ExperimentalConfigUpdateInput, requestOptions?: RequestOptions) =>
           request<ExperimentalConfigUpdateOutput>(
             {
               method: "PATCH",
               path: `/api/experimental/config`,
-              body: { shell: input?.["shell"], agents: input?.["agents"], experimental: input?.["experimental"] },
+              body: { shell: input?.["shell"], agents: input?.["agents"] },
               successStatus: 204,
-              declaredStatuses: [400, 401, 404],
+              declaredStatuses: [400, 401],
               empty: true,
             },
             requestOptions,
@@ -1948,37 +1827,29 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/model`,
-            query: { zone: input?.["zone"], types: input?.["types"] },
+            query: { types: input?.["types"] },
             successStatus: 200,
-            declaredStatuses: [400, 401, 404, 503],
+            declaredStatuses: [400, 401, 503],
             empty: false,
           },
           requestOptions,
         ),
-      default: (input?: ModelDefaultInput, requestOptions?: RequestOptions) =>
+      default: (requestOptions?: RequestOptions) =>
         request<ModelDefaultOutput>(
           {
             method: "GET",
             path: `/api/model/default`,
-            query: { zone: input?.["zone"] },
             successStatus: 200,
-            declaredStatuses: [400, 401, 404, 503],
+            declaredStatuses: [400, 401, 503],
             empty: false,
           },
           requestOptions,
         ),
     },
     provider: {
-      list: (input?: ProviderListInput, requestOptions?: RequestOptions) =>
+      list: (requestOptions?: RequestOptions) =>
         request<ProviderListOutput>(
-          {
-            method: "GET",
-            path: `/api/provider`,
-            query: { zone: input?.["zone"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404, 503],
-            empty: false,
-          },
+          { method: "GET", path: `/api/provider`, successStatus: 200, declaredStatuses: [400, 401, 503], empty: false },
           requestOptions,
         ),
       get: (input: ProviderGetInput, requestOptions?: RequestOptions) =>
@@ -1986,7 +1857,6 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/provider/${encodeURIComponent(input.providerID)}`,
-            query: { zone: input["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404, 503],
             empty: false,
@@ -1995,16 +1865,9 @@ export function make(options: ClientOptions) {
         ),
     },
     integration: {
-      list: (input?: IntegrationListInput, requestOptions?: RequestOptions) =>
+      list: (requestOptions?: RequestOptions) =>
         request<IntegrationListOutput>(
-          {
-            method: "GET",
-            path: `/api/integration`,
-            query: { zone: input?.["zone"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
+          { method: "GET", path: `/api/integration`, successStatus: 200, declaredStatuses: [400, 401], empty: false },
           requestOptions,
         ),
       get: (input: IntegrationGetInput, requestOptions?: RequestOptions) =>
@@ -2012,7 +1875,6 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/integration/${encodeURIComponent(input.integrationID)}`,
-            query: { zone: input["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
@@ -2025,7 +1887,6 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/key`,
-              query: { zone: input["zone"] },
               body: { key: input["key"], answer: input["answer"], label: input["label"] },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
@@ -2038,7 +1899,6 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/external`,
-              query: { zone: input["zone"] },
               body: { methodID: input["methodID"], answer: input["answer"], label: input["label"] },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
@@ -2053,10 +1913,9 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/oauth`,
-              query: { zone: input["zone"] },
               body: { methodID: input["methodID"], answer: input["answer"], label: input["label"] },
               successStatus: 200,
-              declaredStatuses: [400, 401, 404],
+              declaredStatuses: [400, 401],
               empty: false,
             },
             requestOptions,
@@ -2066,7 +1925,6 @@ export function make(options: ClientOptions) {
             {
               method: "GET",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/oauth/${encodeURIComponent(input.attemptID)}`,
-              query: { zone: input["zone"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
               empty: false,
@@ -2078,7 +1936,6 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/oauth/${encodeURIComponent(input.attemptID)}/complete`,
-              query: { zone: input["zone"] },
               body: { code: input["code"] },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
@@ -2091,9 +1948,8 @@ export function make(options: ClientOptions) {
             {
               method: "DELETE",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/oauth/${encodeURIComponent(input.attemptID)}`,
-              query: { zone: input["zone"] },
               successStatus: 204,
-              declaredStatuses: [400, 401, 404],
+              declaredStatuses: [400, 401],
               empty: true,
             },
             requestOptions,
@@ -2105,7 +1961,6 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/command`,
-              query: { zone: input["zone"] },
               body: { methodID: input["methodID"], label: input["label"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
@@ -2118,7 +1973,6 @@ export function make(options: ClientOptions) {
             {
               method: "GET",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/command/${encodeURIComponent(input.attemptID)}`,
-              query: { zone: input["zone"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
               empty: false,
@@ -2130,9 +1984,8 @@ export function make(options: ClientOptions) {
             {
               method: "DELETE",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/command/${encodeURIComponent(input.attemptID)}`,
-              query: { zone: input["zone"] },
               successStatus: 204,
-              declaredStatuses: [400, 401, 404],
+              declaredStatuses: [400, 401],
               empty: true,
             },
             requestOptions,
@@ -2550,144 +2403,6 @@ export function make(options: ClientOptions) {
           requestOptions,
         ),
     },
-    worktree: {
-      list: (input: WorktreeListInput, requestOptions?: RequestOptions) =>
-        request<WorktreeListOutput>(
-          {
-            method: "GET",
-            path: `/api/worktree`,
-            query: { projectID: input["projectID"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      create: (input: WorktreeCreateInput, requestOptions?: RequestOptions) =>
-        request<WorktreeCreateOutput>(
-          {
-            method: "POST",
-            path: `/api/worktree`,
-            body: {
-              projectID: input["projectID"],
-              from: input["from"],
-              branch: input["branch"],
-              directory: input["directory"],
-              name: input["name"],
-            },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      remove: (input: WorktreeRemoveInput, requestOptions?: RequestOptions) =>
-        request<WorktreeRemoveOutput>(
-          {
-            method: "DELETE",
-            path: `/api/worktree`,
-            body: { projectID: input["projectID"], directory: input["directory"], force: input["force"] },
-            successStatus: 204,
-            declaredStatuses: [400, 401, 404],
-            empty: true,
-          },
-          requestOptions,
-        ),
-      refresh: (input: WorktreeRefreshInput, requestOptions?: RequestOptions) =>
-        request<WorktreeRefreshOutput>(
-          {
-            method: "POST",
-            path: `/api/worktree/refresh`,
-            body: { projectID: input["projectID"] },
-            successStatus: 204,
-            declaredStatuses: [400, 401, 404],
-            empty: true,
-          },
-          requestOptions,
-        ),
-    },
-    vcs: {
-      init: (input?: VcsInitInput, requestOptions?: RequestOptions) =>
-        request<VcsInitOutput>(
-          {
-            method: "POST",
-            path: `/api/vcs/init`,
-            query: { zone: input?.["zone"], provider: input?.["provider"] },
-            successStatus: 204,
-            declaredStatuses: [400, 401, 404, 409, 501, 503],
-            empty: true,
-          },
-          requestOptions,
-        ),
-      get: (input?: VcsGetInput, requestOptions?: RequestOptions) =>
-        request<VcsGetOutput>(
-          {
-            method: "GET",
-            path: `/api/vcs`,
-            query: { zone: input?.["zone"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      base: (input?: VcsBaseInput, requestOptions?: RequestOptions) =>
-        request<VcsBaseOutput>(
-          {
-            method: "GET",
-            path: `/api/vcs/base`,
-            query: { zone: input?.["zone"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404, 503],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      status: (input?: VcsStatusInput, requestOptions?: RequestOptions) =>
-        request<VcsStatusOutput>(
-          {
-            method: "GET",
-            path: `/api/vcs/status`,
-            query: { zone: input?.["zone"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      branch: {
-        list: (input?: VcsBranchListInput, requestOptions?: RequestOptions) =>
-          request<VcsBranchListOutput>(
-            {
-              method: "GET",
-              path: `/api/vcs/branch`,
-              query: { zone: input?.["zone"], search: input?.["search"], limit: input?.["limit"] },
-              successStatus: 200,
-              declaredStatuses: [400, 401, 404],
-              empty: false,
-            },
-            requestOptions,
-          ),
-      },
-      diff: (input: VcsDiffInput, requestOptions?: RequestOptions) =>
-        request<VcsDiffOutput>(
-          {
-            method: "GET",
-            path: `/api/vcs/diff`,
-            query: {
-              zone: input["zone"],
-              mode: input["mode"],
-              base: input["base"],
-              context: input["context"],
-              untracked: input["untracked"],
-            },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404, 503],
-            empty: false,
-          },
-          requestOptions,
-        ),
-    },
     debug: {
       heapDump: (input?: DebugHeapDumpInput, requestOptions?: RequestOptions) =>
         request<DebugHeapDumpOutput>(
@@ -2701,31 +2416,6 @@ export function make(options: ClientOptions) {
           },
           requestOptions,
         ),
-      location: {
-        list: (requestOptions?: RequestOptions) =>
-          request<DebugLocationListOutput>(
-            {
-              method: "GET",
-              path: `/api/debug/location`,
-              successStatus: 200,
-              declaredStatuses: [400, 401],
-              empty: false,
-            },
-            requestOptions,
-          ),
-        evict: (input?: DebugLocationEvictInput, requestOptions?: RequestOptions) =>
-          request<DebugLocationEvictOutput>(
-            {
-              method: "DELETE",
-              path: `/api/debug/location`,
-              query: { zone: input?.["zone"] },
-              successStatus: 204,
-              declaredStatuses: [400, 401],
-              empty: true,
-            },
-            requestOptions,
-          ),
-      },
     },
     websearch: {
       providers: (input?: WebsearchProvidersInput, requestOptions?: RequestOptions) =>
@@ -2755,27 +2445,14 @@ export function make(options: ClientOptions) {
         ),
     },
     config: {
-      get: (input?: ConfigGetInput, requestOptions?: RequestOptions) =>
+      get: (requestOptions?: RequestOptions) =>
         request<ConfigGetOutput>(
-          {
-            method: "GET",
-            path: `/api/config`,
-            query: { zone: input?.["zone"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
+          { method: "GET", path: `/api/config`, successStatus: 200, declaredStatuses: [400, 401], empty: false },
           requestOptions,
         ),
       shells: (requestOptions?: RequestOptions) =>
         request<ConfigShellsOutput>(
-          {
-            method: "GET",
-            path: `/api/config/shell`,
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
+          { method: "GET", path: `/api/config/shell`, successStatus: 200, declaredStatuses: [400, 401], empty: false },
           requestOptions,
         ),
     },

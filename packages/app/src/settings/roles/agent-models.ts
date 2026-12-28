@@ -163,10 +163,7 @@ export function createAgentModelsController() {
 
   // Share one initial `GET /api/config` across `title` and every subagent row (including custom subagents that mount
   // once it resolves). Post-write rereads bypass `initialLoad` and query the server fresh.
-  const configEntries = async () => {
-    const zone = (await serverSdk.api.zone.list().catch(() => []))[0]?.name
-    return zone ? serverSdk.api.config.get({ zone }) : []
-  }
+  const configEntries = async () => serverSdk.api.config.get().catch(() => [])
   const initialLoad = configEntries().then((entries) => {
     const snapshot = extractGlobalAgentModels(entries)
 

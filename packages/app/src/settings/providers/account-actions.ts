@@ -11,22 +11,11 @@ export function useProviderAccountActions(zone: () => string | undefined) {
   const sdk = useServerSDK()
   const data = useData()
 
-  const location = () => {
-    const value = zone()
-
-    return value ? { zone: value, directory: `/home/${value}` } : undefined
-  }
-
   const refresh = async () => {
-    const ref = location()
-    data.location.integration.invalidate(ref)
-    data.location.provider.invalidate(ref)
-    data.location.model.invalidate(ref)
-    await Promise.all([
-      data.location.integration.sync(ref),
-      data.location.provider.sync(ref),
-      data.location.model.sync(ref),
-    ])
+    data.integration.invalidate()
+    data.provider.invalidate()
+    data.model.invalidate()
+    await Promise.all([data.integration.sync(), data.provider.sync(), data.model.sync()])
   }
 
   // The server already changed the credential, so a failed read only delays the new account's catalog; it does not

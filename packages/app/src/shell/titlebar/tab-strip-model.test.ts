@@ -52,12 +52,12 @@ function createTestServer(options?: { readyLocation?: boolean; sync?: TabStripSe
   const ctx: TabStripServerCtx = {
     data: {
       session: options?.sync ? { ...data.session, sync: options.sync } : data.session,
-      location: {
-        ...data.location,
-        agent: { ...data.location.agent, list: () => (locationReady() ? [] : undefined) },
-        provider: { ...data.location.provider, list: () => (locationReady() ? [] : undefined) },
-        model: { ...data.location.model, list: () => (locationReady() ? [] : undefined) },
+      zone: {
+        ...data.zone,
+        agent: { ...data.zone.agent, list: () => (locationReady() ? [] : undefined) },
       },
+      provider: { ...data.provider, list: () => (locationReady() ? [] : undefined) },
+      model: { ...data.model, list: () => (locationReady() ? [] : undefined) },
     },
     sdk: {
       connection: { status },

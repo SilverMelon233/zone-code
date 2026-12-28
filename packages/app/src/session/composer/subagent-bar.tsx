@@ -1,11 +1,9 @@
 import { Button } from "@zonecode/ui/button"
 import { Icon } from "@zonecode/ui/icon"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Slash } from "@zonecode/ui/slash"
 import { SessionProgressIndicatorV2 } from "@zonecode/session-ui/v2/session-progress-indicator-v2"
 import { createEffect, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
-import { formatKeybind } from "@/shell/commands/command"
 import { formatElapsed } from "./activity-chips"
 
 export type SubagentStatus = "running" | "succeeded" | "failed" | "interrupted"
@@ -107,9 +105,6 @@ export function SubagentBar(props: {
       </div>
       <Button type="button" variant="ghost-faint" size="small" class="shrink-0 gap-1.5 px-1.5" onClick={props.onBack}>
         {language.t("session.child.backToParent")}
-        <span class="hidden sm:block">
-          <Keybind keys={[formatKeybind("esc", language.t)]} variant="neutral" />
-        </span>
       </Button>
     </div>
   )

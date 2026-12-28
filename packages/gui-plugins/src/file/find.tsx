@@ -135,12 +135,6 @@ export function createPreviewFind(input: { root: () => HTMLElement | undefined; 
     if (Option.isNone(decoded)) return
     const data = decoded.value
 
-    if (data.op === "shortcut") {
-      if (input.active()) open()
-
-      return
-    }
-
     const current = untrack(state)
 
     if (current?.target !== frame) return
@@ -262,7 +256,7 @@ function marks() {
 /** What the HTML preview's script sends; the page's own scripts can post to this window too. */
 const decodeFrameMessage = Schema.decodeUnknownOption(
   Schema.Union([
-    Schema.Struct({ source: Schema.Literal(CHANNEL), op: Schema.Literals(["ready", "shortcut"]) }),
+    Schema.Struct({ source: Schema.Literal(CHANNEL), op: Schema.Literal("ready") }),
     Schema.Struct({
       source: Schema.Literal(CHANNEL),
       op: Schema.Literal("result"),
@@ -303,7 +297,7 @@ function documentRanges(root: HTMLElement, query: string) {
  */
 function frameFind(channel: string) {
   const post = (
-    message: { op: "ready" | "shortcut" } | { op: "result"; query: string; count: number; index: number },
+    message: { op: "ready" } | { op: "result"; query: string; count: number; index: number },
   ) => parent.postMessage({ source: channel, ...message }, "*")
 
   // An adopted sheet, since a style element would fall to the page's own Content-Security-Policy.
@@ -361,16 +355,6 @@ function frameFind(channel: string) {
     active?.startContainer.parentElement?.scrollIntoView({ block: "center", inline: "nearest" })
     post({ op: "result", query, count: ranges.length, index })
   })
-
-  window.addEventListener(
-    "keydown",
-    (event) => {
-      if (event.key.toLowerCase() !== "f" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
-      event.preventDefault()
-      post({ op: "shortcut" })
-    },
-    true,
-  )
 
   window.addEventListener("DOMContentLoaded", () => post({ op: "ready" }))
 }

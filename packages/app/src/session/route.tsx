@@ -9,7 +9,7 @@ import { TextShimmer } from "@zonecode/ui/text-shimmer"
 import { CommentsProvider } from "@/composer/comments"
 import { readPromptPresentation } from "@/composer/comment-note"
 import { FileProvider } from "@/workspaces/files/model"
-import { LocationProvider } from "@/workspaces/location"
+import { ZoneProvider } from "@/workspaces/zone"
 import { ModelsProvider } from "@/providers/models/models"
 import { useProviders } from "@/providers/catalog/providers"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -107,11 +107,11 @@ export function TargetSessionRouteContent() {
               </Match>
               {/* Not keyed: the session providers stay mounted while tabs switch between resolved sessions. */}
               <Match when={view().type === "ready"}>
-                <LocationProvider zone={zone()}>
+                <ZoneProvider zone={zone()}>
                   <SessionUIProvider zone={zone()} directory={directory()} server={server.key}>
                     <TargetSessionPage />
                   </SessionUIProvider>
-                </LocationProvider>
+                </ZoneProvider>
               </Match>
               <Match when={view().type === "not-found"}>
                 <SessionStatePanel>

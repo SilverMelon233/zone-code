@@ -1,7 +1,6 @@
 import { useI18n } from "@zonecode/ui/context/i18n"
 import { SegmentedControlItem, SegmentedControl } from "@zonecode/ui/segmented-control"
 import { TextInput } from "@zonecode/ui/text-input"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Icon } from "@zonecode/ui/icon"
 import { IconButton } from "@zonecode/ui/icon-button"
 import { Tooltip } from "@zonecode/ui/tooltip"
@@ -290,12 +289,7 @@ export function SessionReviewV2(props: SessionReviewV2Props) {
         <Tooltip
           openDelay={2000}
           inactive={!prev()}
-          value={
-            <>
-              {i18n.t("ui.sessionReviewV2.previousFile")}
-              <Keybind keys={[locale.direction() === "rtl" ? "→" : "←"]} variant="neutral" />
-            </>
-          }
+          value={i18n.t("ui.sessionReviewV2.previousFile")}
         >
           <IconButton
             ref={previousButton}
@@ -311,12 +305,7 @@ export function SessionReviewV2(props: SessionReviewV2Props) {
         <Tooltip
           openDelay={2000}
           inactive={!next()}
-          value={
-            <>
-              {i18n.t("ui.sessionReviewV2.nextFile")}
-              <Keybind keys={[locale.direction() === "rtl" ? "←" : "→"]} variant="neutral" />
-            </>
-          }
+          value={i18n.t("ui.sessionReviewV2.nextFile")}
         >
           <IconButton
             ref={nextButton}

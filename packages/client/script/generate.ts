@@ -14,7 +14,6 @@ import { BlobStore } from "@zonecode/schema/blob-store"
 import { Command } from "@zonecode/schema/command"
 import { Config } from "@zonecode/schema/config"
 import { Credential } from "@zonecode/schema/credential"
-import { EnvSecret } from "@zonecode/schema/env-secret"
 import { Event } from "@zonecode/schema/event"
 import { EventLog } from "@zonecode/schema/event-log"
 import { FileDiff } from "@zonecode/schema/file-diff"
@@ -31,7 +30,6 @@ import { Money } from "@zonecode/schema/money"
 import { Permission } from "@zonecode/schema/permission"
 import { PermissionSaved } from "@zonecode/schema/permission-saved"
 import { Project } from "@zonecode/schema/project"
-import { Worktree } from "@zonecode/schema/worktree"
 import { AgentAttachment, FileAttachment, Prompt, PromptMention } from "@zonecode/schema/prompt"
 import { PromptInput } from "@zonecode/schema/prompt-input"
 import { Provider } from "@zonecode/schema/provider"
@@ -47,7 +45,6 @@ import { SessionInbox } from "@zonecode/schema/session-inbox"
 import { Shell } from "@zonecode/schema/shell"
 import { Snapshot } from "@zonecode/schema/snapshot"
 import { UsageLimits } from "@zonecode/schema/usage-limits"
-import { Vcs } from "@zonecode/schema/vcs"
 import { WebSearch } from "@zonecode/schema/websearch"
 import { Workspace } from "@zonecode/schema/workspace"
 import { Effect, Schema } from "effect"
@@ -72,7 +69,6 @@ const effectTypeReferences = [
   ...namespaceTypes("Command", "@zonecode/schema/command", Command),
   ...namespaceTypes("Config", "@zonecode/schema/config", Config),
   ...namespaceTypes("Credential", "@zonecode/schema/credential", Credential),
-  ...namespaceTypes("EnvSecret", "@zonecode/schema/env-secret", EnvSecret),
   ...namespaceTypes("Event", "@zonecode/schema/event", Event),
   ...namespaceTypes("EventLog", "@zonecode/schema/event-log", EventLog),
   ...namespaceTypes("FileDiff", "@zonecode/schema/file-diff", FileDiff),
@@ -84,13 +80,11 @@ const effectTypeReferences = [
   ...namespaceTypes("Integration", "@zonecode/schema/integration", Integration),
   ...namespaceTypes("Job", "@zonecode/schema/job", Job),
   typeReference("Location.PublicRef", "@zonecode/schema/location", Location.PublicRef),
-  typeReference("Location.PublicInfo", "@zonecode/schema/location", Location.PublicInfo),
   ...namespaceTypes("Model", "@zonecode/schema/model", Model),
   ...namespaceTypes("Money", "@zonecode/schema/money", Money),
   ...namespaceTypes("Permission", "@zonecode/schema/permission", Permission),
   ...namespaceTypes("PermissionSaved", "@zonecode/schema/permission-saved", PermissionSaved),
   ...namespaceTypes("Project", "@zonecode/schema/project", Project),
-  ...namespaceTypes("Worktree", "@zonecode/schema/worktree", Worktree),
   ...namespaceTypes("PromptInput", "@zonecode/schema/prompt-input", PromptInput),
   ...namespaceTypes("Provider", "@zonecode/schema/provider", Provider),
   ...namespaceTypes("Push", "@zonecode/schema/push", Push),
@@ -104,7 +98,6 @@ const effectTypeReferences = [
   ...namespaceTypes("Shell", "@zonecode/schema/shell", Shell),
   ...namespaceTypes("Snapshot", "@zonecode/schema/snapshot", Snapshot),
   ...namespaceTypes("UsageLimits", "@zonecode/schema/usage-limits", UsageLimits),
-  ...namespaceTypes("Vcs", "@zonecode/schema/vcs", Vcs),
   ...namespaceTypes("WebSearch", "@zonecode/schema/websearch", WebSearch),
   ...namespaceTypes("Workspace", "@zonecode/schema/workspace", Workspace),
   typeReference("Prompt", "@zonecode/schema/prompt", Prompt),

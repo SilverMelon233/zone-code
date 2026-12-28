@@ -6,7 +6,6 @@ test("exposes every standard HTTP API group", () => {
 
   expect(Object.keys(client)).toEqual([
     "server",
-    "location",
     "agent",
     "session",
     "experimental",
@@ -25,8 +24,6 @@ test("exposes every standard HTTP API group", () => {
     "event",
     "shell",
     "reference",
-    "worktree",
-    "vcs",
     "debug",
     "websearch",
     "config",
@@ -34,8 +31,7 @@ test("exposes every standard HTTP API group", () => {
     "voice",
     "usage",
   ])
-  expect(Object.keys(client.debug)).toEqual(["heapDump", "location"])
-  expect(Object.keys(client.debug.location)).toEqual(["list", "evict"])
+  expect(Object.keys(client.debug)).toEqual(["heapDump"])
   expect(Object.keys(client.message)).toEqual(["list"])
   expect(Object.keys(client.integration)).toEqual(["list", "get", "connect", "oauth", "command", "wellknown"])
   expect(Object.keys(client.integration.connect)).toEqual(["key", "external"])
@@ -44,7 +40,6 @@ test("exposes every standard HTTP API group", () => {
   expect(Object.keys(client.websearch)).toEqual(["providers", "query"])
   expect(Object.keys(client.file)).toEqual(["read", "list", "find", "write", "watch", "unwatch"])
   expect(Object.keys(client.config)).toEqual(["get", "shells", "update"])
-  expect(Object.keys(client.vcs)).toEqual(["init", "get", "base", "status", "branch", "diff"])
   expect(Object.keys(client.zone)).toEqual(["list", "create", "updateLimits"])
   expect(Object.keys(client.experimental)).toEqual([
     "session",
@@ -55,13 +50,11 @@ test("exposes every standard HTTP API group", () => {
     "media",
     "blob",
     "artifacts",
-    "secret",
     "job",
     "machine",
     "push",
     "space",
     "usage",
-    "flag",
     "config",
   ])
   expect(Object.keys(client.experimental.job)).toEqual(["list", "cancel"])
@@ -91,7 +84,6 @@ test("exposes every standard HTTP API group", () => {
     "delete",
     "view",
   ])
-  expect(Object.keys(client.experimental.secret)).toEqual(["list", "set", "remove"])
   expect(Object.keys(client.experimental.push)).toEqual(["get", "device", "session", "settings"])
 })
 
@@ -171,7 +163,6 @@ test("nests a method under client.experimental exactly when its route is experim
   ])
   expect(Object.keys(client.shell)).toEqual(["list", "create", "get", "output", "remove"])
   expect(Object.keys(client.project)).toEqual(["list", "update"])
-  expect(Object.keys(client.worktree)).toEqual(["list", "create", "remove", "refresh"])
 })
 
 test("config.get returns ordered config entries for a location", async () => {
@@ -196,9 +187,9 @@ test("config.get returns ordered config entries for a location", async () => {
     },
   })
 
-  expect(await client.config.get({ zone: "zone001" })).toEqual(entries)
+  expect(await client.config.get()).toEqual(entries)
   expect(request?.method).toBe("GET")
-  expect(request?.url).toBe("http://localhost:3000/api/config?zone=zone001")
+  expect(request?.url).toBe("http://localhost:3000/api/config")
 })
 
 test("requests keep a path prefix on baseUrl", async () => {
@@ -229,46 +220,6 @@ test("requests join against the base URL pathname", async () => {
   expect(request?.url).toBe("http://localhost:8888/ws/abc/api/info")
 })
 
-test("vcs.base and committed diffs preserve zone and explicit base on the wire", async () => {
-  const requests: Request[] = []
-  const zone = { zone: "zone001", directory: "/home/zone001" }
-  const base = { name: "release", ref: "refs/remotes/origin/release", source: "reflog" }
-  const client = ZoneCode.make({
-    baseUrl: "http://localhost:3000",
-    fetch: async (input, init) => {
-      const request = input instanceof Request ? input : new Request(input, init)
-      requests.push(request)
-      return Response.json({ zone, data: new URL(request.url).pathname.endsWith("/base") ? base : [] })
-    },
-  })
-  expect(await client.vcs.base({ zone: "zone001" })).toEqual({ zone, data: base })
-  expect(
-    await client.vcs.diff({ zone: "zone001", mode: "committed", base: base.ref, context: 1 }),
-  ).toEqual({ zone, data: [] })
-  expect(new URL(requests[0].url).pathname).toBe("/api/vcs/base")
-  const query = new URL(requests[1].url).searchParams
-  expect(query.get("zone")).toBe("zone001")
-  expect(query.get("mode")).toBe("committed")
-  expect(query.get("base")).toBe(base.ref)
-  expect(query.get("context")).toBe("1")
-})
-
-test("vcs.diff exposes unavailable comparisons as errors, not empty diffs", async () => {
-  const client = ZoneCode.make({
-    baseUrl: "http://localhost:3000",
-    fetch: async () =>
-      Response.json(
-        { _tag: "ServiceUnavailableError", service: "vcs", message: "No review base available" },
-        { status: 503 },
-      ),
-  })
-  await expect(client.vcs.diff({ mode: "committed" })).rejects.toMatchObject({
-    _tag: "ServiceUnavailableError",
-    service: "vcs",
-    message: "No review base available",
-  })
-})
-
 test("declared errors are thrown as Error instances that keep the body", async () => {
   const client = ZoneCode.make({
     baseUrl: "http://localhost:3000",
@@ -279,7 +230,7 @@ test("declared errors are thrown as Error instances that keep the body", async (
       ),
   })
   const error = await client.integration.oauth
-    .connect({ integrationID: "mcp_test", methodID: "oauth", zone: "zone001" })
+    .connect({ integrationID: "mcp_test", methodID: "oauth" })
     .then(
       () => undefined,
       (cause: unknown) => cause,
@@ -290,27 +241,6 @@ test("declared errors are thrown as Error instances that keep the body", async (
   expect(error.name).toBe("InvalidRequestError")
   expect(error.stack).toContain("InvalidRequestError: Incompatible auth server")
   expect(error).toMatchObject({ _tag: "InvalidRequestError", kind: "integration_authorization" })
-})
-
-test("worktree errors retain the existing envelope with or without a tag", async () => {
-  for (const body of [
-    { name: "WorktreeError", data: { message: "Worktree directory unavailable" } },
-    { _tag: "WorktreeError", name: "WorktreeError", data: { message: "Worktree directory unavailable" } },
-  ]) {
-    const client = ZoneCode.make({
-      baseUrl: "http://localhost:3000",
-      fetch: async () => Response.json(body, { status: 400 }),
-    })
-    const error = await client.worktree.create({ projectID: "prj_test" }).then(
-      () => undefined,
-      (cause: unknown) => cause,
-    )
-    expect(error).toBeInstanceOf(Error)
-    if (!(error instanceof Error)) throw error
-    expect(error.message).toBe("Worktree directory unavailable")
-    expect(error.name).toBe("WorktreeError")
-    expect(error).toMatchObject(body)
-  }
 })
 
 test("client errors keep the reason and describe the failure in the message", async () => {
@@ -440,11 +370,10 @@ test("experimental wellknown integration add uses the public HTTP contract", asy
 
   await client.experimental.integration.wellknown.add({
     url: "https://example.com",
-    zone: "zone001",
   })
 
   expect(request?.method).toBe("POST")
-  expect(request?.url).toBe("http://localhost:3000/api/experimental/integration/wellknown?zone=zone001")
+  expect(request?.url).toBe("http://localhost:3000/api/experimental/integration/wellknown")
   expect(await request?.json()).toEqual({ url: "https://example.com" })
 })
 
@@ -524,85 +453,6 @@ test("file.read returns binary content from the public HTTP contract", async () 
 
   expect(Array.from(content)).toEqual([104, 105])
   expect(request?.url).toBe("http://localhost:3000/api/fs/read/src/a%20b%23c.ts?zone=zone001")
-})
-
-test("all worktree operations require a project ID", async () => {
-  const requests: Request[] = []
-  const client = ZoneCode.make({
-    baseUrl: "http://localhost:3000",
-    fetch: async (input, init) => {
-      const request = input instanceof Request ? input : new Request(input, init)
-      requests.push(request)
-      if (request.method === "GET") return Response.json([{ directory: "/tmp/project" }])
-      if (request.method === "POST" && new URL(request.url).pathname === "/api/worktree")
-        return Response.json({ directory: "/tmp/worktrees/api" })
-      if (request.method === "POST") return new Response(null, { status: 204 })
-      return new Response(null, { status: 204 })
-    },
-  })
-
-  expect(await client.worktree.list({ projectID: "project" })).toEqual([{ directory: "/tmp/project" }])
-  expect(
-    await client.worktree.create({
-      projectID: "project",
-      directory: "/tmp/worktrees",
-      name: "api",
-    }),
-  ).toEqual({ directory: "/tmp/worktrees/api" })
-  await client.worktree.remove({
-    projectID: "project",
-    directory: "/tmp/worktrees/api",
-    force: false,
-  })
-  await client.worktree.refresh({ projectID: "project" })
-
-  expect(requests.map((request) => [request.method, request.url])).toEqual([
-    ["GET", "http://localhost:3000/api/worktree?projectID=project"],
-    ["POST", "http://localhost:3000/api/worktree"],
-    ["DELETE", "http://localhost:3000/api/worktree"],
-    ["POST", "http://localhost:3000/api/worktree/refresh"],
-  ])
-  expect(await requests[1]?.json()).toEqual({
-    projectID: "project",
-    directory: "/tmp/worktrees",
-    name: "api",
-  })
-  expect(await requests[2]?.json()).toEqual({ projectID: "project", directory: "/tmp/worktrees/api", force: false })
-  expect(await requests[3]?.json()).toEqual({ projectID: "project" })
-})
-
-test("worktree operations use the explicit project even with default location headers", async () => {
-  const requests: Request[] = []
-  const client = ZoneCode.make({
-    baseUrl: "http://localhost:3000",
-    headers: { "x-zonecode-directory": "/unrelated" },
-    fetch: async (input, init) => {
-      const request = new Request(input, init)
-      requests.push(request)
-      if (request.method === "GET") return Response.json([{ directory: "/configured/task", strategy: "git" }])
-      if (request.method === "DELETE") return new Response(null, { status: 204 })
-      if (new URL(request.url).pathname.endsWith("/refresh")) return new Response(null, { status: 204 })
-      return Response.json({ directory: "/configured/task" })
-    },
-  })
-  expect(await client.worktree.create({ projectID: "project", name: "task" })).toEqual({
-    directory: "/configured/task",
-  })
-  expect(requests[0]?.url).toBe("http://localhost:3000/api/worktree")
-  expect(await requests[0]?.json()).toEqual({ projectID: "project", name: "task" })
-  await client.worktree.remove({
-    projectID: "project",
-    directory: "/configured/task",
-    force: true,
-  })
-  await client.worktree.refresh({ projectID: "project" })
-  expect(requests[1]?.url).toBe("http://localhost:3000/api/worktree")
-  expect(await requests[1]?.json()).toEqual({ projectID: "project", directory: "/configured/task", force: true })
-  expect(requests[2]?.url).toBe("http://localhost:3000/api/worktree/refresh")
-  expect(await client.worktree.list({ projectID: "project" })).toEqual([
-    { directory: "/configured/task", strategy: "git" },
-  ])
-  expect(requests[3]?.url).toBe("http://localhost:3000/api/worktree?projectID=project")
 })
 
 test("shell list and remove use the public HTTP contract", async () => {

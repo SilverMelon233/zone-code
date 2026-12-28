@@ -43,7 +43,6 @@ const setup: Plugin.Setup<typeof Btw> = (ctx) => {
       title: ctx.t("command.title"),
       description: ctx.t("command.description"),
       group: ctx.t("command.category.session"),
-      section: "session",
       slash: { name: "btw", arguments: true },
       hidden: true,
       // Offered only while a session is open in a desktop-width window.

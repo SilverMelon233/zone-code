@@ -1,7 +1,6 @@
 import {
   createEffect,
   createMemo,
-  createSignal,
   For,
   mapArray,
   type JSX,
@@ -24,13 +23,12 @@ import { DraftTabItem, TabNavItem, type TabCloseActions } from "@/shell/titlebar
 import { isSidebarSelectionModifier, useSidebarSelection, type SidebarSelectableHandlers } from "./sidebar-selection"
 import { useGlobal, type ServerCtx } from "@/runtime/server/runtime"
 import { useLanguage } from "@/runtime/i18n/language"
-import { useCommand } from "@/shell/commands/command"
 import { useTabs } from "@/shell/tabs/tabs"
 import { useSessionTabAvatarState } from "@/shell/layout/project-avatar-state"
 import { createTabComposerState } from "@/composer/persistence"
 import { base64Encode } from "@zonecode/util/encode"
 import { showToast } from "@/shell/notifications/toast"
-import { adjacentTabKey, mergeVisibleTabOrder } from "./tab-order"
+import { mergeVisibleTabOrder } from "./tab-order"
 import { Button } from "@zonecode/ui/button"
 import { useDialog } from "@zonecode/ui/context/dialog"
 import { Dialog, DialogFooter, DialogHeader, DialogTitleGroup } from "@zonecode/ui/dialog"
@@ -41,22 +39,11 @@ import { notifySessionTabsRemoved } from "./session-events"
 import type { SessionTabView } from "./tab-load-machine"
 import { createTabStripModel } from "./tab-strip-model"
 import { setSidebarUnread } from "@/shell/sidebar-peek"
-import { createSideFocus } from "@/runtime/plugin/closed-tabs"
-import { createEventListener } from "@solid-primitives/event-listener"
-import {
-  INITIAL_TAB_HINTS_STATE,
-  selectTabHintsShown,
-  transitionTabHints,
-  type TabHintsEffect,
-  type TabHintsEvent,
-} from "./tab-hints-machine"
 import type { SessionInfo } from "@zonecode/client/promise"
 
-const IS_MAC = typeof navigator !== "undefined" && /(Mac|iPod|iPhone|iPad)/.test(navigator.platform)
+export const previousSessionCommand = { id: "session.previous" }
 
-export const previousSessionCommand = { id: "session.previous", keybind: "alt+arrowup" }
-
-export const nextSessionCommand = { id: "session.next", keybind: "alt+arrowdown" }
+export const nextSessionCommand = { id: "session.next" }
 
 function SessionTabSlot(
   props: TabCloseActions & {
@@ -74,7 +61,6 @@ function SessionTabSlot(
     unread: boolean
     attention: boolean
     loading: boolean
-    shortcut?: number
     fallbackTitle?: string
     fallbackDirectory?: string
     muted?: boolean
@@ -146,7 +132,6 @@ function SessionTabSlot(
         unread={props.unread}
         attention={props.attention}
         loading={props.loading}
-        shortcut={props.shortcut}
         label={props.label}
         hideAvatar={props.hideAvatar}
         fallbackTitle={props.fallbackTitle}
@@ -184,7 +169,6 @@ function SessionTabEntry(
     serverCtx: ServerCtx | undefined
     view: SessionTabView
     status: SessionTabStatus | undefined
-    shortcut?: number
     muted?: boolean
     menuItems?: () => JSX.Element
     customDrag?: boolean
@@ -263,7 +247,6 @@ function SessionTabEntry(
         unread={props.status?.unread() ?? false}
         attention={props.status?.attention() ?? false}
         loading={props.status?.loading() ?? false}
-        shortcut={props.shortcut}
         fallbackTitle={
           {
             session: language.t("session.tab.session"),
@@ -370,145 +353,6 @@ function createSessionTabTracker(input: {
   }
 }
 
-/**
- * The keyboard shortcuts over a sidebar's session rows, in display order: ⌘1-9 pick a row (numbered while ⌘ is held),
- * ⌥↑/⌥↓ step through rows, and ⇧⌥↑/⇧⌥↓ step to the next unread one. Returns whether the number hints show.
- */
-export function createSessionRowNavigation(input: {
-  keys: () => string[]
-  current: () => string | undefined
-  unread: (key: string) => boolean
-  /** `reveal` asks to scroll the picked row into view. */
-  navigate: (key: string, reveal: boolean) => void
-}) {
-  const command = useCommand()
-  const language = useLanguage()
-
-  const selectAdjacent = (offset: -1 | 1, include?: (key: string) => boolean) => {
-    const key = adjacentTabKey(input.keys(), input.current(), offset, include)
-
-    if (key) input.navigate(key, false)
-  }
-
-  command.register("titlebar-tab-cycle", () => [
-    {
-      id: `tab.prev`,
-      category: "tab",
-      title: "",
-      keybind: `mod+option+ArrowLeft,ctrl+shift+tab`,
-      hidden: true,
-      onSelect: () => selectAdjacent(-1),
-    },
-    {
-      id: `tab.next`,
-      category: "tab",
-      title: "",
-      keybind: `mod+option+ArrowRight,ctrl+tab`,
-      hidden: true,
-      onSelect: () => selectAdjacent(1),
-    },
-    {
-      ...previousSessionCommand,
-      category: language.t("command.category.session"),
-      title: language.t("command.session.previous"),
-      onSelect: () => selectAdjacent(-1),
-    },
-    {
-      ...nextSessionCommand,
-      category: language.t("command.category.session"),
-      title: language.t("command.session.next"),
-      onSelect: () => selectAdjacent(1),
-    },
-    {
-      id: "session.previous.unseen",
-      category: language.t("command.category.session"),
-      title: language.t("command.session.previous.unseen"),
-      keybind: "shift+alt+arrowup",
-      onSelect: () => selectAdjacent(-1, input.unread),
-    },
-    {
-      id: "session.next.unseen",
-      category: language.t("command.category.session"),
-      title: language.t("command.session.next.unseen"),
-      keybind: "shift+alt+arrowdown",
-      onSelect: () => selectAdjacent(1, input.unread),
-    },
-  ])
-
-  // One registration numbers the visible rows, so a reorder, a close or a row coming into view never leaves two rows
-  // holding the same number while their owners update.
-  command.register("titlebar-tab-numbers", () =>
-    input
-      .keys()
-      .slice(0, 9)
-      .map((key, index) => ({
-        id: `tab.${index + 1}`,
-        category: "tab",
-        title: "",
-        keybind: `mod+${index + 1}`,
-        hidden: true,
-        onSelect: () => input.navigate(key, true),
-      })),
-  )
-
-  // Inside the side panel the same keys pick side tabs, so the numbers stay hidden there.
-  const [hints, setHints] = createSignal(INITIAL_TAB_HINTS_STATE)
-  const side = createSideFocus()
-  let hintTimer: ReturnType<typeof setTimeout> | undefined
-
-  const dispatchHints = (event: TabHintsEvent) => {
-    const next = transitionTabHints(hints(), event)
-
-    if (next.state !== hints()) setHints(next.state)
-    next.effects.forEach(runHintsEffect)
-  }
-
-  function runHintsEffect(effect: TabHintsEffect) {
-    clearTimeout(hintTimer)
-
-    if (effect.type === "delay.clear") return
-    hintTimer = setTimeout(() => dispatchHints({ type: "delay.elapsed", attempt: effect.attempt }), effect.delayMs)
-  }
-
-  const held = (event: KeyboardEvent | PointerEvent) => ({
-    mod: IS_MAC ? event.metaKey : event.ctrlKey,
-    extra: event.shiftKey || event.altKey || (IS_MAC ? event.ctrlKey : event.metaKey),
-  })
-
-  createEventListener(
-    window,
-    "keydown",
-    (event) =>
-      dispatchHints({
-        type: "key.down",
-        key:
-          event.key === (IS_MAC ? "Meta" : "Control")
-            ? "mod"
-            : /^Digit[1-9]$/.test(event.code) || /^[1-9]$/.test(event.key)
-              ? "digit"
-              : "other",
-        ...held(event),
-      }),
-    { capture: true },
-  )
-  createEventListener(window, "keyup", (event) => dispatchHints({ type: "modifiers", ...held(event) }), {
-    capture: true,
-  })
-  createEventListener(
-    window,
-    ["pointermove", "pointerdown"],
-    (event) => dispatchHints({ type: "modifiers", ...held(event) }),
-    { capture: true, passive: true },
-  )
-  createEventListener(window, "blur", () => dispatchHints({ type: "window.left" }))
-  createEventListener(document, "visibilitychange", () => {
-    if (document.hidden) dispatchHints({ type: "window.left" })
-  })
-  onCleanup(() => dispatchHints({ type: "disposed" }))
-
-  return () => selectTabHintsShown(hints()) && !side.focused()
-}
-
 /** Loads what an unselected session row shows: metadata, and the inbox and requests that keep it busy or waiting. */
 export function syncInactiveSession(ctx: ServerCtx, id: string) {
   const requestIDs = [...new Set([id, ...ctx.data.session.family(id)])].filter((sessionID) =>
@@ -539,7 +383,6 @@ function DraftTabSlot(
     active: boolean
     orientation: "horizontal" | "vertical"
     title: string
-    shortcut?: number
     customDrag?: boolean
     dragSource?: boolean
     offsetY?: number
@@ -600,7 +443,6 @@ function DraftTabSlot(
         }}
         href={tabHref(props.tab)}
         title={props.title}
-        shortcut={props.shortcut}
         label={props.label}
         onNavigate={() => props.onNavigate(ref)}
         onClose={props.onClose}
@@ -742,8 +584,6 @@ export function TitlebarTabStrip(props: {
 
   const trackerByKey = createMemo(() => new Map(trackers()))
 
-  const unread = (key: string) => !!trackerByKey().get(key)?.unread()
-
   const leading = () => props.leading
 
   const leadingKeys = () => leading()?.keys ?? []
@@ -760,32 +600,7 @@ export function TitlebarTabStrip(props: {
     onCleanup(() => setSidebarUnread(false))
   })
 
-  // Number keys reveal the tab they pick; the other shortcuts follow the selection.
   const tabRefs = new Map<string, () => HTMLDivElement | undefined>()
-
-  const hints = createSessionRowNavigation({
-    keys: () => [...leadingKeys(), ...model.visibleTabIds()],
-    current: () => (props.currentTab ? model.keyOf(props.currentTab) : undefined),
-    unread: (key) => unread(key) || (leadingKeys().includes(key) && !!leading()?.unread(key)),
-    navigate: (key, reveal) => {
-      if (leadingKeys().includes(key)) {
-        leading()?.navigate(key, reveal)
-
-        return
-      }
-
-      const tab = model.tabByKey(key)
-
-      if (tab) props.onNavigate(tab, reveal ? tabRefs.get(key)?.() : undefined)
-    },
-  })
-
-  const shortcut = (index: number) => {
-    if (index < 0) return
-    const position = index + leadingKeys().length
-
-    return position < 9 ? position + 1 : undefined
-  }
 
   function renderTab(tab: Tab, section?: TabStripSection) {
     const id = model.keyOf(tab)
@@ -832,7 +647,6 @@ export function TitlebarTabStrip(props: {
 
     const label = () => (vertical() ? props.tabLabel?.(tab) : undefined)
     const active = () => model.isCurrentTab(tab)
-    const shortcutNumber = createMemo(() => shortcut(visibleIndex()))
     const view = createMemo(() => model.view(id))
     const status = createMemo(() => trackerByKey().get(id))
 
@@ -852,7 +666,6 @@ export function TitlebarTabStrip(props: {
           serverCtx={serverCtx()}
           view={view()}
           status={status()}
-          shortcut={shortcutNumber()}
           muted={vertical() ? props.tabMuted?.(tab) : undefined}
           menuItems={vertical() && props.tabMenu ? () => props.tabMenu?.(tab) : undefined}
           customDrag={!!customDrag()}
@@ -884,7 +697,6 @@ export function TitlebarTabStrip(props: {
         active={active() && props.highlightActive !== false}
         orientation={vertical() ? "vertical" : "horizontal"}
         title={language.t("session.tab.session")}
-        shortcut={shortcutNumber()}
         customDrag={!!customDrag()}
         dragSource={customDrag()?.isDraggingTab(id)}
         offsetY={customDrag()?.tabTransformY(id)}
@@ -995,7 +807,6 @@ export function TitlebarTabStrip(props: {
     <div
       data-slot={vertical() ? "vertical-tabs" : "titlebar-tabs"}
       data-orientation={vertical() ? "vertical" : "horizontal"}
-      data-shortcut-hints={hints() ? "" : undefined}
       class="relative min-w-0"
       classList={{ "min-h-0 overflow-hidden": vertical() }}
     >

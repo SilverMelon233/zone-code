@@ -2,7 +2,7 @@ export * as Project from "./project.js"
 
 import { Cache, Context, Duration, Effect, Exit, Layer, Option, Schedule, Schema, Scope } from "effect"
 import { ChildProcess, type ChildProcessSpawner } from "effect/process"
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, notLike, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, notLike, sql } from "drizzle-orm"
 import path, { type PlatformPath } from "path"
 import { AbsolutePath, RelativePath } from "./schema.js"
 import { Bus } from "./bus.js"
@@ -10,7 +10,6 @@ import { Database } from "./database/database.js"
 import { EnvironmentHost } from "./environment/host.js"
 import { WorkspaceConnector } from "./environment/workspace-connector.js"
 import { Workspace } from "@zonecode/schema/workspace"
-import { Worktree } from "@zonecode/schema/worktree"
 import { FSUtil } from "@zonecode/util/fs-util"
 import { Git } from "./git.js"
 import { AppProcess, collectStream } from "@zonecode/util/process"
@@ -22,7 +21,6 @@ import { ProjectTable, upsertProject, visibleProject } from "./project/sql.js"
 import { KV } from "./kv.js"
 import { ProjectIcon } from "./project/icon.js"
 import { SessionTable } from "./session/sql.js"
-import { WorktreeTable } from "./worktree/sql.js"
 
 export const ID = ProjectSchema.ID
 export type ID = ProjectSchema.ID
@@ -217,19 +215,7 @@ const layer = Layer.effect(
     const scratchRoot = path.join(yield* fs.resolve(global.data), "scratch")
 
     const directoryID = (directory: AbsolutePath) => ID.make(Hash.fast(`directory:${directory}`))
-    const announcing = new Set<string>()
     const refreshingIcons = new Set<ID>()
-    const migrateSnapshot = Effect.fnUntraced(function* (fromID: ID, toID: ID, directory: AbsolutePath) {
-      const worktree = yield* fs.realPath(directory).pipe(Effect.catch(() => fs.resolve(directory)))
-      const key = Hash.fast(worktree)
-      const source = path.join(global.data, "snapshot", fromID, key)
-      const target = path.join(global.data, "snapshot", toID, key)
-      if (!(yield* fs.existsSafe(source))) return
-      if (yield* fs.existsSafe(target)) return
-      yield* fs.ensureDir(path.dirname(target))
-      yield* fs.rename(source, target)
-    })
-
     const persist = Effect.fnUntraced(function* (
       project: Resolved,
       local = true,
@@ -368,102 +354,6 @@ const layer = Layer.effect(
           Effect.ignoreCause,
           Effect.forkIn(scope),
         )
-      }
-      if (!project.vcs) return project
-      const directories: Array<{ projectID: ID; directory: AbsolutePath; strategy?: Worktree.StrategyID }> = [
-        { projectID: project.id, directory: project.canonical },
-      ]
-      if (project.directory !== project.canonical)
-        directories.push({
-          projectID: project.id,
-          directory: project.directory,
-          strategy: project.vcs.type === "git" ? Worktree.StrategyID.make("git") : undefined,
-        })
-      // A missing directory row means this directory's resolution is a new durable
-      // fact. The row insert commits atomically with the event, so a crash between
-      // checks retries on the next resolve instead of stranding the announcement.
-      // The in-flight set keeps concurrent resolves from publishing the same fact
-      // twice.
-      for (const item of directories) {
-        const key = item.projectID + "\u0000" + item.directory
-        if (announcing.has(key)) continue
-        announcing.add(key)
-        yield* Effect.gen(function* () {
-          const stored = yield* db
-            .select({ directory: WorktreeTable.directory })
-            .from(WorktreeTable)
-            .where(and(eq(WorktreeTable.project_id, item.projectID), eq(WorktreeTable.directory, item.directory)))
-            .get()
-            .pipe(Effect.orDie)
-          if (stored) return
-          if (legacy && legacy !== item.projectID) {
-            yield* migrateSnapshot(legacy, item.projectID, item.directory).pipe(Effect.ignore)
-          }
-          const directory = AbsolutePath.make(yield* fs.resolve(item.directory))
-          const dirID = directoryID(directory)
-          const markerless = yield* db
-            .select({ id: ProjectTable.id, directory: ProjectTable.worktree })
-            .from(ProjectTable)
-            .where(
-              and(
-                isNull(ProjectTable.vcs),
-                gte(ProjectTable.worktree, directory),
-                lte(ProjectTable.worktree, AbsolutePath.make(directory + "\uffff")),
-              ),
-            )
-            .all()
-            .pipe(Effect.orDie)
-          const adopted = yield* Effect.filter(markerless, (candidate) =>
-            Effect.gen(function* () {
-              if (candidate.id === item.projectID) return false
-              if (!FSUtil.contains(directory, candidate.directory)) return false
-              const found = yield* fs
-                .up({ targets: [".git", ".hg"], start: candidate.directory, stop: directory, mode: "first" })
-                .pipe(Effect.orElseSucceed(() => []))
-              if (!found[0]) return false
-              return (yield* fs.resolve(path.dirname(found[0]))) === directory
-            }),
-          )
-          const dirRow =
-            legacy && dirID !== item.projectID
-              ? yield* db
-                  .select({ id: ProjectTable.id })
-                  .from(ProjectTable)
-                  .where(eq(ProjectTable.id, dirID))
-                  .get()
-                  .pipe(Effect.orDie)
-              : undefined
-          const fallbackPrevious = item.projectID === dirID ? ID.global : dirID
-          const cachedPrevious = project.previous && project.previous !== legacy ? project.previous : undefined
-          const resolvedPrevious = legacyRow
-            ? legacyRow.id
-            : (cachedPrevious ?? (dirRow ? dirID : (project.previous ?? fallbackPrevious)))
-          const adoptedIDs = [
-            ...new Set([
-              ...adopted.map((candidate) => candidate.id),
-              ...(legacyRow && cachedPrevious && cachedPrevious !== item.projectID ? [cachedPrevious] : []),
-              ...(legacyRow && dirRow && dirID !== item.projectID ? [dirID] : []),
-            ]),
-          ]
-          yield* bus.publish(
-            Worktree.Event.Resolved,
-            {
-              projectID: item.projectID,
-              directory: item.directory,
-              previous: resolvedPrevious,
-              ...(adoptedIDs.length ? { adopted: adoptedIDs } : {}),
-            },
-            {
-              commit: () =>
-                db
-                  .insert(WorktreeTable)
-                  .values({ project_id: item.projectID, directory: item.directory, strategy: item.strategy })
-                  .onConflictDoNothing()
-                  .run()
-                  .pipe(Effect.orDie, Effect.asVoid),
-            },
-          )
-        }).pipe(Effect.ensuring(Effect.sync(() => announcing.delete(key))))
       }
       if (legacyRow && legacyRow.time_archived === null) {
         const archived = yield* db
@@ -863,26 +753,16 @@ const layer = Layer.effect(
         .where(and(visibleProject, idle, ne(ProjectTable.id, ID.global)))
         .all()
         .pipe(Effect.orDie)
-      const worktrees = yield* db.select().from(WorktreeTable).all().pipe(Effect.orDie)
       // Treat unreadable paths as present so transient filesystem errors never archive a Project.
       const exists = (directory: AbsolutePath) => fs.exists(directory).pipe(Effect.orElseSucceed(() => true))
       yield* Effect.forEach(
         projects,
         Effect.fnUntraced(function* (project) {
           if (yield* exists(project.canonical)) return
-          const known = worktrees.filter(
-            (item) => item.project_id === project.id && item.directory !== project.canonical,
-          )
-          const surviving = yield* Effect.filter(known, (item) => exists(item.directory))
-          // Linked worktrees carry a strategy; only another main checkout can become the canonical directory.
-          const main = surviving.find((item) => !item.strategy)
-          if (!main && surviving.length) return
           const row = yield* db
             .update(ProjectTable)
             .set(
-              main
-                ? { worktree: main.directory }
-                : { time_archived: Date.now(), time_updated: sql`${ProjectTable.time_updated}` },
+              { time_archived: Date.now(), time_updated: sql`${ProjectTable.time_updated}` },
             )
             .where(and(eq(ProjectTable.id, project.id), idle))
             .returning()

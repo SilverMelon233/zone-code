@@ -42,26 +42,6 @@ test("server.info decodes the readiness response", async () => {
   })
 })
 
-test("vcs.base decodes nullable review-base metadata", async () => {
-  const zone = { zone: "zone001", directory: AbsolutePath.make("/home/zone001") }
-  const base = {
-    name: "release",
-    ref: "refs/remotes/origin/release",
-    source: "reflog",
-  }
-  for (const data of [base, null]) {
-    const httpClient = HttpClient.make((request) =>
-      Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({ zone, data }))),
-    )
-    const result = await Effect.gen(function* () {
-      const client = yield* ZoneCode.make({ baseUrl: "http://localhost:3000" })
-      return yield* client.vcs.base({ zone: "zone001" })
-    }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient), Effect.runPromise)
-    expect(result.data).toEqual(data)
-    expect(result.zone.directory).toBe("/home/zone001")
-  }
-})
-
 test("session.get returns the decoded Effect projection", async () => {
   const httpClient = HttpClient.make((request) =>
     Effect.succeed(HttpClientResponse.fromWeb(request, Response.json(session))),

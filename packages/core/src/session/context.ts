@@ -22,7 +22,6 @@ import { InstructionBuiltIns } from "../instructions/builtins.js"
 import { Location } from "../location.js"
 import { MachineInstructions } from "../machine/instructions.js"
 import { Environments } from "../environments.js"
-import { EnvSecretInstructions } from "../env-secret/instructions.js"
 import { ReferenceInstructions } from "../reference/instructions.js"
 import { Tool } from "../tool.js"
 import { WebSearch } from "../websearch.js"
@@ -122,7 +121,6 @@ const layer = Layer.effect(
     const machineInstructions = yield* MachineInstructions.Service
     const models = yield* SessionRunnerModel.Service
     const request = yield* SessionModelRequest.Service
-    const envSecretInstructions = yield* EnvSecretInstructions.Service
     const referenceInstructions = yield* ReferenceInstructions.Service
     const store = yield* SessionStore.Service
     const registry = yield* Tool.Service
@@ -220,7 +218,6 @@ const layer = Layer.effect(
         {
           builtins: builtins.load({ cwd: cwd && SessionCwd.describe(cwd, environment.id) }),
           cwd: cwdInstructions.load(cwd, session.id),
-          secrets: envSecretInstructions.load(),
           discovery: discovery.load(),
           references: referenceInstructions.load(),
           machines: machineInstructions.load(),
@@ -240,7 +237,6 @@ const layer = Layer.effect(
           loaded.discovery,
           loaded.builtins,
           loaded.cwd,
-          loaded.secrets,
           loaded.entries,
           // Last: it changes whenever the user switches agents, so the sources above stay cached.
           AgentInstructions.make(agent.info),
@@ -330,7 +326,6 @@ export const node = makeLocationNode({
     Location.node,
     MachineInstructions.node,
     Environments.node,
-    EnvSecretInstructions.node,
     ReferenceInstructions.node,
     SessionCwdInstructions.node,
     SessionRunnerModel.node,

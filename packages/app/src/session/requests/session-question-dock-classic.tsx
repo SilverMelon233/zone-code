@@ -7,24 +7,19 @@ import { DockPrompt } from "@zonecode/session-ui/dock-prompt"
 import { LinkedText } from "@zonecode/session-ui/linked-text"
 import { Markdown } from "@zonecode/session-ui/markdown"
 import { Icon } from "@zonecode/ui/icon"
-import { Keybind } from "@zonecode/ui/keybind"
 import { useSpring } from "@zonecode/ui/motion-spring"
 import { frameLoop, observeReducedMotion, prefersReducedMotion, Spring } from "@zonecode/ui/motion"
 import type { FormInfo } from "@zonecode/client/promise"
 import { useLanguage } from "@/runtime/i18n/language"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
-import { useCommand } from "@/shell/commands/command"
 import { useServerSDK } from "@/runtime/server/client"
 import { createQuestionDock } from "./question-controller"
 import { questionProblem, type QuestionProblem, type QuestionSendAction } from "./question-machine"
 import "./question-answer-composer.css"
-import { questionEnter, type QuestionSubmitKey } from "./question-keys"
-import { fitCustomAnswer, questionSubmitShortcuts } from "./question-submit"
-import { useSettings } from "@/settings/model"
+import { questionEnter } from "./question-keys"
+import { fitCustomAnswer } from "./question-submit"
 import { morph } from "../composer/spring-height"
-
-const IS_MAC = /(Mac|iPod|iPhone|iPad)/.test(navigator.platform)
 
 // Keys typed closer together than this are still the chat draft's, so an arriving question drops them.
 const TYPING_PAUSE_MS = 800
@@ -57,7 +52,6 @@ function Option(props: {
   description?: string
   number: number
   disabled: boolean
-  submit: QuestionSubmitKey
   ref?: (el: HTMLDivElement) => void
   onFocus?: VoidFunction
   onClick: VoidFunction
@@ -76,7 +70,6 @@ function Option(props: {
       role={props.id ? "option" : props.multi ? "checkbox" : "radio"}
       aria-selected={props.id ? props.picked : undefined}
       aria-checked={props.id ? undefined : props.picked}
-      aria-keyshortcuts={props.number <= 9 ? String(props.number) : undefined}
       aria-disabled={props.disabled}
       tabindex={props.id ? undefined : props.disabled ? -1 : 0}
       onFocus={props.onFocus}
@@ -106,7 +99,7 @@ function Option(props: {
       onKeyDown={(event) => {
         if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
 
-        const enter = questionEnter(event, props.submit)
+        const enter = questionEnter(event)
 
         if (event.key !== " " && !enter) return
         event.preventDefault()
@@ -129,14 +122,6 @@ function Option(props: {
           </span>
         </Show>
       </span>
-      <Show when={props.number <= 9}>
-        <Keybind
-          keys={[String(props.number)]}
-          variant={props.picked ? "outline" : "neutral"}
-          data-slot="question-option-shortcut"
-          aria-hidden="true"
-        />
-      </Show>
     </div>
   )
 }
@@ -149,10 +134,7 @@ export const SessionQuestionDockClassic: Component<{
   respond?: (action: QuestionSendAction) => void
 }> = (props) => {
   const language = useLanguage()
-  const command = useCommand()
-  const settings = useSettings()
   // The New question UI sends with Enter, as the chat composer does; the submit key setting is the classic dock's.
-  const submitKey = (): QuestionSubmitKey => (props.composer ? "enter" : settings.general.questionSubmitKey())
 
   const form = createQuestionDock({
     ...(props.respond ? { respond: props.respond } : { sdk: useServerSDK() }),
@@ -445,8 +427,6 @@ export const SessionQuestionDockClassic: Component<{
   })
 
   const sending = form.busy
-  const shortcuts = createMemo(() => questionSubmitShortcuts(submitKey(), IS_MAC, language.t("common.key.ctrl")))
-  const backShortcut = () => (IS_MAC ? "⌘[" : `${language.t("common.key.alt")}+←`)
 
   const reject = form.dismiss
 
@@ -511,7 +491,7 @@ export const SessionQuestionDockClassic: Component<{
       return
     }
 
-    const enter = questionEnter(event, submitKey())
+    const enter = questionEnter(event)
 
     if (enter === "submit") {
       event.preventDefault()
@@ -552,24 +532,12 @@ export const SessionQuestionDockClassic: Component<{
       return
     }
 
-    const previous = IS_MAC
-      ? event.metaKey && !event.ctrlKey && !event.altKey && event.key === "["
-      : event.altKey && !event.ctrlKey && !event.metaKey && event.key === "ArrowLeft"
+    const previous = event.altKey && !event.ctrlKey && !event.metaKey && event.key === "ArrowLeft"
 
     if (previous) {
       if (event.repeat) return
       event.preventDefault()
       back()
-
-      return
-    }
-
-    const mod = (event.metaKey || event.ctrlKey) && !event.altKey
-
-    if (mod && event.key === "Enter") {
-      if (event.repeat) return
-      event.preventDefault()
-      enterAnswer()
 
       return
     }
@@ -799,19 +767,6 @@ export const SessionQuestionDockClassic: Component<{
 
   onCleanup(() => stopResize?.())
 
-  command.register("session.question.back", () => [
-    {
-      id: "session.question.back",
-      title: language.t("ui.common.back"),
-      keybind: IS_MAC ? "mod+[" : "alt+arrowleft",
-      hidden: true,
-      // Stay registered while sending so the shortcut does not fall through to history navigation.
-      disabled: form.tab() <= 0,
-      when: () => form.tab() > 0,
-      onSelect: back,
-    },
-  ])
-
   const minimize = () => {
     if (sending() || store.minimized) return
 
@@ -935,7 +890,7 @@ export const SessionQuestionDockClassic: Component<{
         }
 
         // The other Enter starts a new line, as the field does by itself.
-        if (questionEnter(e, submitKey()) !== "submit") return
+        if (questionEnter(e) !== "submit") return
         e.preventDefault()
 
         if (!e.repeat) next()
@@ -1043,7 +998,6 @@ export const SessionQuestionDockClassic: Component<{
                         disabled={sending()}
                         onClick={reject}
                         aria-label={language.t("ui.common.dismiss")}
-                        aria-keyshortcuts="Escape"
                       />
                     </Tooltip>
                   </Show>
@@ -1109,7 +1063,7 @@ export const SessionQuestionDockClassic: Component<{
                   form.selectCustom()
                 }}
                 onKeyDown={(event) => {
-                  if (event.ctrlKey || event.metaKey || questionEnter(event, submitKey()) !== "submit") return
+                  if (event.ctrlKey || event.metaKey || questionEnter(event) !== "submit") return
                   event.preventDefault()
 
                   if (!event.repeat) next()
@@ -1120,7 +1074,7 @@ export const SessionQuestionDockClassic: Component<{
             </Show>
             <Show when={props.composer && allowCustom()}>{customField()}</Show>
             <Show when={!props.composer}>
-              <Button variant="ghost" size="large" disabled={sending()} onClick={reject} aria-keyshortcuts="Escape">
+              <Button variant="ghost" size="large" disabled={sending()} onClick={reject}>
                 {language.t("ui.common.dismiss")}
               </Button>
             </Show>
@@ -1128,19 +1082,13 @@ export const SessionQuestionDockClassic: Component<{
               <Show when={form.tab() > 0 && !props.composer}>
                 <Tooltip
                   placement="top"
-                  value={
-                    <>
-                      {language.t("ui.common.back")}
-                      <span style={{ opacity: 0.6 }}>{backShortcut()}</span>
-                    </>
-                  }
+                  value={language.t("ui.common.back")}
                 >
                   <Button
                     variant="neutral"
                     size="large"
                     disabled={sending()}
                     onClick={back}
-                    aria-keyshortcuts={IS_MAC ? "Meta+[" : "Alt+ArrowLeft"}
                   >
                     {language.t("ui.common.back")}
                   </Button>
@@ -1148,12 +1096,7 @@ export const SessionQuestionDockClassic: Component<{
               </Show>
               <Tooltip
                 placement="top"
-                value={
-                  <>
-                    {advanceLabel()}
-                    <span style={{ opacity: 0.6 }}>{shortcuts().label}</span>
-                  </>
-                }
+                value={advanceLabel()}
               >
                 <Button
                   variant={last() ? (props.composer ? "submit" : "contrast") : "neutral"}
@@ -1161,7 +1104,6 @@ export const SessionQuestionDockClassic: Component<{
                   disabled={sending()}
                   onClick={next}
                   aria-label={advanceLabel()}
-                  aria-keyshortcuts={shortcuts().aria}
                 >
                   <span data-slot="question-advance-labels" aria-hidden="true">
                     <span data-slot="question-advance-label" data-active={!last()}>
@@ -1232,7 +1174,6 @@ export const SessionQuestionDockClassic: Component<{
                 description={opt.description}
                 number={i() + 1}
                 disabled={sending()}
-                submit={submitKey()}
                 ref={(el) => (optsRef[i()] = el)}
                 onFocus={() => setStore("focus", i())}
                 onClick={() => (props.composer && !multi() ? commit(i()) : selectOption(i()))}
@@ -1263,12 +1204,11 @@ export const SessionQuestionDockClassic: Component<{
                 role={multi() ? "checkbox" : "radio"}
                 aria-checked={on()}
                 aria-label={customLabel()}
-                aria-keyshortcuts={count() <= 9 ? String(count()) : undefined}
                 disabled={sending()}
                 onFocus={() => setStore("focus", options().length)}
                 onClick={customToggle}
                 onKeyDown={(event) => {
-                  if (event.ctrlKey || event.metaKey || questionEnter(event, submitKey()) !== "submit") return
+                  if (event.ctrlKey || event.metaKey || questionEnter(event) !== "submit") return
                   event.preventDefault()
 
                   if (!event.repeat) commitCustomToggle()
@@ -1277,14 +1217,6 @@ export const SessionQuestionDockClassic: Component<{
                 <Mark multi={multi()} picked={on()} />
               </button>
               {customField()}
-              <Show when={count() <= 9}>
-                <Keybind
-                  keys={[String(count())]}
-                  variant={on() ? "outline" : "neutral"}
-                  data-slot="question-option-shortcut"
-                  aria-hidden="true"
-                />
-              </Show>
             </div>
           </Show>
         </div>

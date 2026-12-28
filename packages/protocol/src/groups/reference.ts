@@ -1,8 +1,7 @@
-import { Location } from "@zonecode/schema/location"
 import { Reference } from "@zonecode/schema/reference"
 import { Schema, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
-import { LocationQuery, locationQueryOpenApi } from "./location.js"
+import { ZoneQuery, zoneQueryOpenApi, ZoneResponse } from "./query.js"
 
 const PublicLocalSource = Schema.Struct(Struct.omit(Reference.LocalSource.fields, ["description", "hidden"])).annotate({
   identifier: "Reference.LocalSource",
@@ -22,10 +21,10 @@ const PublicInfo = Schema.Struct({
 export const ReferenceGroup = HttpApiGroup.make("server.reference")
   .add(
     HttpApiEndpoint.get("reference.list", "/api/reference", {
-      query: LocationQuery,
-      success: Location.response(Schema.Array(PublicInfo)),
+      query: ZoneQuery,
+      success: ZoneResponse(Schema.Array(PublicInfo)),
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "reference.list",

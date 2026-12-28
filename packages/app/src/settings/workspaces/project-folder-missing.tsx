@@ -1,12 +1,12 @@
 import { Icon } from "@zonecode/ui/icon"
 import { Show } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import "./project.css"
 
 export function ProjectFolderMissing() {
   const language = useLanguage()
-  const location = useWorkspaceLocation()
+  const location = useZone()
 
   return (
     <Show when={location().missing}>

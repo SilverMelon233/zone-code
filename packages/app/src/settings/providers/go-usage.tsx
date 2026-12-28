@@ -11,15 +11,25 @@ import { GoMeter } from "@/usage/go-meter"
 export function SettingsGoUsage(props: { directory: string | undefined; zone?: string }) {
   const data = useData()
   const dialog = useDialog()
-  const location = () => (props.zone ? { zone: props.zone, directory: props.directory ?? `/home/${props.zone}` } : data.location.default())
+  const location = () =>
+    props.zone ? { zone: props.zone, directory: props.directory ?? `/home/${props.zone}` } : undefined
 
-  createEffect(() => void data.location.usage.sync(location()).catch(() => undefined))
+  createEffect(() => {
+    const current = location()
+    if (current) void data.zone.usage.sync(current).catch(() => undefined)
+  })
 
   return (
-    <Show when={data.location.usage.limits(location())?.go}>
+    <Show when={location() && data.zone.usage.limits(location()!)?.go}>
       {(go) => (
         <span class="ms-auto flex min-w-0">
-          <GoMeter go={go()} onViewAll={() => void dialog.show(() => <DialogUsage location={location()} />)} />
+          <GoMeter
+            go={go()}
+            onViewAll={() => {
+              const current = location()
+              if (current) void dialog.show(() => <DialogUsage location={current} />)
+            }}
+          />
         </span>
       )}
     </Show>

@@ -18,7 +18,7 @@ import {
 } from "@/new-session/project/selector"
 import type { useNewSessionLocationDialog } from "@/new-session/location/dialog"
 import { useLanguage } from "@/runtime/i18n/language"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { createProviderTip, ProviderTip } from "@/providers/connect/tip"
 import { NEW_SESSION_CONTENT_WIDTH } from "@/new-session/layout"
 import { useSettings } from "@/settings/model"
@@ -125,7 +125,7 @@ export function NewSessionView(props: {
 }
 
 function NewSessionTips(props: { selection: ComposerModel["model"]["selection"]; onDone: () => void }) {
-  const sdk = useWorkspaceLocation()
+  const sdk = useZone()
   const tip = createProviderTip(() => sdk().ref)
 
   return <ProviderTip tip={tip} selection={props.selection} onDone={props.onDone} />

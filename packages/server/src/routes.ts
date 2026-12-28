@@ -8,13 +8,11 @@ import { Bus } from "@zonecode/core/bus"
 import { EventLogger } from "@zonecode/core/event-logger"
 import { FileSystemSearch } from "@zonecode/core/filesystem/search"
 import { Credential } from "@zonecode/core/credential"
-import { EnvSecret } from "@zonecode/core/env-secret"
 import { Config } from "@zonecode/core/config"
 import { PermissionSaved } from "@zonecode/core/permission/saved"
 import { Project } from "@zonecode/core/project"
 import { BlobStore } from "@zonecode/core/blob-store"
 import { VideoGeneration } from "@zonecode/core/video-generation"
-import { Worktree } from "@zonecode/core/worktree"
 import { Session } from "@zonecode/core/session"
 import { Instance } from "@zonecode/core/instance/service"
 import { SessionAsset } from "@zonecode/core/session/asset"
@@ -77,7 +75,6 @@ const applicationServiceNodes = [
   Job.node,
   Project.node,
   Project.sweepNode,
-  Worktree.node,
   Session.node,
   Instance.node,
   SessionTransfer.node,
@@ -86,7 +83,6 @@ const applicationServiceNodes = [
   SdkPlugins.node,
   PermissionSaved.node,
   Credential.node,
-  EnvSecret.node,
   WellKnown.node,
   SpaceStore.node,
   LocationServiceMap.node,

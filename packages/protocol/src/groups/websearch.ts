@@ -1,18 +1,17 @@
-import { Location } from "@zonecode/schema/location"
 import { WebSearch } from "@zonecode/schema/websearch"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 import { InvalidRequestError, ServiceUnavailableError } from "../errors.js"
-import { LocationQuery, locationQueryOpenApi } from "./location.js"
+import { ZoneQuery, zoneQueryOpenApi, ZoneResponse } from "./query.js"
 
 export const WebSearchGroup = HttpApiGroup.make("server.websearch")
   .add(
     HttpApiEndpoint.get("websearch.providers", "/api/websearch/provider", {
-      query: LocationQuery,
-      success: Location.response(Schema.Array(WebSearch.Provider)),
+      query: ZoneQuery,
+      success: ZoneResponse(Schema.Array(WebSearch.Provider)),
       error: ServiceUnavailableError,
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "websearch.providers",
@@ -23,12 +22,12 @@ export const WebSearchGroup = HttpApiGroup.make("server.websearch")
   )
   .add(
     HttpApiEndpoint.post("websearch.query", "/api/websearch", {
-      query: LocationQuery,
+      query: ZoneQuery,
       payload: Schema.Struct(WebSearch.Input.fields),
-      success: Location.response(WebSearch.Response),
+      success: ZoneResponse(WebSearch.Response),
       error: [InvalidRequestError, ServiceUnavailableError],
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "websearch.query",

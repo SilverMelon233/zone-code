@@ -32,7 +32,6 @@ import { sessionLabel } from "@/session/title"
 import { SessionCopyMenu } from "@/session/session-copy-menu"
 import { SessionReadMenuItem } from "@/session/session-read-menu-item"
 import { shouldOpenSessionInBackground } from "./open"
-import { createAltHold } from "./alt-hold"
 import "./view.css"
 import {
   HomeSessionStatusController,
@@ -88,7 +87,6 @@ export type HomeSessionsViewProps = {
   listView: HomeSessionsListView
   desktop: boolean
   location: (record: HomeSessionRecord) => { worktree: string; branch: string | undefined }
-  onRevealLocations: (record?: HomeSessionRecord) => void
   showProjectName: boolean
   server: ServerConnection.Key
   canCreateSession: boolean
@@ -143,7 +141,6 @@ export function HomeSessionsView(props: HomeSessionsViewProps) {
   // keyed by session ID.
   const [rowState, setRowState] = createSignal(INITIAL_HOME_SESSION_ROW_STATE)
   const [hover, setHover] = createStore<{ sessionID: string | undefined }>({ sessionID: undefined })
-  const showLocations = createAltHold(props.desktop, props.onRevealLocations)
   let longPressTimer: ReturnType<typeof setTimeout> | undefined
   const renames = new Map<number, { controller: AbortController; timer: ReturnType<typeof setTimeout> }>()
 
@@ -245,7 +242,6 @@ export function HomeSessionsView(props: HomeSessionsViewProps) {
       >
         <HomeSessionSearch
           {...props}
-          showLocations={showLocations()}
           hoveredSession={hover.sessionID}
           onHoverSession={(sessionID) => setHover("sessionID", sessionID)}
         />
@@ -353,8 +349,7 @@ export function HomeSessionsView(props: HomeSessionsViewProps) {
                             record={record()}
                             rowState={rowState()}
                             onRowEvent={dispatchRow}
-                            showLocations={showLocations()}
-                            hoveredSession={hover.sessionID}
+                                              hoveredSession={hover.sessionID}
                             onHoverSession={(sessionID) => setHover("sessionID", sessionID)}
                           />
                         )}
@@ -431,7 +426,6 @@ function HomeSessionLeading(props: { record: HomeSessionRecord; open: boolean; u
 
 function HomeSessionSearch(
   props: HomeSessionsViewProps & {
-    showLocations: boolean
     hoveredSession: string | undefined
     onHoverSession: (sessionID: string | undefined) => void
   },
@@ -609,7 +603,6 @@ function HomeSessionSearchResultRow(
   props: HomeSessionsViewProps & {
     record: HomeSessionRecord
     selected: boolean
-    showLocations: boolean
     hoveredSession: string | undefined
     onHoverSession: (sessionID: string | undefined) => void
   },
@@ -642,7 +635,6 @@ function HomeSessionSearchResultRow(
       onMouseEnter={() => {
         props.onSearchHighlight(props.record)
         props.onHoverSession(props.record.session.id)
-        props.onRevealLocations(props.record)
       }}
       onMouseLeave={() => props.onHoverSession(undefined)}
       onMouseDown={(event) => {
@@ -663,11 +655,9 @@ function HomeSessionSearchResultRow(
         </Show>
         <HomeSessionLocation
           location={location()}
-          show={props.showLocations || props.hoveredSession === props.record.session.id}
+          show={props.hoveredSession === props.record.session.id}
           instantHide={
-            !props.showLocations &&
-            props.hoveredSession !== undefined &&
-            props.hoveredSession !== props.record.session.id
+            props.hoveredSession !== undefined && props.hoveredSession !== props.record.session.id
           }
           desktop={props.desktop}
         />
@@ -709,7 +699,6 @@ function HomeSessionRow(
     record: HomeSessionRecord
     rowState: HomeSessionRowState
     onRowEvent: (event: HomeSessionRowEvent) => void
-    showLocations: boolean
     hoveredSession: string | undefined
     onHoverSession: (sessionID: string | undefined) => void
   },
@@ -818,8 +807,7 @@ function HomeSessionRow(
           }}
           onMouseEnter={() => {
             props.onHoverSession(props.record.session.id)
-            props.onRevealLocations(props.record)
-          }}
+              }}
           onMouseLeave={() => props.onHoverSession(undefined)}
           onPointerDown={(event) => {
             if (event.pointerType !== "touch") return props.onRowEvent(POINTER_DOWN)
@@ -877,11 +865,9 @@ function HomeSessionRow(
             </Show>
             <HomeSessionLocation
               location={location()}
-              show={props.showLocations || props.hoveredSession === props.record.session.id}
+              show={props.hoveredSession === props.record.session.id}
               instantHide={
-                !props.showLocations &&
-                props.hoveredSession !== undefined &&
-                props.hoveredSession !== props.record.session.id
+                props.hoveredSession !== undefined && props.hoveredSession !== props.record.session.id
               }
               desktop={props.desktop}
             />

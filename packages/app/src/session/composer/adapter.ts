@@ -3,7 +3,7 @@ import type { ActiveComposerAdapter, ComposerControls, ComposerSession } from "@
 import { useComposerState } from "@/composer/persistence"
 import { useData, useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { useTabs } from "@/shell/tabs/tabs"
 import { ServerConnection } from "@/runtime/server/registry"
 
@@ -24,7 +24,7 @@ export function createActiveComposerAdapter(input: {
   const data = useData()
   const handoff = useServer().ctx.handoff.forSession(id)
   const server = useServerSDK()
-  const location = useWorkspaceLocation()
+  const location = useZone()
 
   const tabs = useTabs()
 

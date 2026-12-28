@@ -110,8 +110,8 @@ test("re-lists on reconnect, pruning jobs that settled while away, and forgets a
     } as ZoneCodeEvent)
     expect(ids()).toEqual([])
     emit({ id: "evt_connected_2", created: 5, type: "server.connected", data: {} } as ZoneCodeEvent)
-    // The reconnect starts its reads together; once its VCS read settles, a job list would have been requested too.
-    await data.location.vcs.sync().catch(() => undefined)
+    // The reconnect starts its reads together; once its zones read settles, a job list would have been requested too.
+    await data.zone.syncZones().catch(() => undefined)
     expect(requests()).toBe(2)
   } finally {
     dispose()

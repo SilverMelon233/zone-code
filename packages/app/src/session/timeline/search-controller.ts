@@ -121,7 +121,6 @@ export function createTimelineSearchController(input: TimelineSearchInput) {
     {
       id: "session.search",
       title: controller.query.placeholder(),
-      keybind: "mod+f",
       hidden: true,
       onSelect: controller.query.open,
     },

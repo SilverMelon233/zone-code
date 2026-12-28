@@ -5,7 +5,6 @@ import { Badge } from "@zonecode/ui/badge"
 import { Button } from "@zonecode/ui/button"
 import { useDialog } from "@zonecode/ui/context/dialog"
 import { Icon } from "@zonecode/ui/icon"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Slash } from "@zonecode/ui/slash"
 import { Tooltip } from "@zonecode/ui/tooltip"
 import { ComposerEditor } from "./editor/editor"
@@ -13,16 +12,9 @@ import { DialogSelectModel, ModelSelectorDrawer } from "@/providers/models/selec
 import { DialogSelectModelUnpaid } from "@/providers/models/unpaid"
 import { ModelPresetControl } from "@/providers/models/preset-menu"
 import { useSettings } from "@/settings/model"
-import { formatKeybind, useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useUsageFormat } from "@/usage/format"
 import type { ModelBadge } from "@/usage/limits"
-import { composerSecrets, secretScopeKey } from "@/secrets/composer-secret-state"
-import { InlineSecretBar } from "@/secrets/inline-secret-bar"
-import { useSessionLayout } from "@/session/session-layout"
-import { createEnvSecretsEnabled } from "@/secrets/enabled"
-import { useData } from "@/runtime/server/current"
-import { useWorkspaceLocation } from "@/workspaces/location"
 import type { ComposerModel } from "./model"
 import type { ComposerModelLabel } from "./model-label"
 import {
@@ -40,18 +32,8 @@ export function Composer(props: {
   suggestionBoundary?: () => HTMLElement | undefined
 }) {
   const dialog = useDialog()
-  const command = useCommand()
   const language = useLanguage()
-  const data = useData()
-  const workspace = useWorkspaceLocation()
 
-  const envSecrets = createEnvSecretsEnabled(
-    () => data,
-    () => workspace().zone,
-  )
-
-  const layout = useSessionLayout()
-  const secretScope = () => secretScopeKey(layout.params.id, workspace().directory)
 
   const settings = useSettings()
   const mobile = createMediaQuery("(max-width: 767px)")
@@ -95,49 +77,8 @@ export function Composer(props: {
         class={props.class}
         modelControlsVisible={!props.model.model.loading || !!props.model.model.preview}
         modelControlTunes={presetMenu()}
-        attachKeybind={command.keybindParts("file.attach")}
-        attachShortcut={command.keybind("file.attach")}
-        alternateKeybind={[formatKeybind("mod", language.t), "↵"]}
-        queueFirstKeybind={[formatKeybind("alt", language.t), "↵"]}
         queueFirstLabel={language.t("session.queue.first")}
-        exitShellKeybind={[formatKeybind("esc", language.t)]}
         suggestionBoundary={props.suggestionBoundary}
-        secrets={envSecrets() ? composerSecrets.attached(secretScope()) : undefined}
-        secretLabel={language.t("settings.secrets.action.add")}
-        onAddSecret={envSecrets() ? () => composerSecrets.open(secretScope()) : undefined}
-        onSecretClick={(secret) =>
-          composerSecrets.open(secretScope(), {
-            mode: "rotate",
-            name: secret.name,
-            scope: secret.scope,
-            projectID: secret.projectID,
-          })
-        }
-        onSecretRemove={(name) => composerSecrets.detach(secretScope(), name)}
-        secretEditor={
-          // Only while a draft is open: the editor wraps whatever it gets in padding, so an empty element would still show.
-          envSecrets() && composerSecrets.draft(secretScope()) ? (
-            <Show when={composerSecrets.draft(secretScope())} keyed>
-              {(draft) => (
-                <InlineSecretBar
-                  mode={draft.mode}
-                  initialName={draft.name}
-                  initialScope={draft.scope}
-                  projectID={draft.mode === "rotate" ? draft.projectID : workspace().current?.project.id}
-                  onSaved={(saved) => {
-                    composerSecrets.attach(secretScope(), saved)
-                    composerSecrets.close(secretScope())
-                    props.model.restoreFocus()
-                  }}
-                  onCancel={() => {
-                    composerSecrets.close(secretScope())
-                    props.model.restoreFocus()
-                  }}
-                />
-              )}
-            </Show>
-          ) : undefined
-        }
         modelControl={
           <ComposerModelControl
             presets={presetMenu()}
@@ -146,7 +87,6 @@ export function Composer(props: {
             paid={props.model.model.paid}
             badge={(props.model.model.preview ?? props.model.model).badge}
             title={language.t("command.model.choose")}
-            keybind={command.keybindParts("model.choose")}
             model={props.model.model.selection}
             label={modelLabel()}
             onClose={props.model.restoreFocus}
@@ -165,7 +105,6 @@ function ComposerModelControl(props: {
   paid: boolean
   badge?: ModelBadge
   title: string
-  keybind: string[]
   model: ComposerModel["model"]["selection"]
   label: ComposerModelLabel
   onClose: () => void
@@ -276,7 +215,6 @@ function ComposerModelControl(props: {
         <ModelPresetControl
           model={props.model}
           title={props.title}
-          keybind={props.keybind}
           onClose={props.onClose}
         />
       </Show>
@@ -288,12 +226,7 @@ function ComposerModelControl(props: {
       <Tooltip
         inactive={mobile()}
         placement="top"
-        value={
-          <>
-            {props.title}
-            <Keybind keys={props.keybind} variant="neutral" />
-          </>
-        }
+        value={props.title}
       >
         {/* While loading, the drawer would open on a catalog that isn't there yet, so the inert chip stands in. */}
         <Show

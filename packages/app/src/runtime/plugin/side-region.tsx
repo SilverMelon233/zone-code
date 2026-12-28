@@ -8,7 +8,6 @@ import { IconButton } from "@zonecode/ui/icon-button"
 import { Icon } from "@zonecode/ui/icon"
 import { ResizeHandle } from "@zonecode/ui/resize-handle"
 import { Mark } from "@zonecode/ui/logo"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Tooltip } from "@zonecode/ui/tooltip"
 import { Menu } from "@zonecode/ui/menu"
 import {
@@ -17,7 +16,6 @@ import {
   type PanelSidebar,
   type SessionPanelMenuItem,
 } from "@zonecode/plugin/gui"
-import { useCommand } from "@/shell/commands/command"
 import { guardClosingFocus, setPanelResizing } from "@/shell/panel-motion"
 import { useLanguage } from "@/runtime/i18n/language"
 import { same } from "@/runtime/persistence/equality"
@@ -477,19 +475,10 @@ export function PaneTabs(props: {
 }
 
 function AddButton(props: { item: SessionPanelMenuItem; onChoose: () => void }): JSX.Element {
-  const command = useCommand()
-  const keybind = createMemo(() => (props.item.keybind ? command.keybindParts(props.item.keybind) : []))
 
   return (
     <Tooltip
-      value={
-        <>
-          {props.item.title}
-          <Show when={keybind().length > 0}>
-            <Keybind keys={keybind()} variant="neutral" />
-          </Show>
-        </>
-      }
+      value={props.item.title}
       placement="bottom"
       class="flex items-center"
     >
@@ -513,7 +502,6 @@ function AddMenu(props: {
   triggerRef: (el: HTMLButtonElement | undefined) => void
 }): JSX.Element {
   const language = useLanguage()
-  const command = useCommand()
   const keys = createMemo(() => props.items.map((entry) => entry.key), [], { equals: same })
   const byKey = createMemo(() => new Map(props.items.map((entry) => [entry.key, entry.item])))
 
@@ -581,21 +569,11 @@ function AddMenu(props: {
               {(key) => (
                 <Show when={byKey().get(key)}>
                   {(item) => {
-                    const keybind = createMemo(() => {
-                      const bind = item().keybind
-
-                      return bind ? command.keybindParts(bind) : []
-                    })
 
                     return (
                       <Menu.Item
                         class="!gap-6"
                         onSelect={() => menu.dispatch({ type: "select", choice: { key, item: item() } })}
-                        shortcut={
-                          <Show when={keybind().length > 0}>
-                            <Keybind keys={keybind()} variant="neutral" />
-                          </Show>
-                        }
                       >
                         <div class="flex items-center gap-2">
                           <Show when={item().icon}>{(icon) => <Icon name={icon()} />}</Show>
@@ -638,8 +616,6 @@ function Launchers(props: {
 }
 
 function LauncherRow(props: { item: SessionPanelMenuItem; onChoose: () => void }): JSX.Element {
-  const command = useCommand()
-  const keybind = createMemo(() => (props.item.keybind ? command.keybindParts(props.item.keybind) : []))
 
   return (
     <button
@@ -660,9 +636,6 @@ function LauncherRow(props: { item: SessionPanelMenuItem; onChoose: () => void }
           {(description) => <span class="truncate text-v2-text-text-muted">{description()}</span>}
         </Show>
       </span>
-      <Show when={keybind().length > 0}>
-        <Keybind keys={keybind()} variant="neutral" />
-      </Show>
     </button>
   )
 }

@@ -142,25 +142,6 @@ export function host(overrides: Overrides = {}): Plugin.Context {
       list: () => Effect.die("unused tool.list"),
       hook: () => Effect.die("unused tool.hook"),
     },
-    vcs: overrides.vcs ?? {
-      base: () => Effect.die("unused vcs.base"),
-      get: () => Effect.die("unused vcs.get"),
-      branch: {
-        list: () => Effect.die("unused vcs.branch.list"),
-      },
-      status: () => Effect.die("unused vcs.status"),
-      diff: () => Effect.die("unused vcs.diff"),
-      transform: () => Effect.die("unused vcs.transform"),
-      reload: () => Effect.die("unused vcs.reload"),
-    },
-    worktree: overrides.worktree ?? {
-      list: () => Effect.die("unused worktree.list"),
-      create: () => Effect.die("unused worktree.create"),
-      remove: () => Effect.die("unused worktree.remove"),
-      refresh: () => Effect.die("unused worktree.refresh"),
-      transform: () => Effect.die("unused worktree.transform"),
-      reload: () => Effect.die("unused worktree.reload"),
-    },
     websearch: overrides.websearch ?? {
       providers: () => Effect.die("unused websearch.providers"),
       query: () => Effect.die("unused websearch.query"),
@@ -249,7 +230,7 @@ export function agentHost(agent: Agent.Interface): Plugin.Context["agent"] {
 
 export function providerHost(providers: Provider.Interface): Plugin.Context["provider"] {
   return {
-    list: () => providers.available().pipe(Effect.map(located)),
+    list: () => providers.available(),
     get: (input) =>
       providers
         .get(Provider.ID.make(input.providerID))
@@ -257,7 +238,7 @@ export function providerHost(providers: Provider.Interface): Plugin.Context["pro
           Effect.flatMap((provider) =>
             provider === undefined
               ? Effect.fail(new Error(`Provider not found: ${input.providerID}`))
-              : Effect.succeed(located(provider)),
+              : Effect.succeed(provider),
           ),
         ),
     reload: providers.reload,
@@ -282,7 +263,7 @@ export function providerHost(providers: Provider.Interface): Plugin.Context["pro
 
 /** Empty catalog for hosts that only need provider lookups to fall back. */
 export const noProviders: Plugin.Context["provider"] = {
-  list: () => Effect.succeed(located([])),
+  list: () => Effect.succeed([]),
   get: () => Effect.die("unused provider.get"),
   transform: () => Effect.die("unused provider.transform"),
   reload: () => Effect.die("unused provider.reload"),
@@ -290,8 +271,8 @@ export const noProviders: Plugin.Context["provider"] = {
 
 export function modelHost(models: Model.Interface): Plugin.Context["model"] {
   return {
-    list: () => models.available().pipe(Effect.map(located)),
-    default: () => models.default().pipe(Effect.map(located)),
+    list: () => models.available(),
+    default: () => models.default(),
     reload: models.reload,
     transform: (callback) =>
       models.transform((editor) =>
@@ -513,20 +494,6 @@ function agentInfo(value: Agent.Info) {
   }
 }
 
-function located<A>(data: A) {
-  return {
-    zone: new Location.Info({
-      zone: "test",
-      directory: AbsolutePath.make("/"),
-      project: {
-        id: Project.ID.make("test"),
-        directory: AbsolutePath.make("/"),
-        canonical: AbsolutePath.make("/"),
-      },
-    }),
-    data,
-  }
-}
 
 // Filter like the real host, so a fake source can emit any event type.
 function events(source: () => EventSource) {

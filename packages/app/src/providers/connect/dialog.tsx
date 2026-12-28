@@ -73,8 +73,6 @@ const NO_CONNECT = selectProviderConnectView({ status: "disposed" })
 export const DialogConnectProvider: Component<{
   directory?: string
   zone?: string
-  /** Connects at the server's default Location instead of the current route's directory. */
-  defaultLocation?: boolean
   controller?: ReturnType<typeof useProviderConnectController>
   /** Opened for one provider from another flow, with no way back to the provider list. */
   standalone?: boolean
@@ -98,8 +96,8 @@ export const DialogConnectProvider: Component<{
 
   const controller = createProviderDialogController({
     // A sign-in belongs to the zone where it began, even if the route changes underneath it.
-    zone: props.defaultLocation ? undefined : (props.zone ?? props.directory?.replace(/^\/home\//, "") ?? decode64(params.dir)),
-    directory: props.defaultLocation ? undefined : (props.directory ?? decode64(params.dir)),
+    zone: props.zone ?? props.directory?.replace(/^\/home\//, "") ?? decode64(params.dir),
+    directory: props.directory ?? decode64(params.dir),
     standalone: !!props.standalone,
     accounts: !!props.accounts,
     selected: external.selected,

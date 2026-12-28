@@ -1,15 +1,12 @@
 import { Popover } from "@kobalte/core/popover"
-import { batch, createEffect, createMemo, For, Match, on, onCleanup, onMount, Show, Switch } from "solid-js"
+import { batch, createEffect, createMemo, For, Match, on, onMount, Show, Switch } from "solid-js"
 import { createStore } from "solid-js/store"
 import { Button } from "@zonecode/ui/button"
 import { Icon } from "@zonecode/ui/icon"
-import { Keybind } from "@zonecode/ui/keybind"
 import { MenuScroll } from "@zonecode/ui/menu-scroll"
 import { Tooltip } from "@zonecode/ui/tooltip"
 import { popularProviders } from "@/providers/catalog/providers"
 import { useLanguage } from "@/runtime/i18n/language"
-import { formatKeybind, useCommand } from "@/shell/commands/command"
-import { IS_MAC } from "@/shell/commands/keymap"
 import { useModelPresets } from "./preset-store"
 import {
   accountOf,
@@ -102,8 +99,6 @@ function useSpeedName() {
 }
 
 /** Keys as one label: "⌘1" on macOS, "Ctrl+1" elsewhere. */
-const keysLabel = (keys: readonly string[]) => keys.join(IS_MAC ? "" : "+")
-
 /** A footer hint: its keys in one chip, then what they do. */
 function Hint(props: { keys: string; label: string }) {
   return (
@@ -257,7 +252,6 @@ export function createModelPresets(input: { model: ModelSelection }) {
 export function ModelPresetControl(props: {
   model: ModelSelection
   title: string
-  keybind: string[]
   onClose: () => void
 }) {
   const language = useLanguage()
@@ -301,7 +295,7 @@ export function ModelPresetControl(props: {
         value={
           <>
             {props.title}
-            <Keybind keys={props.keybind} variant="neutral" />
+
           </>
         }
       >
@@ -368,7 +362,6 @@ function PresetIcon(props: { item: Item }) {
 
 function ModelPresetMenu(props: { controller: ReturnType<typeof createModelPresets>; onClose: () => void }) {
   const language = useLanguage()
-  const command = useCommand()
   const controller = props.controller
 
   // `tweak`: changes to a model that is not a preset, kept while the menu is open. `speeds`: the speed menu's
@@ -388,9 +381,6 @@ function ModelPresetMenu(props: { controller: ReturnType<typeof createModelPrese
 
   let field: HTMLInputElement | undefined
   let viewport: HTMLDivElement | undefined
-
-  // The menu owns the keys while it is open: mod+number picks a row here instead of a tab.
-  onCleanup(command.suspend())
 
   const query = () => state.search.trim()
   // Typing always searches every model.
@@ -769,19 +759,12 @@ function ModelPresetMenu(props: { controller: ReturnType<typeof createModelPrese
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.isComposing) return
     const row = active()
-    const mod = IS_MAC ? event.metaKey : event.ctrlKey
+    const mod = false
     const digit = /^Digit([1-9])$/.exec(event.code)
 
     const stop = () => {
       event.preventDefault()
       event.stopPropagation()
-    }
-
-    // The model command closes the menu it opened.
-    if (command.matches("model.choose", event)) {
-      stop()
-
-      return props.onClose()
     }
 
     // The speed menu has the arrows, Enter and Escape while it is open.
@@ -918,8 +901,6 @@ function ModelPresetMenu(props: { controller: ReturnType<typeof createModelPrese
     }
   }
 
-  const mod = () => formatKeybind("mod", language.t)
-  const alt = () => formatKeybind("alt", language.t)
 
   // The highlighted model's own levels, Default first: nothing in the row is ever unavailable.
   const levels = createMemo(() => {
@@ -1041,8 +1022,7 @@ function ModelPresetMenu(props: { controller: ReturnType<typeof createModelPrese
                       <Icon name="bolt" />
                       <span class="min-w-0 flex-1">
                         {language.t("model.presets.speeds.note")}{" "}
-                        <Keybind keys={[alt(), "F"]} variant="neutral" class="inline-flex align-middle" />
-                      </span>
+                                      </span>
                       <button
                         type="button"
                         tabIndex={-1}
@@ -1089,7 +1069,6 @@ function ModelPresetMenu(props: { controller: ReturnType<typeof createModelPrese
                         row={line().row}
                         number={line().number}
                         host={line().host}
-                        mod={mod()}
                         active={active()?.id === line().row.id}
                         current={isCurrent(line().row)}
                         query={speedQuery(query()).text || query()}
@@ -1158,7 +1137,6 @@ function ModelPresetMenu(props: { controller: ReturnType<typeof createModelPrese
                       title={[
                         speedName(shown()),
                         factor() ? formatFactor(factor()!) : undefined,
-                        keysLabel([alt(), "F"]),
                       ]
                         .filter(Boolean)
                         .join(" · ")}
@@ -1179,7 +1157,7 @@ function ModelPresetMenu(props: { controller: ReturnType<typeof createModelPrese
                     data-slot="model-presets-speed-more"
                     aria-expanded={state.speeds !== undefined}
                     aria-label={language.t("model.presets.speeds")}
-                    title={`${language.t("model.presets.speeds")} · ${keysLabel([alt(), "⇧", "F"])}`}
+                    title={language.t("model.presets.speeds")}
                     onClick={() => openSpeeds(state.speeds === undefined)}
                   >
                     <Icon name="chevron-down" size="small" />
@@ -1233,24 +1211,6 @@ function ModelPresetMenu(props: { controller: ReturnType<typeof createModelPrese
         </Show>
         <div data-slot="model-presets-hints">
           <Hint keys="← →" label={language.t("model.presets.hint.effort")} />
-          <Show when={speeds().length > 0}>
-            <Hint keys={keysLabel([alt(), "F"])} label={language.t("model.presets.hint.speed")} />
-          </Show>
-          <Hint
-            keys={keysLabel([mod(), "↵"])}
-            label={language.t(view() === "all" ? "model.presets.hint.presets" : "model.presets.hint.all")}
-          />
-          {/* Starring comes last: a model's effort and speed are chosen first, then kept. */}
-          <Show when={active()}>
-            {(row) => (
-              <Hint
-                keys={keysLabel([mod(), "F"])}
-                label={language.t(
-                  row().kind === "preset" ? "model.presets.hint.unfavorite" : "model.presets.hint.favorite",
-                )}
-              />
-            )}
-          </Show>
           <span class="ms-auto">
             <Hint
               keys="↵"
@@ -1267,7 +1227,6 @@ function PresetRow(props: {
   row: Row
   number?: number
   host?: string
-  mod: string
   active: boolean
   current: boolean
   query: string
@@ -1299,7 +1258,6 @@ function PresetRow(props: {
       aria-selected={props.current}
       onClick={props.onClick}
     >
-      <span data-slot="model-presets-key">{props.number ? keysLabel([props.mod, String(props.number)]) : ""}</span>
       <PresetIcon item={props.row.item} />
       <span data-slot="model-presets-name">
         <bdi class="min-w-0 truncate">

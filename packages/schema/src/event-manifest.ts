@@ -6,7 +6,6 @@ import { Artifact } from "./artifact.js"
 import { Command } from "./command.js"
 import { Config } from "./config.js"
 import { Credential } from "./credential.js"
-import { EnvSecret } from "./env-secret.js"
 import { Durable } from "./durable-event-manifest.js"
 import { Event } from "./event.js"
 import { FileSystem } from "./filesystem.js"
@@ -23,16 +22,13 @@ import { ModelsDev } from "./models-dev.js"
 import { Permission } from "./permission.js"
 import { Project } from "./project.js"
 import { Provider } from "./provider.js"
-import { Worktree } from "./worktree.js"
 import { Reference } from "./reference.js"
 import { ServerEvent } from "./server-event.js"
 import { Shell } from "./shell.js"
 import { SessionAsset } from "./session-asset.js"
 import { SessionEvent } from "./session-event.js"
 import { SessionStatusEvent } from "./session-status-event.js"
-import { VcsEvent } from "./vcs-event.js"
 import { WorkspaceEvent } from "./workspace-event.js"
-import { WorktreeEvent } from "./worktree-event.js"
 import { WebSearch } from "./websearch.js"
 import { Push } from "./push.js"
 
@@ -54,7 +50,6 @@ const featureDefinitions = Event.inventory(
   ...Reference.Event.Definitions,
   ...Permission.Event.Definitions,
   ...Project.Event.Definitions,
-  ...Worktree.Event.Definitions,
   ...Command.Event.Definitions,
   ...Config.Event.Definitions,
   ...Shell.Event.Definitions,
@@ -64,7 +59,6 @@ const featureDefinitions = Event.inventory(
   ...Push.Event.Definitions,
   ...Artifact.Event.Definitions,
   ...SessionAsset.Event.Definitions,
-  ...EnvSecret.Event.Definitions,
 )
 
 export const ServerDefinitions = Event.inventory(
@@ -72,7 +66,6 @@ export const ServerDefinitions = Event.inventory(
   ...featureDefinitions,
   ...SessionStatusEvent.Definitions,
   ...InstallationEvent.Definitions,
-  ...VcsEvent.Definitions,
 )
 export const Server = Event.latest(ServerDefinitions)
 export type ServerEvent = Schema.Schema.Type<(typeof ServerDefinitions)[number]>
@@ -86,9 +79,7 @@ export const Definitions = Event.inventory(
   ...LegacyEventV1.Definitions,
   ...FileSystemV1.Event.Definitions,
   ...SessionStatusEvent.Definitions,
-  ...VcsEvent.Definitions,
   ...WorkspaceEvent.Definitions,
-  ...WorktreeEvent.Definitions,
   ...ServerEvent.Definitions,
 )
 export const Latest = Event.latest(Definitions)

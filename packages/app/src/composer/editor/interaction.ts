@@ -48,7 +48,6 @@ export type ComposerSelectControl = {
   options: Accessor<ComposerOption[]>
   current: Accessor<string>
   onSelect: (id: string) => void
-  keybind?: Accessor<string[]>
 }
 
 export type ComposerEditorView = {

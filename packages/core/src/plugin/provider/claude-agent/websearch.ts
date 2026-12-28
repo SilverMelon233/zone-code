@@ -44,13 +44,13 @@ const search = Effect.fn("ClaudeWebSearchProvider.search")(function* (
   if (!executable) return yield* Effect.fail(new Error("Install Claude Code and run `claude auth login` first"))
   const provider = Option.getOrUndefined(yield* ctx.provider.get({ providerID: ClaudeProvider.ID }).pipe(Effect.option))
   const connection = ClaudeQueryOptions.connectionEnv({
-    settings: provider?.data.settings,
-    headers: provider?.data.headers,
-    body: provider?.data.body,
+    settings: provider?.settings,
+    headers: provider?.headers,
+    body: provider?.body,
   })
   // Chats move to the next account folder when a plan limit refuses them, and the search follows them there
   const last = yield* ctx.storage.get(ClaudeAccounts.LAST)
-  const dir = ClaudeQueryOptions.configDirs(provider?.data.settings?.configDir).find((dir) => dir === last)
+  const dir = ClaudeQueryOptions.configDirs(provider?.settings?.configDir).find((dir) => dir === last)
   return yield* claude.search(
     {
       executable,

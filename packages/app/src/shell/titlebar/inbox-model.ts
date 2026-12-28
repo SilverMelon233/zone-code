@@ -27,7 +27,6 @@ import { workingSince } from "./inbox-working"
 import { moveInboxSession } from "./inbox-archive"
 import {
   INITIAL_INBOX_BRANCH_STATE,
-  selectBranchLoading,
   transitionInboxBranch,
   type InboxBranchEffect,
   type InboxBranchEvent,
@@ -419,12 +418,8 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
     void Promise.try(() => {
       const entry = branchTargets.get(effect.key)
 
-      if (!entry) throw new Error(`No inbox row for location ${effect.key}`)
-      const location = entry.ctx.data.location
-
-      return (
-        location.info(entry.session.zone) ? Promise.resolve() : location.syncInfo(entry.session.zone)
-      ).then(() => location.vcs.sync(entry.session.zone))
+      if (!entry) throw new Error(`No inbox row for zone ${effect.key}`)
+      return entry.ctx.data.zone.sync(entry.session.zone)
     }).then(
       () => dispatchBranch({ type: "load.succeeded", key: effect.key, attempt: effect.attempt }),
       () => dispatchBranch({ type: "load.failed", key: effect.key, attempt: effect.attempt }),
@@ -486,11 +481,8 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
     selected,
     open,
     loadBranches,
-    branchLoading: (entry: InboxEntry) =>
-      !entry.ctx.data.location.vcs.info(entry.session.zone) &&
-      selectBranchLoading(branchState(), locationKey(entry)),
-    branch: (entry: InboxEntry) =>
-      entry.ctx.data.location.vcs.info(entry.session.zone)?.branch.current ?? undefined,
+    branchLoading: (_entry: InboxEntry) => false,
+    branch: (_entry: InboxEntry) => undefined as string | undefined,
     inWorktree: inboxInWorktree,
     permission: (entry: InboxEntry) =>
       sessionPermissionRequest(family(entry), entry.ctx.data.session.permission.list, entry.session.id),

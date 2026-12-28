@@ -19,6 +19,15 @@ export const pluginsLoaded = (context: Context.Context<LocationServiceMap.Servic
     ),
   )
 
+export const pluginsLoadedForConfig = (context: Context.Context<LocationServiceMap.Service>, directory: string) =>
+  Plugin.awaitActivation.pipe(
+    Effect.provide(
+      Context.get(context, LocationServiceMap.Service).get(
+        Location.Ref.make({ zone: "config", directory: AbsolutePath.make(directory) }),
+      ),
+    ),
+  )
+
 // Serves the routes in this process so the test can reach the Location's plugins.
 export const serveRoutes = Effect.fnUntraced(function* (
   options: ServerOptions,
@@ -33,5 +42,6 @@ export const serveRoutes = Effect.fnUntraced(function* (
     handler,
     fetch: (input: string | URL, init?: RequestInit) => handler(new Request(input, init)),
     pluginsLoaded: (directory: string) => pluginsLoaded(context, directory),
+    pluginsLoadedForConfig: (directory: string) => pluginsLoadedForConfig(context, directory),
   }
 })

@@ -1,5 +1,4 @@
 import { Credential } from "@zonecode/core/credential"
-import { FileSystem } from "@zonecode/core/filesystem"
 import { Integration } from "@zonecode/core/integration"
 import { Location } from "@zonecode/core/location"
 import { LocationServiceMap } from "@zonecode/core/location-service-map"
@@ -32,7 +31,7 @@ export const CredentialHandler = HttpApiBuilder.group(Api, "server.credential", 
           yield* requireConnectable(ctx.payload.integrationID).pipe(
             Effect.provide(services),
             // The global config directory always exists.
-            Effect.catchIf((error) => error instanceof FileSystem.DirectoryNotFoundError, Effect.die),
+            Effect.catchTag("FileSystem.DirectoryNotFoundError", Effect.die),
           )
           const credential = yield* Credential.Service
           if (ctx.payload.id && (yield* credential.get(ctx.payload.id)))
@@ -66,7 +65,7 @@ export const CredentialHandler = HttpApiBuilder.group(Api, "server.credential", 
         Effect.fnUntraced(function* (ctx) {
           // Removal goes through Integration so a sign-in method can revoke the credential remotely first.
           // The global config directory always exists.
-          const integrations = yield* Integration.Service.pipe(Effect.provide(services), Effect.orDie)
+          const integrations = yield* Integration.Service.pipe(Effect.provide(services), Effect.catchTag("FileSystem.DirectoryNotFoundError", Effect.die))
           yield* integrations.connection.remove(ctx.params.credentialID)
           return HttpApiSchema.NoContent.make()
         }),

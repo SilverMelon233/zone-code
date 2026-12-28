@@ -16,9 +16,9 @@ import {
 
 export type ProviderConnectMethod = Exclude<IntegrationMethod, { type: "env" }>
 
-export type ProviderAuthorization = IntegrationOauthConnectOutput["data"]
+export type ProviderAuthorization = IntegrationOauthConnectOutput
 
-export type ProviderCommandAttempt = IntegrationCommandConnectOutput["data"]
+export type ProviderCommandAttempt = IntegrationCommandConnectOutput
 
 export type ProviderCatalog = {
   readonly integration?: IntegrationInfo

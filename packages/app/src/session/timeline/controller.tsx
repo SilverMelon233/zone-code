@@ -8,7 +8,7 @@ import { notifySessionTabsRemoved } from "@/shell/titlebar/session-events"
 import { useDialog } from "@zonecode/ui/context/dialog"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useSettings } from "@/settings/model"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { useTabs } from "@/shell/tabs/tabs"
 import type { SessionModel } from "@/session/model"
 import { sessionTreeIDs } from "@/session/requests/session-request-tree"
@@ -78,7 +78,7 @@ export function createTimelineController(input: {
   next: boolean
 }) {
   const navigate = useNavigate()
-  const sdk = useWorkspaceLocation()
+  const sdk = useZone()
   const serverSDK = useServerSDK()
   const server = useServer()
   const data = server.ctx.data

@@ -10,7 +10,7 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useData } from "@/runtime/server/current"
 import { useGlobal } from "@/runtime/server/runtime"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { isFreeModel } from "@/providers/models/models"
 import type { ModelSelection } from "@/providers/models/selection"
 import { formatLimitReset } from "../usage-exceeded-dialogs"
@@ -135,7 +135,7 @@ export function SessionGoLimitTray(props: {
   const dialog = useDialog()
   const data = useData()
   const global = useGlobal()
-  const location = useWorkspaceLocation()
+  const location = useZone()
   const [limit, setLimit] = createSignal<GoLimit>()
 
   // A Go refusal, limit or empty balance names what happened and links the steps OpenCode Console offers in its
@@ -318,11 +318,10 @@ export function SessionGoLimitTray(props: {
 
   // Reload the catalog first: the refusal can arrive before the periodic Console config refresh brought Go in.
   const chooseGo = async () => {
-    const ref = location().ref
-    data.location.provider.invalidate(ref)
-    data.location.model.invalidate(ref)
+    data.provider.invalidate()
+    data.model.invalidate()
 
-    const synced = await Promise.all([data.location.provider.sync(ref), data.location.model.sync(ref)]).then(
+    const synced = await Promise.all([data.provider.sync(), data.model.sync()]).then(
       () => true,
       () => false,
     )

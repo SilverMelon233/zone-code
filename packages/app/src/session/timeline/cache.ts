@@ -13,7 +13,7 @@ import {
 import { DataContext, useData } from "@zonecode/session-ui/context"
 import { MarkdownContext, useMarkdown } from "@zonecode/session-ui/context/markdown"
 import { createScopedCache } from "@/runtime/server/scoped-cache"
-import { useWorkspaceLocation, WorkspaceLocationContext } from "@/workspaces/location"
+import { useZone, ZoneContext } from "@/workspaces/zone"
 import { createTimelineCacheEntryState, transitionTimelineCacheEntry } from "./cache-machine"
 import type { TimelineSessionSource } from "./controller"
 
@@ -26,7 +26,7 @@ export function createTimelineCache(
   const owner = getOwner()
   // These providers follow the selected Location. Each view reads its own copies, which hold while it is detached,
   // so a view kept while another Location is selected never reads that Location's providers.
-  const location = useWorkspaceLocation()
+  const location = useZone()
   const data = useData()
   const markdown = useMarkdown()
 
@@ -105,7 +105,7 @@ export function createTimelineCache(
           )
 
         return {
-          value: provide(WorkspaceLocationContext, select(location), () =>
+          value: provide(ZoneContext, select(location), () =>
             provide(
               DataContext,
               {
@@ -127,9 +127,6 @@ export function createTimelineCache(
                 flag: (key) => flags()?.[key] === true,
                 navigateToSession: data.navigateToSession,
                 sessionHref: data.sessionHref,
-                get secretRequest() {
-                  return data.secretRequest
-                },
                 readMedia: data.readMedia,
                 peekMedia: data.peekMedia,
                 toolFile: data.toolFile,

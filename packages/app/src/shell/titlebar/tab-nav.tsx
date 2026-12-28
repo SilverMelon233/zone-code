@@ -10,7 +10,7 @@ import { Menu } from "@zonecode/ui/menu"
 import { useServerCtx } from "@/runtime/server/runtime"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
-import { displayName, ProjectAvatar } from "@zonecode/ui/project-avatar"
+import { displayName } from "@zonecode/ui/project-avatar"
 import { SessionTabAvatarView } from "@/shell/layout/session-tab-avatar"
 import type { SessionInfo } from "@zonecode/client/promise"
 import { showToast } from "@/shell/notifications/toast"
@@ -85,7 +85,6 @@ export function TabNavItem(
     unread: boolean
     attention: boolean
     loading: boolean
-    shortcut?: number
     /** A faint trailing label, such as the tab's server. */
     label?: string
     /** Hides the project avatar under a header that already names the project; shortcut hints still show. */
@@ -585,7 +584,6 @@ export function TabNavItem(
                 project={project()}
                 directory={directory()}
                 unread={false}
-                label={props.shortcut?.toString()}
               />
             )}
           </Show>
@@ -804,7 +802,6 @@ export function DraftTabItem(
     ref?: Ref<HTMLDivElement>
     href: string
     title: string
-    shortcut?: number
     /** A faint trailing label, such as the tab's server. */
     label?: string
     active?: boolean
@@ -939,13 +936,6 @@ export function DraftTabItem(
                 stroke="currentColor"
               />
             </svg>
-            <Show when={props.shortcut}>
-              {(shortcut) => (
-                <span data-slot="tab-shortcut-face" aria-hidden="true">
-                  <ProjectAvatar fallback="" label={shortcut().toString()} variant="outline" />
-                </span>
-              )}
-            </Show>
           </span>
           <span
             data-titlebar-tab-title

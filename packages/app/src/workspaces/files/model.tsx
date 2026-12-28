@@ -6,7 +6,7 @@ import { createSimpleContext } from "@zonecode/ui/context"
 import { showToast } from "@/shell/notifications/toast"
 import { useParams } from "@solidjs/router"
 import { getDirectory, getFilename, isMachinePath } from "@zonecode/util/path"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePluginAttachment } from "@/runtime/plugin/host-apis"
 import { createPathHelpers, machineFileMatches, splitMachineFile } from "./path"
@@ -41,7 +41,7 @@ export const { use: useFile, provider: FileProvider, context: FileContext } = cr
   name: "File",
   gate: false,
   init: () => {
-    const sdk = useWorkspaceLocation()
+    const sdk = useZone()
     const params = useParams()
     const serverSDK = useServerSDK()
     const server = useServer()

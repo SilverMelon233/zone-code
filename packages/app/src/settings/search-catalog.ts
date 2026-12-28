@@ -24,7 +24,6 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
   },
   { tab: "appearance", label: "settings.general.section.appearance" },
   { tab: "notifications", label: "settings.tab.notifications" },
-  { tab: "shortcuts", label: "settings.shortcuts.title", keywords: "keybind keyboard hotkey" },
   { tab: "about", label: "settings.tab.about", keywords: "version license credits" },
   { tab: "experimental", label: "settings.tab.experimental", keywords: "experiments preview beta" },
   { tab: "general", label: "settings.general.row.language.title", target: "settings-language" },
@@ -54,13 +53,6 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
     label: "settings.general.row.followUpBehavior.title",
     target: "settings-follow-up-behavior",
     keywords: "queue steer follow up",
-  },
-  {
-    tab: "general",
-    label: "settings.general.row.questionSubmitKey.title",
-    target: "settings-question-submit-key",
-    keywords: "question answer enter shift submit send keyboard newline multiline custom",
-    available: "classic-questions",
   },
   {
     tab: "general",
@@ -401,7 +393,6 @@ export const serverSettings: Entry<SettingsServerTab | "servers">[] = [
     keywords: "title name thread regenerate ai model automatic small",
     available: "model-roles",
   },
-  { tab: "secrets", label: "settings.secrets.title", keywords: "env environment api key secret token" },
   {
     tab: "servers",
     label: "settings.general.row.shell.title",

@@ -6,7 +6,7 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { Persistence } from "@/runtime/persistence/schema"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import type { ModelSelection } from "@/providers/models/selection"
 import { limitResetAt } from "../usage-exceeded-dialogs"
 
@@ -20,7 +20,7 @@ const FreeLimitState = Persistence.struct({ resetAt: Schema.NullOr(Schema.Finite
 // Free usage is counted per network, not per session, so one refusal anywhere holds until it resets. Connecting a paid
 // provider ends it early.
 export function useFreeLimit(paid: () => boolean) {
-  const location = useWorkspaceLocation()
+  const location = useZone()
   const [state, setState] = persisted(Persist.global("free-limit"), FreeLimitState, { resetAt: null })
   const [now, setNow] = createSignal(Date.now())
 
@@ -55,7 +55,7 @@ export function SessionFreeLimitPanel(props: { resetAt: number | null; selection
   const language = useLanguage()
   const platform = usePlatform()
   const dialog = useDialog()
-  const location = useWorkspaceLocation()
+  const location = useZone()
 
   const reset = () => {
     const at = props.resetAt

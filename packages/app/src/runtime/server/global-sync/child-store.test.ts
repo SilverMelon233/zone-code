@@ -16,7 +16,7 @@ const path = { state: "", config: "", worktree: "", directory: "", home: "" }
 
 // SAFETY: the child store reads only this location info, and only from its getters.
 // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
-const data = { location: { info: () => undefined } } as unknown as Data
+const data = { zone: { info: () => undefined } } as unknown as Data
 
 describe("createChildStoreManager", () => {
   test("provides the requested directory while its location is loading", () => {

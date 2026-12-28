@@ -29,7 +29,6 @@ import { toSessionError } from "@zonecode/core/session/to-session-error"
 import { Tool } from "@zonecode/core/tool"
 import { CdTool } from "@zonecode/core/tool/plugin/cd"
 import { execute } from "@zonecode/core/tool/runtime"
-import { Worktree } from "@zonecode/core/worktree"
 import { Workspace } from "@zonecode/core/workspace"
 import { WorkspaceDriver } from "@zonecode/core/workspace/driver"
 import { SessionMessage } from "@zonecode/schema/session-message"
@@ -74,7 +73,6 @@ const buildLayer = (options: {
   readonly machinesFlag?: boolean
   readonly assertions?: Permission.AssertInput[]
   readonly permissionBehavior?: "allow" | "block" | "correct"
-  readonly worktrees?: readonly AbsolutePath[]
   readonly environment?: Environment.Interface
 }) =>
   AppNodeBuilder.build(
@@ -125,23 +123,6 @@ const buildLayer = (options: {
           },
         }),
       ),
-      ...(options.worktrees
-        ? [
-            Worktree.node.replace(
-              Layer.mock(Worktree.Service, {
-                list: () =>
-                  Effect.succeed(
-                    options.worktrees!.map((directory) => ({
-                      directory,
-                      branch: "feature",
-                      name: path.basename(directory),
-                      managed: true,
-                    })),
-                  ),
-              }),
-            ),
-          ]
-        : []),
       WorkspaceDriver.node.replace(WorkspaceDriver.registryNode({ fake: options.driver })),
       Environment.node.replace(
         options.environment
@@ -328,55 +309,5 @@ describe("CdTool", () => {
     }),
   )
 
-  it.live("exempts host-local project worktrees from external_directory, but not sandbox paths", () =>
-    Effect.gen(function* () {
-      const tmp = yield* tmpdirScoped()
-      const worktreeDir = yield* tmpdirScoped()
-      const assertions: Permission.AssertInput[] = []
-      const dir = AbsolutePath.make(tmp.path)
-      const sessionID = SessionSchema.ID.make("ses_cd_wt")
-      const localLayer = buildLayer({
-        directory: dir,
-        driver: makeSandboxDriver([]),
-        assertions,
-        worktrees: [AbsolutePath.make(worktreeDir.path)],
-      })
 
-      yield* Effect.gen(function* () {
-        yield* seedSession(dir, sessionID)
-        const cd = yield* registerCd
-        if (!cd) throw new Error("expected cd tool")
-        const res = yield* execute(cd, { path: worktreeDir.path }, makeContext(sessionID))
-        expect(res.output).toEqual({ cwd: worktreeDir.path, environment: Environment.localID })
-        expect(assertions).toEqual([])
-      }).pipe(Effect.provide(localLayer))
-
-      // On a sandboxed workspace Location, a sandbox path matching a host worktree path must still prompt.
-      const sandboxAssertions: Permission.AssertInput[] = []
-      const memory = makeMemoryDriver()
-      // A sandboxed Location resolves plain paths with its own path rules (POSIX for the memory driver), never host node:path.
-      const sandboxWorktreePath = AbsolutePath.make("/outside-wt")
-      yield* memory.overrides!.mkdir!(sandboxWorktreePath)
-      const wrkID = Workspace.ID.make("wrk_wt_test")
-      const sandboxLayer = buildLayer({
-        directory: AbsolutePath.make("/workspace"),
-        dataDirectory: tmp.path,
-        workspaceID: wrkID,
-        driver: makeSandboxDriver([], memory),
-        assertions: sandboxAssertions,
-        worktrees: [sandboxWorktreePath],
-        environment: Environment.workspace(wrkID, memory),
-      })
-
-      yield* Effect.gen(function* () {
-        yield* seedSession(AbsolutePath.make("/workspace"), sessionID)
-        const cd = yield* registerCd
-        if (!cd) throw new Error("expected cd tool")
-        const workspaces = yield* Workspace.Service
-        yield* workspaces.create({ id: wrkID, provider: "fake" })
-        yield* execute(cd, { path: sandboxWorktreePath }, makeContext(sessionID))
-        expect(sandboxAssertions.some((item) => item.action === "external_directory")).toBe(true)
-      }).pipe(Effect.provide(sandboxLayer))
-    }),
-  )
 })

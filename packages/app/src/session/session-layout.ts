@@ -2,7 +2,7 @@ import { useParams } from "@solidjs/router"
 import { createMemo } from "solid-js"
 import { useLayout } from "@/shell/state/layout"
 import { SessionRouteKey, SessionStateKey } from "@/runtime/server/scope"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { useServerSDK } from "@/runtime/server/client"
 import { base64Encode } from "@zonecode/util/encode"
 import { ServerConnection } from "@/runtime/server/registry"
@@ -10,7 +10,7 @@ import { tabKey, useTabs } from "@/shell/tabs/tabs"
 
 const useSessionKey = () => {
   const params = useParams()
-  const sdk = useWorkspaceLocation()
+  const sdk = useZone()
   const serverSDK = useServerSDK()
   const scope = createMemo(() => serverSDK.scope)
   const directory = createMemo(() => base64Encode(sdk().directory))
@@ -25,7 +25,7 @@ export const useSessionLayout = () => {
   const tabs = useTabs()
   const { params, sessionKey, workspaceKey } = useSessionKey()
   const serverSDK = useServerSDK()
-  const location = useWorkspaceLocation()
+  const location = useZone()
 
   const currentTab = createMemo(() => {
     if (!params.id) return

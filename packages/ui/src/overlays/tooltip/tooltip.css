@@ -39,10 +39,6 @@
   }
 }
 
-[data-component="tooltip-v2"]:has(> [data-component="keybind-v2"]) {
-  gap: 6px;
-  padding-right: 5px;
-}
 
 [data-component="tooltip-v2-text"] {
   color: var(--v2-text-text-base);

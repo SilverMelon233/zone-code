@@ -8,7 +8,7 @@ import { useServerSDK } from "@/runtime/server/client"
 import { useData, useServer } from "@/runtime/server/current"
 import { showToast } from "@/shell/notifications/toast"
 import { sessionHref } from "@/shell/routes/session"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import {
   createSessionForkState,
   selectSessionForkView,
@@ -33,7 +33,7 @@ export function createSessionForkController(options: SessionForkControllerOption
   const params = useParams()
   const data = useData()
   const serverSDK = useServerSDK()
-  const location = useWorkspaceLocation()
+  const location = useZone()
   const prompt = useComposerState()
   const language = useLanguage()
   const server = useServer()

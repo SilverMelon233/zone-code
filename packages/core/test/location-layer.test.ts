@@ -515,9 +515,6 @@ describe("LocationServiceMap", () => {
             "zonecode_session_move",
             "zonecode_session_prompt",
             "zonecode_session_rename",
-            "zonecode_worktree_create",
-            "zonecode_worktree_list",
-            "zonecode_worktree_remove",
           ])
           const allowedState = yield* update(allowed.path, allowedID)
           expect(allowedState.providers.some((provider) => provider.id === allowedID)).toBe(true)
@@ -543,9 +540,6 @@ describe("LocationServiceMap", () => {
             "zonecode_session_move",
             "zonecode_session_prompt",
             "zonecode_session_rename",
-            "zonecode_worktree_create",
-            "zonecode_worktree_list",
-            "zonecode_worktree_remove",
           ])
         }),
       ),

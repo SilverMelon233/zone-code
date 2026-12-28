@@ -4,7 +4,6 @@ import { createResizeObserver } from "@solid-primitives/resize-observer"
 import {
   createFindHostRegistryState,
   INITIAL_FILE_FIND_STATE,
-  selectShortcutHost,
   transitionFileFind,
   transitionFindHostRegistry,
   viewFileFind,
@@ -25,8 +24,6 @@ export type FindHost = {
 
 let registry = createFindHostRegistryState<FindHost>()
 
-let installed = false
-
 function dispatchRegistry(event: FindHostRegistryEvent<FindHost>) {
   const next = transitionFindHostRegistry(registry, event)
   registry = next.state
@@ -37,64 +34,6 @@ function runRegistry(effect: FindHostRegistryEffect<FindHost>) {
   if (effect.type === "close-host") return effect.host.close()
 
   clearHighlightFind()
-}
-
-function isEditable(node: EventTarget | null): boolean {
-  if (!(node instanceof HTMLElement)) return false
-
-  if (node.closest("[data-prevent-autofocus]")) return true
-
-  if (node.isContentEditable) return true
-
-  return /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(node.tagName)
-}
-
-function hostForNode(node: EventTarget | null) {
-  if (!(node instanceof Node)) return
-
-  for (const host of registry.hosts) {
-    const el = host.element()
-
-    if (el && el.isConnected && el.contains(node)) return host
-  }
-}
-
-function installShortcuts() {
-  if (installed) return
-
-  if (typeof window === "undefined") return
-  installed = true
-
-  window.addEventListener(
-    "keydown",
-    (event) => {
-      if (event.defaultPrevented) return
-
-      if (isEditable(event.target)) return
-
-      const mod = event.metaKey || event.ctrlKey
-
-      if (!mod) return
-
-      const key = event.key.toLowerCase()
-
-      if (key !== "f" && key !== "g") return
-
-      const host = selectShortcutHost(
-        registry,
-        key,
-        () => hostForNode(document.activeElement) ?? hostForNode(event.target),
-      )
-
-      if (!host) return
-      event.preventDefault()
-      event.stopPropagation()
-
-      if (key === "g") return host.next(event.shiftKey ? -1 : 1)
-      host.open()
-    },
-    { capture: true },
-  )
 }
 
 function clearHighlightFind() {
@@ -477,7 +416,6 @@ export function createFileFind(opts: CreateFileFindOptions) {
   })
 
   onMount(() => {
-    installShortcuts()
     dispatchRegistry({ type: "host.registered", host })
   })
 

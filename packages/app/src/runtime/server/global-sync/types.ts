@@ -5,7 +5,6 @@ import type {
   Project,
   ProviderAuthResponse,
   ProviderListResponse,
-  VcsInfo,
 } from "@/runtime/server/types"
 import type { ReferenceInfo } from "@zonecode/client/promise"
 import type { CommandInfo } from "@zonecode/client/promise"
@@ -30,7 +29,6 @@ export type State = {
   provider: ProviderListResponse
   config: Config
   path: Path
-  vcs: VcsInfo | undefined
 }
 
 export const MAX_DIR_STORES = 30

@@ -1,16 +1,15 @@
 import { Command } from "@zonecode/schema/command"
-import { Location } from "@zonecode/schema/location"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
-import { LocationQuery, locationQueryOpenApi } from "./location.js"
+import { ZoneQuery, zoneQueryOpenApi, ZoneResponse } from "./query.js"
 
 export const CommandGroup = HttpApiGroup.make("server.command")
   .add(
     HttpApiEndpoint.get("command.list", "/api/command", {
-      query: LocationQuery,
-      success: Location.response(Schema.Array(Command.Info)),
+      query: ZoneQuery,
+      success: ZoneResponse(Schema.Array(Command.Info)),
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "command.list",

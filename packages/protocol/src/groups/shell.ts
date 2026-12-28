@@ -1,17 +1,16 @@
 import { Shell } from "@zonecode/schema/shell"
-import { Location } from "@zonecode/schema/location"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 import { ServiceUnavailableError, ShellNotFoundError } from "../errors.js"
-import { LocationQuery, locationQueryOpenApi } from "./location.js"
+import { ZoneQuery, zoneQueryOpenApi, ZoneResponse } from "./query.js"
 
 export const ShellGroup = HttpApiGroup.make("server.shell")
   .add(
     HttpApiEndpoint.get("shell.list", "/api/shell", {
-      query: LocationQuery,
-      success: Location.response(Schema.Array(Shell.Info)),
+      query: ZoneQuery,
+      success: ZoneResponse(Schema.Array(Shell.Info)),
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "shell.list",
@@ -22,12 +21,12 @@ export const ShellGroup = HttpApiGroup.make("server.shell")
   )
   .add(
     HttpApiEndpoint.post("shell.create", "/api/shell", {
-      query: LocationQuery,
+      query: ZoneQuery,
       payload: Shell.CreateInput,
-      success: Location.response(Shell.Info),
+      success: ZoneResponse(Shell.Info),
       error: ServiceUnavailableError,
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "shell.create",
@@ -40,11 +39,11 @@ export const ShellGroup = HttpApiGroup.make("server.shell")
   .add(
     HttpApiEndpoint.get("shell.get", "/api/shell/:id", {
       params: { id: Shell.ID },
-      query: LocationQuery,
-      success: Location.response(Shell.Info),
+      query: ZoneQuery,
+      success: ZoneResponse(Shell.Info),
       error: ShellNotFoundError,
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "shell.get",
@@ -56,11 +55,11 @@ export const ShellGroup = HttpApiGroup.make("server.shell")
   .add(
     HttpApiEndpoint.get("shell.output", "/api/shell/:id/output", {
       params: { id: Shell.ID },
-      query: Schema.Struct({ ...LocationQuery.fields, ...Shell.OutputInput.fields }),
-      success: Location.response(Shell.Output),
+      query: Schema.Struct({ ...ZoneQuery.fields, ...Shell.OutputInput.fields }),
+      success: ZoneResponse(Shell.Output),
       error: ShellNotFoundError,
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "shell.output",
@@ -72,10 +71,10 @@ export const ShellGroup = HttpApiGroup.make("server.shell")
   .add(
     HttpApiEndpoint.delete("shell.remove", "/api/shell/:id", {
       params: { id: Shell.ID },
-      query: LocationQuery,
+      query: ZoneQuery,
       success: HttpApiSchema.NoContent,
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "shell.remove",

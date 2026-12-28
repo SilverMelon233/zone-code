@@ -3,9 +3,9 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { useSettingsSurface } from "./surface"
 import type { SettingsRootTab } from "./surface"
 
-export const settingsOpenCommand = { id: "settings.open", keybind: "mod+comma" }
+export const settingsOpenCommand = { id: "settings.open" }
 
-export const settingsOpenWindowCommand = { id: "settings.openWindow", keybind: "mod+shift+comma" }
+export const settingsOpenWindowCommand = { id: "settings.openWindow" }
 
 export function useSettingsDialog(defaultValue?: SettingsRootTab) {
   const settings = useSettingsSurface()

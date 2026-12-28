@@ -1,7 +1,6 @@
 import { Popover } from "@kobalte/core/popover"
 import { Icon } from "@zonecode/ui/icon"
 import { IconButton } from "@zonecode/ui/icon-button"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Tooltip } from "@zonecode/ui/tooltip"
 import { createSignal, onCleanup, Show, Suspense, untrack, type Component } from "solid-js"
 import { Command, createKeyed, usePlugin, type MountedSession } from "@zonecode/plugin/gui"
@@ -42,7 +41,6 @@ export function DetailsHeader(props: DetailsProps) {
 
 function DetailsPopover(props: DetailsProps) {
   const ctx = usePlugin()
-  const keybinds = ctx.keybinds
   const Panel = props.panel
   const [popoverState, setPopoverState] = createSignal<DetailsPopoverState>(initialDetailsPopoverState)
   const open = () => detailsPopoverOpen(popoverState())
@@ -100,15 +98,11 @@ function DetailsPopover(props: DetailsProps) {
           id: "toggle",
           title: ctx.t("command.toggle"),
           group: ctx.t("command.category.view"),
-          section: "session",
-          bind: "mod+shift+y",
-          // A detached timeline can stay active, so the shortcut toggles the popover whose trigger is on screen.
+          // A detached timeline can stay active, so the action toggles the popover whose trigger is on screen.
           run: () => [...props.menus].find((menu) => menu.trigger()?.isConnected)?.toggle(),
         }
       : undefined,
   )
-
-  const keybind = () => [...keybinds.keybind(`${ctx.id}.toggle`)]
 
   return (
     <Popover
@@ -121,14 +115,7 @@ function DetailsPopover(props: DetailsProps) {
       <Popover.Anchor class="pointer-events-none absolute end-3 top-2.5 h-7 w-0" aria-hidden="true" />
       <Tooltip
         placement="bottom"
-        value={
-          <>
-            {ctx.t("tooltip")}
-            <Show when={keybind().length > 0}>
-              <Keybind keys={keybind()} variant="neutral" />
-            </Show>
-          </>
-        }
+        value={ctx.t("tooltip")}
       >
         <Popover.Trigger
           ref={trigger}

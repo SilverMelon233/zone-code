@@ -1,5 +1,4 @@
 import { Agent } from "@zonecode/schema/agent"
-import { Location } from "@zonecode/schema/location"
 import { Permission } from "@zonecode/schema/permission"
 import { PermissionSaved } from "@zonecode/schema/permission-saved"
 import { Project } from "@zonecode/schema/project"
@@ -13,7 +12,7 @@ import {
   PermissionSavedNotFoundError,
   SessionNotFoundError,
 } from "../errors.js"
-import { LocationQuery, locationQueryOpenApi } from "./location.js"
+import { ZoneQuery, zoneQueryOpenApi, ZoneResponse } from "./query.js"
 
 export const makePermissionGroup = <
   LocationId extends HttpApiMiddleware.AnyId,
@@ -27,11 +26,11 @@ export const makePermissionGroup = <
   HttpApiGroup.make("server.permission")
     .add(
       HttpApiEndpoint.get("permission.request.list", "/api/permission/request", {
-        query: LocationQuery,
-        success: Location.response(Schema.Array(Permission.Request)),
+        query: ZoneQuery,
+        success: ZoneResponse(Schema.Array(Permission.Request)),
       })
         .middleware(locationMiddleware)
-        .annotateMerge(locationQueryOpenApi)
+        .annotateMerge(zoneQueryOpenApi)
         .annotateMerge(
           OpenApi.annotations({
             identifier: "permission.request.list",

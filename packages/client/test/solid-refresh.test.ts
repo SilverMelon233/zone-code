@@ -38,17 +38,17 @@ test("config reads and update refreshes are opt-in", async () => {
   }))
   const event: ZoneCodeEvent = { id: "evt_config", created: 1, type: "config.updated", zone: location, data: {} }
   try {
-    await setup.data.location.sync(location)
+    await setup.data.zone.sync(location)
     listeners.forEach((listener) => listener({ name: event.type, details: event }))
     expect(requests).not.toContain("/api/config")
 
-    await setup.data.location.config.sync(location)
+    await setup.data.config.sync()
     expect(requests.filter((path) => path === "/api/config")).toHaveLength(1)
     model = "provider/second"
     listeners.forEach((listener) => listener({ name: event.type, details: event }))
-    await setup.data.location.config.sync(location)
+    await setup.data.config.sync()
     expect(requests.filter((path) => path === "/api/config")).toHaveLength(2)
-    expect(setup.data.location.config.list(location)).toEqual([{ type: "document", info: { model } }])
+    expect(setup.data.config.list()).toEqual([{ type: "document", info: { model } }])
   } finally {
     setup.dispose()
   }
@@ -149,7 +149,7 @@ test.each(["reconnecting", "disposed"] as const)("background reads respect %s ow
     dispose,
   }))
   const location = { zone: "project", directory: "/home/project" }
-  await setup.data.location.command.sync(location)
+  await setup.data.zone.command.sync(location)
   state.status = mode === "reconnecting" ? "reconnecting" : "connected"
   const event: ZoneCodeEvent = {
     id: "evt_refresh_owner",
@@ -163,7 +163,7 @@ test.each(["reconnecting", "disposed"] as const)("background reads respect %s ow
     setup.dispose()
     return
   }
-  const joined = setup.data.location.command.sync(location)
+  const joined = setup.data.zone.command.sync(location)
   setup.dispose()
   pending.reject(new TypeError("Failed to fetch"))
   await expect(joined).rejects.toThrow("Transport")
@@ -191,13 +191,13 @@ test("invalidations that land before a queued reload starts are absorbed by it",
     dispose,
   }))
   try {
-    const first = setup.data.location.agent.sync(location)
+    const first = setup.data.zone.agent.sync(location)
     expect(pending).toHaveLength(1)
-    setup.data.location.agent.invalidate(location)
-    const second = setup.data.location.agent.sync(location)
-    setup.data.location.agent.invalidate(location)
-    const third = setup.data.location.agent.sync(location)
-    setup.data.location.agent.invalidate(location)
+    setup.data.zone.agent.invalidate(location)
+    const second = setup.data.zone.agent.sync(location)
+    setup.data.zone.agent.invalidate(location)
+    const third = setup.data.zone.agent.sync(location)
+    setup.data.zone.agent.invalidate(location)
     expect(pending).toHaveLength(1)
     pending[0].resolve(Response.json({ zone: location, data: [] }))
     await first
@@ -206,7 +206,7 @@ test("invalidations that land before a queued reload starts are absorbed by it",
     pending[1].resolve(Response.json({ zone: location, data: [{ name: "reviewer" }] }))
     await Promise.all([second, third])
     expect(pending).toHaveLength(2)
-    await setup.data.location.agent.sync(location)
+    await setup.data.zone.agent.sync(location)
     expect(pending).toHaveLength(2)
   } finally {
     setup.dispose()

@@ -2,7 +2,7 @@ import { batch, createEffect, createMemo, on } from "solid-js"
 import { createStore } from "solid-js/store"
 import type { ComposerControls } from "./adapter"
 import { useLocal, type ModelKey, type ModelSelection } from "@/providers/models/selection"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { useProviders } from "@/providers/catalog/providers"
 import { useData } from "@/runtime/server/current"
 import { normalizeAgentList, normalizeProviderList } from "@/runtime/server/global-sync/utils"
@@ -26,7 +26,7 @@ import { composerModelLabelKey, composerModelLabels, composerProviderName } from
 
 export function createComposerControls(input: { model?: ModelSelection; sessionID?: () => string | undefined } = {}) {
   const local = useLocal()
-  const sdk = useWorkspaceLocation()
+  const sdk = useZone()
   const data = useData()
   const providers = useProviders(() => sdk().ref)
   const models = useGlobal().models
@@ -43,7 +43,7 @@ export function createComposerControls(input: { model?: ModelSelection; sessionI
     const selection = input.model ?? local.model
 
     return (
-      !selection.ready() || data.location.agent.list(sdk().ref) === undefined || !providers.ready()
+      !selection.ready() || data.zone.agent.list(sdk().ref) === undefined || !providers.ready()
     )
   }
 
@@ -63,8 +63,8 @@ export function createComposerControls(input: { model?: ModelSelection; sessionI
           },
         ]
       : [undefined, ...data.session.list().map((item) => item.zone)].map((location) => {
-          const provider = data.location.provider.list(location)
-          const catalog = data.location.model.list(location)
+          const provider = data.provider.list()
+          const catalog = data.model.list()
 
           if (!provider || !catalog) return
           const normalized = normalizeProviderList(provider, catalog)
@@ -113,7 +113,7 @@ export function createComposerControls(input: { model?: ModelSelection; sessionI
 
     return {
       agents: {
-        available: normalizeAgentList(data.location.agent.list(sdk().ref) ?? []),
+        available: normalizeAgentList(data.zone.agent.list(sdk().ref) ?? []),
         options: local.agent.list().map((agent) => agent.name),
         current: local.agent.current()?.name ?? "",
         visible: local.agent.visible(),
@@ -142,7 +142,7 @@ export function createComposerControls(input: { model?: ModelSelection; sessionI
 export function createComposerModelSelection(input: {
   agent: () => { name: string; model?: ModelKey; variant?: string } | undefined
 }) {
-  const sdk = useWorkspaceLocation()
+  const sdk = useZone()
   const models = useModels()
   const local = useLocal()
   const prompt = useComposerState()

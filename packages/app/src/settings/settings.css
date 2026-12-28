@@ -1717,38 +1717,9 @@
   color: var(--v2-text-text-base);
 }
 
-.settings-shortcuts [data-component="settings-list"] {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 20px;
-  border-radius: 6px;
-}
 
-.settings-shortcuts [data-component="settings-list"] > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding-top: 0;
-  padding-bottom: 0;
-  border-bottom: none;
-}
 
-.settings-shortcuts [data-component="settings-list"] > div:not(:last-child) {
-  padding-bottom: 16px;
-  margin-bottom: 16px;
-  border-bottom: 0.5px solid var(--v2-border-border-base);
-}
 
-.settings-shortcuts [data-component="settings-list"] > div > span {
-  font-weight: 440;
-  font-size: 13px;
-  line-height: var(--line-height-compact);
-  letter-spacing: -0.04px;
-  color: var(--v2-text-text-base);
-  font-variation-settings: "slnt" 0;
-}
 
 .settings-servers-row {
   display: flex;

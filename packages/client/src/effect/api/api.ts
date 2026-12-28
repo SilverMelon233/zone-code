@@ -35,12 +35,9 @@ import type { Command } from "@zonecode/schema/command"
 import type { ZoneCodeEvent } from "@zonecode/protocol/groups/event"
 import type { BlobStore } from "@zonecode/schema/blob-store"
 import type { Artifact } from "@zonecode/schema/artifact"
-import type { EnvSecret } from "@zonecode/schema/env-secret"
 import type { Job } from "@zonecode/schema/job"
 import type { Push } from "@zonecode/schema/push"
 import type { Reference } from "@zonecode/schema/reference"
-import type { Worktree } from "@zonecode/schema/worktree"
-import type { Vcs } from "@zonecode/schema/vcs"
 import type { WebSearch } from "@zonecode/schema/websearch"
 import type { UsageLimits } from "@zonecode/schema/usage-limits"
 import type { Config } from "@zonecode/schema/config"
@@ -56,18 +53,6 @@ export type ServerInfoOperation<E = never> = () => Effect.Effect<ServerInfoOutpu
 
 export interface ServerApi<E = never> {
   readonly info: ServerInfoOperation<E>
-}
-
-export type LocationGetInput = { readonly zone?: string | undefined }
-export type LocationGetOutput = Location.PublicInfo
-export type LocationGetOperation<E = never> = (input?: LocationGetInput) => Effect.Effect<LocationGetOutput, E>
-
-export type LocationReloadOutput = void
-export type LocationReloadOperation<E = never> = () => Effect.Effect<LocationReloadOutput, E>
-
-export interface LocationApi<E = never> {
-  readonly get: LocationGetOperation<E>
-  readonly reload: LocationReloadOperation<E>
 }
 
 export type AgentListInput = { readonly zone?: string | undefined }
@@ -1373,16 +1358,12 @@ export interface MessageApi<E = never> {
   readonly list: MessageListOperation<E>
 }
 
-export type ModelListInput = {
-  readonly zone?: string | undefined
-  readonly types?: ReadonlyArray<Model.Type> | undefined
-}
-export type ModelListOutput = { readonly zone: Location.PublicRef; readonly data: ReadonlyArray<Model.Info> }
+export type ModelListInput = { readonly types?: ReadonlyArray<Model.Type> | undefined }
+export type ModelListOutput = ReadonlyArray<Model.Info>
 export type ModelListOperation<E = never> = (input?: ModelListInput) => Effect.Effect<ModelListOutput, E>
 
-export type ModelDefaultInput = { readonly zone?: string | undefined }
-export type ModelDefaultOutput = { readonly zone: Location.PublicRef; readonly data: Model.Info | undefined }
-export type ModelDefaultOperation<E = never> = (input?: ModelDefaultInput) => Effect.Effect<ModelDefaultOutput, E>
+export type ModelDefaultOutput = Model.Info | undefined
+export type ModelDefaultOperation<E = never> = () => Effect.Effect<ModelDefaultOutput, E>
 
 export interface ModelApi<E = never> {
   readonly list: ModelListOperation<E>
@@ -1513,12 +1494,11 @@ export interface ExperimentalVoiceApi<E = never> {
   readonly session: ExperimentalVoiceSessionOperation<E>
 }
 
-export type ProviderListInput = { readonly zone?: string | undefined }
-export type ProviderListOutput = { readonly zone: Location.PublicRef; readonly data: ReadonlyArray<Provider.Info> }
-export type ProviderListOperation<E = never> = (input?: ProviderListInput) => Effect.Effect<ProviderListOutput, E>
+export type ProviderListOutput = ReadonlyArray<Provider.Info>
+export type ProviderListOperation<E = never> = () => Effect.Effect<ProviderListOutput, E>
 
-export type ProviderGetInput = { readonly providerID: Provider.ID; readonly zone?: string | undefined }
-export type ProviderGetOutput = { readonly zone: Location.PublicRef; readonly data: Provider.Info }
+export type ProviderGetInput = { readonly providerID: Provider.ID }
+export type ProviderGetOutput = Provider.Info
 export type ProviderGetOperation<E = never> = (input: ProviderGetInput) => Effect.Effect<ProviderGetOutput, E>
 
 export interface ProviderApi<E = never> {
@@ -1526,22 +1506,15 @@ export interface ProviderApi<E = never> {
   readonly get: ProviderGetOperation<E>
 }
 
-export type IntegrationListInput = { readonly zone?: string | undefined }
-export type IntegrationListOutput = {
-  readonly zone: Location.PublicRef
-  readonly data: ReadonlyArray<Integration.Info>
-}
-export type IntegrationListOperation<E = never> = (
-  input?: IntegrationListInput,
-) => Effect.Effect<IntegrationListOutput, E>
+export type IntegrationListOutput = ReadonlyArray<Integration.Info>
+export type IntegrationListOperation<E = never> = () => Effect.Effect<IntegrationListOutput, E>
 
-export type IntegrationGetInput = { readonly integrationID: Integration.ID; readonly zone?: string | undefined }
-export type IntegrationGetOutput = { readonly zone: Location.PublicRef; readonly data: Integration.Info }
+export type IntegrationGetInput = { readonly integrationID: Integration.ID }
+export type IntegrationGetOutput = Integration.Info
 export type IntegrationGetOperation<E = never> = (input: IntegrationGetInput) => Effect.Effect<IntegrationGetOutput, E>
 
 export type IntegrationConnectKeyInput = {
   readonly integrationID: Integration.ID
-  readonly zone?: string | undefined
   readonly key: string
   readonly answer?: Form.Answer | undefined
   readonly label?: string | undefined
@@ -1553,7 +1526,6 @@ export type IntegrationConnectKeyOperation<E = never> = (
 
 export type IntegrationConnectExternalInput = {
   readonly integrationID: Integration.ID
-  readonly zone?: string | undefined
   readonly methodID: Integration.MethodID
   readonly answer?: Form.Answer | undefined
   readonly label?: string | undefined
@@ -1565,12 +1537,11 @@ export type IntegrationConnectExternalOperation<E = never> = (
 
 export type IntegrationOauthConnectInput = {
   readonly integrationID: Integration.ID
-  readonly zone?: string | undefined
   readonly methodID: Integration.MethodID
   readonly answer?: Form.Answer | undefined
   readonly label?: string | undefined
 }
-export type IntegrationOauthConnectOutput = { readonly zone: Location.PublicRef; readonly data: Integration.Attempt }
+export type IntegrationOauthConnectOutput = Integration.Attempt
 export type IntegrationOauthConnectOperation<E = never> = (
   input: IntegrationOauthConnectInput,
 ) => Effect.Effect<IntegrationOauthConnectOutput, E>
@@ -1578,12 +1549,8 @@ export type IntegrationOauthConnectOperation<E = never> = (
 export type IntegrationOauthStatusInput = {
   readonly integrationID: Integration.ID
   readonly attemptID: Integration.AttemptID
-  readonly zone?: string | undefined
 }
-export type IntegrationOauthStatusOutput = {
-  readonly zone: Location.PublicRef
-  readonly data: Integration.AttemptStatus
-}
+export type IntegrationOauthStatusOutput = Integration.AttemptStatus
 export type IntegrationOauthStatusOperation<E = never> = (
   input: IntegrationOauthStatusInput,
 ) => Effect.Effect<IntegrationOauthStatusOutput, E>
@@ -1591,7 +1558,6 @@ export type IntegrationOauthStatusOperation<E = never> = (
 export type IntegrationOauthCompleteInput = {
   readonly integrationID: Integration.ID
   readonly attemptID: Integration.AttemptID
-  readonly zone?: string | undefined
   readonly code?: string | undefined
 }
 export type IntegrationOauthCompleteOutput = void
@@ -1602,7 +1568,6 @@ export type IntegrationOauthCompleteOperation<E = never> = (
 export type IntegrationOauthCancelInput = {
   readonly integrationID: Integration.ID
   readonly attemptID: Integration.AttemptID
-  readonly zone?: string | undefined
 }
 export type IntegrationOauthCancelOutput = void
 export type IntegrationOauthCancelOperation<E = never> = (
@@ -1611,14 +1576,10 @@ export type IntegrationOauthCancelOperation<E = never> = (
 
 export type IntegrationCommandConnectInput = {
   readonly integrationID: Integration.ID
-  readonly zone?: string | undefined
   readonly methodID: Integration.MethodID
   readonly label?: string | undefined
 }
-export type IntegrationCommandConnectOutput = {
-  readonly zone: Location.PublicRef
-  readonly data: Integration.CommandAttempt
-}
+export type IntegrationCommandConnectOutput = Integration.CommandAttempt
 export type IntegrationCommandConnectOperation<E = never> = (
   input: IntegrationCommandConnectInput,
 ) => Effect.Effect<IntegrationCommandConnectOutput, E>
@@ -1626,12 +1587,8 @@ export type IntegrationCommandConnectOperation<E = never> = (
 export type IntegrationCommandStatusInput = {
   readonly integrationID: Integration.ID
   readonly attemptID: Integration.AttemptID
-  readonly zone?: string | undefined
 }
-export type IntegrationCommandStatusOutput = {
-  readonly zone: Location.PublicRef
-  readonly data: Integration.CommandAttemptStatus
-}
+export type IntegrationCommandStatusOutput = Integration.CommandAttemptStatus
 export type IntegrationCommandStatusOperation<E = never> = (
   input: IntegrationCommandStatusInput,
 ) => Effect.Effect<IntegrationCommandStatusOutput, E>
@@ -1639,7 +1596,6 @@ export type IntegrationCommandStatusOperation<E = never> = (
 export type IntegrationCommandCancelInput = {
   readonly integrationID: Integration.ID
   readonly attemptID: Integration.AttemptID
-  readonly zone?: string | undefined
 }
 export type IntegrationCommandCancelOutput = void
 export type IntegrationCommandCancelOperation<E = never> = (
@@ -1672,7 +1628,7 @@ export interface IntegrationApi<E = never> {
   }
 }
 
-export type ExperimentalIntegrationWellknownAddInput = { readonly zone?: string | undefined; readonly url: string }
+export type ExperimentalIntegrationWellknownAddInput = { readonly url: string }
 export type ExperimentalIntegrationWellknownAddOutput = void
 export type ExperimentalIntegrationWellknownAddOperation<E = never> = (
   input: ExperimentalIntegrationWellknownAddInput,
@@ -2008,8 +1964,6 @@ export type EventSubscribeInput = {
         | "permission.asked"
         | "permission.replied"
         | "project.updated"
-        | "worktree.updated"
-        | "worktree.resolved"
         | "command.updated"
         | "config.updated"
         | "shell.created"
@@ -2025,12 +1979,10 @@ export type EventSubscribeInput = {
         | "session.asset.added"
         | "session.asset.updated"
         | "session.asset.removed"
-        | "env_secret.updated"
         | "session.status"
         | "session.idle"
         | "installation.updated"
         | "installation.update-available"
-        | "vcs.branch.updated"
         | `${"rpc."}${string}`
       >
     | undefined
@@ -2157,36 +2109,6 @@ export type ExperimentalArtifactsDeleteOutput = void
 export type ExperimentalArtifactsDeleteOperation<E = never> = (
   input: ExperimentalArtifactsDeleteInput,
 ) => Effect.Effect<ExperimentalArtifactsDeleteOutput, E>
-
-export type ExperimentalSecretListInput = {
-  readonly projectID?: Project.ID | undefined
-  readonly scope?: EnvSecret.Scope | undefined
-}
-export type ExperimentalSecretListOutput = ReadonlyArray<EnvSecret.Summary>
-export type ExperimentalSecretListOperation<E = never> = (
-  input?: ExperimentalSecretListInput,
-) => Effect.Effect<ExperimentalSecretListOutput, E>
-
-export type ExperimentalSecretSetInput = {
-  readonly name: EnvSecret.Name
-  readonly value: string
-  readonly scope: EnvSecret.Scope
-  readonly projectID?: Project.ID | undefined
-}
-export type ExperimentalSecretSetOutput = EnvSecret.Summary
-export type ExperimentalSecretSetOperation<E = never> = (
-  input: ExperimentalSecretSetInput,
-) => Effect.Effect<ExperimentalSecretSetOutput, E>
-
-export type ExperimentalSecretRemoveInput = {
-  readonly name: EnvSecret.Name
-  readonly scope: EnvSecret.Scope
-  readonly projectID?: Project.ID | undefined
-}
-export type ExperimentalSecretRemoveOutput = void
-export type ExperimentalSecretRemoveOperation<E = never> = (
-  input: ExperimentalSecretRemoveInput,
-) => Effect.Effect<ExperimentalSecretRemoveOutput, E>
 
 export type ExperimentalJobListInput = {
   readonly sessionID?: Session.ID | undefined
@@ -2438,11 +2360,6 @@ export interface ExperimentalApi<E = never> {
     readonly update: ExperimentalArtifactsUpdateOperation<E>
     readonly delete: ExperimentalArtifactsDeleteOperation<E>
   }
-  readonly secret: {
-    readonly list: ExperimentalSecretListOperation<E>
-    readonly set: ExperimentalSecretSetOperation<E>
-    readonly remove: ExperimentalSecretRemoveOperation<E>
-  }
   readonly job: { readonly list: ExperimentalJobListOperation<E>; readonly cancel: ExperimentalJobCancelOperation<E> }
   readonly machine: {
     readonly list: ExperimentalMachineListOperation<E>
@@ -2536,84 +2453,6 @@ export interface ReferenceApi<E = never> {
   readonly list: ReferenceListOperation<E>
 }
 
-export type WorktreeListInput = { readonly projectID: Project.ID }
-export type WorktreeListOutput = Worktree.List
-export type WorktreeListOperation<E = never> = (input: WorktreeListInput) => Effect.Effect<WorktreeListOutput, E>
-
-export type WorktreeCreateInput = {
-  readonly projectID: Project.ID
-  readonly from?: AbsolutePath | undefined
-  readonly branch?: string | undefined
-  readonly directory?: AbsolutePath | undefined
-  readonly name?: string | undefined
-}
-export type WorktreeCreateOutput = Worktree.Info
-export type WorktreeCreateOperation<E = never> = (input: WorktreeCreateInput) => Effect.Effect<WorktreeCreateOutput, E>
-
-export type WorktreeRemoveInput = {
-  readonly projectID: Project.ID
-  readonly directory: AbsolutePath
-  readonly force: boolean
-}
-export type WorktreeRemoveOutput = void
-export type WorktreeRemoveOperation<E = never> = (input: WorktreeRemoveInput) => Effect.Effect<WorktreeRemoveOutput, E>
-
-export type WorktreeRefreshInput = { readonly projectID: Project.ID }
-export type WorktreeRefreshOutput = void
-export type WorktreeRefreshOperation<E = never> = (
-  input: WorktreeRefreshInput,
-) => Effect.Effect<WorktreeRefreshOutput, E>
-
-export interface WorktreeApi<E = never> {
-  readonly list: WorktreeListOperation<E>
-  readonly create: WorktreeCreateOperation<E>
-  readonly remove: WorktreeRemoveOperation<E>
-  readonly refresh: WorktreeRefreshOperation<E>
-}
-
-export type VcsInitInput = { readonly zone?: string | undefined; readonly provider?: string | undefined }
-export type VcsInitOutput = void
-export type VcsInitOperation<E = never> = (input?: VcsInitInput) => Effect.Effect<VcsInitOutput, E>
-
-export type VcsGetInput = { readonly zone?: string | undefined }
-export type VcsGetOutput = { readonly zone: Location.PublicRef; readonly data: Vcs.Info }
-export type VcsGetOperation<E = never> = (input?: VcsGetInput) => Effect.Effect<VcsGetOutput, E>
-
-export type VcsBaseInput = { readonly zone?: string | undefined }
-export type VcsBaseOutput = { readonly zone: Location.PublicRef; readonly data: Vcs.Base | null }
-export type VcsBaseOperation<E = never> = (input?: VcsBaseInput) => Effect.Effect<VcsBaseOutput, E>
-
-export type VcsStatusInput = { readonly zone?: string | undefined }
-export type VcsStatusOutput = { readonly zone: Location.PublicRef; readonly data: ReadonlyArray<Vcs.FileStatus> }
-export type VcsStatusOperation<E = never> = (input?: VcsStatusInput) => Effect.Effect<VcsStatusOutput, E>
-
-export type VcsBranchListInput = {
-  readonly zone?: string | undefined
-  readonly search?: string | undefined
-  readonly limit?: number | undefined
-}
-export type VcsBranchListOutput = { readonly zone: Location.PublicRef; readonly data: Vcs.BranchList }
-export type VcsBranchListOperation<E = never> = (input?: VcsBranchListInput) => Effect.Effect<VcsBranchListOutput, E>
-
-export type VcsDiffInput = {
-  readonly zone?: string | undefined
-  readonly mode: Vcs.Mode
-  readonly base?: string | undefined
-  readonly context?: number | undefined
-  readonly untracked?: Vcs.Untracked | undefined
-}
-export type VcsDiffOutput = { readonly zone: Location.PublicRef; readonly data: ReadonlyArray<FileDiff.Info> }
-export type VcsDiffOperation<E = never> = (input: VcsDiffInput) => Effect.Effect<VcsDiffOutput, E>
-
-export interface VcsApi<E = never> {
-  readonly init: VcsInitOperation<E>
-  readonly get: VcsGetOperation<E>
-  readonly base: VcsBaseOperation<E>
-  readonly status: VcsStatusOperation<E>
-  readonly branch: { readonly list: VcsBranchListOperation<E> }
-  readonly diff: VcsDiffOperation<E>
-}
-
 export type DebugHeapDumpInput = { readonly directory?: string | undefined }
 export type DebugHeapDumpOutput = {
   readonly path: string
@@ -2628,18 +2467,8 @@ export type DebugHeapDumpOutput = {
 }
 export type DebugHeapDumpOperation<E = never> = (input?: DebugHeapDumpInput) => Effect.Effect<DebugHeapDumpOutput, E>
 
-export type DebugLocationListOutput = ReadonlyArray<Location.PublicRef>
-export type DebugLocationListOperation<E = never> = () => Effect.Effect<DebugLocationListOutput, E>
-
-export type DebugLocationEvictInput = { readonly zone?: string | undefined }
-export type DebugLocationEvictOutput = void
-export type DebugLocationEvictOperation<E = never> = (
-  input?: DebugLocationEvictInput,
-) => Effect.Effect<DebugLocationEvictOutput, E>
-
 export interface DebugApi<E = never> {
   readonly heapDump: DebugHeapDumpOperation<E>
-  readonly location: { readonly list: DebugLocationListOperation<E>; readonly evict: DebugLocationEvictOperation<E> }
 }
 
 export type WebsearchProvidersInput = { readonly zone?: string | undefined }
@@ -2677,22 +2506,8 @@ export interface ExperimentalUsageApi<E = never> {
   readonly limits: ExperimentalUsageLimitsOperation<E>
 }
 
-export type ExperimentalFlagGetInput = { readonly zone?: string | undefined }
-export type ExperimentalFlagGetOutput = {
-  readonly zone: Location.PublicRef
-  readonly data: { readonly [x: string]: boolean }
-}
-export type ExperimentalFlagGetOperation<E = never> = (
-  input?: ExperimentalFlagGetInput,
-) => Effect.Effect<ExperimentalFlagGetOutput, E>
-
-export interface ExperimentalFlagApi<E = never> {
-  readonly get: ExperimentalFlagGetOperation<E>
-}
-
-export type ConfigGetInput = { readonly zone?: string | undefined }
 export type ConfigGetOutput = ReadonlyArray<Config.Entry>
-export type ConfigGetOperation<E = never> = (input?: ConfigGetInput) => Effect.Effect<ConfigGetOutput, E>
+export type ConfigGetOperation<E = never> = () => Effect.Effect<ConfigGetOutput, E>
 
 export type ConfigShellsOutput = ReadonlyArray<{
   readonly path: string
@@ -2712,7 +2527,6 @@ export interface ConfigApi<E = never> {
 export type ExperimentalConfigUpdateInput = {
   readonly shell?: string | null | undefined
   readonly agents?: { readonly [x: string]: { readonly model?: string | null | undefined } } | undefined
-  readonly experimental?: { readonly env_secrets?: boolean | null | undefined } | undefined
 }
 export type ExperimentalConfigUpdateOutput = void
 export type ExperimentalConfigUpdateOperation<E = never> = (
@@ -2893,7 +2707,6 @@ export type UsageApi<E = never> = ExperimentalUsageApi<E>
 
 export interface AppApi<E = never> {
   readonly server: ServerApi<E>
-  readonly location: LocationApi<E>
   readonly agent: AgentApi<E>
   readonly session: SessionApi<E>
   readonly experimental: ExperimentalApi<E> & {
@@ -2903,7 +2716,6 @@ export interface AppApi<E = never> {
     readonly integration: ExperimentalIntegrationApi<E>
     readonly file: ExperimentalFileApi<E>
     readonly usage: ExperimentalUsageApi<E>
-    readonly flag: ExperimentalFlagApi<E>
     readonly config: ExperimentalConfigApi<E>
   }
   readonly message: MessageApi<E>
@@ -2921,8 +2733,6 @@ export interface AppApi<E = never> {
   readonly event: EventApi<E>
   readonly shell: ShellApi<E>
   readonly reference: ReferenceApi<E>
-  readonly worktree: WorktreeApi<E>
-  readonly vcs: VcsApi<E>
   readonly debug: DebugApi<E>
   readonly websearch: WebsearchApi<E>
   readonly config: ConfigApi<E>

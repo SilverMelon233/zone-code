@@ -186,7 +186,7 @@ function session(input: {
     },
     file: { list: async () => ({ data: [{ path: "src/api.ts" }] }) },
     data: {
-      location: { command: { list: () => [] } },
+      zone: { command: { list: () => [] } },
       session: {
         setStatus: (_sessionID, status) => input.statuses?.push(status),
         acceptSend: () => {
@@ -1790,7 +1790,7 @@ describe("Composer submission", () => {
     })
 
     target.directory = "C:/new-worktree"
-    target.data.location.command.list = () => undefined
+    target.data.zone.command.list = () => undefined
 
     const adapter = fresh(state, async () => {
       // The destination catalog has not loaded, and the source composer is leaving.

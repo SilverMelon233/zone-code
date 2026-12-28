@@ -4,7 +4,7 @@ import { HttpEffect, HttpRouter, HttpServer } from "effect/http"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { createRoutes } from "../src/routes"
-import { pluginsLoaded } from "./fixture/routes"
+import { pluginsLoadedForConfig } from "./fixture/routes"
 
 it.live("integration policy filters /connect and blocks denied integrations and providers", () =>
   Effect.gen(function* () {
@@ -58,10 +58,10 @@ it.live("integration policy filters /connect and blocks denied integrations and 
         return { status: response.status, body: response.status === 204 ? undefined : await response.json() }
       })
 
-    yield* pluginsLoaded(context, tmp.path)
+    yield* pluginsLoadedForConfig(context, tmp.path)
     const integrations = yield* request("GET", "/api/integration")
     expect(integrations.status).toBe(200)
-    const listed: { id: string; metadata?: { source?: string } }[] = integrations.body.data
+    const listed: { id: string; metadata?: { source?: string } }[] = integrations.body
     expect(listed.map((item) => item.id)).toEqual(["zonecode"])
 
     const denied = yield* request("POST", "/api/integration/anthropic/connect/key", { key: "sk-test" })
@@ -78,6 +78,6 @@ it.live("integration policy filters /connect and blocks denied integrations and 
     expect(wellknown.body).toMatchObject({ kind: "integration_policy" })
 
     // The signed-out free tier and the authored provider are both denied.
-    expect((yield* request("GET", "/api/provider")).body.data).toEqual([])
+    expect((yield* request("GET", "/api/provider")).body).toEqual([])
   }),
 )

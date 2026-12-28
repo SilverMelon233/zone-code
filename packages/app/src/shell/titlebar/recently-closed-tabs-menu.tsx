@@ -4,7 +4,6 @@ import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { useQueries } from "@tanstack/solid-query"
 import { Icon } from "@zonecode/ui/icon"
 import { IconButton } from "@zonecode/ui/icon-button"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Menu } from "@zonecode/ui/menu"
 import { MenuScroll } from "@zonecode/ui/menu-scroll"
 import { TextInput } from "@zonecode/ui/text-input"
@@ -25,7 +24,6 @@ export function RecentlyClosedTabsMenu(props: {
   onNewTab: () => void
   tooltip?: JSX.Element
   vertical?: boolean
-  keybind?: string[]
 }) {
   const language = useLanguage()
   const tabs = useTabs()
@@ -121,7 +119,6 @@ export function RecentlyClosedTabsMenu(props: {
           <Icon name="edit" class="shrink-0" />
           <span class="min-w-0 truncate">{language.t("command.session.new")}</span>
           <div class="ms-auto hidden shrink-0 group-hover:block group-focus-visible:block" aria-hidden="true">
-            <Keybind keys={props.keybind ?? []} variant="neutral" dir="ltr" />
           </div>
         </Menu.Context.Trigger>
       </Show>

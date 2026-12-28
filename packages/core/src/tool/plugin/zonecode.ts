@@ -1,19 +1,14 @@
 export * as ZoneCodeTools from "./zonecode.js"
 
-import { SystemPart, ToolFailure } from "@zonecode/ai/effect"
+import { ToolFailure } from "@zonecode/ai/effect"
 import type { Context } from "@zonecode/plugin/effect/plugin"
-import type { SessionHooks } from "@zonecode/plugin/effect/session"
 import { Model } from "@zonecode/schema/model"
 import { AbsolutePath } from "@zonecode/schema/schema"
 import { Session } from "@zonecode/schema/session"
-import { FSUtil } from "@zonecode/util/fs-util"
 import { Effect, Schema } from "effect"
 import { toolFailure } from "../runtime.js"
-import { Environment } from "../../environment/index.js"
 import { FileAccess } from "../../file-access.js"
-import { Git } from "../../git.js"
-import { Permission } from "../../permission.js"
-import { Worktree } from "../../worktree.js"
+import { Environment } from "../../environment/index.js"
 
 export const RenameInput = Schema.Struct({
   sessionID: Schema.optionalKey(Session.ID).annotate({ description: "Omit to rename the current session." }),
@@ -30,21 +25,6 @@ export const MoveInput = Schema.Struct({
 })
 
 const MoveOutput = Schema.Struct({ sessionID: Session.ID, directory: AbsolutePath })
-
-export const WorktreeCreateInput = Schema.Struct({
-  name: Schema.Trim.check(Schema.isNonEmpty()).annotate({ description: "Worktree name." }),
-})
-
-export const WorktreeRemoveInput = Schema.Struct({
-  directory: AbsolutePath.check(Schema.isMinLength(1)).annotate({
-    description: "Absolute path of the worktree to remove.",
-  }),
-  force: Schema.optionalKey(Schema.Boolean).annotate({
-    description: "Discard modified and untracked files. Only set this when the user has confirmed forced removal.",
-  }),
-})
-
-const WorktreeRemoveOutput = Schema.Struct({ directory: AbsolutePath, removed: Schema.Boolean })
 
 export const ModelsInput = Schema.Struct({
   query: Schema.optionalKey(Schema.String).annotate({
@@ -100,28 +80,13 @@ export const Plugin = {
   id: "zonecode.tools",
   effect: Effect.fn("ZoneCodeTools.Plugin")(function* (ctx: Context) {
     const access = yield* FileAccess.Service
-    const permission = yield* Permission.Service
     const environment = yield* Environment.Service
-    const hook = (event: SessionHooks["context"]) =>
-      Effect.sync(() => {
-        if (!environment.local) return
-        const text =
-          "execute" in event.tools
-            ? "When you create a worktree outside the current working directory and intend to use it as your primary working directory, consider using `execute` to call `tools.zonecode.session.move` and make the worktree the session's working directory."
-            : "zonecode_session_move" in event.tools
-              ? "When you create a worktree outside the current working directory and intend to use it as your primary working directory, consider calling `zonecode_session_move` to make the worktree the session's working directory."
-              : undefined
-        if (text) event.system.push(SystemPart.make(text))
-      })
-    yield* ctx.session.hook("context", hook)
-    yield* ctx.session.hook("compaction", hook)
-    yield* ctx.session.hook("generate", hook)
     yield* ctx.tool
       .transform((draft) => {
         draft.namespace({
           name: "zonecode",
           description:
-            "Tools for managing ZoneCode itself, such as working with sessions and worktrees, and searching the available models.",
+            "Tools for managing ZoneCode itself, such as working with sessions, and searching the available models.",
         })
         draft.add({
           name: "rename",
@@ -143,8 +108,6 @@ export const Plugin = {
             )
           },
         })
-        // Worktrees and directory-based session moves require the server's local host filesystem,
-        // so non-local environments (workspace sandboxes and bare runtimes) never register them.
         if (environment.local) {
           draft.add({
             name: "move",
@@ -167,13 +130,9 @@ export const Plugin = {
                   FileAccess.resolvePath(session.zone.directory, input.directory.trim()),
                 )
                 // The destination becomes the session's internal directory, so leaving the project
-                // needs the same approval as reaching outside it. The project's own worktrees don't.
+                // needs the same approval as reaching outside it.
                 const target = yield* access.resolve({ path: directory, kind: "directory" })
-                const worktrees = target.externalDirectory
-                  ? yield* ctx.worktree.list({ projectID: ctx.location.project.id })
-                  : []
-                if (!worktrees.some((worktree) => FSUtil.contains(worktree.directory, directory)))
-                  yield* access.authorizeExternal([target], context)
+                if (target.externalDirectory) yield* access.authorizeExternal([target], context)
                 yield* ctx.session.move({
                   sessionID,
                   zone: { zone: session.zone.zone, directory: session.zone.directory },
@@ -184,68 +143,6 @@ export const Plugin = {
                   content: `Moved session ${sessionID} to ${directory}.`,
                 }
               }).pipe(Effect.mapError(toolFailure(`Unable to move session to ${input.directory}`))),
-          })
-          draft.add({
-            name: "worktree_create",
-            description: "Create a named worktree. Returns its directory.",
-            input: WorktreeCreateInput,
-            output: Worktree.Info,
-            options: { namespace: "zonecode" },
-            execute: (input) =>
-              ctx.worktree.create({ projectID: ctx.location.project.id, name: input.name }).pipe(
-                Effect.map((output) => ({ output, content: `Created worktree in ${output.directory}.` })),
-                Effect.mapError(
-                  (error) => new ToolFailure({ message: `Unable to create worktree ${input.name}`, error }),
-                ),
-              ),
-          })
-          draft.add({
-            name: "worktree_list",
-            description: "List a repository's worktrees.",
-            input: Schema.Struct({}),
-            output: Schema.Struct({ worktrees: Worktree.List }),
-            options: { namespace: "zonecode" },
-            execute: () => {
-              const projectID = ctx.location.project.id
-              return ctx.worktree.refresh({ projectID }).pipe(
-                Effect.flatMap(() => ctx.worktree.list({ projectID })),
-                Effect.map((worktrees) => ({ output: { worktrees } })),
-                Effect.mapError((error) => new ToolFailure({ message: "Unable to list worktrees", error })),
-              )
-            },
-          })
-          draft.add({
-            name: "worktree_remove",
-            description:
-              "Remove a worktree. The repository location selects configuration; directory identifies the worktree to remove.",
-            input: WorktreeRemoveInput,
-            output: WorktreeRemoveOutput,
-            options: { namespace: "zonecode", permission: "edit" },
-            execute: (input, context) =>
-              Effect.gen(function* () {
-                // Removing a worktree deletes files, so it requires the same approval as editing them.
-                const target = yield* access.resolve({ path: input.directory, kind: "directory" })
-                yield* permission.assert(
-                  {
-                    action: "edit",
-                    resources: [target.resource],
-                    save: [FileAccess.always(target)],
-                    ...Permission.invocation(context),
-                  },
-                  { aliases: FileAccess.aliases([target]) },
-                )
-                yield* ctx.worktree
-                  .remove({
-                    projectID: ctx.location.project.id,
-                    directory: target.absolute,
-                    force: input.force ?? false,
-                  })
-                  .pipe(Effect.mapError((error) => new ToolFailure({ message: removeFailure(target.absolute, error) })))
-                return {
-                  output: { directory: target.absolute, removed: true },
-                  content: `Removed worktree ${target.absolute}.`,
-                }
-              }).pipe(Effect.mapError(toolFailure(`Unable to remove worktree ${input.directory}`))),
           })
         }
         draft.add({
@@ -261,9 +158,9 @@ export const Plugin = {
               const limit = input.limit ?? 20
               const own = (yield* ctx.session.get({ sessionID: context.sessionID })).model?.providerID
               const terms = input.query?.toLowerCase().split(/\s+/).filter(Boolean) ?? []
-              const names = new Map((yield* ctx.provider.list()).data.map((provider) => [provider.id, provider.name]))
+              const names = new Map((yield* ctx.provider.list()).map((provider) => [provider.id, provider.name]))
               const provider = input.provider?.toLowerCase()
-              const matching = (yield* ctx.model.list({ types: [input.type ?? "chat"] })).data
+              const matching = (yield* ctx.model.list({ types: [input.type ?? "chat"] }))
                 .filter(
                   (model) =>
                     provider === undefined ||
@@ -316,17 +213,4 @@ export const Plugin = {
       })
       .pipe(Effect.orDie)
   }),
-}
-
-// Worktree errors carry no model-facing message, and Git's own text suggests forcing removal.
-function removeFailure(directory: string, error: unknown) {
-  if (error instanceof Worktree.DirectoryUnavailableError)
-    return `Unable to remove worktree ${directory}: the directory does not exist or is not a directory.`
-  if (error instanceof Worktree.InvalidDirectoryError)
-    return `Unable to remove ${directory}: it is not a worktree of this project. Use worktree_list to see the project's worktrees.`
-  if (error instanceof Worktree.StrategyUnavailableError)
-    return `Unable to remove worktree ${directory}: its worktree strategy ${error.strategy} is not available.`
-  if ((error instanceof Git.WorktreeError || error instanceof Worktree.OperationError) && error.forceRequired)
-    return `Unable to remove worktree ${directory}: it has modified or untracked files.`
-  return `Unable to remove worktree ${directory}.`
 }

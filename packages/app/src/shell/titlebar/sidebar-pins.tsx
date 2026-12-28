@@ -272,7 +272,6 @@ export function createPinnedSessions(input: {
                     pins={input.pins}
                     open={!!openTab(item())}
                     active={active(item())}
-                    shortcut={index() < 9 ? index() + 1 : undefined}
                     ref={(element) => rowRefs.set(key, element)}
                     onUnreadChange={(value) => setUnread(key, value)}
                     onOpen={() => open(item())}
@@ -325,7 +324,6 @@ export function PinnedSessionRow(props: {
   pins: SessionPins
   open: boolean
   active: boolean
-  shortcut: number | undefined
   ref: (element: HTMLDivElement) => void
   onUnreadChange: (unread: boolean) => void
   onOpen: () => void
@@ -471,7 +469,6 @@ export function PinnedSessionRow(props: {
         unread={unread()}
         attention={status.attention()}
         loading={status.loading()}
-        shortcut={props.shortcut}
         onNavigate={props.onOpen}
         active={props.active}
         dragging={sortable.isDragSource()}

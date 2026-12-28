@@ -36,7 +36,6 @@ export const ClientApi: ClientApiShape = makeDefaultApi({
 export const groupNames = {
   "server.server": "server",
   "server.debug": "debug",
-  "server.location": "location",
   "server.agent": "agent",
   "server.session": "session",
   "server.message": "message",
@@ -47,7 +46,6 @@ export const groupNames = {
   "server.integration": "integration",
   "server.websearch": "websearch",
   "server.usage": "usage",
-  "server.flag": "flag",
   "server.credential": "credential",
   "server.form": "form",
   "server.permission": "permission",
@@ -60,8 +58,6 @@ export const groupNames = {
   "server.reference": "reference",
   "server.project": "project",
   "server.zone": "zone",
-  "server.worktree": "worktree",
-  "server.vcs": "vcs",
   "server.config": "config",
 } as const
 

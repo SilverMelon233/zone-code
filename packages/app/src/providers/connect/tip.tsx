@@ -58,7 +58,6 @@ export function ProviderTip(props: {
         <DialogConnectProvider
           directory={directory}
           zone={props.tip.zone()}
-          defaultLocation={directory === undefined}
           selection={props.selection}
           onDone={props.onDone}
         />

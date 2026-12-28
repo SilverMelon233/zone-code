@@ -1,5 +1,5 @@
-import type { Config, Path } from "@/runtime/server/types"
-import type { LocationGetInput, LocationGetOutput, ProjectListOutput } from "@zonecode/client/promise"
+import type { Config } from "@/runtime/server/types"
+import type { ProjectListOutput } from "@zonecode/client/promise"
 import { retry } from "@zonecode/util/retry"
 import type { SetStoreFunction } from "solid-js/store"
 import type { GlobalStore } from "./types"
@@ -17,8 +17,6 @@ export const loadGlobalConfigQuery = (scope: ServerScope) =>
 type ProjectApi = {
   readonly list: () => Promise<ProjectListOutput>
 }
-
-type LocationApi = { readonly get: (input?: LocationGetInput) => Promise<LocationGetOutput> }
 
 // Metadata only, in the server's order (most recently active first). Worktree inventories load per project when a
 // view shows it (see workspaces/inventory).
@@ -51,7 +49,6 @@ export function loadProjects(input: {
 
 export async function bootstrapGlobal(input: {
   serverAPI: {
-    readonly location: LocationApi
     readonly project: ProjectApi
   }
   scope: ServerScope
@@ -60,9 +57,6 @@ export async function bootstrapGlobal(input: {
 }) {
   await Promise.allSettled([
     input.queryClient.fetchQuery(loadGlobalConfigQuery(input.scope)),
-    input.queryClient
-      .fetchQuery(loadPathQuery(input.scope, null, input.serverAPI.location))
-      .then((data) => input.setGlobalStore("path", data)),
     loadProjects({
       scope: input.scope,
       project: input.serverAPI.project,
@@ -80,18 +74,3 @@ export function inferHomeDirectory(path: string) {
 
   return path.includes("\\") ? match[1]!.replaceAll("/", "\\") : match[1]!
 }
-
-export const loadPathQuery = (scope: ServerScope, zone: string | null, api: LocationApi) =>
-  queryOptions<Path>({
-    queryKey: [scope, zone, "path"],
-    queryFn: () => {
-      if (!zone) return Promise.resolve({ state: "", config: "", worktree: "", directory: "", home: "" })
-      return api.get({ zone }).then((location) => ({
-        state: "",
-        config: "",
-        worktree: location.project.directory,
-        directory: location.directory,
-        home: inferHomeDirectory(location.directory) || inferHomeDirectory(location.project.directory),
-      }))
-    },
-  })

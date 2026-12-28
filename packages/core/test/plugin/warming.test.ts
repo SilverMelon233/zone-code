@@ -69,7 +69,7 @@ const run = Effect.fnUntraced(function* (
   yield* WarmingPlugin.Plugin.effect(
     host({
       model: {
-        list: () => Effect.succeed({ zone: { zone: "test", directory }, data: [{ ...model, settings: { cache } }] }),
+        list: () => Effect.succeed([{ ...model, settings: { cache } }]),
         default: () => Effect.die("unused model.default"),
         transform: () => Effect.die("unused model.transform"),
         reload: () => Effect.die("unused model.reload"),

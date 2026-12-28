@@ -1,9 +1,8 @@
 /* oxlint-disable anti-slop/no-unsafe-dictionary-type -- option and settings bags are passed along as the server sends them */
-import type { ProjectListOutput, WorktreeDirectory } from "@zonecode/client/promise"
+import type { ProjectListOutput } from "@zonecode/client/promise"
 
 export type Project = Omit<ProjectListOutput[number], "canonical"> & {
   worktree: string
-  worktrees: WorktreeDirectory[]
 }
 
 export type FileNode = {
@@ -21,8 +20,6 @@ export type Path = {
   worktree: string
   directory: string
 }
-
-export type VcsInfo = { branch?: string; default_branch?: string }
 
 export type LspStatus = { id: string; name: string; root: string; status: "connected" | "error" }
 

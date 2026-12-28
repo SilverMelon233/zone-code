@@ -2,7 +2,7 @@ import { createEffect, onCleanup, onMount } from "solid-js"
 import { isFreeModel } from "@/providers/models/models"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useData } from "@/runtime/server/current"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { useUsageFormat } from "./format"
 import { modelUsage, servedByConsole, type LimitedModel } from "./limits"
 
@@ -16,9 +16,9 @@ export function createUsageLimits(input: {
   sessionID?: () => string | undefined
 }) {
   const data = useData()
-  const location = useWorkspaceLocation()
-  const limits = () => data.location.usage.limits(location().ref)
-  const load = () => void data.location.usage.sync(location().ref).catch(() => undefined)
+  const location = useZone()
+  const limits = () => data.zone.usage.limits(location().ref)
+  const load = () => void data.zone.usage.sync(location().ref).catch(() => undefined)
   createEffect(() => {
     const model = input.model()
 
@@ -27,7 +27,7 @@ export function createUsageLimits(input: {
   onCleanup(
     data.on("session.execution.succeeded", (event) => {
       if (event.data.sessionID !== input.sessionID?.() || !limits()) return
-      data.location.usage.invalidate(location().ref)
+      data.zone.usage.invalidate(location().ref)
       load()
     }),
   )
@@ -50,16 +50,16 @@ export type ModelUsageLabel = {
  */
 export function createModelUsage(options: { refresh?: boolean } = {}) {
   const data = useData()
-  const location = useWorkspaceLocation()
+  const location = useZone()
   const language = useLanguage()
   const format = useUsageFormat()
   onMount(() => {
-    if (options.refresh) data.location.usage.invalidate(location().ref)
-    void data.location.usage.sync(location().ref).catch(() => undefined)
+    if (options.refresh) data.zone.usage.invalidate(location().ref)
+    void data.zone.usage.sync(location().ref).catch(() => undefined)
   })
 
   return (model: Parameters<typeof modelUsage>[1] & Parameters<typeof isFreeModel>[0]): ModelUsageLabel | undefined => {
-    const info = data.location.usage.limits(location().ref)
+    const info = data.zone.usage.limits(location().ref)
     const usage = info && !isFreeModel(model) ? modelUsage(info, model) : undefined
 
     if (!usage) return

@@ -76,7 +76,6 @@ export type NavigationRowContext = {
   /** Below `NARROW_WIDTH`. */
   narrow: boolean
   /** ⌘1–9 number for a row, following `ListView.order`. */
-  shortcut: (key: RowKey) => number | undefined
   /** Deletes, then moves focus to the row that takes its place. */
   remove: (key: NavigationKey) => void
   focusRow: (key: RowKey) => void
@@ -299,7 +298,6 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
             attention={props.row.status === "approval" || props.row.status === "question"}
             loading={props.row.status === "working"}
             muted={session().muted}
-            shortcut={props.ctx.shortcut(key())}
             onNavigate={() => props.ctx.actions.onOpen(key())}
             active={props.row.selected}
             orientation="vertical"
@@ -421,7 +419,6 @@ export function NavigationDraftRow(props: { ctx: NavigationRowContext; row: Draf
       <DraftTabItem
         href={draftHref(props.row.draft.draftID)}
         title={props.row.draft.preview.trim() || language.t("command.session.new")}
-        shortcut={props.ctx.shortcut(props.row.key)}
         active={props.row.selected}
         orientation="vertical"
         onNavigate={() => props.ctx.actions.onOpen(props.row.key)}

@@ -39,7 +39,7 @@ import {
   variantSelectionFrom,
   type VariantSelection,
 } from "./variant"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { pathKey } from "@/workspaces/path-key"
 import { useData } from "@/runtime/server/current"
 import { normalizeAgentList } from "@/runtime/server/global-sync/utils"
@@ -314,7 +314,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
   name: "Local",
   init: () => {
     const params = useParams()
-    const sdk = useWorkspaceLocation()
+    const sdk = useZone()
     const data = useData()
     const serverSDK = useServerSDK()
     const platform = usePlatform()
@@ -326,7 +326,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
     const id = createMemo(() => params.id || undefined)
 
     const list = createMemo(() =>
-      normalizeAgentList(data.location.agent.list(sdk().ref) ?? []).filter(
+      normalizeAgentList(data.zone.agent.list(sdk().ref) ?? []).filter(
         (item) => item.mode !== "subagent" && !item.hidden,
       ),
     )
@@ -339,7 +339,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
       onCleanup(
         retryCatalog({
           connected: () => serverSDK.connection.status() === "connected",
-          load: () => data.location.agent.sync(sdk().ref),
+          load: () => data.zone.agent.sync(sdk().ref),
         }),
       )
     })

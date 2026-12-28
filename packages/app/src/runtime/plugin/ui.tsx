@@ -6,7 +6,6 @@ import { Button } from "@zonecode/ui/button"
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@zonecode/ui/dialog"
 import { Icon } from "@zonecode/ui/icon"
 import { IconButton } from "@zonecode/ui/icon-button"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Loader } from "@zonecode/ui/loader"
 import { Menu } from "@zonecode/ui/menu"
 import { Select } from "@zonecode/ui/select"
@@ -62,14 +61,7 @@ export const ui: Ui = {
   Tooltip: (props) => (
     <Tooltip
       placement={props.placement ?? "top"}
-      value={
-        <div class="flex items-center gap-2">
-          <span>{props.value}</span>
-          <Show when={props.keys?.length}>
-            <Keybind keys={[...(props.keys ?? [])]} variant="neutral" />
-          </Show>
-        </div>
-      }
+      value={<span>{props.value}</span>}
     >
       {props.children}
     </Tooltip>
@@ -210,11 +202,6 @@ export const ui: Ui = {
       onSelect={(option) => option && props.onChange(option.value)}
     />
   ),
-  Keybind: (props) => (
-    <Show when={props.keys.length > 0}>
-      <Keybind keys={[...props.keys]} variant="neutral" class={props.class} />
-    </Show>
-  ),
   Markdown: (props) => <Markdown text={props.text} class={props.class} />,
   // The timeline's code block: a fenced block in Markdown, highlighted by the same worker. It shows the code as it is,
   // never a plugin's code block content, so a CodeBlock render can show its own source through it.
@@ -273,7 +260,6 @@ function MenuItem(props: UiMenuItem) {
     <Menu.Item
       disabled={props.disabled}
       onSelect={() => props.onSelect()}
-      shortcut={props.keys?.length ? <Keybind keys={[...props.keys]} variant="neutral" /> : undefined}
     >
       <Show when={props.icon}>{(icon) => <Icon name={icon()} class="text-v2-icon-icon-muted" />}</Show>
       <span class="min-w-0 truncate">{props.label}</span>

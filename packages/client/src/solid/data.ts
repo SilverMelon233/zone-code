@@ -13,7 +13,7 @@ import type {
   IntegrationInfo,
   JobInfo,
   ZoneRef,
-  LocationGetOutput,
+  ZoneSummary,
   ModelInfo,
   ModelRef,
   PermissionSavedInfo,
@@ -32,16 +32,13 @@ import type {
   ShellInfo,
   ToolContent,
   UsageLimitsInfo,
-  VcsInfo,
   ZoneCodeEvent,
   ZoneCodeClient,
   WebSearchProvider,
 } from "../promise"
-import { Worktree } from "@zonecode/schema/worktree"
 import { SessionID } from "@zonecode/schema/session-id"
 import { SessionMessage } from "@zonecode/schema/session-message"
 import {
-  ClientError,
   isFormAlreadySettledError,
   isFormNotFoundError,
   isMessageNotFoundError,
@@ -51,7 +48,7 @@ import {
 } from "../promise"
 import { createStore, produce, reconcile } from "solid-js/store"
 import type { SessionInbox } from "@zonecode/schema/session-inbox"
-import { batch, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
+import { batch, createEffect, createMemo, onCleanup } from "solid-js"
 
 export type DataSessionStatus = "idle" | "running"
 /**
@@ -97,15 +94,9 @@ export const settleMs = 150
 export type FormWithLocation = FormInfo & { readonly location?: ZoneRef }
 type ShellWithLocation = ShellInfo & { readonly location: ZoneRef }
 
-type LocationData = {
-  info?: LocationGetOutput
-  vcs?: VcsInfo
+type ZoneData = {
   agent?: AgentInfo[]
   command?: CommandInfo[]
-  config?: ConfigEntry[]
-  integration?: IntegrationInfo[]
-  model?: ModelInfo[]
-  provider?: ProviderInfo[]
   reference?: ReferenceInfo[]
   websearch?: WebSearchProvider[]
   // The Go allowance and Console budgets of the OpenCode Console workspace the location is signed in to; null when it
@@ -114,8 +105,13 @@ type LocationData = {
   // Currently running shell commands for this location, keyed by shell id. Entries are removed
   // once the command exits or is deleted, so this only ever holds in-flight shells.
   shell?: Record<string, ShellWithLocation>
-  // Resolved feature flags the server reports for clients; a flag not listed is off.
-  flags?: Record<string, boolean>
+}
+
+type GlobalCatalog = {
+  provider?: ProviderInfo[]
+  model?: ModelInfo[]
+  integration?: IntegrationInfo[]
+  config?: ConfigEntry[]
 }
 
 type Store = {
@@ -139,7 +135,9 @@ type Store = {
     info: Record<string, Project>
     permission: Record<string, PermissionSavedInfo[]>
   }
-  location: Record<string, LocationData>
+  zone: Record<string, ZoneData>
+  zones: Record<string, ZoneSummary>
+  catalog: GlobalCatalog
   // Running background jobs keyed by job id, for the session trees that synced them. Settled jobs are removed.
   job: Record<string, JobInfo>
   // Job ids the server listed for each synced tree root (it filters descendants itself), plus ids that events added
@@ -150,18 +148,6 @@ type Store = {
 
 export function locationKey(location: ZoneRef) {
   return location.zone
-}
-
-const catalogEvents = [
-  "provider.updated",
-  "model.updated",
-  "agent.updated",
-  "command.updated",
-] as const
-type CatalogEvent = (typeof catalogEvents)[number]
-
-function isCatalogEvent(type: string): type is CatalogEvent {
-  return catalogEvents.some((catalog) => catalog === type)
 }
 
 function optimisticFiles(files: SessionPromptInput["files"]) {
@@ -452,15 +438,12 @@ export function createData(config: CreateDataInput) {
       info: {},
       permission: {},
     },
-    location: {},
+    zone: {},
+    zones: {},
+    catalog: {},
     job: {},
     jobTree: {},
   })
-
-  // The default location starts empty. On a zone server the client asks /api/zone for the first
-  // zone and adopts its root as the default; callers with an explicit zone pass a ZoneRef instead.
-  const [defaultLocation, setDefaultLocation] = createSignal<ZoneRef>({ zone: "", directory: config.directory })
-  const [defaultResolved, setDefaultResolved] = createSignal(false)
   const sessions = createMemo(() =>
     Object.values(store.session.info).toSorted((a, b) => b.time.updated - a.time.updated),
   )
@@ -977,27 +960,7 @@ export function createData(config: CreateDataInput) {
               if (activeUpdates === updates) activeUpdates = undefined
             }),
         )
-        refresh(async () => {
-          let current = defaultLocation()
-          if (!current.zone) {
-            const resolved = await result.location.resolveDefault()
-            if (resolved) current = resolved
-          }
-          if (!current.zone) return
-          const zone = await api().location.get({ zone: current.zone })
-          const key = locationKey({ zone: zone.zone, directory: zone.directory })
-          if (!store.location[key]) setStore("location", key, {})
-          setStore("location", key, { info: zone })
-          setDefaultResolved(true)
-        })
-        refresh(() => result.location.vcs.sync())
         refresh(() => result.project.sync())
-        Object.entries(store.location).forEach(([key, data]) => {
-          if (data.flags === undefined || dormantFlags.has(key)) return
-          const location = { zone: key, directory: `/home/${key}` }
-          flags.invalidate(location)
-          refresh(() => flags.sync(location))
-        })
         Object.keys(store.jobTree).forEach((sessionID) => {
           result.job.invalidate(sessionID)
           refresh(() => result.job.sync(sessionID))
@@ -1145,28 +1108,6 @@ export function createData(config: CreateDataInput) {
             previous,
             time: { created: event.created },
           })
-        }
-        return
-      }
-      case "worktree.resolved": {
-        for (const [sessionID, info] of Object.entries(store.session.info)) {
-          const explicit = event.data.adopted?.includes(info.projectID)
-          const directory = explicit ? store.project.info[info.projectID]?.canonical : info.zone?.directory
-          if (!directory) {
-            result.session.invalidate(sessionID)
-            refresh(() => result.session.sync(sessionID))
-            continue
-          }
-          const adopted = Worktree.adopt(
-            {
-              projectID: info.projectID,
-              directory,
-            },
-            event.data,
-          )
-          if (!adopted) continue
-          setStore("session", "info", sessionID, "projectID", adopted.projectID)
-          setStore("session", "info", sessionID, "subpath", adopted.subpath)
         }
         return
       }
@@ -1680,59 +1621,54 @@ export function createData(config: CreateDataInput) {
     }
 
     if (event.type === "credential.updated" || event.type === "credential.switched") {
-      Object.keys(store.location).forEach((key) => {
-        const location = { zone: key, directory: `/home/${key}` }
-        refreshUsageLimits(location)
-        if (event.type === "credential.updated") {
-          refreshLocation("integration", result.location.integration, location)
-          return
-        }
-        if (store.location[key]?.integration)
-          setStore("location", key, (data) => ({
-            integration: data?.integration?.map((integration) => {
-              if (integration.id !== event.data.integrationID) return integration
-              const active = integration.connections.find(
-                (connection) => connection.type === "credential" && connection.id === event.data.credentialID,
-              )
-              if (!active) return integration
-              return {
-                ...integration,
-                connections: [active, ...integration.connections.filter((connection) => connection !== active)],
-              }
-            }),
-          }))
-        const active =
-          hasLocation("integration", location) || hasLocation("model", location) || hasLocation("provider", location)
-        result.location.model.invalidate(location)
-        result.location.provider.invalidate(location)
-        if (active)
-          refresh(() => Promise.all([result.location.model.sync(location), result.location.provider.sync(location)]))
-      })
+      if (event.type === "credential.updated") {
+        refreshCatalogGlobal("integration")
+        return
+      }
+      if (store.catalog.integration)
+        setStore("catalog", "integration", (list) =>
+          list?.map((integration) => {
+            if (integration.id !== event.data.integrationID) return integration
+            const active = integration.connections.find(
+              (connection) => connection.type === "credential" && connection.id === event.data.credentialID,
+            )
+            if (!active) return integration
+            return {
+              ...integration,
+              connections: [active, ...integration.connections.filter((connection) => connection !== active)],
+            }
+          }),
+        )
+      refreshCatalogGlobal("model")
+      refreshCatalogGlobal("provider")
+      Object.keys(store.zone).forEach((key) => refreshUsageLimits({ zone: key, directory: `/home/${key}` }))
       return
     }
 
     if (!event.zone) {
-      // A catalog change published outside a Location's context (a plugin's deferred registration) carries no
-      // location, and the catalog publishes no further event once it settles. It may belong to any Location here.
-      const type = event.type
-      if (isCatalogEvent(type))
-        Object.keys(store.location).forEach((key) => {
-          refreshCatalog(type, { zone: key, directory: `/home/${key}` })
-        })
+      if (event.type === "provider.updated") refreshCatalogGlobal("provider")
+      if (event.type === "model.updated") refreshCatalogGlobal("model")
+      if (event.type === "integration.updated") {
+        refreshCatalogGlobal("integration")
+        refreshCatalogGlobal("model")
+        refreshCatalogGlobal("provider")
+        Object.keys(store.zone).forEach((key) => refreshUsageLimits({ zone: key, directory: `/home/${key}` }))
+      }
       return
     }
     const location = event.zone
     switch (event.type) {
       case "provider.updated":
-      case "model.updated":
-      case "agent.updated":
-      case "command.updated":
-        refreshCatalog(event.type, location)
+        refreshCatalogGlobal("provider")
         break
-      case "vcs.branch.updated":
-        // The event names only the current branch. Reload the rest: the default branch and provider can change with
-        // it, and a read served before the location's VCS provider loaded has neither.
-        refreshLocation("vcs", result.location.vcs, location)
+      case "model.updated":
+        refreshCatalogGlobal("model")
+        break
+      case "agent.updated":
+        refreshLocation("agent", result.zone.agent, location)
+        break
+      case "command.updated":
+        refreshLocation("command", result.zone.command, location)
         break
       case "form.created":
         formUpdates.get(event.data.form.sessionID)?.set(event.data.form.id, event.data.form)
@@ -1744,8 +1680,8 @@ export function createData(config: CreateDataInput) {
         break
       case "shell.created": {
         const key = locationKey(location)
-        if (!store.location[key]) setStore("location", key, {})
-        setStore("location", key, (data) => ({
+        if (!store.zone[key]) setStore("zone", key, {})
+        setStore("zone", key, (data) => ({
           shell: {
             ...data?.shell,
             [event.data.info.id]: { ...event.data.info, location },
@@ -1756,66 +1692,46 @@ export function createData(config: CreateDataInput) {
       case "shell.exited":
       case "shell.deleted": {
         const key = locationKey(location)
-        if (!store.location[key]?.shell?.[event.data.id]) break
-        setStore("location", key, (data) => ({
+        if (!store.zone[key]?.shell?.[event.data.id]) break
+        setStore("zone", key, (data) => ({
           shell: Object.fromEntries(Object.entries(data?.shell ?? {}).filter(([id]) => id !== event.data.id)),
         }))
         break
       }
       case "reference.updated":
-        refreshLocation("reference", result.location.reference, location)
+        refreshLocation("reference", result.zone.reference, location)
         break
-      case "integration.updated": {
+      case "integration.updated":
         refreshUsageLimits(location)
-        const active =
-          hasLocation("integration", location) || hasLocation("model", location) || hasLocation("provider", location)
-        result.location.integration.invalidate(location)
-        result.location.model.invalidate(location)
-        result.location.provider.invalidate(location)
-        if (active)
-          refresh(() =>
-            Promise.all([
-              result.location.integration.sync(location),
-              result.location.model.sync(location),
-              result.location.provider.sync(location),
-            ]),
-          )
+        refreshCatalogGlobal("integration")
+        refreshCatalogGlobal("model")
+        refreshCatalogGlobal("provider")
         break
-      }
       case "config.updated":
-        refreshLocation("config", result.location.config, location)
-        // Only a running location reports config.updated, so refetching its flags boots nothing.
-        dormantFlags.delete(locationKey(location))
-        refreshLocation("flags", flags, location)
-        if (hasLocation("websearch", location)) refresh(() => result.location.websearch.refresh(location))
+        refreshCatalogGlobal("config")
+        if (hasLocation("websearch", location)) refresh(() => result.zone.websearch.refresh(location))
         break
       case "websearch.updated":
-        if (hasLocation("websearch", location)) refresh(() => result.location.websearch.refresh(location))
-        break
-      // Fetching here would boot the location again, so a location that was evicted for being idle never stays
-      // down. Its flags keep their last value until the next sync of the location.
-      case "location.shutdown":
-        dormantFlags.add(locationKey(location))
-        flags.invalidate(location)
+        if (hasLocation("websearch", location)) refresh(() => result.zone.websearch.refresh(location))
         break
     }
   }
 
-  function hasLocation<Field extends keyof LocationData>(field: Field, ref?: ZoneRef) {
-    const id = locationKey(ref ?? defaultLocation())
-    return store.location[id]?.[field] !== undefined || sync.has(`location.${field}:${id}`)
+  function hasLocation<Field extends keyof ZoneData>(field: Field, ref: ZoneRef) {
+    const id = locationKey(ref)
+    return store.zone[id]?.[field] !== undefined || sync.has(`zone.${field}:${id}`)
   }
 
-  function refreshCatalog(type: CatalogEvent, location: ZoneRef) {
-    if (type === "provider.updated") return refreshLocation("provider", result.location.provider, location)
-    if (type === "model.updated") return refreshLocation("model", result.location.model, location)
-    if (type === "agent.updated") return refreshLocation("agent", result.location.agent, location)
-    if (type === "command.updated") return refreshLocation("command", result.location.command, location)
+  function refreshCatalogGlobal(field: keyof GlobalCatalog) {
+    const resource = catalogResources[field]
+    const active = store.catalog[field] !== undefined || sync.has(`catalog.${field}`)
+    resource.invalidate()
+    if (active) refresh(() => resource.sync())
   }
 
-  function refreshLocation<Field extends keyof LocationData>(
+  function refreshLocation<Field extends keyof ZoneData>(
     field: Field,
-    resource: { invalidate: (ref?: ZoneRef) => void; sync: (ref?: ZoneRef) => Promise<void> },
+    resource: { invalidate: (ref: ZoneRef) => void; sync: (ref: ZoneRef) => Promise<void> },
     location: ZoneRef,
   ) {
     const active = hasLocation(field, location)
@@ -1823,76 +1739,66 @@ export function createData(config: CreateDataInput) {
     if (active) refresh(() => resource.sync(location))
   }
 
-  // A cached per-location catalog. `sync` loads once per invalidation, keyed by the
-  // effective location, and publishes under the server's canonical location; `alias`
-  // also publishes under the requested key when the two differ.
   // Reloads usage limits only where something has read them, since each load asks OpenCode Console.
   function refreshUsageLimits(location: ZoneRef) {
     const loaded =
-      store.location[locationKey(location)]?.usageLimits !== undefined ||
-      sync.has(`location.usageLimits:${locationKey(location)}`)
+      store.zone[locationKey(location)]?.usageLimits !== undefined ||
+      sync.has(`zone.usageLimits:${locationKey(location)}`)
     usageLimits.invalidate(location)
     if (loaded) refresh(() => usageLimits.sync(location))
   }
 
-  function locationResource<Field extends keyof LocationData>(
+  function locationResource<Field extends keyof ZoneData>(
     field: Field,
-    load: (location: ZoneRef) => Promise<{ zone: ZoneRef; data: LocationData[Field] }>,
+    load: (location: ZoneRef) => Promise<{ zone: ZoneRef; data: ZoneData[Field] }>,
   ) {
-    const publish = (key: string, value: LocationData[Field]) => {
+    const publish = (key: string, value: ZoneData[Field]) => {
       if (!key) return
-      if (!store.location[key]) setStore("location", key, {})
-      setStore("location", key, { [field]: value })
+      if (!store.zone[key]) setStore("zone", key, {})
+      setStore("zone", key, { [field]: value })
     }
     return {
-      list: (ref?: ZoneRef) => store.location[locationKey(ref ?? defaultLocation())]?.[field],
-      sync: (ref?: ZoneRef) => {
-        const location = ref?.zone ? ref : defaultLocation()
-        const id = locationKey(location)
-        return sync.run(`location.${field}:${id}`, async () => {
-          // Without an explicit zone, wait for the default zone resolution before loading.
-          const resolved = !location.zone ? ((await result.location.resolveDefault()) ?? location) : location
-          if (!resolved.zone) return
-          const response = await load(resolved)
+      list: (ref: ZoneRef) => store.zone[locationKey(ref)]?.[field],
+      sync: (ref: ZoneRef) => {
+        const id = locationKey(ref)
+        return sync.run(`zone.${field}:${id}`, async () => {
+          if (!ref.zone) return
+          const response = await load(ref)
           const key = response.zone?.zone ? locationKey(response.zone) : id
           publish(key, response.data)
           if (key !== id) publish(id, response.data)
         })
       },
-      invalidate: (ref?: ZoneRef) => sync.invalidate(`location.${field}:${locationKey(ref ?? defaultLocation())}`),
+      invalidate: (ref: ZoneRef) => sync.invalidate(`zone.${field}:${locationKey(ref)}`),
     }
   }
 
-  const vcs = locationResource("vcs", (location) => api().vcs.get({ zone: location.zone }))
-  const usageLimits = locationResource("usageLimits", (location) => api().experimental.usage.limits({ zone: location.zone }))
-  // Locations whose flags were invalidated by location.shutdown; reconnects skip them until something syncs them again.
-  const dormantFlags = new Set<string>()
-
-  const canonicalRef = (location: ZoneRef) => location
-  // A server older than the flag endpoint answers it with a 404 and no JSON body: every flag is off there.
-  const flagResource = locationResource("flags", (location) =>
-    api()
-      .experimental.flag.get({ zone: location.zone })
-      .catch((error) => {
-        if (!missingEndpoint(error)) throw error
-        return {
-          zone: { zone: location.zone, directory: location.directory },
-          data: {},
-        }
-      }),
-  )
-  const flags = {
-    list: (ref?: ZoneRef) => {
-      const location = ref ?? defaultLocation()
-      return flagResource.list(location) ?? flagResource.list(canonicalRef(location))
-    },
-    sync: (ref?: ZoneRef) => {
-      const location = canonicalRef(ref ?? defaultLocation())
-      dormantFlags.delete(locationKey(location))
-      return flagResource.sync(location)
-    },
-    invalidate: (ref?: ZoneRef) => flagResource.invalidate(canonicalRef(ref ?? defaultLocation())),
+  function catalogResource<Field extends keyof GlobalCatalog>(
+    field: Field,
+    load: () => Promise<GlobalCatalog[Field]>,
+  ) {
+    return {
+      list: () => store.catalog[field],
+      sync: (_ref?: unknown) =>
+        sync.run(`catalog.${field}`, async () => {
+          setStore("catalog", field, reconcile(await load()))
+        }),
+      invalidate: (_ref?: unknown) => sync.invalidate(`catalog.${field}`),
+    }
   }
+
+  const providerResource = catalogResource("provider", () => api().provider.list())
+  const modelResource = catalogResource("model", () => api().model.list())
+  const integrationResource = catalogResource("integration", () => api().integration.list())
+  const configResource = catalogResource("config", () => api().config.get())
+  const catalogResources = {
+    provider: providerResource,
+    model: modelResource,
+    integration: integrationResource,
+    config: configResource,
+  }
+
+  const usageLimits = locationResource("usageLimits", (location) => api().experimental.usage.limits({ zone: location.zone }))
   const shells = locationResource("shell", async (location) => {
     const response = await api().shell.list({ zone: location.zone })
     return {
@@ -2102,7 +2008,7 @@ export function createData(config: CreateDataInput) {
           sessionOutbox.add(id)
           result.session.remember({
             id,
-            projectID: projectID ?? store.location[locationKey(zoneRef)]?.info?.project.id ?? "",
+            projectID: projectID ?? "",
             agent: payload.agent,
             model: payload.model,
             cost: 0,
@@ -2582,11 +2488,11 @@ export function createData(config: CreateDataInput) {
           )
         },
         sync(sessionID: string, ref?: ZoneRef) {
-          const key = `session.form:${sessionID}:${sessionID === "global" ? locationKey(ref ?? defaultLocation()) : ""}`
+          if (sessionID === "global" && !ref) return Promise.resolve()
+          const key = `session.form:${sessionID}:${sessionID === "global" ? locationKey(ref!) : ""}`
           return sync.run(key, async () => {
             if (sessionID === "global") {
-              const resolved = ref ?? (defaultLocation().zone ? defaultLocation() : await result.location.resolveDefault())
-              if (!resolved?.zone) return
+              const resolved = ref!
               const response = await api().form.list({
                 zone: resolved.zone,
               })
@@ -2618,9 +2524,8 @@ export function createData(config: CreateDataInput) {
           })
         },
         invalidate(sessionID: string, ref?: ZoneRef) {
-          sync.invalidate(
-            `session.form:${sessionID}:${sessionID === "global" ? locationKey(ref ?? defaultLocation()) : ""}`,
-          )
+          if (sessionID === "global" && !ref) return
+          sync.invalidate(`session.form:${sessionID}:${sessionID === "global" ? locationKey(ref!) : ""}`)
         },
         reply(input: SessionFormReplyInput, ref?: ZoneRef) {
           return settleForm(input, ref, api().session.form.reply(input, formRequestOptions(input.sessionID, ref)))
@@ -2642,6 +2547,7 @@ export function createData(config: CreateDataInput) {
       sync() {
         return sync.run("project", async () => {
           const projects = await api().project.list()
+          if (!Array.isArray(projects)) return
           setStore("project", "info", reconcile(Object.fromEntries(projects.map((project) => [project.id, project]))))
         })
       },
@@ -2663,16 +2569,16 @@ export function createData(config: CreateDataInput) {
       },
     },
     shell: {
-      list(location?: ZoneRef) {
+      list(location: ZoneRef) {
         return Object.values(shells.list(location) ?? {})
       },
       listBySession(sessionID: string) {
-        return Object.values(store.location)
+        return Object.values(store.zone)
           .flatMap((data) => Object.values(data.shell ?? {}))
           .filter((shell) => shell.metadata.sessionID === sessionID)
       },
       get(id: string) {
-        return Object.values(store.location)
+        return Object.values(store.zone)
           .map((data) => data.shell?.[id])
           .find((shell) => shell !== undefined)
       },
@@ -2721,115 +2627,99 @@ export function createData(config: CreateDataInput) {
         sync.invalidate(`job:${sessionID}`)
       },
     },
-    location: {
+    zone: {
+      list() {
+        return Object.values(store.zones)
+      },
+      get(name: string) {
+        return store.zones[name]
+      },
+      syncZones() {
+        return sync.run("zones", async () => {
+          const zones = await api().zone.list()
+          if (!Array.isArray(zones)) return
+          setStore("zones", reconcile(Object.fromEntries(zones.map((zone) => [zone.name, zone]))))
+        })
+      },
+      invalidateZones() {
+        sync.invalidate("zones")
+      },
       info(ref?: ZoneRef) {
-        return store.location[locationKey(ref ?? defaultLocation())]?.info
-      },
-      default() {
-        return defaultLocation()
-      },
-      /** Resolves the server's default location: a zone-backed workspace on zone-only servers. */
-      async resolveDefault(): Promise<ZoneRef | undefined> {
-        if (defaultResolved() && defaultLocation().zone) return defaultLocation()
-        let resolved: ZoneRef | undefined
-        await sync.run("location:default", async () => {
-          const zones = await api()
-            .zone.list()
-            .catch(() => undefined)
-          const first = zones?.[0]
-          if (!first) return
-          resolved = { zone: first.name, directory: first.home }
-          setDefaultLocation(resolved)
-          setDefaultResolved(true)
-        })
-        return resolved ?? (defaultLocation().zone ? defaultLocation() : undefined)
-      },
-      syncInfo(ref?: ZoneRef) {
-        const requested = ref?.zone ? ref : undefined
-        return sync.run(`location:${locationKey(requested ?? defaultLocation())}`, async () => {
-          let current = requested ?? defaultLocation()
-          if (!current.zone) {
-            const resolved = await result.location.resolveDefault()
-            if (resolved) current = resolved
-          }
-          if (!current.zone) return
-          const location = await api().location.get({ zone: current.zone })
-          const key = locationKey(location)
-          if (!store.location[key]) setStore("location", key, {})
-          setStore("location", key, "info", location)
-
-          if (!requested) {
-            setDefaultLocation({ zone: location.zone, directory: location.directory })
-            setDefaultResolved(true)
-          }
-        })
+        if (!ref?.zone) return undefined
+        const zone = store.zones[ref.zone]
+        const directory = zone?.home ?? ref.directory ?? `/home/${ref.zone}`
+        const project = result.project
+          .list()
+          .find((item) => item.zone === ref.zone || item.canonical === directory)
+        if (!zone && !project) return undefined
+        return {
+          zone: ref.zone,
+          directory,
+          project: {
+            id: project?.id ?? "",
+            directory: project?.canonical ?? directory,
+            canonical: project?.canonical ?? directory,
+          },
+        }
       },
       async sync(ref?: ZoneRef) {
-        const requested = ref?.zone ? ref : undefined
-        await result.location.syncInfo(requested)
-        const location = requested ?? defaultLocation()
-        if (!location.zone) return
+        if (!ref?.zone) return
         await Promise.all([
-          flags.sync(location),
-          result.location.vcs.sync(location),
-          result.location.agent.sync(location),
-          result.location.command.sync(location),
-          result.location.integration.sync(location),
-          result.location.model.sync(location),
-          result.location.provider.sync(location),
-          result.location.reference.sync(location),
-          result.shell.sync(location),
-          result.session.form.sync("global", location),
+          result.zone.syncZones(),
+          result.project.sync(),
+          result.zone.agent.sync(ref),
+          result.zone.command.sync(ref),
+          result.zone.reference.sync(ref),
+          result.shell.sync(ref),
+          result.session.form.sync("global", ref),
         ])
       },
-      invalidate(ref?: ZoneRef) {
-        const location = ref?.zone ? ref : defaultLocation()
-        sync.invalidate(`location:${locationKey(location)}`)
-        result.location.vcs.invalidate(location)
-        result.location.agent.invalidate(location)
-        result.location.command.invalidate(location)
-        result.location.config.invalidate(location)
-        result.location.integration.invalidate(location)
-        result.location.model.invalidate(location)
-        result.location.provider.invalidate(location)
-        result.location.reference.invalidate(location)
-        flags.invalidate(location)
-        result.shell.invalidate(location)
-        result.session.form.invalidate("global", location)
+      invalidate(ref: ZoneRef) {
+        if (!ref.zone) return
+        result.zone.agent.invalidate(ref)
+        result.zone.command.invalidate(ref)
+        result.zone.reference.invalidate(ref)
+        result.shell.invalidate(ref)
+        result.session.form.invalidate("global", ref)
       },
-      vcs: { info: vcs.list, sync: vcs.sync, invalidate: vcs.invalidate },
-      flag(key: string, ref?: ZoneRef) {
-        return flags.list(ref)?.[key] === true
-      },
-      flags: { list: flags.list, sync: flags.sync, invalidate: flags.invalidate },
       usage: { limits: usageLimits.list, sync: usageLimits.sync, invalidate: usageLimits.invalidate },
       agent: locationResource("agent", (location) => api().agent.list({ zone: location.zone })),
       command: locationResource("command", (location) => api().command.list({ zone: location.zone })),
-      config: locationResource("config", async (location) => ({
-        zone: { zone: location.zone, directory: location.directory },
-        data: await api().config.get({ zone: location.zone }),
-      })),
-      integration: locationResource("integration", (location) => api().integration.list({ zone: location.zone })),
-      model: locationResource("model", (location) => api().model.list({ zone: location.zone })),
-      provider: locationResource("provider", (location) => api().provider.list({ zone: location.zone })),
       reference: locationResource("reference", (location) => api().reference.list({ zone: location.zone })),
       websearch: {
-        list(location?: ZoneRef) {
-          return store.location[locationKey(location ?? defaultLocation())]?.websearch
+        list(ref: ZoneRef) {
+          return store.zone[locationKey(ref)]?.websearch
         },
-        async refresh(ref?: ZoneRef) {
-          const resolved = ref?.zone ? ref : (defaultLocation().zone ? defaultLocation() : await result.location.resolveDefault())
-          if (!resolved?.zone) return
-          const input = { zone: resolved.zone }
-          const providers = await api().websearch.providers(input)
+        async refresh(ref: ZoneRef) {
+          if (!ref.zone) return
+          const providers = await api().websearch.providers({ zone: ref.zone })
           const key = locationKey(providers.zone)
-          if (!store.location[key]) setStore("location", key, {})
-          setStore("location", key, { websearch: providers.data })
+          if (!store.zone[key]) setStore("zone", key, {})
+          setStore("zone", key, { websearch: providers.data })
         },
       },
     },
+    provider: {
+      list: providerResource.list,
+      sync: providerResource.sync,
+      invalidate: providerResource.invalidate,
+    },
+    model: {
+      list: modelResource.list,
+      sync: modelResource.sync,
+      invalidate: modelResource.invalidate,
+    },
+    integration: {
+      list: integrationResource.list,
+      sync: integrationResource.sync,
+      invalidate: integrationResource.invalidate,
+    },
+    config: {
+      list: configResource.list,
+      sync: configResource.sync,
+      invalidate: configResource.invalidate,
+    },
   }
-
   createEffect(() => {
     if (config.connection?.status() === "connected") return
     sync.invalidate()
@@ -2845,11 +2735,3 @@ export function createData(config: CreateDataInput) {
 }
 
 export type Data = ReturnType<typeof createData>
-
-// 404 is a declared status, so the client parses its body as a tagged error and fails on the old server's empty,
-// non-JSON body before it can report the status. Undeclared statuses such as 500 or 502 fail as UnexpectedStatus.
-function missingEndpoint(error: unknown) {
-  if (!(error instanceof ClientError)) return false
-  if (error.reason === "UnexpectedStatus") return (error.cause as { status?: number } | undefined)?.status === 404
-  return error.reason === "UnsupportedContentType"
-}

@@ -35,13 +35,11 @@ import { PluginHooks } from "./plugin/hooks.js"
 import { ProviderRefresh } from "./plugin/provider/refresh.js"
 import { InstancePlugins } from "./plugin/instance.js"
 import { PluginSupervisor } from "./plugin/supervisor.js"
-import { WorktreeStrategies } from "./worktree/strategies.js"
 import { Shell } from "./shell.js"
 import { ShellSelect } from "./shell/select.js"
 import { Reference } from "./reference.js"
 import { Rpc } from "./rpc.js"
 import { WebSearch } from "./websearch.js"
-import { EnvSecretInstructions } from "./env-secret/instructions.js"
 import { ReferenceInstructions } from "./reference/instructions.js"
 import { SessionRunnerLLM } from "./session/runner/llm.js"
 import { SessionRunnerModel } from "./session/runner/model.js"
@@ -54,7 +52,6 @@ import { InstructionBuiltIns } from "./instructions/builtins.js"
 import { SessionInstructions } from "./session/instructions.js"
 import { Tool } from "./tool.js"
 import { ToolOutput } from "./tool-output.js"
-import { Vcs } from "./vcs.js"
 
 export * as Instance from "./instance.js"
 export { Service, node, type Interface } from "./instance/service.js"
@@ -83,7 +80,6 @@ const nodes = [
   ProviderRefresh.node,
   InstancePlugins.node,
   PluginSupervisor.node,
-  WorktreeStrategies.node,
   FileSystemSearch.node,
   FileSystem.node,
   ShellSelect.node,
@@ -98,7 +94,6 @@ const nodes = [
   Tool.node,
   ToolOutput.node,
   Image.node,
-  EnvSecretInstructions.node,
   ReferenceInstructions.node,
   Form.node,
   Generate.node,
@@ -113,7 +108,6 @@ const nodes = [
   SessionRunnerLLM.node,
   // Session media are stored while admitting a prompt inside its Location.
   BlobStore.node,
-  Vcs.node,
   // Start repository watches only after boot-critical filesystem and Git work.
   LocationWatcher.node,
 ] as const satisfies readonly Node.LocationGraph<never, unknown>[]

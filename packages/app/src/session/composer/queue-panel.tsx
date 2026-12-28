@@ -9,11 +9,9 @@ import { Button } from "@zonecode/ui/button"
 import { Icon } from "@zonecode/ui/icon"
 import { IconButton } from "@zonecode/ui/icon-button"
 import { Loader } from "@zonecode/ui/loader"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Tooltip } from "@zonecode/ui/tooltip"
 import { prefersReducedMotion } from "@zonecode/ui/motion"
 import { useLanguage } from "@/runtime/i18n/language"
-import { formatKeybind } from "@/shell/commands/command"
 import type { SessionQueueView } from "./queue"
 import type { QueueRow } from "./queue-machine"
 import {
@@ -298,14 +296,7 @@ function SessionQueueRow(props: { queue: SessionQueueView; id: string; row: Queu
               <Tooltip
                 placement="top"
                 inactive={!props.queue.working()}
-                value={
-                  <div class="flex items-center gap-4">
-                    <span>{language.t("session.queue.steerTooltip")}</span>
-                    <Show when={props.index === 0}>
-                      <Keybind keys={[formatKeybind("mod", language.t), "↵"]} variant="neutral" />
-                    </Show>
-                  </div>
-                }
+                value={language.t("session.queue.steerTooltip")}
               >
                 <Button
                   data-action="session-queue-steer"

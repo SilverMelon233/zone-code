@@ -176,7 +176,6 @@ export function createHomeSessionSearchController(
     {
       id: "session.search",
       title: language.t("session.search.placeholder"),
-      keybind: "mod+f",
       hidden: true,
       onSelect: focus,
     },

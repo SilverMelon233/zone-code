@@ -11,9 +11,6 @@ import {
 
 type Data = MountedSession["server"]["data"]
 
-const location = (session: MountedSession) =>
-  session.directory && session.zone ? { zone: session.zone, directory: session.directory } : undefined
-
 /**
  * Loads the provider and model catalogs of the routed session's location. A detached view loads nothing; once
  * selected again it loads if its target changed, the server reconnected, or the last load failed. A cold Location's
@@ -66,16 +63,12 @@ export function syncCatalog(session: Accessor<MountedSession>, active: Accessor<
       if (!cancelled.value) dispatch(event)
     }
 
-    // A known directory starts both lists before the first await; the default Location is known once its info loads.
     void Promise.try(() =>
       target.directory
         ? target.zone
           ? lists(target.data, { zone: target.zone, directory: target.directory })
           : undefined
-        : target.data.location.syncInfo().then(() => {
-            const ref = target.data.location.default()
-            if (!cancelled.value && ref.zone) return lists(target.data, ref)
-          }),
+        : undefined,
     ).then(
       () => settle({ type: "load.succeeded", attempt }),
       (error) => settle({ type: "load.failed", attempt, retryable: isServiceUnavailableError(error) }),
@@ -108,15 +101,14 @@ export function syncCatalog(session: Accessor<MountedSession>, active: Accessor<
   return { retry: () => dispatch({ type: "retry.requested" }) }
 }
 
-function lists(data: Data, ref: { zone: string; directory: string }) {
-  return Promise.all([data.location.provider.sync(ref), data.location.model.sync(ref)])
+function lists(data: Data, _ref: { zone: string; directory: string }) {
+  return Promise.all([data.provider.sync(), data.model.sync()])
 }
 
 /** The catalog entries of a message's model, matching the app's provider catalog: both lists must load, and deprecated models are skipped. */
 export function catalogModel(session: MountedSession, model: { readonly providerID: string; readonly id: string }) {
-  const ref = location(session)
-  const providers = session.server.data.location.provider.list(ref)
-  const models = session.server.data.location.model.list(ref)
+  const providers = session.server.data.provider.list()
+  const models = session.server.data.model.list()
 
   if (!providers || !models) return
   const provider = providers.findLast((item) => item.id === model.providerID)

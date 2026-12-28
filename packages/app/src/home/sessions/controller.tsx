@@ -281,33 +281,9 @@ export function createHomeSessionsController(home: HomeController) {
   const groups = createMemo(() => groupSessions(records(), language))
   const prefetched = new Set<string>()
 
-  const location = (record: HomeSessionRecord) => {
-    const branch = home.server.focusedContext()?.data.location.vcs.info(record.session.zone)?.branch.current
+  const location = (record: HomeSessionRecord) => homeSessionLocation(record.session.zone.directory)
 
-    return homeSessionLocation(record.session.zone.directory, branch)
-  }
-
-  const syncLocations = (record?: HomeSessionRecord) => {
-    if (platform.platform !== "desktop") return
-    const ctx = home.server.focusedContext()
-
-    if (!ctx) return
-
-    if (record) {
-      if (!ctx.data.location.info(record.session.zone)) return
-      void ctx.data.location.vcs.sync(record.session.zone).catch(() => undefined)
-
-      return
-    }
-
-    const locations = new Map(
-      records()
-        .filter((record) => !!ctx.data.location.info(record.session.zone))
-        .map((record) => [pathKey(record.session.zone.directory), record.session.zone] as const),
-    )
-
-    void Promise.allSettled(Array.from(locations.values(), (location) => ctx.data.location.vcs.sync(location)))
-  }
+  const syncLocations = (_record?: HomeSessionRecord) => {}
 
   createEffect(() => {
     const ctx = home.server.focusedContext()

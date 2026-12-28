@@ -5,14 +5,14 @@ import { useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { isServerFailed } from "@/runtime/server/health-machine"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { useTabs } from "@/shell/tabs/tabs"
 import type { PromptProjectControls, PromptServer } from "./selector"
 
 export function createComposerProjectControls(props: { draftId: string }) {
   const servers = useServers()
   const serverSDK = useServerSDK()
-  const location = useWorkspaceLocation()
+  const location = useZone()
   const tabs = useTabs()
   const global = useGlobal()
   const createZone = useCreateZone()

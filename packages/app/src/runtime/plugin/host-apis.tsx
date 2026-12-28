@@ -54,7 +54,7 @@ import { sessionPaneTab, sessionTabPane, type SessionPane } from "@/shell/state/
 import { terminalFontFamily, useSettings } from "@/settings/model"
 import { useSettingsSurface } from "@/settings/surface"
 import { fitsSidePane } from "@/session/session-panel-width"
-import { formatKeybindParts, useCommand } from "@/shell/commands/command"
+import { useCommand } from "@/shell/commands/command"
 import { createMediaQuery } from "@solid-primitives/media"
 import { useIsRouting, useLocation } from "@solidjs/router"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -123,8 +123,6 @@ type Attached = {
   mode: Accessor<"light" | "dark">
   routing: Accessor<boolean>
   path: Accessor<string>
-  keybind: (command: string) => readonly string[]
-  matches: (command: string, event: KeyboardEvent) => boolean
   servers: Accessor<readonly string[]>
   server: (id: string) => ServerRef | undefined
 }
@@ -371,11 +369,6 @@ export function createHostApis() {
     router: () => ({
       routing: () => current()?.routing() ?? false,
       path: () => current()?.path() ?? "",
-    }),
-    keybinds: () => ({
-      keybind: (command) => current()?.keybind(command) ?? [],
-      keys: (bind) => formatKeybindParts(bind, language.t),
-      matches: (command, event) => current()?.matches(command, event) ?? false,
     }),
     servers: () => ({
       list: () => current()?.servers() ?? [],
@@ -1182,8 +1175,6 @@ export function createPluginAttachment(apis: HostApis) {
     font: () => terminalFontFamily(settings.appearance.terminalFont()),
     routing: useIsRouting(),
     path: () => `${location.pathname}${location.search}`,
-    keybind: command.keybindParts,
-    matches: command.matches,
     servers: () => global.servers.list().map(ServerConnection.key),
     server,
     // SAFETY: a plugin names a page it contributed through `SettingsPage`, which settings lists as a plugin tab.

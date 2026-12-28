@@ -63,10 +63,9 @@ it.live(
         const response = yield* request("GET", route).pipe(Effect.timeout("2 seconds"))
         expect(response.status).toBe(200)
       }
-      expect(yield* Effect.promise(() => list.json())).toMatchObject({
-        zone: { directory: tmp.path },
-        data: expect.not.arrayContaining([expect.objectContaining({ id: "custom" })]),
-      })
+      expect(yield* Effect.promise(() => list.json())).toEqual(
+        expect.not.arrayContaining([expect.objectContaining({ id: "custom" })]),
+      )
       const get = yield* request("GET", "/api/provider/custom").pipe(Effect.timeout("2 seconds"))
       expect(get.status).toBe(404)
       expect(yield* Effect.promise(() => get.json())).toMatchObject({

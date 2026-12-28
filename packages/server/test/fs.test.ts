@@ -45,17 +45,11 @@ it.live(
           expect(result.zone.directory).toBe(tmp.path)
           return result.data
         })
-      const loaded = Effect.promise(async () => {
-        const response = await fetch(new URL("/api/debug/location", server.base), { headers: server.headers })
-        expect(response.status).toBe(200)
-        return response.json()
-      })
       const count = Effect.promise(
         async () => (await fs.readFile(starts, "utf8")).trim().split("\n").filter(Boolean).length,
       )
 
       yield* list("root/current")
-      expect(yield* loaded).toEqual([expect.objectContaining({ directory: tmp.path })])
       const initialCount = yield* count
       yield* list("root")
       const sibling = yield* list("root/sibling")
@@ -66,7 +60,6 @@ it.live(
       expect(yield* list(path.join(tmp.path, "root", "sibling"))).toEqual(sibling)
       yield* list("root/sibling/nested")
       yield* list("root/sibling")
-      expect(yield* loaded).toEqual([expect.objectContaining({ directory: tmp.path })])
       expect(yield* count).toBe(initialCount)
     }),
   15_000,

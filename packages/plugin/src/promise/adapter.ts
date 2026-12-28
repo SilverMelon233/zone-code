@@ -241,9 +241,7 @@ export function fromPromise(plugin: Plugin) {
         const ProviderEndpoints = ClientApi.groups["server.provider"].endpoints
         const ReferenceEndpoints = ClientApi.groups["server.reference"].endpoints
         const SessionEndpoints = ClientApi.groups["server.session"].endpoints
-        const VcsEndpoints = ClientApi.groups["server.vcs"].endpoints
         const WebSearchEndpoints = ClientApi.groups["server.websearch"].endpoints
-        const WorktreeEndpoints = ClientApi.groups["server.worktree"].endpoints
         const runtime = yield* Effect.context<Scope.Scope>()
         const streams = yield* makeStreams()
 
@@ -620,38 +618,6 @@ export function fromPromise(plugin: Plugin) {
               ),
             hook: (name, callback) => register(host.tool.hook(name, adaptToolHook[name](callback))),
           },
-          vcs: {
-            get: adaptApiMethod(VcsEndpoints["vcs.get"], host.vcs.get),
-            base: adaptApiMethod(VcsEndpoints["vcs.base"], host.vcs.base),
-            branch: {
-              list: adaptApiMethod(VcsEndpoints["vcs.branch.list"], host.vcs.branch.list),
-            },
-            status: adaptApiMethod(VcsEndpoints["vcs.status"], host.vcs.status),
-            diff: adaptApiMethod(VcsEndpoints["vcs.diff"], host.vcs.diff),
-            reload: () => run(host.vcs.reload()),
-            transform: (callback) =>
-              register(
-                host.vcs.transform((editor) => {
-                  callback({
-                    add: (definition) => {
-                      const init = definition.init?.bind(definition)
-                      const base = definition.base?.bind(definition)
-                      editor.add({
-                        id: definition.id,
-                        name: definition.name,
-                        init: init ? (input) => attempt((signal) => init(input, { signal })) : undefined,
-                        info: (input) => attempt((signal) => definition.info(input, { signal })),
-                        base: base ? (input) => attempt((signal) => base(input, { signal })) : undefined,
-                        branches: (input) => attempt((signal) => definition.branches(input, { signal })),
-                        status: (input) => attempt((signal) => definition.status(input, { signal })),
-                        diff: (input) => attempt((signal) => definition.diff(input, { signal })),
-                      })
-                    },
-                    default: editor.default,
-                  })
-                }),
-              ),
-          },
           websearch: {
             providers: adaptApiMethod(WebSearchEndpoints["websearch.providers"], host.websearch.providers),
             query: adaptApiMethod(WebSearchEndpoints["websearch.query"], host.websearch.query),
@@ -669,27 +635,6 @@ export function fromPromise(plugin: Plugin) {
                     default: editor.default,
                   })
                 }),
-              ),
-          },
-          worktree: {
-            list: adaptApiMethod(WorktreeEndpoints["worktree.list"], host.worktree.list),
-            create: adaptApiMethod(WorktreeEndpoints["worktree.create"], host.worktree.create),
-            remove: adaptApiMethod(WorktreeEndpoints["worktree.remove"], host.worktree.remove),
-            refresh: adaptApiMethod(WorktreeEndpoints["worktree.refresh"], host.worktree.refresh),
-            reload: () => run(host.worktree.reload()),
-            transform: (callback) =>
-              register(
-                host.worktree.transform((editor) =>
-                  callback({
-                    add: (definition) =>
-                      editor.add({
-                        id: definition.id,
-                        create: (input) => attempt((signal) => definition.create(input, { signal })),
-                        remove: (input) => attempt((signal) => definition.remove(input, { signal })),
-                        list: (directory) => attempt((signal) => definition.list(directory, { signal })),
-                      }),
-                  }),
-                ),
               ),
           },
           session: {

@@ -1,14 +1,12 @@
-import { createMemo, Match, Show, Switch, untrack } from "solid-js"
+import { createMemo, Match, Switch, untrack } from "solid-js"
 import type { JSX } from "solid-js"
 import { Icon } from "@zonecode/ui/icon"
 import { IconButton } from "@zonecode/ui/icon-button"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Tooltip } from "@zonecode/ui/tooltip"
 import { Tabs } from "@zonecode/ui/tabs"
 import type { MountedSession } from "@zonecode/plugin/gui"
 import type { BuiltinPanelTab } from "@zonecode/plugin/gui/builtin"
 import { useLanguage } from "@/runtime/i18n/language"
-import { useCommand } from "@/shell/commands/command"
 import { Contribution } from "./render"
 
 /** One panel tab trigger. The plugin supplies the content; the host owns close, drag, and ids. */
@@ -27,8 +25,6 @@ export function PanelTrigger(props: {
   onPromote: (value: string) => void
 }): JSX.Element {
   const language = useLanguage()
-  const command = useCommand()
-  const closeKeybind = createMemo(() => command.keybindParts("file.close"))
 
   // The label renders once per label function; state is read through getters so neither selection nor a session
   // switch remounts it.
@@ -58,14 +54,7 @@ export function PanelTrigger(props: {
 
   const tooltip = (button: JSX.Element) => (
     <Tooltip
-      value={
-        <>
-          {language.t("common.closeTab")}
-          <Show when={closeKeybind().length > 0}>
-            <Keybind keys={closeKeybind()} variant="neutral" />
-          </Show>
-        </>
-      }
+      value={language.t("common.closeTab")}
       placement="bottom"
       gutter={10}
     >

@@ -568,16 +568,12 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
     if (session) openPicker(session, shared.filter.get(session.key))
   }
 
-  const mac = /(Mac|iPhone|iPad)/.test(navigator.platform)
-
   ctx.add(
     Command,
     (): Command => ({
       id: "browse",
       title: ctx.t("command.open"),
       group: ctx.t("command.category.view"),
-      bind: mac ? "ctrl+meta+p" : "ctrl+alt+p",
-      editable: true,
       enabled: !!sessions.current(),
       run: browse,
     }),
@@ -591,7 +587,6 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
       id: "open",
       title: ctx.t("command.open"),
       icon: "folder",
-      keybind: "file.browse",
       order: 30,
       run: () => {
         const session = sessions.current()

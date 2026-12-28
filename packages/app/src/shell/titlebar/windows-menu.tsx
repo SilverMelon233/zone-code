@@ -1,10 +1,9 @@
-import { makeEventListener } from "@solid-primitives/event-listener"
-import { For, onMount, type JSX } from "solid-js"
+import { For, type JSX } from "solid-js"
 import { Menu } from "@zonecode/ui/menu"
 import { Icon } from "@zonecode/ui/icon"
 import { IconButton } from "@zonecode/ui/icon-button"
 
-import { matchKeybind, parseKeybind, useCommand } from "@/shell/commands/command"
+import { useCommand } from "@/shell/commands/command"
 import {
   DESKTOP_MENU,
   desktopMenuKey,
@@ -17,19 +16,6 @@ import {
 import { usePlatform } from "@/runtime/platform/platform"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useMenubarItems } from "@/runtime/plugin/menubar-items"
-
-const accelerators = DESKTOP_MENU.flatMap((menu) => menu.items ?? []).flatMap((entry) => {
-  if (entry.type === "separator" || !entry.action || !entry.accelerator?.windows) return []
-
-  // Let the focused editor handle editing shortcuts without restoring stale menu focus.
-  if (entry.action.startsWith("edit.")) return []
-
-  return [{ action: entry.action, keybind: parseKeybind(entry.accelerator.windows) }]
-})
-
-export function windowsMenuAccelerator(event: KeyboardEvent) {
-  return accelerators.find((entry) => matchKeybind(entry.keybind, event))?.action
-}
 
 export function WindowsAppMenu(props: {
   command: ReturnType<typeof useCommand>
@@ -88,23 +74,6 @@ export function WindowsAppMenu(props: {
     if (entry.href) props.platform.openExternal(entry.href)
   }
 
-  onMount(() => {
-    makeEventListener(
-      document,
-      "keydown",
-      (event) => {
-        if (event.defaultPrevented) return
-        const action = windowsMenuAccelerator(event)
-
-        if (!action) return
-        event.preventDefault()
-        event.stopPropagation()
-        runAction(action)
-      },
-      { capture: true },
-    )
-  })
-
   return (
     <Menu appearance="standard" gutter={4} modal={false} placement="bottom-start">
       <div
@@ -148,15 +117,11 @@ export function WindowsAppMenu(props: {
                       // where the menu reads the prop, possibly outside this owner.
                       const label = () => (entry.labelKey ? language.t(entry.labelKey) : "")
 
-                      const keybind = () =>
-                        entry.command ? props.command.keybind(entry.command) : entry.accelerator?.windows
-
                       const disabled = () => (entry.command ? commandDisabled(entry.command) : false)
 
                       return (
                         <DesktopMenuItem
                           label={label()}
-                          keybind={keybind()}
                           disabled={disabled()}
                           onSelect={() => runEntry(entry)}
                         />
@@ -184,9 +149,9 @@ function DesktopMenuSubmenu(props: { label: string; children: JSX.Element }) {
   )
 }
 
-function DesktopMenuItem(props: { label: string; keybind?: string; disabled?: boolean; onSelect: () => void }) {
+function DesktopMenuItem(props: { label: string; disabled?: boolean; onSelect: () => void }) {
   return (
-    <Menu.Item disabled={props.disabled} onSelect={props.onSelect} shortcut={props.keybind}>
+    <Menu.Item disabled={props.disabled} onSelect={props.onSelect}>
       {props.label}
     </Menu.Item>
   )

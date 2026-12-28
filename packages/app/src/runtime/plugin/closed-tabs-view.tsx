@@ -1,15 +1,13 @@
-import { For, Show, createMemo, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js"
+import { For, Show, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
 import { FileIcon } from "@zonecode/ui/file-icon"
 import { Icon } from "@zonecode/ui/icon"
 import { IconButton } from "@zonecode/ui/icon-button"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Menu } from "@zonecode/ui/menu"
 import { Tooltip } from "@zonecode/ui/tooltip"
 import { getDirectory, getFilename } from "@zonecode/util/path"
 import { isIconName } from "@zonecode/ui/icons/catalog"
 import { isRegisteredIconName } from "@zonecode/ui/icons/registry"
-import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import {
   closedTabsSwap,
@@ -63,19 +61,12 @@ function ClosedTabVisual(props: { entry: ClosedSideTab }): JSX.Element {
   )
 }
 
-function useReopenKeybind() {
-  const command = useCommand()
-
-  return createMemo(() => command.keybindParts("file.tab.reopen"))
-}
-
 /**
  * The new tab view's "Recently closed": the latest `SECTION_LIMIT` closed tabs, and every kept one once expanded. The
  * newest shows the ⌘⇧T that reopens it.
  */
 export function ClosedTabsSection(props: { entries: readonly ClosedSideTab[]; onReopen: (key: string) => void }) {
   const language = useLanguage()
-  const keybind = useReopenKeybind()
   const [state, setState] = createStore({ expanded: false })
   const heading = createUniqueId()
   const shown = () => (state.expanded ? props.entries : props.entries.slice(0, SECTION_LIMIT))
@@ -95,9 +86,6 @@ export function ClosedTabsSection(props: { entries: readonly ClosedSideTab[]; on
               onClick={() => props.onReopen(entry.key)}
             >
               <ClosedTabVisual entry={entry} />
-              <Show when={index() === 0 && keybind().length > 0}>
-                <Keybind keys={keybind()} variant="neutral" />
-              </Show>
             </button>
           )}
         </For>
@@ -128,7 +116,6 @@ export function ClosedTabsSection(props: { entries: readonly ClosedSideTab[]; on
 
 function ClosedTabsItems(props: { entries: readonly ClosedSideTab[]; onReopen: (key: string) => void }) {
   const language = useLanguage()
-  const keybind = useReopenKeybind()
 
   return (
     <Menu.Group>
@@ -142,11 +129,6 @@ function ClosedTabsItems(props: { entries: readonly ClosedSideTab[]; onReopen: (
             <Menu.Item
               class="group/closed-tab !gap-6 max-w-80"
               onSelect={() => props.onReopen(entry.key)}
-              shortcut={
-                <Show when={index() === 0 && keybind().length > 0}>
-                  <Keybind keys={keybind()} variant="neutral" />
-                </Show>
-              }
             >
               <ClosedTabVisual entry={entry} />
             </Menu.Item>

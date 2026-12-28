@@ -30,7 +30,7 @@ import { useLayout } from "@/shell/state/layout"
 
 type SidebarPose = { closed: number; peek: number | undefined }
 
-export const sidebarToggleCommand = { id: "sidebar.toggle", keybind: "mod+shift+b" }
+export const sidebarToggleCommand = { id: "sidebar.toggle" }
 
 export default function Layout(props: ParentProps) {
   const platform = usePlatform()
@@ -70,7 +70,6 @@ function SettingsWindowShell(props: ParentProps) {
       id: "settings.window.close",
       title: language.t("desktop.menu.closeWindow"),
       category: language.t("command.category.settings"),
-      keybind: "mod+w",
       hidden: true,
       onSelect: () => {
         if (platform.platform === "desktop") {

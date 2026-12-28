@@ -46,7 +46,7 @@ const session: ComposerSession = {
   },
   file: { list: async () => ({ data: [] }) },
   data: {
-    location: { command: { list: () => [] } },
+    zone: { command: { list: () => [] } },
     session: {
       prompt: async (value) => ({
         id: value.id ?? "msg_admitted",

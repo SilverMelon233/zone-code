@@ -120,7 +120,6 @@ export const dict = {
   "command.model.choose": "选择模型",
   "command.model.choose.description": "选择不同的模型",
 
-
   "command.agent.cycle": "切换智能体",
   "command.agent.cycle.description": "切换到下一个智能体",
   "command.agent.cycle.reverse": "反向切换智能体",
@@ -256,7 +255,6 @@ export const dict = {
   "prompt.toast.shellSendFailed.title": "发送 shell 命令失败",
   "prompt.toast.commandSendFailed.title": "发送命令失败",
   "prompt.toast.promptSendFailed.title": "发送提示失败",
-
 
   "dialog.fork.empty": "没有可用于创建新会话的消息",
 
@@ -428,14 +426,13 @@ export const dict = {
   "sidebar.project.clearNotifications": "清除通知",
 
   "settings.section.server": "服务器",
-
-  "settings.tab.shortcuts": "快捷键",
-
   "settings.general.section.appearance": "外观",
   "settings.general.section.notifications": "系统通知",
   "settings.general.section.sounds": "音效",
   "settings.general.row.language.title": "语言",
   "settings.general.row.language.description": "更改 ZoneCode 的显示语言",
+  "settings.general.row.sidebarMultiSelect.title": "侧边栏多选",
+  "settings.general.row.sidebarMultiSelect.description": "按住 Shift 或 Cmd 点击可同时选择多个会话和标签页。",
   "settings.general.row.shell.title": "终端 Shell",
   "settings.general.row.shell.description": "选择终端使用的 shell。兼容的 shell 也会用于智能体工具调用。",
   "settings.general.row.shell.autoDefault": "自动（默认）",
@@ -516,23 +513,6 @@ export const dict = {
   "settings.general.sounds.permissions.description": "当需要权限时播放声音",
   "settings.general.sounds.errors.title": "错误",
   "settings.general.sounds.errors.description": "发生错误时播放声音",
-
-  "settings.shortcuts.title": "键盘快捷键",
-  "settings.shortcuts.reset.button": "重置为默认值",
-  "settings.shortcuts.reset.toast.title": "快捷键已重置",
-  "settings.shortcuts.reset.toast.description": "键盘快捷键已重置为默认设置。",
-  "settings.shortcuts.conflict.title": "快捷键已被占用",
-  "settings.shortcuts.conflict.description": "{{keybind}} 已分配给 {{titles}}。",
-  "settings.shortcuts.unassigned": "未设置",
-  "settings.shortcuts.pressKeys": "按下按键",
-  "settings.shortcuts.search.placeholder": "搜索快捷键",
-  "settings.shortcuts.group.general": "通用",
-  "settings.shortcuts.group.session": "会话",
-  "settings.shortcuts.group.navigation": "导航",
-  "settings.shortcuts.group.modelAndAgent": "模型与智能体",
-  "settings.shortcuts.group.terminal": "终端",
-  "settings.shortcuts.group.prompt": "提示",
-
   "settings.providers.title": "提供商",
   "settings.providers.description": "可在此处配置提供商设置。",
   "settings.providers.section.connected": "已连接的提供商",
@@ -631,9 +611,7 @@ export const dict = {
   "settings.tab.projects": "区域",
   "settings.preferences.description": "自定义偏好、主题和默认行为",
   "settings.appearance.description": "自定义主题和字体",
-  "settings.notifications.description": "选择接收通知和播放声音的时机",
-  "settings.shortcuts.description": "自定义常用操作的快捷键",
-  "settings.servers.description": "管理服务器连接",
+  "settings.notifications.description": "选择接收通知和播放声音的时机",  "settings.servers.description": "管理服务器连接",
   "settings.projects.title": "区域",
   "settings.projects.description": "管理此服务器上的区域设置",
   "settings.projects.empty": "未找到区域",
@@ -682,7 +660,7 @@ export const dict = {
   "session.error.incompatible": "不支持此服务器版本",
   "session.error.incompatible.description":
     "{{server}} 正在运行 ZoneCode {{version}}，与此应用不兼容。请将服务器升级到 ZoneCode V2 以继续。",
-  "session.background.moveInline": "按 {{keybind}} 将正在运行的任务移至后台",
+  "session.background.moveInline": "将正在运行的任务移至后台",
   "dialog.server.menu.hide": "从区域列表中隐藏",
   "dialog.server.menu.show": "在区域列表中显示",
   "session.queue.count.one": "{{count}} 个已排队",
@@ -700,7 +678,7 @@ export const dict = {
   "settings.appearance.row.tabs.vertical": "垂直",
   "settings.general.row.followUpBehavior.title": "后续消息行为",
   "settings.general.row.followUpBehavior.description":
-    "选择将后续消息加入队列还是引导当前轮次。使用 {{keybind}} 切换。",
+    "选择将后续消息加入队列还是引导当前轮次。",
   "settings.general.row.followUpBehavior.queue": "加入队列",
   "settings.general.row.followUpBehavior.steer": "引导",
   "session.new.workspace.existingLabel": "工作树",
@@ -1306,9 +1284,7 @@ export const dict = {
   "settings.general.sounds.questions.title": "问题",
   "settings.general.sounds.questions.description": "当智能体提问时播放声音",
   "settings.general.sounds.interface.title": "界面",
-  "settings.general.sounds.interface.description": "在标志文字出现以及你与其互动时播放轻微音效",
-  "settings.shortcuts.unbind": "解除绑定",
-  "settings.providers.account.manage": "管理 {{provider}} 账户",
+  "settings.general.sounds.interface.description": "在标志文字出现以及你与其互动时播放轻微音效",  "settings.providers.account.manage": "管理 {{provider}} 账户",
   "settings.providers.account.group": "账户",
   "settings.providers.account.add": "添加账户",
   "settings.providers.account.name": "账户名称",

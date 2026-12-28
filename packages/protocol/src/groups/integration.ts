@@ -1,5 +1,4 @@
 import { Integration } from "@zonecode/schema/integration"
-import { Location } from "@zonecode/schema/location"
 import { Form } from "@zonecode/schema/form"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
@@ -9,15 +8,12 @@ import {
   IntegrationNotFoundError,
   InvalidRequestError,
 } from "../errors.js"
-import { LocationQuery, locationQueryOpenApi } from "./location.js"
 
 export const IntegrationGroup = HttpApiGroup.make("server.integration")
   .add(
     HttpApiEndpoint.get("integration.list", "/api/integration", {
-      query: LocationQuery,
-      success: Location.response(Schema.Array(Integration.Info)),
+      success: Schema.Array(Integration.Info),
     })
-      .annotateMerge(locationQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "integration.list",
@@ -29,11 +25,9 @@ export const IntegrationGroup = HttpApiGroup.make("server.integration")
   .add(
     HttpApiEndpoint.get("integration.get", "/api/integration/:integrationID", {
       params: { integrationID: Integration.ID },
-      query: LocationQuery,
-      success: Location.response(Integration.Info),
+      success: Integration.Info,
       error: IntegrationNotFoundError,
     })
-      .annotateMerge(locationQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "integration.get",
@@ -44,12 +38,10 @@ export const IntegrationGroup = HttpApiGroup.make("server.integration")
   )
   .add(
     HttpApiEndpoint.post("integration.wellknown.add", "/api/experimental/integration/wellknown", {
-      query: LocationQuery,
       payload: Schema.Struct({ url: Schema.String }),
       success: HttpApiSchema.NoContent,
       error: InvalidRequestError,
     })
-      .annotateMerge(locationQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "experimental.integration.wellknown.add",
@@ -61,7 +53,6 @@ export const IntegrationGroup = HttpApiGroup.make("server.integration")
   .add(
     HttpApiEndpoint.post("integration.connect.key", "/api/integration/:integrationID/connect/key", {
       params: { integrationID: Integration.ID },
-      query: LocationQuery,
       payload: Schema.Struct({
         key: Schema.String,
         answer: Schema.optional(Form.Answer),
@@ -70,7 +61,6 @@ export const IntegrationGroup = HttpApiGroup.make("server.integration")
       success: HttpApiSchema.NoContent,
       error: [IntegrationNotFoundError, InvalidRequestError],
     })
-      .annotateMerge(locationQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "integration.connect.key",
@@ -82,7 +72,6 @@ export const IntegrationGroup = HttpApiGroup.make("server.integration")
   .add(
     HttpApiEndpoint.post("integration.connect.external", "/api/integration/:integrationID/connect/external", {
       params: { integrationID: Integration.ID },
-      query: LocationQuery,
       payload: Schema.Struct({
         methodID: Integration.MethodID,
         answer: Schema.optional(Form.Answer),
@@ -91,7 +80,6 @@ export const IntegrationGroup = HttpApiGroup.make("server.integration")
       success: HttpApiSchema.NoContent,
       error: [IntegrationNotFoundError, InvalidRequestError],
     })
-      .annotateMerge(locationQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "integration.connect.external",
@@ -103,16 +91,14 @@ export const IntegrationGroup = HttpApiGroup.make("server.integration")
   .add(
     HttpApiEndpoint.post("integration.oauth.connect", "/api/integration/:integrationID/connect/oauth", {
       params: { integrationID: Integration.ID },
-      query: LocationQuery,
       payload: Schema.Struct({
         methodID: Integration.MethodID,
         answer: Schema.optional(Form.Answer),
         label: Schema.optional(Schema.String),
       }),
-      success: Location.response(Integration.Attempt),
+      success: Integration.Attempt,
       error: InvalidRequestError,
     })
-      .annotateMerge(locationQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "integration.oauth.connect",
@@ -124,11 +110,9 @@ export const IntegrationGroup = HttpApiGroup.make("server.integration")
   .add(
     HttpApiEndpoint.get("integration.oauth.status", "/api/integration/:integrationID/connect/oauth/:attemptID", {
       params: { integrationID: Integration.ID, attemptID: Integration.AttemptID },
-      query: LocationQuery,
-      success: Location.response(Integration.AttemptStatus),
+      success: Integration.AttemptStatus,
       error: [IntegrationNotFoundError, IntegrationAttemptNotFoundError],
     })
-      .annotateMerge(locationQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "integration.oauth.status",
@@ -143,13 +127,11 @@ export const IntegrationGroup = HttpApiGroup.make("server.integration")
       "/api/integration/:integrationID/connect/oauth/:attemptID/complete",
       {
         params: { integrationID: Integration.ID, attemptID: Integration.AttemptID },
-        query: LocationQuery,
         payload: Schema.Struct({ code: Schema.optional(Schema.String) }),
         success: HttpApiSchema.NoContent,
         error: [IntegrationNotFoundError, IntegrationAttemptNotFoundError, InvalidRequestError],
       },
     )
-      .annotateMerge(locationQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "integration.oauth.complete",
@@ -162,10 +144,8 @@ export const IntegrationGroup = HttpApiGroup.make("server.integration")
   .add(
     HttpApiEndpoint.delete("integration.oauth.cancel", "/api/integration/:integrationID/connect/oauth/:attemptID", {
       params: { integrationID: Integration.ID, attemptID: Integration.AttemptID },
-      query: LocationQuery,
       success: HttpApiSchema.NoContent,
     })
-      .annotateMerge(locationQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "integration.oauth.cancel",
@@ -177,15 +157,13 @@ export const IntegrationGroup = HttpApiGroup.make("server.integration")
   .add(
     HttpApiEndpoint.post("integration.command.connect", "/api/integration/:integrationID/connect/command", {
       params: { integrationID: Integration.ID },
-      query: LocationQuery,
       payload: Schema.Struct({
         methodID: Integration.MethodID,
         label: Schema.optional(Schema.String),
       }),
-      success: Location.response(Integration.CommandAttempt),
+      success: Integration.CommandAttempt,
       error: [IntegrationNotFoundError, IntegrationMethodNotFoundError, InvalidRequestError],
     })
-      .annotateMerge(locationQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "integration.command.connect",
@@ -197,11 +175,9 @@ export const IntegrationGroup = HttpApiGroup.make("server.integration")
   .add(
     HttpApiEndpoint.get("integration.command.status", "/api/integration/:integrationID/connect/command/:attemptID", {
       params: { integrationID: Integration.ID, attemptID: Integration.AttemptID },
-      query: LocationQuery,
-      success: Location.response(Integration.CommandAttemptStatus),
+      success: Integration.CommandAttemptStatus,
       error: [IntegrationNotFoundError, IntegrationAttemptNotFoundError],
     })
-      .annotateMerge(locationQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "integration.command.status",
@@ -213,10 +189,8 @@ export const IntegrationGroup = HttpApiGroup.make("server.integration")
   .add(
     HttpApiEndpoint.delete("integration.command.cancel", "/api/integration/:integrationID/connect/command/:attemptID", {
       params: { integrationID: Integration.ID, attemptID: Integration.AttemptID },
-      query: LocationQuery,
       success: HttpApiSchema.NoContent,
     })
-      .annotateMerge(locationQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "integration.command.cancel",

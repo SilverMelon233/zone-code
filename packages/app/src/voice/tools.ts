@@ -242,11 +242,11 @@ export class VoiceTools {
 
     if (call.name === "list_models") {
       const session = await api.session.get({ sessionID }, options)
-      const catalog = await api.model.list({ zone: session.zone.zone }, options)
+      const catalog = await api.model.list(undefined, options)
       const current = session.model
 
       const models = matchModels(
-        catalog.data.filter((model) => model.enabled),
+        catalog.filter((model) => model.enabled),
         args.query,
       )
 
@@ -273,8 +273,8 @@ export class VoiceTools {
 
       if (!wanted) throw new Error("model required")
       const session = await api.session.get({ sessionID }, options)
-      const catalog = await api.model.list({ zone: session.zone.zone }, options)
-      const enabled = catalog.data.filter((item) => item.enabled)
+      const catalog = await api.model.list(undefined, options)
+      const enabled = catalog.filter((item) => item.enabled)
 
       const model =
         enabled.find((item) => `${item.providerID}/${item.id}` === wanted) ??

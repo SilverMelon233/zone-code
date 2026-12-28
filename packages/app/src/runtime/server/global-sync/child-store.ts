@@ -8,7 +8,7 @@ import { directoryKey, type DirectoryKey } from "./utils"
 import type { ServerScope } from "@/runtime/server/scope"
 import type { Data } from "@zonecode/client/solid"
 import { normalizeAgentList, normalizeProviderList } from "./utils"
-import { ProjectState, VcsState } from "../persistence"
+import { ProjectState } from "../persistence"
 
 type ChildHandle = {
   store: [Store<State>, SetStoreFunction<State>]
@@ -83,13 +83,6 @@ export function createChildStoreManager(input: {
   }
 
   function createHandle(key: DirectoryKey, zone: string, directory: string): ChildHandle {
-    const vcs = runWithOwner(input.owner, () =>
-      input.persist(Persist.serverWorkspace(input.scope, directory, "vcs"), VcsState, { value: undefined }),
-    )
-
-    if (!vcs) throw new Error(input.translate("error.childStore.persistedCacheCreateFailed"))
-    const vcsStore = vcs[0]
-
     const meta = runWithOwner(input.owner, () =>
       input.persist(Persist.serverWorkspace(input.scope, directory, "project"), ProjectState, { value: undefined }),
     )
@@ -102,13 +95,13 @@ export function createChildStoreManager(input: {
       projectMeta: initialMeta,
       get provider_ready() {
         return (
-          input.data.location.provider.list({ zone, directory }) !== undefined &&
-          input.data.location.model.list({ zone, directory }) !== undefined
+          input.data.provider.list() !== undefined &&
+          input.data.model.list() !== undefined
         )
       },
       get provider() {
-        const provider = input.data.location.provider.list({ zone, directory })
-        const model = input.data.location.model.list({ zone, directory })
+        const provider = input.data.provider.list()
+        const model = input.data.model.list()
 
         if (!provider || !model) return { all: new Map(), connected: [], default: {} }
 
@@ -116,7 +109,7 @@ export function createChildStoreManager(input: {
       },
       config: {},
       get path() {
-        const location = input.data.location.info({ zone, directory })
+        const location = input.data.zone.info({ zone, directory })
 
         return {
           state: "",
@@ -127,20 +120,13 @@ export function createChildStoreManager(input: {
         }
       },
       get agent() {
-        return normalizeAgentList(input.data.location.agent.list({ zone, directory }) ?? [])
+        return normalizeAgentList(input.data.zone.agent.list({ zone, directory }) ?? [])
       },
       get command() {
-        return input.data.location.command.list({ zone, directory }) ?? []
+        return input.data.zone.command.list({ zone, directory }) ?? []
       },
       get reference() {
-        return input.data.location.reference.list({ zone, directory }) ?? []
-      },
-      get vcs() {
-        const vcs = input.data.location.vcs.info({ zone, directory })
-
-        if (!vcs) return vcsStore.value
-
-        return { branch: vcs.branch.current, default_branch: vcs.branch.default }
+        return input.data.zone.reference.list({ zone, directory }) ?? []
       },
     })
 
@@ -151,13 +137,6 @@ export function createChildStoreManager(input: {
         run()
       })
     }
-
-    onPersistedInit(vcs[2], () => {
-      const cached = vcsStore.value
-
-      if (!cached?.branch) return
-      child[1]("vcs", (value) => value ?? cached)
-    })
 
     onPersistedInit(meta[2], () => {
       if (child[0].projectMeta !== initialMeta) return

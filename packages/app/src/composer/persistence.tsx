@@ -5,7 +5,7 @@ import { createMemo, createResource, createRoot, getOwner, onCleanup } from "sol
 import { requireServerKey } from "@/shell/routes/session"
 import { ServerConnection } from "@/runtime/server/registry"
 import { useServerSDK } from "@/runtime/server/client"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { useTabs, type Tab } from "@/shell/tabs/tabs"
 import type { ServerScope } from "@/runtime/server/scope"
 import {
@@ -57,7 +57,7 @@ export const { use: useComposerState, provider: ComposerPersistenceProvider } = 
   gate: false,
   init: () => {
     const params = useParams<{ serverKey?: string; id?: string }>()
-    const sdk = useWorkspaceLocation()
+    const sdk = useZone()
     const [search] = useSearchParams<{ draftId?: string }>()
     const serverSDK = useServerSDK()
     const tabs = useTabs()

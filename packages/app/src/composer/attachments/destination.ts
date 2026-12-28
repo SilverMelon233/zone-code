@@ -3,7 +3,7 @@ import { useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { createApiForServer } from "@/runtime/server/api"
 import { uuid } from "@zonecode/util/uuid"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import type { ComposerControls } from "../adapter"
 
 // Where a prompt is headed: the model that reads it and the server that runs its tools.
@@ -19,7 +19,7 @@ export type AttachmentDestination = {
 export function useAttachmentDestination(controls: Accessor<ComposerControls>) {
   const server = useServer()
   const sdk = useServerSDK()
-  const location = useWorkspaceLocation()
+  const location = useZone()
 
   return (): AttachmentDestination => ({
     input: controls().model.selection.current()?.capabilities.input ?? { image: false, pdf: false },

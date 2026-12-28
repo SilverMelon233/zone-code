@@ -15,22 +15,17 @@ import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { Button } from "@zonecode/ui/button"
 import { Icon } from "@zonecode/ui/icon"
 import { IconButton } from "@zonecode/ui/icon-button"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Loader } from "@zonecode/ui/loader"
 import { Menu } from "@zonecode/ui/menu"
 import { TextInput } from "@zonecode/ui/text-input"
 import { useLanguage } from "@/runtime/i18n/language"
 import type { ServerConnection } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
-import { useCommand } from "@/shell/commands/command"
 import { SessionTabAvatarView } from "@/shell/layout/session-tab-avatar"
 import { GroupSquare } from "@/shell/titlebar/pinned-area"
-import { adjacentTabKey } from "@/shell/titlebar/tab-order"
-import { createSessionRowNavigation } from "@/shell/titlebar/tab-strip"
 import {
   type DateSection,
   GROUP_COLORS,
-  NEXT_ATTENTION_COMMAND,
   type GroupColor,
   type ListView,
   type NavigationGroup,
@@ -89,8 +84,6 @@ export type NavigationGroupActions = {
   onMarkSectionRead?: (keys: NavigationKey[], read: boolean) => void
 }
 
-const NEEDS_YOU = new Set(["approval", "question", "unread", "failed"])
-
 /**
  * The New navigation Sessions list: New session and the shell's actions (with Filter at the end of the last), then drafts,
  * Pinned, the grouped list and Archived in one scroller; the Running shelf stays pinned to the bottom edge, like the
@@ -99,7 +92,6 @@ const NEEDS_YOU = new Set(["approval", "question", "unread", "failed"])
 export function NavigationList(props: NavigationListProps) {
   const language = useLanguage()
 
-  const command = useCommand()
 
   const [width, setWidth] = createSignal(280)
 
@@ -184,48 +176,6 @@ export function NavigationList(props: NavigationListProps) {
     focusRow(focused)
   }
 
-  const navigate = (key: RowKey, reveal: boolean) => {
-    props.onOpen(key)
-
-    if (reveal) requestAnimationFrame(() => linkOf(key)?.scrollIntoView({ block: "nearest" }))
-  }
-
-  const hints = createSessionRowNavigation({
-    keys: () => props.view.order,
-    current: selected,
-    // Next unread also stops at sessions that need you.
-    unread: (key) => {
-      const row = rows().get(key)
-
-      return row?.kind === "session" && NEEDS_YOU.has(row.status)
-    },
-    navigate,
-  })
-
-  const needsYou = (key: RowKey) => {
-    const row = rows().get(key)
-
-    return row?.kind === "session" && row.request !== undefined
-  }
-
-  // Next needs you skips unread rows; with nothing selected it starts at the top.
-  command.register("navigation-next-attention", () => [
-    {
-      ...NEXT_ATTENTION_COMMAND,
-      category: language.t("command.category.session"),
-      title: language.t("command.session.next.attention"),
-      onSelect: () => {
-        const order = props.view.order
-
-        const current = selected()
-
-        const key = current ? adjacentTabKey(order, current, 1, needsYou) : order.find(needsYou)
-
-        if (key) navigate(key, true)
-      },
-    },
-  ])
-
   const ctx: NavigationRowContext = {
     actions: props,
     get groups() {
@@ -242,11 +192,6 @@ export function NavigationList(props: NavigationListProps) {
     },
     get narrow() {
       return width() < NARROW_WIDTH
-    },
-    shortcut: (key) => {
-      const index = props.view.order.indexOf(key)
-
-      return index !== -1 && index < 9 ? index + 1 : undefined
     },
     remove,
     focusRow,
@@ -293,7 +238,6 @@ export function NavigationList(props: NavigationListProps) {
       ref={root}
       data-component="navigation-list"
       data-details={ctx.layout ? "detailed" : "compact"}
-      data-shortcut-hints={hints() ? "" : undefined}
       data-narrow={ctx.narrow ? "" : undefined}
       class="flex size-full min-h-0 flex-col [app-region:no-drag]"
       onKeyDown={onKeyDown}
@@ -308,7 +252,6 @@ export function NavigationList(props: NavigationListProps) {
             action="navigation-new-session"
             icon="edit"
             label={language.t("command.session.new")}
-            keybind={command.keybindParts("tab.new")}
             onClick={props.onNewSession}
           />
         </div>
@@ -917,7 +860,7 @@ function GroupNameField(props: { group: NavigationGroup; onCommit: (name: string
 }
 
 /** The sidebar's action button (`SidebarAction` in titlebar.tsx). */
-function ListAction(props: { action: string; icon: string; label: string; keybind: string[]; onClick: () => void }) {
+function ListAction(props: { action: string; icon: string; label: string; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -929,11 +872,6 @@ function ListAction(props: { action: string; icon: string; label: string; keybin
     >
       <Icon name={props.icon} class="shrink-0" />
       <span class="min-w-0 truncate">{props.label}</span>
-      <Show when={props.keybind.length > 0}>
-        <div class="ms-auto hidden shrink-0 group-hover:block group-focus-visible:block" aria-hidden="true">
-          <Keybind keys={props.keybind} variant="neutral" dir="ltr" />
-        </div>
-      </Show>
     </button>
   )
 }

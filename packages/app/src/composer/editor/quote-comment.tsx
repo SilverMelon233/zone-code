@@ -10,14 +10,6 @@ import type { ComposerQuoteAnchor } from "@zonecode/plugin/gui"
 import type { ComposerDelivery } from "../adapter"
 import type { QuoteCommentView } from "../quote-comment-machine"
 
-const IS_MAC = /(Mac|iPod|iPhone|iPad)/.test(navigator.platform)
-
-const sendLabels = {
-  queue: "session.quote.queue",
-  steer: "session.quote.steer",
-  send: "session.quote.send",
-} as const
-
 const GAP = 8
 
 const WIDTH = 320
@@ -106,19 +98,6 @@ export function QuoteCommentEditor(props: {
   const availableHeight = () => Math.max(0, bottom() - GAP)
   const top = () => Math.max(GAP, bottom() - state.height)
 
-  const alternateSubmit = createMemo(() => {
-    const send = props.send
-
-    if (!send) return
-
-    return {
-      label: language.t(sendLabels[send.delivery ?? "send"]),
-      keys: [IS_MAC ? "⌘" : language.t("common.key.ctrl"), "⏎"],
-      disabled: !send.available,
-      onSubmit: send.onSubmit,
-    }
-  })
-
   return (
     <Portal>
       <div
@@ -157,7 +136,6 @@ export function QuoteCommentEditor(props: {
             onCancel={() => props.onClose(true)}
             onSubmit={props.onSubmit}
             submitting={props.view.sending}
-            alternateSubmit={alternateSubmit()}
             placeholder={language.t("session.quote.optionalCommentPlaceholder")}
             submitLabel={language.t(
               props.comment.trim()

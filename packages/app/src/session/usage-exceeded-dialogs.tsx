@@ -1,4 +1,4 @@
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import type { SessionStepFailed } from "@zonecode/client/promise"
 import { onCleanup } from "solid-js"
@@ -63,7 +63,7 @@ export function useUsageExceededDialogs(input?: {
   selection?: () => ModelSelection | undefined
   onDone?: () => void
 }) {
-  const sdk = useWorkspaceLocation()
+  const sdk = useZone()
   const dialog = useDialog()
   const local = useLocal()
   const { params } = useSessionLayout()

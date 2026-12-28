@@ -21,33 +21,23 @@ import { DebugGroup } from "./groups/debug.js"
 import { ShellGroup } from "./groups/shell.js"
 import { ReferenceGroup } from "./groups/reference.js"
 import { Authorization } from "./middleware/authorization.js"
-import { makeLocationGroup } from "./groups/location.js"
 import { IntegrationGroup } from "./groups/integration.js"
 import { WebSearchGroup } from "./groups/websearch.js"
 import { UsageGroup } from "./groups/usage.js"
-import { FlagGroup } from "./groups/flag.js"
 import { CredentialGroup } from "./groups/credential.js"
 import { ProjectGroup } from "./groups/project.js"
-import { WorktreeGroup } from "./groups/worktree.js"
-import { VcsGroup } from "./groups/vcs.js"
 import { ConfigGroup } from "./groups/config.js"
 import { ZoneGroup } from "./groups/zone.js"
 
 type LocationGroups<LocationId extends HttpApiMiddleware.AnyId> =
   | HttpApiGroup.AddMiddleware<typeof AgentGroup, LocationId>
-  | HttpApiGroup.AddMiddleware<typeof ModelGroup, LocationId>
-  | HttpApiGroup.AddMiddleware<typeof ProviderGroup, LocationId>
-  | HttpApiGroup.AddMiddleware<typeof IntegrationGroup, LocationId>
   | HttpApiGroup.AddMiddleware<typeof WebSearchGroup, LocationId>
   | HttpApiGroup.AddMiddleware<typeof UsageGroup, LocationId>
-  | HttpApiGroup.AddMiddleware<typeof FlagGroup, LocationId>
   | HttpApiGroup.AddMiddleware<typeof FileSystemGroup, LocationId>
   | HttpApiGroup.AddMiddleware<typeof CommandGroup, LocationId>
-  | HttpApiGroup.AddMiddleware<typeof RpcGroup, LocationId>
   | HttpApiGroup.AddMiddleware<typeof ShellGroup, LocationId>
+  | HttpApiGroup.AddMiddleware<typeof RpcGroup, LocationId>
   | HttpApiGroup.AddMiddleware<typeof ReferenceGroup, LocationId>
-  | HttpApiGroup.AddMiddleware<typeof VcsGroup, LocationId>
-  | HttpApiGroup.AddMiddleware<typeof ConfigGroup, LocationId>
 
 type SessionGroups<
   SessionLocationId extends HttpApiMiddleware.AnyId,
@@ -60,10 +50,6 @@ type SessionGroups<
 
 type FormGroups<LocationId extends HttpApiMiddleware.AnyId, LocationService> = ReturnType<
   typeof makeFormGroup<LocationId, LocationService>
->
-
-type LocationGroup<LocationId extends HttpApiMiddleware.AnyId, LocationService> = ReturnType<
-  typeof makeLocationGroup<LocationId, LocationService>
 >
 
 type MixedMiddlewareGroups<
@@ -84,15 +70,17 @@ type ApiGroups<
 > =
   | typeof ServerGroup
   | typeof DebugGroup
-  | typeof WorktreeGroup
   | typeof GenerateGroup
   | typeof VoiceGroup
   | typeof ExperimentalGroup
   | typeof CredentialGroup
   | typeof ProjectGroup
   | typeof ZoneGroup
+  | typeof ModelGroup
+  | typeof ProviderGroup
+  | typeof ConfigGroup
+  | typeof IntegrationGroup
   | LocationGroups<LocationId>
-  | LocationGroup<LocationId, LocationService>
   | FormGroups<LocationId, LocationService>
   | SessionGroups<SessionLocationId, SessionLocationService, FormLocationId, FormLocationService>
   | MixedMiddlewareGroups<LocationId, LocationService, SessionLocationId, SessionLocationService>
@@ -152,15 +140,14 @@ const makeApiFromGroup = <
 > =>
   HttpApi.make("server")
     .add(ServerGroup)
-    .add(makeLocationGroup(locationMiddleware))
     .add(AgentGroup.middleware(locationMiddleware))
     .add(makeSessionGroup(sessionLocationMiddleware, formLocationMiddleware))
     .add(MessageGroup)
-    .add(ModelGroup.middleware(locationMiddleware))
+    .add(ModelGroup)
     .add(GenerateGroup)
     .add(VoiceGroup)
-    .add(ProviderGroup.middleware(locationMiddleware))
-    .add(IntegrationGroup.middleware(locationMiddleware))
+    .add(ProviderGroup)
+    .add(IntegrationGroup)
     .add(CredentialGroup)
     .add(ProjectGroup)
     .add(ZoneGroup)
@@ -173,13 +160,10 @@ const makeApiFromGroup = <
     .add(ExperimentalGroup)
     .add(ShellGroup.middleware(locationMiddleware))
     .add(ReferenceGroup.middleware(locationMiddleware))
-    .add(WorktreeGroup)
-    .add(VcsGroup.middleware(locationMiddleware))
     .add(DebugGroup)
     .add(WebSearchGroup.middleware(locationMiddleware))
     .add(UsageGroup.middleware(locationMiddleware))
-    .add(FlagGroup.middleware(locationMiddleware))
-    .add(ConfigGroup.middleware(locationMiddleware))
+    .add(ConfigGroup)
     .annotateMerge(
       OpenApi.annotations({
         title: "zonecode HttpApi",

@@ -26,7 +26,6 @@ import { Badge } from "@zonecode/ui/badge"
 import { Dialog, DialogBody, DialogTitle } from "@zonecode/ui/dialog"
 import { Icon } from "@zonecode/ui/icon"
 import { IconButton } from "@zonecode/ui/icon-button"
-import { Keybind } from "@zonecode/ui/keybind"
 import { MenuScroll } from "@zonecode/ui/menu-scroll"
 import { SearchHighlight, SearchList, type SearchListHandle, type SearchListRow } from "@zonecode/ui/search-list"
 import { Tooltip } from "@zonecode/ui/tooltip"
@@ -36,7 +35,7 @@ import { ModelDetails } from "./details"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ExternalLink } from "@/runtime/platform/external-link"
 import { useData } from "@/runtime/server/current"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { createModelUsage, ModelUsageTag } from "@/usage/model"
 import { DialogUsage } from "@/usage/dialog"
 import {
@@ -58,7 +57,6 @@ import {
   type FlyoutRect,
   type ModelDrawerEvent,
 } from "./select-dialog-machine"
-import { formatKeybindParts, matchKeybind, parseKeybind } from "@/shell/commands/command"
 import { createEventListener } from "@solid-primitives/event-listener"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { matchesModelSearch } from "./search"
@@ -83,8 +81,6 @@ const MobilePanelDrawer = lazy(async () => {
 type ModelState = ModelSelection
 
 type ModelItem = ReturnType<ModelState["list"]>[number]
-
-const favoriteKeybind = parseKeybind("mod+f")
 
 const modelKey = (model: ModelItem) => `${model.provider.id}:${model.id}`
 
@@ -310,7 +306,7 @@ export function ModelSelectorDrawer(props: {
   onClose?: () => void
 }) {
   const dialog = useDialog()
-  const location = useWorkspaceLocation()
+  const location = useZone()
 
   const controller = createModelSelectorController({
     model: props.model,
@@ -536,14 +532,11 @@ type ModelRow = {
 
 function createChatgptPlan(current: () => string | undefined) {
   const data = useData()
-  const location = useWorkspaceLocation()
 
   return () => {
     if (!current()?.startsWith("openai:")) return false
 
-    const connection = data.location.integration
-      .list(location().ref)
-      ?.find((integration) => integration.id === "openai")?.connections[0]
+    const connection = data.integration.list()?.find((integration) => integration.id === "openai")?.connections[0]
 
     return connection?.type === "credential" && connection.method === "oauth"
   }
@@ -574,7 +567,7 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
   const dialog = useDialog()
   const language = useLanguage()
   const data = useData()
-  const location = useWorkspaceLocation()
+  const location = useZone()
   const integrations = useIntegrations(() => location().ref)
   const accountActions = useProviderAccountActions(() => location().zone)
 
@@ -602,7 +595,7 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
   const go = () => controller.all().some((item) => item.provider.id === "opencode-go")
 
   // Loaded with the budgets above. Only a workspace the member subscribes to Go in has an allowance.
-  const goUsage = () => data.location.usage.limits(location().ref)?.go
+  const goUsage = () => data.zone.usage.limits(location().ref)?.go
 
   // `navigated`: the arrows have moved through the results since the query last changed.
   const [query, setQuery] = createStore({ search: "", navigated: false })
@@ -1050,14 +1043,6 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") return event.preventDefault()
     }
 
-    if (matchKeybind(favoriteKeybind, event)) {
-      if (!active) return
-      event.preventDefault()
-      toggleFavorite(active.item, "keyboard")
-
-      return
-    }
-
     if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End") {
       setQuery("navigated", true)
       dispatch({ type: "keyboard", id: active?.id, repeat: event.repeat })
@@ -1346,7 +1331,6 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
                   <span data-slot="menu-v2-item-content">
                     {favorite(item()) ? language.t("dialog.model.unfavorite") : language.t("dialog.model.favorite")}
                   </span>
-                  <Keybind keys={formatKeybindParts("mod+f", language.t)} variant="neutral" class="shrink-0" />
                 </div>
                 <div data-slot="menu-v2-separator" role="separator" />
                 <ModelDetails model={item()} provider={item().provider.name} compact standalone />

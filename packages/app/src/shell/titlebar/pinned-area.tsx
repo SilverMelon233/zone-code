@@ -552,12 +552,6 @@ export function PinnedSession(props: { pin: PinRef; orientation: Orientation; gr
     syncInactiveSession(ctx, props.pin.sessionId)
   })
 
-  const shortcut = () => {
-    const index = pins.keys().indexOf(key())
-
-    return index !== -1 && index < 9 ? index + 1 : undefined
-  }
-
   const exporter = createSessionExporter()
 
   const titleRegenerator = useSessionTitleRegenerator()
@@ -608,7 +602,6 @@ export function PinnedSession(props: { pin: PinRef; orientation: Orientation; gr
         unread={unread()}
         attention={status.attention()}
         loading={status.loading()}
-        shortcut={shortcut()}
         onNavigate={() => pins.open(props.pin)}
         onMiddleClick={() => pins.close(props.pin)}
         active={pins.isCurrent(props.pin)}

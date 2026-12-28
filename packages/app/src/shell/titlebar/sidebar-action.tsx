@@ -1,6 +1,4 @@
-import { Show } from "solid-js"
 import { Icon } from "@zonecode/ui/icon"
-import { Keybind } from "@zonecode/ui/keybind"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useSettings } from "@/settings/model"
 
@@ -9,7 +7,6 @@ export function SidebarAction(props: {
   action: string
   icon: string
   label: string
-  keybind: string[]
   pressed?: boolean
   current?: boolean
   onClick: () => void
@@ -28,11 +25,6 @@ export function SidebarAction(props: {
     >
       <Icon name={props.icon} class="shrink-0" />
       <span class="min-w-0 truncate">{props.label}</span>
-      <Show when={props.keybind.length > 0}>
-        <div class="ms-auto hidden shrink-0 group-hover:block group-focus-visible:block" aria-hidden="true">
-          <Keybind keys={props.keybind} variant="neutral" dir="ltr" />
-        </div>
-      </Show>
     </button>
   )
 }

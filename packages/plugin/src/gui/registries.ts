@@ -23,7 +23,7 @@ export type { AppIconName }
 export type IconName = AppIconName | PluginIconName
 
 /**
- * A command in the palette, with an optional keybind and slash command. The host publishes it as
+ * A command in the palette, with an optional slash command. The host publishes it as
  * `${plugin}.${id}`. Read the title from a getter so it follows the locale.
  */
 export interface Command {
@@ -37,18 +37,6 @@ export interface Command {
   readonly keywords?: string
   /** The palette category the command is listed under; translated text. */
   readonly group?: string
-  /**
-   * Section of Settings > Shortcuts that lists the command. Defaults to `general`.
-   * - `general`: app-wide commands.
-   * - `session`: commands on the current session.
-   * - `navigation`: moving between views and tabs.
-   * - `model`: model and agent choice.
-   * - `terminal`: the terminal.
-   * - `prompt`: the composer.
-   */
-  readonly section?: "general" | "session" | "navigation" | "model" | "terminal" | "prompt"
-  /** The default keybind, e.g. `mod+shift+t`. The user can change it in Settings > Shortcuts. */
-  readonly bind?: string
   /** Also offers the command as a composer slash command. */
   readonly slash?: {
     /** The name after the slash, e.g. `open` for `/open`. */
@@ -58,35 +46,20 @@ export interface Command {
     /** Lists this entry right after the slash entry with this name, e.g. "open", when one is present. */
     readonly after?: string
   }
-  /** Keep out of the command palette; the keybind still works. */
+  /** Keep out of the command palette. */
   readonly hidden?: true
   /** Also listed under the palette's Suggested category while it is enabled. */
   readonly suggested?: boolean
   /** Listed when the command palette opens without a query. */
   readonly featured?: true
-  /** False takes the command out of the palette and turns its keybind off. Defaults to true. Reactive. */
+  /** False takes the command out of the palette. Defaults to true. Reactive. */
   readonly enabled?: boolean
-  /** CSS selector the keyboard focus must be inside for the binding to apply. Host tab shortcuts yield inside it. */
-  readonly scope?: string
   /**
-   * The binding also fires while a text field has focus. Without it, a binding with no Ctrl, Cmd or Alt key yields to
-   * the text field.
-   */
-  readonly editable?: true
-  /**
-   * Runs the command from the palette, the keybind or the slash command. From the keybind, return `false`
-   * synchronously to decline the key: the event goes on to its target, as if the command had no keybind, e.g. Enter
-   * reaches the prompt. `false` from the palette or a slash command does nothing more.
+   * Runs the command from the palette or the slash command.
    *
    * @param input - The slash command's arguments, when `slash.arguments` is set.
-   * @returns `false` to decline the key; anything else handles it.
-   *
-   * @example
-   * ```ts
-   * run: () => (ctx.screen.current()?.composer.focused() ? keepGoing() : false)
-   * ```
    */
-  run(input?: string): void | false | Promise<void>
+  run(input?: string): void | Promise<void>
 }
 
 /** The fields every `MenuItem` has, whichever menu it is in. */
@@ -105,8 +78,6 @@ export interface SessionPanelMenuItem extends MenuItemBase {
   readonly menu: "session.panel"
   /** The item's icon. */
   readonly icon?: IconName
-  /** Published command id whose shortcut the item shows. */
-  readonly keybind?: string
   /** A short muted detail after the title where the item lists as a launcher row, e.g. a count. Omit it for none. */
   readonly description?: string
   /**
@@ -158,7 +129,7 @@ export interface ServerRowMenuItem extends MenuItemBase {
 
 /**
  * An item of a host menu, by `menu`. Each menu takes only its own fields, so a field the menu ignores fails to compile.
- * - `session.panel`: the + menu before the side panel tabs; shows `icon`, `keybind` and `description`, `primary`
+ * - `session.panel`: the + menu before the side panel tabs; shows `icon` and `description`, `primary`
  *   makes the item the new tab action, and launcher lists skip `opened` items. `Layout.side.menu` lists the items for a launcher of your own.
  * - `server.add`: the Add server menu.
  * - `server.row`: the menu of each server row in Settings; `when` and `enabled` filter it per row, and `run` receives
@@ -418,7 +389,7 @@ export interface SettingsPage {
    */
   readonly section?: "general"
   /**
-   * The nav group of a page. Omit it to list the page after the app's own pages, such as Shortcuts.
+   * The nav group of a page. Omit it to list the page after the app's own pages.
    * - `about`: below About, in its group, for pages about the app itself such as release notes.
    */
   readonly group?: "about"
@@ -941,13 +912,12 @@ export type Slot = {
 }[keyof SlotMap]
 
 /**
- * The registry of palette commands, each with an optional keybind and slash command.
+ * The registry of palette commands, each with an optional slash command.
  *
  * @example
  * ```ts
  * ctx.add(Command, {
  *   id: "toggle",
- *   bind: "mod+shift+e",
  *   get title() {
  *     return ctx.t("command.toggle")
  *   },

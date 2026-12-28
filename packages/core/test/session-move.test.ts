@@ -3,7 +3,6 @@ import { describe, expect } from "bun:test"
 import path from "path"
 import { chmod, mkdir, readdir, rm, symlink } from "fs/promises"
 import { Cause, Context, Deferred, Duration, Effect, Exit, Fiber, Layer, LayerMap, Queue } from "effect"
-import { Worktree } from "@zonecode/schema/worktree"
 import { Bus } from "@zonecode/core/bus"
 import { Config } from "@zonecode/core/config"
 import { Database } from "@zonecode/core/database/database"
@@ -704,38 +703,6 @@ describe("Session.move", () => {
     ),
   )
 
-  it.effect("keeps a moved session out of its former directory's new identity", () =>
-    tmpdirScoped().pipe(
-      Effect.flatMap((tmp) =>
-        Effect.gen(function* () {
-          const session = yield* Session.Service
-          const bus = yield* Bus.Service
-          const previous = AbsolutePath.make("/home/movetest/previous")
-          const created = yield* session.create({ zone: "movetest" })
-
-          // Moves are admitted through the inbox and applied by the drain;
-          // publish the applied move directly since execution is a no-op here.
-          yield* bus.publish(SessionEvent.Moved, {
-            sessionID: created.id,
-            zone: Location.Ref.make({ zone: "movetest", directory: AbsolutePath.make("/home/movetest") }),
-            projectID: Project.ID.global,
-          })
-          // The former directory becomes a project after the session left it.
-          yield* bus.publish(Worktree.Event.Resolved, {
-            projectID: Project.ID.make("adopting"),
-            directory: previous,
-            previous: Project.ID.global,
-          })
-
-          expect(yield* session.get(created.id)).toMatchObject({
-            projectID: Project.ID.global,
-            zone: Location.Ref.make({ zone: "movetest", directory: AbsolutePath.make("/home/movetest") }),
-            subpath: undefined,
-          })
-        }),
-      ),
-    ),
-  )
 })
 
 describe("Session.move home expansion", () => {

@@ -54,7 +54,6 @@ import { tabKey, useTabs, type DraftTab } from "@/shell/tabs/tabs"
 import { createDraftComposerState } from "@/composer/state"
 import { pinnedRefs, pinKey } from "@/shell/tabs/pins"
 import { usePins } from "./pinned-area"
-import { createSessionRowNavigation } from "./tab-strip"
 import { inboxSuccessor } from "./inbox-successor"
 import { isAttachment } from "@/composer/prompt-parts"
 
@@ -231,7 +230,6 @@ export function SidebarInbox() {
       ? sections().archived
       : sections().archived.filter((entry) => entry.key === selectedArchived())
 
-  // The vertical tab strip's shortcuts, over the session rows in the order they show: ⌘1-9, ⌥↑/⌥↓ and ⇧⌥↑/⇧⌥↓.
   const rowRefs = new Map<string, HTMLElement>()
 
   const navigationKeys = () => {
@@ -248,24 +246,6 @@ export function SidebarInbox() {
       ...(shelf() ? working : []),
     ].map((entry) => entry.key)
   }
-
-  createSessionRowNavigation({
-    keys: navigationKeys,
-    current: () => inbox.entries().find((entry) => inbox.selected(entry))?.key,
-    unread: (key) => {
-      const status = inbox.byKey().get(key)?.status
-
-      return status === "done" || status === "failed"
-    },
-    navigate: (key, reveal) => {
-      const entry = inbox.byKey().get(key)
-
-      if (!entry) return
-      inbox.open(entry)
-
-      if (reveal) rowRefs.get(key)?.scrollIntoView({ behavior: "instant", block: "nearest" })
-    },
-  })
 
   // Archiving or deleting the open session opens the row below it, as the list showed before the session left, rather
   // than its neighbour in the hidden tab order. Neither a row moving to Archived nor one leaving updates the snapshot.

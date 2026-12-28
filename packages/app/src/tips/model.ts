@@ -33,7 +33,7 @@ export function createTipToasts() {
     return conn && global.serverCtx(ServerConnection.key(conn))
   })
 
-  const location = () => server()?.data.location
+  const zone = () => server()?.data.zone
   const [awake, setAwake] = createSignal(false)
   const [hexInstalled, setHexInstalled] = createSignal<boolean>()
 
@@ -49,7 +49,7 @@ export function createTipToasts() {
     const ctx = server()
 
     if (!awake() || ctx?.sdk.connection.status() !== "connected") return
-    void ctx.data.location.syncInfo().catch(() => undefined)
+    void ctx.data.zone.syncZones().catch(() => undefined)
   })
 
   const tips: Tip[] = [
@@ -82,7 +82,7 @@ export function createTipToasts() {
   const [tick, setTick] = createSignal(0)
 
   const selected = createMemo(() => {
-    if (!awake() || !loaded() || !location()) return
+    if (!awake() || !loaded() || !zone()) return
     tick()
     const now = Date.now()
 

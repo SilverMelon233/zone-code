@@ -4,12 +4,10 @@ export type SettingsRootTab =
   | "general"
   | "appearance"
   | "notifications"
-  | "shortcuts"
   | "projects"
   | "providers"
   | "models"
   | "roles"
-  | "secrets"
   | "servers"
   | "experimental"
   | "about"
@@ -25,7 +23,6 @@ export type SettingsServerTab =
   | "providers"
   | "models"
   | "roles"
-  | "secrets"
 
 export type SettingsProjectTab = "general"
 
@@ -53,12 +50,10 @@ const rootTabs: Record<SettingsRootTab, true> = {
   general: true,
   appearance: true,
   notifications: true,
-  shortcuts: true,
   projects: true,
   providers: true,
   models: true,
   roles: true,
-  secrets: true,
   servers: true,
   experimental: true,
   about: true,

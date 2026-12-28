@@ -2,7 +2,7 @@ import { ImagePreview } from "@zonecode/ui/image-preview"
 import { useDialog } from "@zonecode/ui/context/dialog"
 import type { ReferenceInfo, SessionInfo } from "@zonecode/client/promise"
 import type { Links, MountedSession } from "@zonecode/plugin/gui"
-import { createComponent, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
+import { createComponent, createEffect, createMemo, on, onCleanup } from "solid-js"
 import { Predicate } from "effect"
 import type { ComposerSuggestion } from "./types"
 import { createComposerEditor, type ComposerEditorModel } from "./editor/interaction"
@@ -14,7 +14,7 @@ import { orderedSpeeds } from "@/providers/models/speed"
 import { usePluginHost } from "@/runtime/plugin/host"
 import { usePluginAttachment } from "@/runtime/plugin/host-apis"
 import { usePlatform } from "@/runtime/platform/platform"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { useData, useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { readLocalImage } from "@/runtime/server/image"
@@ -34,10 +34,8 @@ import type { PromptHistoryComment } from "./history/entry"
 import { createComposerHistory } from "./history/store"
 import { createComposerSubmit } from "./submit"
 import { composerSubmitView } from "./machine"
-import { isComposerPopoverOpen } from "./suggestions/machine"
 import { useAttachmentDestination } from "./attachments/destination"
 import { parseClientSlashCommand } from "./client-slash-command"
-import { composerSecrets, secretScopeKey } from "@/secrets/composer-secret-state"
 
 const NO_ATTACHMENTS: ComposerAttachment[] = []
 
@@ -82,7 +80,7 @@ const sendFailedTitle = {
 } as const
 
 export function createComposerModel(adapter: ComposerAdapter, options?: { queue?: ComposerQueue }): ComposerModel {
-  const sdk = useWorkspaceLocation()
+  const sdk = useZone()
   const data = useData()
   const server = useServer()
 
@@ -100,6 +98,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   const serverSDK = useServerSDK()
   const tabs = useTabs()
   const prompt = adapter.state
+  let editor: HTMLDivElement | undefined
   // Editor actions write the captured store directly, rather than going through the context methods.
   createEffect(
     on(
@@ -107,9 +106,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       (items) => prompt.quoteSource.retain(items.map((item) => item.key)),
     ),
   )
-  let editor: HTMLDivElement | undefined
-  // The element `prompt.stop` binds its keys to.
-  const [editorElement, setEditorElement] = createSignal<HTMLDivElement>()
   // A path attachment's image is read through the server, which can see both local and uploaded paths.
   const pathImages = new Map<string, Promise<string | undefined>>()
   const pathImageReads = new AbortController()
@@ -234,7 +230,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     reference.source.type === "git" ? reference.source.repository : reference.source.path
 
   const references = createMemo(() =>
-    (data.location.reference.list(sdk().ref) ?? [])
+    (data.zone.reference.list(sdk().ref) ?? [])
       .filter((reference) => !reference.hidden)
       .map((reference) => ({
         id: `reference:${reference.name}`,
@@ -334,7 +330,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   ])
 
   const slashCommands = createMemo(() => [
-    ...(data.location.command.list(sdk().ref) ?? []).map((item) => ({
+    ...(data.zone.command.list(sdk().ref) ?? []).map((item) => ({
       id: `custom.${item.name}`,
       trigger: item.name,
       title: item.name,
@@ -361,7 +357,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       trigger: item.trigger,
       title: item.title,
       description: item.description,
-      keybind: command.keybindParts(item.id),
     })),
   ])
 
@@ -370,7 +365,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   const submission = createComposerSubmit({
     adapter,
     mode,
-    commands: () => data.location.command.list(sdk().ref),
+    commands: () => data.zone.command.list(sdk().ref),
     editor: () => editor,
     queueScroll: () => requestAnimationFrame(() => editor?.scrollIntoView({ block: "nearest" })),
     addToHistory: (value, mode) => controller.addHistory(value, mode),
@@ -407,21 +402,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       clear: comments.clear,
       remove: comments.remove,
       restore: restoreHistoryComments,
-    },
-    secrets: {
-      capture: () => {
-        const key = secretScopeKey(adapter.kind === "active-session" ? adapter.session().id : undefined, sdk().directory)
-
-        return [...composerSecrets.attached(key)]
-      },
-      clear: () => {
-        const key = secretScopeKey(adapter.kind === "active-session" ? adapter.session().id : undefined, sdk().directory)
-        composerSecrets.clearAttached(key)
-      },
-      restore: (items) => {
-        const key = secretScopeKey(adapter.kind === "active-session" ? adapter.session().id : undefined, sdk().directory)
-        composerSecrets.restore(key, items)
-      },
     },
     clientCommand: (text) => {
       const selected = parseClientSlashCommand(slashCommands(), text)
@@ -551,7 +531,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     onEditor(element) {
       // SAFETY: the editor's only `setEditor` call passes its editable root, a `<div>` (`editor/editor.tsx`).
       editor = element as HTMLDivElement
-      setEditorElement(editor)
 
       if (adapter.kind === "active-session") adapter.setEditor(editor)
     },
@@ -606,7 +585,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
               options: () => adapter.controls().agents.options.map((name) => ({ id: name, label: name })),
               current: () => adapter.controls().agents.current,
               onSelect: (value: string) => adapter.controls().agents.select(value),
-              keybind: () => command.keybindParts("agent.cycle"),
             }
           : undefined
       },
@@ -625,7 +603,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
 
           adapter.controls().model.selection.variant.set(value === "default" ? undefined : value)
         },
-        keybind: () => command.keybindParts("model.variant.cycle"),
       },
       speed: {
         options: () =>
@@ -638,7 +615,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
 
           adapter.controls().model.selection.speed?.set(value === "standard" ? undefined : value)
         },
-        keybind: () => command.keybindParts("model.speed.cycle"),
       },
       submit: {
         available,
@@ -702,7 +678,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       id: "file.attach",
       title: language.t("prompt.action.attachFile"),
       category: language.t("command.category.file"),
-      keybind: "mod+u",
       editable: true,
       disabled: mode() !== "normal",
       onSelect: () => controller.attach(),
@@ -711,7 +686,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       id: "prompt.mode.toggle",
       title: language.t("command.prompt.mode.toggle"),
       category: language.t("command.category.session"),
-      keybind: "mod+shift+x",
       onSelect: () => void controller.dispatch({ type: mode() === "normal" ? "mode.shell" : "mode.normal" }),
     },
     {
@@ -732,14 +706,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       id: "prompt.stop",
       title: language.t("command.prompt.stop"),
       category: language.t("command.category.session"),
-      keybind: "escape,ctrl+g",
-      editable: true,
-      target: editorElement,
       disabled: !adapter.working() && !submitView().held,
-      // An open list, a queued prompt being edited and shell mode each take the key first in the editor.
-      skip: (event) =>
-        isComposerPopoverOpen(controller.state) ||
-        (event.key === "Escape" && (!!options?.queue?.editing() || mode() === "shell")),
       onSelect: () => void submission.stop(),
     },
   ])

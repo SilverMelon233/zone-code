@@ -5,7 +5,6 @@ import { uuid } from "@zonecode/util/uuid"
 import { useDialog } from "@zonecode/ui/context/dialog"
 import { IconButton } from "@zonecode/ui/icon-button"
 import { Icon } from "@zonecode/ui/icon"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Tooltip } from "@zonecode/ui/tooltip"
 
 import { useLayout } from "@/shell/state/layout"
@@ -67,14 +66,14 @@ import {
   VerticalTabGroupsControls,
 } from "./tab-groups-ui"
 
-export const newTabCommand = { id: "tab.new", keybind: "mod+t,mod+n" }
+export const newTabCommand = { id: "tab.new" }
 
 /** Search projects: a draft searches in place; everywhere else it opens a new draft with the project picker open. */
-export const projectSearchCommand = { id: "project.select", keybind: "mod+shift+o" }
+export const projectSearchCommand = { id: "project.select" }
 
-export const goBackCommand = { id: "common.goBack", keybind: "mod+[" }
+export const goBackCommand = { id: "common.goBack" }
 
-export const goForwardCommand = { id: "common.goForward", keybind: "mod+]" }
+export const goForwardCommand = { id: "common.goForward" }
 
 const titlebarHeight = 36
 
@@ -390,12 +389,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                 fallback={
                   <Tooltip
                     placement="bottom"
-                    value={
-                      <>
-                        {homeLabel()}
-                        <Keybind keys={command.keybindParts("home.toggle")} variant="neutral" />
-                      </>
-                    }
+                    value={homeLabel()}
                     class="shrink-0"
                   >
                     <IconButton
@@ -416,7 +410,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                   action="vertical-tabs-home"
                   icon="sessions-stack"
                   label={homeLabel()}
-                  keybind={command.keybindParts("home.toggle")}
                   pressed={layout.route().type === "home"}
                   onClick={toggleHome}
                 />
@@ -429,12 +422,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                 fallback={
                   <Tooltip
                     placement="bottom"
-                    value={
-                      <>
-                        {language.t("command.session.search")}
-                        <Keybind keys={command.keybindParts("sessions.search")} variant="neutral" />
-                      </>
-                    }
+                    value={language.t("command.session.search")}
                     class="shrink-0"
                   >
                     <IconButton
@@ -453,14 +441,13 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                   action="vertical-tabs-search"
                   icon="magnifying-glass"
                   label={language.t("command.session.search")}
-                  keybind={command.keybindParts("sessions.search")}
                   onClick={() => command.trigger("sessions.search")}
                 />
               </Show>
             )
 
             const newSessionButton = () => (
-              <RecentlyClosedTabsMenu vertical onNewTab={openNewTab} keybind={command.keybindParts("tab.new")} />
+              <RecentlyClosedTabsMenu vertical onNewTab={openNewTab} />
             )
 
             const settingsButton = () => {
@@ -471,7 +458,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                   action="vertical-tabs-settings"
                   icon="settings-gear"
                   label={language.t("sidebar.settings")}
-                  keybind={command.keybindParts("settings.open")}
                   current={layout.route().type === "settings"}
                   onClick={show}
                 />
@@ -489,7 +475,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                 id: "home.toggle",
                 title: language.t(projectNavigation() ? "project.browse.title" : "home.title"),
                 category: language.t("command.category.view"),
-                keybind: windows() ? "alt+home" : "mod+b",
                 hidden: true,
                 onSelect: () => {
                   if (projectNavigation()) return browseProjects()
@@ -502,7 +487,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                 id: "sessions.search",
                 title: language.t("command.session.search"),
                 category: language.t("command.category.session"),
-                keybind: "mod+shift+f",
                 onSelect: async () => {
                   // Without a search dialog, search is on Home, whose search field takes focus when it opens.
                   if (settings.appearance.homeSearch()) {
@@ -544,7 +528,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                   id: "tab.close",
                   category: "tab",
                   title: language.t("command.tab.close"),
-                  keybind: "mod+w",
                   hidden: true,
                   onSelect: closeCurrent,
                 },
@@ -552,14 +535,12 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                   id: "tab.closeSession",
                   category: "tab",
                   title: language.t("command.tab.closeSession"),
-                  keybind: "mod+alt+w",
                   onSelect: closeCurrent,
                 },
                 tabbed && {
                   id: "tab.reopenClosed",
                   category: language.t("command.category.file"),
                   title: language.t("command.tab.reopenClosed"),
-                  keybind: "mod+shift+t",
                   onSelect: () => tabsStoreActions.reopenClosedTab(),
                 },
               ].filter((v) => !!v)
@@ -1039,12 +1020,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                 </Show>
                                 <RecentlyClosedTabsMenu
                                   onNewTab={openNewTab}
-                                  tooltip={
-                                    <>
-                                      {language.t("command.session.new")}
-                                      <Keybind keys={command.keybindParts("tab.new")} variant="neutral" />
-                                    </>
-                                  }
+                                  tooltip={language.t("command.session.new")}
                                 />
                               </>
                             }

@@ -17,7 +17,6 @@ import { ToolResultImages, type ToolImage } from "../../tools/tool-result-images
 import { ErrorCard } from "./error-card"
 import { GlobTool, GrepTool, ListTool, WebFetchTool, WebSearchTool } from "./explore"
 import { PatchTool } from "./patch"
-import { isCancelledSecretError, SecretRequestTool } from "../../tools/secret"
 import { ShellTool } from "./shell"
 import { splitToolNamespace, McpTool } from "./mcp-tools"
 
@@ -30,7 +29,6 @@ const tools = new Map<string, Component<ToolProps>>([
   ["websearch", WebSearchTool],
   ["shell", ShellTool],
   ["patch", PatchTool],
-  ["request_secret", SecretRequestTool],
 ])
 
 /**
@@ -101,9 +99,6 @@ export function ToolDisplay(
           </Match>
           <Match when={error()}>
             {(error) => {
-              if (toolProps.tool === "request_secret" && isCancelledSecretError(toolProps.metadata, error())) {
-                return <SecretRequestTool {...toolProps} />
-              }
 
               if (toolProps.tool === "question" && error().replace("Error: ", "").includes("dismissed this question")) {
                 return (

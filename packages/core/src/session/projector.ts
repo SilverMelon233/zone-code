@@ -1,9 +1,8 @@
 export * as SessionProjector from "./projector.js"
 
 import { castDraft, produce, type WritableDraft } from "immer"
-import { and, asc, desc, eq, gte, inArray, lte, or, sql, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm"
 import { DateTime, Effect, Layer, Option, Schema, Stream } from "effect"
-import path from "path"
 import { Config } from "../config.js"
 import { Database } from "../database/database.js"
 import { DatabaseBatch } from "../database/batch.js"
@@ -24,15 +23,11 @@ import { SessionStored } from "./stored.js"
 import { InstructionEntry } from "./instruction-entry.js"
 import type { SQLiteUpdateSetSource } from "drizzle-orm/sqlite-core/query-builders/update"
 import { Slug } from "../util/slug.js"
-import { FSUtil } from "@zonecode/util/fs-util"
 import { Money } from "@zonecode/schema/money"
 import type { TokenUsage } from "@zonecode/schema/token-usage"
-import { Worktree } from "@zonecode/schema/worktree"
-import { Project } from "@zonecode/schema/project"
-import { AbsolutePath, RelativePath } from "../schema.js"
 import type { SessionSchema } from "./schema.js"
 import { SessionHistory } from "./history.js"
-import { ProjectTable } from "../project/sql.js"
+import { AbsolutePath, RelativePath } from "../schema.js"
 
 type DatabaseService = Database.Interface["db"]
 type MessageEvent = Exclude<
@@ -830,60 +825,6 @@ const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const bus = yield* Bus.Service
     const db = (yield* Database.Service).db
-    // Sessions whose ownership came from the directory's previous resolution
-    // follow its new identity. Location, transcript, instructions, and recency
-    // are untouched: the session did not move, its directory got identified.
-    yield* bus.project(Worktree.Event.Resolved, (event) =>
-      Effect.gen(function* () {
-        const candidates = [
-          ...new Set(
-            [event.data.previous, Project.ID.global, ...(event.data.adopted ?? [])].filter(
-              (id) => id !== event.data.projectID,
-            ),
-          ),
-        ]
-        if (candidates.length === 0) return
-        const rows = yield* db
-          .select({
-            id: SessionTable.id,
-            directory: SessionTable.directory,
-            projectID: SessionTable.project_id,
-            canonical: ProjectTable.worktree,
-          })
-          .from(SessionTable)
-          .innerJoin(ProjectTable, eq(SessionTable.project_id, ProjectTable.id))
-          .where(
-            and(
-              inArray(SessionTable.project_id, candidates),
-              or(
-                event.data.adopted?.length ? inArray(SessionTable.project_id, event.data.adopted) : undefined,
-                and(
-                  gte(SessionTable.directory, event.data.directory),
-                  lte(SessionTable.directory, AbsolutePath.make(event.data.directory + "\uffff")),
-                ),
-              ),
-            ),
-          )
-          .all()
-          .pipe(Effect.orDie)
-        yield* Effect.forEach(
-          rows,
-          (row) => {
-            const directory = event.data.adopted?.includes(row.projectID)
-              ? row.canonical
-              : AbsolutePath.make(path.resolve(row.directory))
-            if (!FSUtil.contains(event.data.directory, directory)) return Effect.void
-            return setSession(db, row.id, {
-              project_id: event.data.projectID,
-              path: RelativePath.make(path.relative(event.data.directory, directory).replaceAll("\\", "/")),
-              // Self-assignment suppresses the column's $onUpdate: adoption is not activity.
-              time_updated: sql`${SessionTable.time_updated}`,
-            })
-          },
-          { discard: true },
-        )
-      }),
-    )
     yield* Effect.forEach(
       SessionEvent.DurableDefinitions,
       (definition) => bus.project(definition, (event) => projectSession(db, event)),

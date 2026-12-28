@@ -8,16 +8,14 @@ import { useGlobal, useServerCtx } from "@/runtime/server/runtime"
 import { ServerConnection } from "@/runtime/server/registry"
 import type { LocalProject } from "@/shell/state/layout"
 import { DialogServer } from "@/servers/connect/dialog"
-import { LocationProvider } from "@/workspaces/location"
+import { ZoneProvider } from "@/workspaces/zone"
 import { SettingsGeneral } from "./general/general"
 import { SettingsAppearance } from "./appearance/appearance"
 import { experimentalSettingsAvailable, SettingsExperimental } from "./experimental/experimental"
-import { SettingsKeybinds } from "./keybinds/keybinds"
 import { SettingsNotifications } from "./notifications/notifications"
 import { SettingsProviders } from "./providers/providers"
 import { SettingsModels } from "./models/models"
 import { SettingsRoles } from "./roles/roles"
-import { SettingsSecrets } from "./secrets/secrets"
 import { SettingsServerGeneral, SettingsServerList } from "./servers/servers"
 import { SettingsServerSwitcher } from "./servers/switcher"
 import { SettingsServerUnavailable } from "./servers/unavailable"
@@ -29,7 +27,6 @@ import { SettingsServerDataScope } from "./server-scope"
 import { SettingsNavigation, SettingsPanel, type SettingsNavGroup } from "./navigation"
 import { SettingsProjectGeneral } from "./workspaces/project"
 import { useSettings } from "./model"
-import { createEnvSecretsEnabled } from "@/secrets/enabled"
 import { useSettingsSurface } from "./surface"
 import { settingsViewRedirect } from "./route"
 import { pageIcons, pageLabels } from "./pages"
@@ -40,14 +37,12 @@ const rootClientTabs = [
   { value: "general", icon: pageIcons.general, label: "settings.tab.preferences" },
   { value: "appearance", icon: pageIcons.appearance, label: "settings.general.section.appearance" },
   { value: "notifications", icon: pageIcons.notifications, label: "settings.tab.notifications" },
-  { value: "shortcuts", icon: pageIcons.shortcuts, label: "settings.tab.shortcuts" },
 ] as const
 
 const serverTabs = [
   { value: "providers", icon: pageIcons.providers, label: "settings.providers.title" },
   { value: "models", icon: pageIcons.models, label: "settings.models.title" },
   { value: "roles", icon: pageIcons.roles, label: "settings.roles.title" },
-  { value: "secrets", icon: pageIcons.secrets, label: "settings.tab.secrets" },
   { value: "projects", icon: pageIcons.projects, label: "settings.tab.projects" },
 ] as const
 
@@ -56,7 +51,6 @@ const serverPages = {
   providers: { title: "settings.providers.title", description: "settings.providers.description" },
   models: { title: "settings.models.title", description: "settings.models.description" },
   roles: { title: "settings.roles.title", description: "settings.roles.description" },
-  secrets: { title: "settings.secrets.title", description: "settings.secrets.description" },
   projects: { title: "settings.projects.title", description: "settings.projects.description" },
 } as const
 
@@ -185,8 +179,6 @@ function RootSettings() {
   })
 
   const activeDirectory = useSettingsDirectory(reachable)
-  const reachableCtx = useServerCtx(reachable)
-  const envSecrets = createEnvSecretsEnabled(() => reachableCtx()?.data)
   createEffect(() => {
     const view = surface.view()
 
@@ -196,9 +188,6 @@ function RootSettings() {
 
     if (view.tab === "roles" && !settings.general.modelRoles()) surface.open("models")
 
-    // Wait for the server's flags, so a cold link to Secrets does not bounce while they load.
-    if (view.tab === "secrets" && reachableCtx()?.data.location.flags.list() !== undefined && !envSecrets())
-      surface.open("general")
   })
 
   const selectServer = (server: ServerConnection.Any) => surface.selectServer(ServerConnection.key(server))
@@ -214,7 +203,7 @@ function RootSettings() {
   const visibleServerTabs = createMemo(() =>
     serverTabs.filter(
       (item) =>
-        (item.value !== "roles" || settings.general.modelRoles()) && (item.value !== "secrets" || envSecrets()),
+        item.value !== "roles" || settings.general.modelRoles(),
     ),
   )
 
@@ -268,9 +257,6 @@ function RootSettings() {
       </SettingsPanel>
       <SettingsPanel value="notifications">
         <SettingsNotifications />
-      </SettingsPanel>
-      <SettingsPanel value="shortcuts">
-        <SettingsKeybinds active={surface.view().tab === "shortcuts"} />
       </SettingsPanel>
       <PluginSettingsPages />
       <SettingsPanel value="experimental">
@@ -330,9 +316,6 @@ function RootSettings() {
                 <SettingsRoles directory={activeDirectory()} headerAction={<SettingsServerSwitcher />} />
               </SettingsPanel>
             </Show>
-            <SettingsPanel value="secrets">
-              <SettingsSecrets headerAction={<SettingsServerSwitcher />} />
-            </SettingsPanel>
             <SettingsPanel value="projects">
               <SettingsProjects
                 server={server}
@@ -383,7 +366,7 @@ function ProjectSettings(props: { server: ServerConnection.Any; project: LocalPr
 
   return (
     <SettingsServerDataScope server={props.server} directory={props.project.worktree}>
-      <LocationProvider zone={props.project.zone ?? ""}>
+      <ZoneProvider zone={props.project.zone ?? ""}>
         <SettingsNavigation
           value={surface.view().tab}
           groups={groups}
@@ -399,7 +382,7 @@ function ProjectSettings(props: { server: ServerConnection.Any; project: LocalPr
             />
           </SettingsPanel>
         </SettingsNavigation>
-      </LocationProvider>
+      </ZoneProvider>
     </SettingsServerDataScope>
   )
 }

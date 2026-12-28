@@ -16,16 +16,12 @@ import { ServerHandler } from "./handlers/server"
 import { DebugHandler } from "./handlers/debug"
 import { ShellHandler } from "./handlers/shell"
 import { ReferenceHandler } from "./handlers/reference"
-import { LocationHandler } from "./handlers/location"
 import { ZoneHandler } from "./handlers/zone"
 import { IntegrationHandler } from "./handlers/integration"
 import { WebSearchHandler } from "./handlers/websearch"
 import { UsageHandler } from "./handlers/usage"
-import { FlagHandler } from "./handlers/flag"
 import { CredentialHandler } from "./handlers/credential"
 import { ProjectHandler } from "./handlers/project"
-import { WorktreeHandler } from "./handlers/worktree"
-import { VcsHandler } from "./handlers/vcs"
 import { EventFeed } from "./event-feed"
 import { SpaceStore } from "./space-store"
 import { ConfigHandler } from "./handlers/config"
@@ -34,7 +30,6 @@ import { ExperimentalHandler } from "./handlers/experimental"
 export const handlers = Layer.mergeAll(
   ServerHandler,
   DebugHandler,
-  LocationHandler,
   ZoneHandler,
   AgentHandler,
   SessionHandler,
@@ -46,7 +41,6 @@ export const handlers = Layer.mergeAll(
   IntegrationHandler,
   WebSearchHandler,
   UsageHandler,
-  FlagHandler,
   CredentialHandler,
   ProjectHandler,
   FormHandler,
@@ -57,8 +51,6 @@ export const handlers = Layer.mergeAll(
   EventHandler.pipe(Layer.provide(EventFeed.layer(SpaceStore.extension))),
   ShellHandler,
   ReferenceHandler,
-  WorktreeHandler,
-  VcsHandler,
   ConfigHandler,
   ExperimentalHandler,
 )

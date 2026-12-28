@@ -1,8 +1,7 @@
 import { Form } from "@zonecode/schema/form"
-import { Location } from "@zonecode/schema/location"
 import { Context, Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, OpenApi } from "effect/http-api"
-import { LocationQuery, locationQueryOpenApi } from "./location.js"
+import { ZoneQuery, zoneQueryOpenApi, ZoneResponse } from "./query.js"
 
 export const makeFormGroup = <LocationId extends HttpApiMiddleware.AnyId, LocationService>(
   locationMiddleware: Context.Key<LocationId, LocationService>,
@@ -10,10 +9,10 @@ export const makeFormGroup = <LocationId extends HttpApiMiddleware.AnyId, Locati
   HttpApiGroup.make("server.form")
     .add(
       HttpApiEndpoint.get("form.list", "/api/form", {
-        query: LocationQuery,
-        success: Location.response(Schema.Array(Form.Info)),
+        query: ZoneQuery,
+        success: ZoneResponse(Schema.Array(Form.Info)),
       })
-        .annotateMerge(locationQueryOpenApi)
+        .annotateMerge(zoneQueryOpenApi)
         .annotateMerge(
           OpenApi.annotations({
             identifier: "form.list",

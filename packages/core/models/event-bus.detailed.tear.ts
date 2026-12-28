@@ -6,13 +6,10 @@ import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { EventTable } from "@zonecode/core/event/sql"
 import { SpaceRows } from "@zonecode/core/space"
 import { Event } from "@zonecode/schema/event"
-import { Project } from "@zonecode/schema/project"
-import { AbsolutePath } from "@zonecode/schema/schema"
-import { Worktree } from "@zonecode/schema/worktree"
 import { FSUtil } from "@zonecode/util/fs-util"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { eq } from "drizzle-orm"
-import { Cause, Data, Effect, Exit, Layer, Stream } from "effect"
+import { Cause, Data, Effect, Exit, Layer, Schema, Stream } from "effect"
 import simple, {
   EB_AGGS,
   EB_KEYS,
@@ -35,16 +32,17 @@ type Services = EventBusServices | BlobStore.Service
 const REPLAY_AGG = "eb-replay-0"
 const PROJ_SPACE = "eb-proj"
 const DET_SPACE = "eb-sp-1"
-const RESOLVED_TYPE = Bus.versionedType(Worktree.Event.Resolved.type, Worktree.Event.Resolved.durable.version)
+const DetailedDurable = Bus.durable({
+  type: "eb.detailed.durable",
+  durable: { version: 1, aggregate: "agg" },
+  schema: { agg: Schema.String, tag: Schema.String },
+})
+const RESOLVED_TYPE = Bus.versionedType(DetailedDurable.type, DetailedDurable.durable.version)
 
 class CommitBoom extends Data.TaggedError("CommitBoom")<{}> {}
 
 function resolvedData(agg: string, tag: string) {
-  return {
-    projectID: Project.ID.make(agg),
-    directory: AbsolutePath.make(`/eb/${agg}/${tag}`),
-    previous: Project.ID.make(`eb-prev-${tag}`),
-  }
+  return { agg, tag }
 }
 
 function isInvalidDurable(exit: Exit.Exit<unknown, unknown>) {
@@ -108,7 +106,7 @@ const detailedHost = host<CoreApp<Services>, Action, unknown, Snap>({
         Effect.gen(function* () {
           const bus = yield* Bus.Service
           return yield* Effect.exit(
-            bus.publish(Worktree.Event.Resolved, resolvedData(action.agg, "dup"), {
+            bus.publish(DetailedDurable, resolvedData(action.agg, "dup"), {
               id: Event.ID.make(action.existingId),
             }),
           )
@@ -124,7 +122,7 @@ const detailedHost = host<CoreApp<Services>, Action, unknown, Snap>({
           const { db } = yield* Database.Service
           const bus = yield* Bus.Service
           return yield* Effect.exit(
-            bus.publish(Worktree.Event.Resolved, resolvedData(action.agg, key), {
+            bus.publish(DetailedDurable, resolvedData(action.agg, key), {
               id,
               commit: (seq) =>
                 SpaceRows.set(db, PROJ_SPACE, key, `${seq}`).pipe(
@@ -163,12 +161,12 @@ const detailedHost = host<CoreApp<Services>, Action, unknown, Snap>({
           return yield* Effect.exit(
             bus.publishAll([
               [
-                Worktree.Event.Resolved,
+                DetailedDurable,
                 resolvedData("eb-agg-0", key),
                 { id: id0, commit: (seq) => SpaceRows.set(db, PROJ_SPACE, key, `${seq}`).pipe(Effect.asVoid) },
               ],
               [
-                Worktree.Event.Resolved,
+                DetailedDurable,
                 resolvedData("eb-agg-0", `${key}-2`),
                 { id: id1, commit: action.failSecond ? () => Effect.fail(new CommitBoom()) : undefined },
               ],

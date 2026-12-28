@@ -3,7 +3,7 @@ import { createMemo, ErrorBoundary, Show, type ParentProps } from "solid-js"
 import { CommentsProvider } from "@/composer/comments"
 import { FileProvider } from "@/workspaces/files/model"
 import { useGlobal } from "@/runtime/server/runtime"
-import { LocationProvider } from "@/workspaces/location"
+import { ZoneProvider } from "@/workspaces/zone"
 import { ModelsProvider } from "@/providers/models/models"
 import { ComposerPersistenceProvider } from "@/composer/persistence"
 import { ServerProvider, useServer } from "@/runtime/server/current"
@@ -89,13 +89,13 @@ function ResolvedDraftContent(props: { draft: DraftTab }) {
         )}
       >
         <ModelsProvider directory={props.draft.directory}>
-          <LocationProvider zone={props.draft.zone}>
+          <ZoneProvider zone={props.draft.zone}>
             <SessionUIProvider zone={props.draft.zone} directory={props.draft.directory} server={props.draft.server}>
               <DraftProviders>
                 <NewSession draftId={props.draft.draftID} />
               </DraftProviders>
             </SessionUIProvider>
-          </LocationProvider>
+          </ZoneProvider>
         </ModelsProvider>
       </ErrorBoundary>
     </Show>

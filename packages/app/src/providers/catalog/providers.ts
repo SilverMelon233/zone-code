@@ -15,41 +15,33 @@ const emptyProviderCatalog: ProviderListResponse = { all: new Map(), connected: 
 
 const popularProviderSet = new Set(popularProviders)
 
-export function useProviders(ref: Accessor<ZoneRef | undefined>) {
+export function useProviders(_ref?: Accessor<ZoneRef | undefined>) {
   const data = useData()
   const sdk = useServerSDK()
 
   createEffect(() => {
     if (sdk.connection.status() !== "connected") return
-    const current = ref()
     onCleanup(
       retryCatalog({
         connected: () => sdk.connection.status() === "connected",
         load: async () => {
-          if (!current) await data.location.syncInfo()
-          const resolved = current ?? data.location.default()
-          await Promise.all([data.location.provider.sync(resolved), data.location.model.sync(resolved)])
+          await Promise.all([data.provider.sync(), data.model.sync()])
         },
       }),
     )
   })
-  const integrations = useIntegrations(ref)
+  const integrations = useIntegrations()
 
   const providers = createMemo(() => {
-    const current = ref()
-    const provider = data.location.provider.list(current)
-    const model = data.location.model.list(current)
+    const provider = data.provider.list()
+    const model = data.model.list()
 
     if (!provider || !model) return emptyProviderCatalog
 
     return normalizeProviderList(provider, model)
   })
 
-  const ready = () => {
-    const current = ref()
-
-    return data.location.provider.list(current) !== undefined && data.location.model.list(current) !== undefined
-  }
+  const ready = () => data.provider.list() !== undefined && data.model.list() !== undefined
 
   return {
     ready,

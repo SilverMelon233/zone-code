@@ -2,12 +2,10 @@ import { getDirectory, getFilename } from "@zonecode/util/path"
 import { FileIcon } from "@zonecode/ui/file-icon"
 import { Button } from "@zonecode/ui/button"
 import { Dialog, DialogBody } from "@zonecode/ui/dialog"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Tooltip } from "@zonecode/ui/tooltip"
 import { SearchHighlight, SearchList, type SearchListRow } from "@zonecode/ui/search-list"
 import { createMemo, Match, Show, Switch } from "solid-js"
 import { createStore } from "solid-js/store"
-import { formatKeybindParts } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useTabs } from "@/shell/tabs/tabs"
 import { ActivityRing } from "@zonecode/ui/activity-ring"
@@ -203,9 +201,6 @@ function PaletteRow(props: {
               </Show>
             </div>
           </div>
-          <Show when={props.item.keybind}>
-            <Keybind keys={formatKeybindParts(props.item.keybind ?? "", props.language.t)} variant="neutral" />
-          </Show>
         </Match>
         <Match when={props.item.type === "session" && session()}>
           {(session) => (

@@ -297,13 +297,13 @@ export const useServerSDK = () => {
   return server.ctx.sdk
 }
 
-export type LocationContext = {
+export type ZoneEventContext = {
   zone: string
   directory: string
   event: ZoneCodeEventStream
 }
 
-function createDirSdkContext(input: { readonly zone: string; readonly directory: string }, serverSDK: ServerSDKBase): LocationContext {
+function createDirSdkContext(input: { readonly zone: string; readonly directory: string }, serverSDK: ServerSDKBase): ZoneEventContext {
   return {
     zone: input.zone,
     directory: input.directory,

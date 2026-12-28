@@ -1,8 +1,8 @@
 import { optional } from "@zonecode/schema/schema"
+import { ZoneQuery, zoneQueryOpenApi } from "./query.js"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 import { RpcError, RpcInternalError } from "../errors.js"
-import { LocationQuery, locationQueryOpenApi } from "./location.js"
 
 export const RpcInput = Schema.Struct({ input: optional(Schema.Unknown) }).annotate({ identifier: "Rpc.Input" })
 export const RpcOutput = Schema.Struct({ output: Schema.optionalKey(Schema.Unknown) }).annotate({
@@ -13,12 +13,12 @@ export const RpcGroup = HttpApiGroup.make("server.rpc")
   .add(
     HttpApiEndpoint.post("rpc.call", "/api/rpc/:rpcID/:method", {
       params: { rpcID: Schema.String, method: Schema.String },
-      query: LocationQuery,
+      query: ZoneQuery,
       payload: RpcInput,
       success: RpcOutput,
       error: [RpcError, RpcInternalError],
     })
-      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(zoneQueryOpenApi)
       .annotateMerge(
         OpenApi.annotations({
           identifier: "rpc.call",

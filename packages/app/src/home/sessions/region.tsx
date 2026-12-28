@@ -21,7 +21,6 @@ export function HomeSessions(props: {
           onRetry={props.sessions.data.retry}
           desktop={props.sessions.platform.desktop}
           location={props.sessions.location.value}
-          onRevealLocations={props.sessions.location.sync}
           showProjectName={props.sessions.session.showProjectName()}
           server={server()}
           canCreateSession={props.sessions.session.canCreate()}

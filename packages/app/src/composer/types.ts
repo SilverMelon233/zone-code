@@ -53,7 +53,6 @@ export type ComposerSuggestion = {
   trigger?: string
   description?: string
   path?: string
-  keybind?: string[]
   recent?: boolean
   history?: ComposerHistoryEntry
   attachment?: ComposerAttachment

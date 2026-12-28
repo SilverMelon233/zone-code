@@ -134,7 +134,6 @@
     "protobufjs"
   ],
   "overrides": {
-    "@opentui/keymap": "catalog:",
     "@effect/platform-node-shared": "catalog:",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",

@@ -124,14 +124,14 @@ export const register = Effect.fn("ClaudeProvider.register")(function* (
 export const connection = Effect.fn("ClaudeProvider.connection")(function* (ctx: Context) {
   const provider = yield* ctx.provider.get({ providerID: ID }).pipe(Effect.option)
   if (Option.isNone(provider)) return {}
-  const info = provider.value.data
+  const info = provider.value
   return ClaudeQueryOptions.connectionEnv({ settings: info.settings, headers: info.headers, body: info.body })
 })
 
 export const configDirs = Effect.fn("ClaudeProvider.configDirs")(function* (ctx: Context) {
   const provider = yield* ctx.provider.get({ providerID: ID }).pipe(Effect.option)
   if (Option.isNone(provider)) return []
-  return ClaudeQueryOptions.configDirs(provider.value.data.settings?.configDir)
+  return ClaudeQueryOptions.configDirs(provider.value.settings?.configDir)
 })
 
 // Claude Code lists Fable under whatever name the chat was started with, and each account caches its own list, while a

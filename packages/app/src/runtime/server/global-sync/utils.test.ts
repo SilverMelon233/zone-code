@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test"
-import type { AgentListOutput, ModelListOutput, Project, ProviderListOutput } from "@zonecode/client/promise"
+import type { AgentInfo, ModelListOutput, Project, ProviderListOutput } from "@zonecode/client/promise"
 import { directoryKey, normalizeAgentList, normalizeProjectInfo, normalizeProviderList } from "./utils"
 
 describe("normalizeAgentList", () => {
   test("adapts current agents to the app agent shape", () => {
-    const agents: AgentListOutput["data"] = [
+    const agents: AgentInfo[] = [
       {
         id: "build",
         name: "Build",
@@ -45,11 +45,11 @@ describe("normalizeProviderList", () => {
     [0, ""],
     [Date.UTC(2026, 8, 1), "2026-09-01"],
   ])("groups models with release time %p into the app catalog", (released, release_date) => {
-    const providers: ProviderListOutput["data"] = [
+    const providers: ProviderListOutput = [
       { id: "openai", name: "OpenAI", activation: "auto", package: "@ai-sdk/openai" },
     ]
 
-    const models: ModelListOutput["data"] = [
+    const models: ModelListOutput = [
       {
         id: "gpt-5",
         modelID: "gpt-5",
@@ -100,11 +100,11 @@ describe("normalizeProviderList", () => {
     ["no variants or reasoningField", [], undefined, false],
     ["disabled-only none variant", [{ id: "none" }], undefined, false],
   ] as const)("derives reasoning capability from %s", (_, variants, compatibility, expected) => {
-    const providers: ProviderListOutput["data"] = [
+    const providers: ProviderListOutput = [
       { id: "opencode", name: "ZoneCode", activation: "auto", package: "@zonecode/ai/providers/openai-compatible" },
     ]
 
-    const models: ModelListOutput["data"] = [
+    const models: ModelListOutput = [
       {
         id: "model",
         modelID: "model",

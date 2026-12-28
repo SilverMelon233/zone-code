@@ -23,7 +23,6 @@ import type {
   Desktop,
   Dialogs,
   Embeds,
-  Keybinds,
   Layout,
   Links,
   Locale,
@@ -260,15 +259,6 @@ export interface Context extends BaseContext {
    * ```
    */
   readonly router: Router
-  /**
-   * The effective keybinds of published commands.
-   *
-   * @example
-   * ```ts
-   * const keys = () => ctx.keybinds.keybind(`${ctx.id}.toggle`)
-   * ```
-   */
-  readonly keybinds: Keybinds
   /**
    * The servers the app lists: their ids, and each one's live `ServerRef`.
    *

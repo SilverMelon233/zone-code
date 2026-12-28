@@ -1,4 +1,4 @@
-import { produce, reconcile, unwrap } from "solid-js/store"
+import { reconcile, unwrap } from "solid-js/store"
 import { createEffect, createMemo } from "solid-js"
 import { createMediaQuery } from "@solid-primitives/media"
 import { Effect, Option, Predicate, Schema, SchemaGetter } from "effect"
@@ -28,7 +28,6 @@ export type Settings = typeof settingsSchema.Type
 
 export type FollowUpBehavior = Settings["general"]["followUpBehavior"]
 
-export type QuestionSubmitKey = Settings["general"]["questionSubmitKey"]
 
 export type BackgroundActivity = Settings["general"]["backgroundActivity"]
 
@@ -158,6 +157,8 @@ const generalSchema = Persistence.struct({
   modelRoles: Persistence.optional(Schema.Boolean),
   // Browser-style session tab grouping across vertical and horizontal tabs.
   tabGroups: Persistence.optional(Schema.Boolean),
+  // Multi-select sessions and tabs in the sidebar with shift/cmd-click.
+  sidebarMultiSelect: Persistence.optional(Schema.Boolean),
   // One side panel open state for every session tab, instead of one per tab.
   sharedSidePanel: Persistence.optional(Schema.Boolean),
   // "projects" is retired; `resolveSidebarOrganize` moves it to its replacement.
@@ -168,7 +169,6 @@ const generalSchema = Persistence.struct({
   followUpBehavior: Schema.Literals(["queue", "steer"]),
   // The key that moves a question dock on, or submits it on the last question. The other Enter selects an answer or
   // starts a new line in the custom answer.
-  questionSubmitKey: Schema.Literals(["enter", "mod+enter"]),
 })
 
 const appearanceSchema = Persistence.struct({
@@ -257,7 +257,6 @@ export const settingsSchema = Persistence.struct({
     Persistence.struct({ projectExpanded: Schema.Boolean, serverExpanded: Schema.Boolean }),
   ),
   appearance: appearanceSchema,
-  keybinds: Persistence.record(Schema.String.pipe(Schema.catchDecoding(() => Effect.succeed(Option.none())))),
   permissions: permissionsSchema,
   notifications: notificationsSchema,
   sounds: soundsSchema,
@@ -373,10 +372,8 @@ export const defaultSettings: Settings = {
     sidebarOrganize: "list",
     mobileTitlebarPosition: "top",
     followUpBehavior: "steer",
-    questionSubmitKey: "enter",
   },
   appearance: { fontSize: 14, mono: "", sans: "", terminal: "", tabLayout: "horizontal", reduceMotion: "system" },
-  keybinds: {},
   permissions: { autoApprove: false, autoApproveProjects: {} },
   notifications: { agent: false, permissions: true, questions: true, errors: false },
   sounds: {
@@ -575,6 +572,10 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         setTabGroups(value: boolean) {
           setStore("general", "tabGroups", value)
         },
+        sidebarMultiSelect: withFallback(() => store.general?.sidebarMultiSelect, false),
+        setSidebarMultiSelect(value: boolean) {
+          setStore("general", "sidebarMultiSelect", value)
+        },
         sharedSidePanel: withFallback(() => store.general?.sharedSidePanel, false),
         setSharedSidePanel(value: boolean) {
           setStore("general", "sharedSidePanel", value)
@@ -611,13 +612,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         setFollowUpBehavior(value: FollowUpBehavior) {
           setStore("general", "followUpBehavior", value)
         },
-        questionSubmitKey: withFallback(
-          () => store.general?.questionSubmitKey,
-          defaultSettings.general.questionSubmitKey,
-        ),
-        setQuestionSubmitKey(value: QuestionSubmitKey) {
-          setStore("general", "questionSubmitKey", value)
-        },
+
       },
       visibility: {
         customAgents: showCustomAgents,
@@ -691,25 +686,6 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         reduceMotion,
         setReduceMotion(value: ReduceMotion) {
           setStore("appearance", "reduceMotion", value)
-        },
-      },
-      keybinds: {
-        all: () => store.keybinds ?? {},
-        get: (action: string) => store.keybinds?.[action],
-        set(action: string, keybind: string) {
-          setStore("keybinds", action, keybind)
-        },
-        reset(action: string) {
-          // A returned object would merge into the stored one, keeping the key; delete it on the store itself.
-          setStore(
-            "keybinds",
-            produce((draft) => {
-              delete draft[action]
-            }),
-          )
-        },
-        resetAll() {
-          setStore("keybinds", reconcile({}))
         },
       },
       permissions: {

@@ -11,7 +11,7 @@ import { showToast } from "@/shell/notifications/toast"
 import { useServerSDK } from "@/runtime/server/client"
 import { useLanguage } from "@/runtime/i18n/language"
 import { projectSettingsKey, useSettings } from "@/settings/model"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import {
   sessionFormRequest,
   sessionMayHoldRequests,
@@ -37,7 +37,7 @@ import {
 
 export function createSessionRequestModel() {
   const params = useParams()
-  const sdk = useWorkspaceLocation()
+  const sdk = useZone()
   const serverSDK = useServerSDK()
   const data = useData()
   const autoApprove = useServer().ctx.autoApprove
@@ -113,19 +113,6 @@ export function createSessionRequestModel() {
     return form?.metadata?.kind === "question" ? form : undefined
   })
 
-  const secretRequest = createMemo(() => {
-    if (websearch.request() || questionRequest()) return
-
-    // Primary-session request_secret calls render inline inside the transcript;
-    // keep the dock fallback only for background subagent secret requests, without masking questions.
-    return sessionFormRequest(
-      data.session.list(),
-      data.session.form.list,
-      params.id,
-      (item) => item.metadata?.kind === "env-secret" && item.sessionID !== params.id,
-    )
-  })
-
   const permissionRequest = createMemo((shown: PermissionRequest | undefined): PermissionRequest | undefined => {
     const id = params.id
 
@@ -152,7 +139,6 @@ export function createSessionRequestModel() {
     return (
       !!permissionRequest() ||
       !!questionRequest() ||
-      !!secretRequest() ||
       !!websearch.request()
     )
   })
@@ -312,7 +298,6 @@ export function createSessionRequestModel() {
   return {
     blocked,
     questionRequest,
-    secretRequest,
     websearch,
     permissionRequest,
     permissionResponding,

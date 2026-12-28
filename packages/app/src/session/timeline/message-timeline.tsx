@@ -9,14 +9,13 @@ import { Icon } from "@zonecode/ui/icon"
 import { IconButton } from "@zonecode/ui/icon-button"
 import { Menu } from "@zonecode/ui/menu"
 import { InlineInput } from "@zonecode/ui/inline-input"
-import { Keybind } from "@zonecode/ui/keybind"
 import { TextShimmer } from "@zonecode/ui/text-shimmer"
 import type { BackgroundTask, MountedSession, SessionScreen } from "@zonecode/plugin/gui"
 import { PluginSlot } from "@/runtime/plugin/render"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useSettings } from "@/settings/model"
 import { useServer } from "@/runtime/server/current"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { Timeline } from "@zonecode/session-ui/timeline/projection"
 import { createSessionTimelineRowRenderer } from "@zonecode/session-ui/timeline/row"
 import { createNextTimelineRowRenderer, laneGap, StatusLane, timelineStatus } from "@zonecode/session-ui/timeline-next"
@@ -24,12 +23,9 @@ import { getReadyMarkdown, preloadMarkdown } from "@zonecode/session-ui/markdown
 import { createTimelineController, type TimelineController, type TimelineSessionSource } from "./controller"
 import type { TimelineFollow } from "./follow"
 import { createTimelineVirtualizer, type TimelineRouteReveal } from "./virtualizer"
-import { createSelectedEffect } from "./selected-effect"
-import { containsDirectory } from "@zonecode/util/path"
 import { parseCommentNote, readPromptPresentation } from "@/composer/comment-note"
 import { parseVoiceDelegation } from "./voice-delegation"
 import { useCommand } from "@/shell/commands/command"
-import { usePluginScoped } from "@/runtime/plugin/commands"
 import {
   SessionAncestorTrail,
   SessionHeaderLayout,
@@ -48,11 +44,8 @@ type SessionBackground = {
   move: () => Promise<void>
 }
 
-export function BackgroundMoveHint(props: { keybind?: string[]; onMove?: () => void }) {
+export function BackgroundMoveHint(props: { onMove?: () => void }) {
   const language = useLanguage()
-  const command = useCommand()
-  const keys = () => props.keybind ?? command.keybindParts("session.background")
-  const keybind = () => props.keybind?.join("+") ?? command.keybind("session.background")
 
   return (
     <Button
@@ -61,11 +54,10 @@ export function BackgroundMoveHint(props: { keybind?: string[]; onMove?: () => v
       variant="ghost-faint"
       size="small"
       class="max-w-full"
-      aria-label={language.t("session.background.moveInline", { keybind: keybind() })}
+      aria-label={language.t("session.background.moveInline")}
       onClick={() => props.onMove?.()}
     >
       <span class="min-w-0 truncate">{language.t("session.background.moveRunning")}</span>
-      <Keybind keys={keys()} variant="neutral" />
     </Button>
   )
 }
@@ -150,10 +142,9 @@ function MessageTimelineView(
 ) {
   const language = useLanguage()
   const command = useCommand()
-  const pluginScoped = usePluginScoped()
   const server = useServer()
   const data = server.ctx.data
-  const sdk = useWorkspaceLocation()
+  const sdk = useZone()
   const sessionID = props.data.sessionID
   const sessionStatus = props.data.status
   const parentID = props.data.parentID
@@ -164,15 +155,6 @@ function MessageTimelineView(
   const projection = props.data.projection
   const sessionDirectory = createMemo(() => props.session.data.info()?.zone.directory ?? sdk().directory)
 
-  const project = createMemo(() => {
-    const session = props.session.data.info()
-    const projects = server.ctx.sync.data.project
-
-    return session
-      ? server.ctx.projects.forSession(session)
-      : projects.find((item) => containsDirectory(item.worktree, sessionDirectory()))
-  })
-
   const headerProject = createMemo(() => {
     const session = props.session.data.info()
 
@@ -181,16 +163,6 @@ function MessageTimelineView(
     return server.ctx.projects.forSession(session)
   })
 
-  createSelectedEffect(
-    project,
-    () => props.active !== false,
-    (project) => {
-      const directory = project?.worktree
-
-      if (!directory) return
-      void data.location.vcs.sync({ zone: project?.zone ?? sdk().zone, directory }).catch(() => undefined)
-    },
-  )
   const turnPadding = () => "px-4 md:px-6"
   const showHeader = createMemo(() => !props.hideHeader && props.data.showHeader())
   const messageByID = projection.messageByID
@@ -299,11 +271,9 @@ function MessageTimelineView(
             category: language.t("command.category.session"),
             title: language.t("command.session.rename"),
             description: language.t("command.session.rename.description"),
-            keybind: "ctrl+r",
             slash: "rename",
             slashArguments: true,
             disabled: !sessionID() || !!parentID() || title().editing || props.title.generating(),
-            skip: (event) => pluginScoped(event.target),
             onSelect: (source, input) => (source === "slash" ? props.title.set(input ?? "") : props.title.edit()),
           },
           {

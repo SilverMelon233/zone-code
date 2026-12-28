@@ -21,7 +21,7 @@ it.live(
         config: { directory: tmp.path, project: false },
       })
       const location = Context.get(server.context, LocationServiceMap.Service).get(
-        Location.Ref.make({ zone: tmp.zone, directory: AbsolutePath.make(tmp.path) }),
+        Location.Ref.make({ zone: "config", directory: AbsolutePath.make(tmp.path) }),
       )
       const integrationID = Integration.ID.make("fixture")
       const methodID = Integration.MethodID.make("browser")
@@ -64,13 +64,13 @@ it.live(
 
       const attempt = yield* request("POST", "/api/integration/fixture/connect/oauth", { methodID })
       expect(attempt.status).toBe(200)
-      const route = `/api/integration/fixture/connect/oauth/${attempt.body.data.attemptID}`
+      const route = `/api/integration/fixture/connect/oauth/${attempt.body.attemptID}`
 
       // Plugin reloads replace registrations while the attempt keeps its callback listener.
       yield* Scope.close(registration, Exit.void)
       const status = yield* request("GET", route)
       expect(status.status).toBe(200)
-      expect(status.body.data.status).toBe("pending")
+      expect(status.body.status).toBe("pending")
       expect(released.value).toBe(false)
 
       expect((yield* request("DELETE", route)).status).toBe(204)

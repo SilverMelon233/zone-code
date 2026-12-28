@@ -180,16 +180,10 @@ export function sidebarSelectableItem(input: {
   }
 }
 
-/** The `sidebar_multi_select` flag at each server's default location: on while any listed server reports it. */
+/** Whether the user enabled sidebar multi-select in Settings. */
 export function createSidebarMultiSelectEnabled() {
-  const global = useGlobal()
-
-  const contexts = () =>
-    global.servers.list().flatMap((conn) => global.serverCtx(ServerConnection.key(conn)) ?? [])
-
-  createEffect(() => contexts().forEach((ctx) => void ctx.data.location.flags.sync().catch(() => undefined)))
-
-  return () => contexts().some((ctx) => ctx.data.location.flag("sidebar_multi_select"))
+  const settings = useSettings()
+  return () => settings.general.sidebarMultiSelect()
 }
 
 /** Rows find no selection context while the flag is off, so the sidebar behaves as it does without multi-select. */

@@ -18,7 +18,6 @@ import { useI18n } from "../../context/i18n"
 import { Button } from "@zonecode/ui/button"
 import { Icon } from "@zonecode/ui/icon"
 import { IconButton } from "@zonecode/ui/icon-button"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Tooltip } from "@zonecode/ui/tooltip"
 import { Loader } from "@zonecode/ui/loader"
 import { makeEventListener } from "@solid-primitives/event-listener"
@@ -114,10 +113,9 @@ export interface LineCommentEditorProps extends Omit<ComponentProps<"div">, "chi
   /** Submit an empty value too, such as to clear a comment that exists (default: false). Compact empty actions otherwise cancel. */
   allowEmpty?: boolean
   mention?: LineCommentEditorMention
-  /** Compact editor action on Mod+Enter or modifier-click. */
+  /** Compact editor action on modifier-click. */
   alternateSubmit?: {
     label: string
-    keys: string[]
     disabled?: boolean
     onSubmit: (value: string) => void
   }
@@ -408,13 +406,7 @@ export function LineCommentEditor(props: LineCommentEditorProps) {
           </div>
           <Show when={local.variant === "compact"}>
             <Tooltip
-              value={
-                <SubmitTooltip
-                  label={compactLabel()}
-                  keys={view().alternateActive ? local.alternateSubmit!.keys : [view().compactCancel ? "Esc" : "⏎"]}
-                  alternate={view().alternateActive ? undefined : local.alternateSubmit}
-                />
-              }
+              value={compactLabel()}
               placement="top"
             >
               <IconButton
@@ -491,13 +483,7 @@ export function LineCommentEditor(props: LineCommentEditorProps) {
               >
                 {(alternate) => (
                   <Tooltip
-                    value={
-                      <SubmitTooltip
-                        label={local.submitLabel ?? i18n.t("ui.lineComment.submit")}
-                        keys={["⏎"]}
-                        alternate={alternate()}
-                      />
-                    }
+                    value={local.submitLabel ?? i18n.t("ui.lineComment.submit")}
                     placement="top"
                   >
                     <Button
@@ -526,25 +512,6 @@ export function LineCommentEditor(props: LineCommentEditorProps) {
           </div>
         </Show>
       </div>
-    </div>
-  )
-}
-
-function SubmitTooltip(props: { label: string; keys: string[]; alternate?: { label: string; keys: string[] } }) {
-  return (
-    <div class="flex flex-col items-center gap-1.5">
-      <div class="flex items-center gap-1.5">
-        {props.label}
-        <Keybind keys={props.keys} variant="neutral" />
-      </div>
-      <Show when={props.alternate}>
-        {(alternate) => (
-          <div class="flex items-center gap-1.5">
-            {alternate().label}
-            <Keybind keys={alternate().keys} variant="neutral" />
-          </div>
-        )}
-      </Show>
     </div>
   )
 }

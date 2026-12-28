@@ -69,33 +69,6 @@ export type ToolFileSource = {
   peek: (input: ToolFileInput) => string | undefined
 }
 
-export type SecretRequestPending = {
-  readonly formID: string
-  readonly sessionID: string
-  readonly name: string
-  readonly reason?: string
-  readonly defaultScope: "global" | "project"
-  readonly projectID?: string
-  readonly zone?: { readonly zone: string; readonly directory: string }
-}
-
-export type SecretRequestHost = {
-  readonly pending: (input: { readonly callID?: string; readonly name?: string }) => SecretRequestPending | undefined
-  readonly save: (input: {
-    readonly formID: string
-    readonly sessionID: string
-    readonly name: string
-    readonly value: string
-    readonly scope: "global" | "project"
-    readonly projectID?: string
-    readonly zone?: { readonly zone: string; readonly directory: string }
-  }) => Promise<void>
-  readonly dismiss: (input: {
-    readonly formID: string
-    readonly sessionID: string
-    readonly zone?: { readonly zone: string; readonly directory: string }
-  }) => Promise<void>
-}
 
 export const {
   use: useData,
@@ -115,7 +88,6 @@ export const {
     readMedia?: ReadMediaUrlFn
     peekMedia?: PeekMediaUrlFn
     toolFile?: ToolFileSource
-    secretRequest?: SecretRequestHost
     onNavigateToSession?: NavigateToSessionFn
     onSessionHref?: SessionHrefFn
     /** Resolved feature flags of the session's location, from the server's experimental flag endpoint. */
@@ -151,9 +123,6 @@ export const {
       readMedia: props.readMedia,
       peekMedia: props.peekMedia,
       toolFile: props.toolFile,
-      get secretRequest() {
-        return props.secretRequest
-      },
     }
   },
 })

@@ -2,9 +2,7 @@ import { createEffect, onCleanup, Show } from "solid-js"
 import { createMediaQuery } from "@solid-primitives/media"
 import { Icon } from "@zonecode/ui/icon"
 import { IconButton } from "@zonecode/ui/icon-button"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Tooltip } from "@zonecode/ui/tooltip"
-import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useSettings } from "@/settings/model"
@@ -61,10 +59,8 @@ export const collapsedSidebarToggleEnd = contentStart + slotWidth
  * collapsed one on the sidebar's spring as its glyph turns from the open one to the closed one.
  */
 export function SidebarToggle(props: { handoff?: "out" | "in" }) {
-  const command = useCommand()
   const language = useLanguage()
   const settings = useSettings()
-  const keybind = () => command.keybindParts("sidebar.toggle")
   const side = props.handoff
   let full: SVGSVGElement | undefined
   let outline: HTMLSpanElement | undefined
@@ -97,14 +93,7 @@ export function SidebarToggle(props: { handoff?: "out" | "in" }) {
       placement="bottom"
       // Held shut while the closed sidebar peeks on hover, where it would cover the peek.
       forceOpen={!settings.appearance.sidebarOpen() ? false : undefined}
-      value={
-        <>
-          {language.t("command.sidebar.toggle")}
-          <Show when={keybind().length > 0}>
-            <Keybind keys={keybind()} variant="neutral" />
-          </Show>
-        </>
-      }
+      value={language.t("command.sidebar.toggle")}
     >
       <IconButton
         ref={ref}

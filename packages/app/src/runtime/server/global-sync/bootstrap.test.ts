@@ -1,10 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import { QueryClient } from "@tanstack/solid-query"
-import { ZoneCode, type LocationGetInput } from "@zonecode/client/promise"
+import { ZoneCode } from "@zonecode/client/promise"
 import { createStore } from "solid-js/store"
-import { bootstrapGlobal, inferHomeDirectory, loadPathQuery, loadProjectsQuery } from "./bootstrap"
+import { bootstrapGlobal, loadProjectsQuery } from "./bootstrap"
 import { ServerScope } from "@/runtime/server/scope"
-import type { ServerApi } from "@/runtime/server/api"
 import { createServerTransport } from "@/runtime/server/client"
 import type { ServerSync } from "@/runtime/server/sync"
 
@@ -108,34 +107,6 @@ test("recovers project metadata after the connection to the server is dropped", 
 })
 
 describe("query keys", () => {
-  test("partitions identical directories by server scope and loads current location metadata", async () => {
-    const calls: unknown[] = []
-
-    // SAFETY: the path query reads only `directory` and `project.directory` from the location it gets.
-    const location = {
-      get: async (input?: LocationGetInput) => {
-        calls.push(input)
-
-        return { zone: "repo", directory: "/home/repo", project: { id: "project", directory: "/repo" } }
-      },
-    } as ServerApi["location"]
-
-    // SAFETY: a remote server's scope is its origin string, which is how the app scopes it.
-    const remote = "https://debian.example" as typeof ServerScope.local
-
-    expect([...loadPathQuery(ServerScope.local, "repo", location).queryKey]).toEqual(["local", "repo", "path"])
-    expect([...loadPathQuery(remote, "repo", location).queryKey]).toEqual(["https://debian.example", "repo", "path"])
-
-    const result = await new QueryClient().fetchQuery(loadPathQuery(ServerScope.local, "repo", location))
-
-    expect(calls).toEqual([{ zone: "repo" }])
-    expect(result).toMatchObject({ directory: "/home/repo", worktree: "/repo" })
-    expect(inferHomeDirectory("/Users/kamil/Developer/zonecode")).toBe("/Users/kamil")
-    expect(inferHomeDirectory("/home/ubuntu/workspace/repo")).toBe("/home/ubuntu")
-    expect(inferHomeDirectory("C:\\Users\\luke\\repo")).toBe("C:\\Users\\luke")
-    expect(inferHomeDirectory("/repo/subpath")).toBe("")
-  })
-
   test("loads project metadata in server order without enumerating any project's worktrees", async () => {
     const requests: string[] = []
 
@@ -169,8 +140,8 @@ describe("query keys", () => {
     expect(requests).toEqual(["/api/project"])
     expect(result).toHaveLength(303)
     expect(result.slice(300)).toMatchObject([
-      { id: "b", worktree: "/b", sandboxes: [], worktrees: [{ directory: "/b" }] },
-      { id: "a", worktree: "/a", sandboxes: ["/a/legacy"], worktrees: [{ directory: "/a" }] },
+      { id: "b", worktree: "/b", sandboxes: [] },
+      { id: "a", worktree: "/a", sandboxes: ["/a/legacy"] },
       { id: "test", worktree: "/tmp/zonecode-test-1" },
     ])
   })

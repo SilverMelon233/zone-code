@@ -119,14 +119,8 @@ it.live("distinguishes directories, preserves weak ETag across gzip, skips gzip 
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-etag-endpoint-")))
     const tmpB = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-etag-endpoint-b-")))
-    const globalDir = path.join(tmp.path, "global")
     const projectA = tmp.path
     const projectB = tmpB.path
-    yield* Effect.promise(() =>
-      Promise.all([
-        fs.mkdir(globalDir, { recursive: true }),
-      ]),
-    )
     const permissions = Array.from({ length: 30 }, (_, i) => ({
       action: "shell",
       resource: `echo item-${i}-${"x".repeat(40)}`,
@@ -141,10 +135,10 @@ it.live("distinguishes directories, preserves weak ETag across gzip, skips gzip 
         ),
       ]),
     )
-    const server = yield* startServer(globalDir)
+    const server = yield* startServer(projectA)
+    const serverB = yield* startServer(projectB)
 
     const urlA = new URL("/api/config", server.base)
-    urlA.searchParams.set("zone", tmp.zone)
     const resA = yield* Effect.promise(() =>
       fetch(urlA, {
         headers: { ...server.headers, "accept-encoding": "gzip", origin: "http://localhost:3001" },
@@ -174,8 +168,8 @@ it.live("distinguishes directories, preserves weak ETag across gzip, skips gzip 
     expect(resA304.headers.get("cache-control")).toBe("no-cache")
 
     const resB = yield* Effect.promise(() =>
-      fetch(new URL("/api/config", server.base), {
-        headers: { ...server.headers, "x-zonecode-zone": tmpB.zone },
+      fetch(new URL("/api/config", serverB.base), {
+        headers: serverB.headers,
       }),
     )
     expect(resB.status).toBe(200)

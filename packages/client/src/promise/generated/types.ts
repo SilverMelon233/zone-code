@@ -10,8 +10,6 @@ export type ServerInfo = {
 
 export type AbsolutePath = string
 
-export type ProjectID = string
-
 export type AgentID = string
 
 export type ProviderID = string
@@ -35,6 +33,8 @@ export type PermissionEffect = "allow" | "deny" | "ask"
 export type SessionID = string
 
 export type SessionMessageID = string
+
+export type ProjectID = string
 
 export type MoneyUSD = number
 
@@ -354,10 +354,6 @@ export type FormWhen1 = { key: string; op: "eq" | "neq"; value: string | number 
 
 export type FormValue1 = string | number | boolean | Array<string>
 
-export type EnvSecretName = string
-
-export type EnvSecretScope = "global" | "project"
-
 export type SessionStatus =
   | { type: "idle" }
   | {
@@ -395,8 +391,6 @@ export type ArtifactID = string
 
 export type ArtifactTime = { created: number; updated: number }
 
-export type EnvSecretID = string
-
 export type MachineTransport =
   | { type: "websocket" }
   | { type: "iroh"; route?: { path: "direct" | "relayed"; rtt: number } }
@@ -429,19 +423,6 @@ export type SpaceEpoch = string
 
 export type ReferenceGitSource = { type: "git"; repository: string; branch?: string }
 
-export type VcsBranch = { current?: string; default?: string }
-
-export type VcsBase = { name: string; ref: string; source: "reflog" | "default" }
-
-export type VcsFileStatus = {
-  file: string
-  additions: number
-  deletions: number
-  status: "added" | "deleted" | "modified"
-}
-
-export type VcsBranchList = Array<string>
-
 export type WebSearchID = string
 
 export type WebSearchResult = { url: string; title?: string; content?: string; time: { published?: number } }
@@ -452,8 +433,6 @@ export type ConfigModelShort = string
 
 export type ConfigCompactionPercent = string
 
-export type ConfigWorktree = { directory: string }
-
 export type ConfigProviderDiscoveryFormat = "openai" | "openrouter" | "litellm"
 
 export type ConfigModelReasoning =
@@ -463,20 +442,6 @@ export type ConfigModelReasoning =
 export type ConfigIdentityToken = "access" | "id"
 
 export type ConfigShellOption = { path: string; name: string; acceptable: boolean }
-
-export type FileSystemWrite = { path: AbsolutePath }
-
-export type ReferenceLocalSource = { type: "local"; path: AbsolutePath }
-
-export type WorktreeDirectory = { directory: AbsolutePath; strategy?: string }
-
-export type WorktreeInfo = { directory: AbsolutePath }
-
-export type ZoneInfo = {
-  zone: string
-  directory: AbsolutePath
-  project: { id: ProjectID; directory: AbsolutePath; canonical: AbsolutePath }
-}
 
 export type ZoneRef = { zone: string; directory: AbsolutePath }
 
@@ -983,6 +948,10 @@ export type IntegrationAttempt = {
 
 export type IntegrationCommandAttempt = { attemptID: IntegrationAttemptID; time: { created: number; expires: number } }
 
+export type FileSystemWrite = { path: AbsolutePath }
+
+export type ReferenceLocalSource = { type: "local"; path: AbsolutePath }
+
 export type Project = {
   id: ProjectID
   zone?: string
@@ -1157,15 +1126,6 @@ export type ArtifactInfo = {
   time: ArtifactTime
 }
 
-export type EnvSecretSummary = {
-  id: EnvSecretID
-  name: EnvSecretName
-  scope: EnvSecretScope
-  projectID?: ProjectID
-  timeCreated: number
-  timeUpdated: number
-}
-
 export type MachineStatus =
   | { type: "unpaired" }
   | { type: "offline" }
@@ -1191,8 +1151,6 @@ export type PushDeviceSettings = { default: PushLevel }
 
 export type PushBell = { level: PushLevel; until?: number }
 
-export type VcsInfo = { provider?: string; branch: VcsBranch }
-
 export type WebSearchProvider = { id: WebSearchID; name: string }
 
 export type UsageLimitsGo = { rolling: UsageLimitsMeter; weekly: UsageLimitsMeter; monthly: UsageLimitsMeter }
@@ -1205,10 +1163,6 @@ export type ConfigModelCapabilities = {
   temperature?: boolean
   reasoning?: ConfigModelReasoning
 }
-
-export type ReferenceSource = ReferenceLocalSource | ReferenceGitSource
-
-export type WorktreeList = Array<WorktreeDirectory>
 
 export type SessionMessageLocationSwitched = {
   id: SessionMessageID
@@ -1835,25 +1789,6 @@ export type ProjectUpdated = {
   }
 }
 
-export type WorktreeUpdated = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "worktree.updated"
-  zone?: ZoneRef
-  data: { projectID: ProjectID }
-}
-
-export type WorktreeResolved = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "worktree.resolved"
-  durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  zone?: ZoneRef
-  data: { projectID: ProjectID; directory: AbsolutePath; previous: ProjectID; adopted?: Array<ProjectID> }
-}
-
 export type CommandUpdated = {
   id: EventID
   created: number
@@ -1935,15 +1870,6 @@ export type SessionAssetRemoved = {
   data: { sessionID: SessionID; assetID: string }
 }
 
-export type EnvSecretUpdated = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "env_secret.updated"
-  zone?: ZoneRef
-  data: { name: EnvSecretName; scope: EnvSecretScope; projectID?: ProjectID }
-}
-
 export type SessionStatusUpdated = {
   id: EventID
   created: number
@@ -1978,15 +1904,6 @@ export type InstallationUpdateAvailable = {
   type: "installation.update-available"
   zone?: ZoneRef
   data: { version: string }
-}
-
-export type VcsBranchUpdated = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "vcs.branch.updated"
-  zone?: ZoneRef
-  data: { branch?: string }
 }
 
 export type ExperimentalSpaceResync = {
@@ -2395,6 +2312,8 @@ export type CredentialValue = CredentialOAuth | CredentialKey | CredentialExtern
 
 export type ConnectionInfo = ConnectionCredentialInfo | ConnectionEnvInfo
 
+export type ReferenceSource = ReferenceLocalSource | ReferenceGitSource
+
 export type JobInfo = JobShell | JobSubagent | JobImage | JobVideo
 
 export type FormField1 =
@@ -2453,14 +2372,6 @@ export type PushDevice = {
   paused: boolean
   sessions: { [x: string]: PushBell }
   time: { created: number; updated: number }
-}
-
-export type ReferenceInfo = {
-  name: string
-  path: AbsolutePath
-  description?: string
-  hidden?: boolean
-  source: ReferenceSource
 }
 
 export type SessionInboxMove = {
@@ -2684,7 +2595,6 @@ export type ConfigEntry =
             | { path: string; description?: string; hidden?: boolean }
         }
         websearch?: false | { provider: "random" | WebSearchID }
-        worktree?: ConfigWorktree
         warming?: boolean | { prompt?: string; interval?: "auto" | (string & {}); duration?: string }
         providers?: {
           [x: string]: {
@@ -2771,7 +2681,6 @@ export type ConfigEntry =
           bifrost?: boolean
           browser_stream_tunnel?: boolean
           sidebar_multi_select?: boolean
-          env_secrets?: boolean
           video_generate?:
             | boolean
             | { model?: ConfigModelShort | { providerID: string; model: string; variant?: string }; duration?: number }
@@ -2893,6 +2802,14 @@ export type CredentialEntry = {
   label: string
   active: boolean
   value: CredentialValue
+}
+
+export type ReferenceInfo = {
+  name: string
+  path: AbsolutePath
+  description?: string
+  hidden?: boolean
+  source: ReferenceSource
 }
 
 export type ExperimentalJobUpdated = {
@@ -3175,8 +3092,6 @@ export type V2Event =
   | PermissionAsked
   | PermissionReplied
   | ProjectUpdated
-  | WorktreeUpdated
-  | WorktreeResolved
   | CommandUpdated
   | ConfigUpdated
   | ShellCreated
@@ -3192,12 +3107,10 @@ export type V2Event =
   | SessionAssetAdded
   | SessionAssetUpdated
   | SessionAssetRemoved
-  | EnvSecretUpdated
   | SessionStatusUpdated
   | SessionIdle
   | InstallationUpdated
   | InstallationUpdateAvailable
-  | VcsBranchUpdated
   | ExperimentalSpaceResync
   | ExperimentalSpaceUpdated
   | ExperimentalSpaceDeleted
@@ -3226,14 +3139,6 @@ export type LocationNotFoundError = {
 }
 export const isLocationNotFoundError = (value: unknown): value is LocationNotFoundError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "LocationNotFoundError"
-
-export type ServiceUnavailableError = {
-  readonly _tag: "ServiceUnavailableError"
-  readonly message: string
-  readonly service?: string | undefined
-}
-export const isServiceUnavailableError = (value: unknown): value is ServiceUnavailableError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ServiceUnavailableError"
 
 export type AgentNotFoundError = {
   readonly _tag: "AgentNotFoundError"
@@ -3287,6 +3192,14 @@ export type CommandExecutionError = {
 }
 export const isCommandExecutionError = (value: unknown): value is CommandExecutionError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "CommandExecutionError"
+
+export type ServiceUnavailableError = {
+  readonly _tag: "ServiceUnavailableError"
+  readonly message: string
+  readonly service?: string | undefined
+}
+export const isServiceUnavailableError = (value: unknown): value is ServiceUnavailableError =>
+  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ServiceUnavailableError"
 
 export type SessionBusyError = {
   readonly _tag: "SessionBusyError"
@@ -3494,29 +3407,7 @@ export type ShellNotFoundError = { readonly _tag: "ShellNotFoundError"; readonly
 export const isShellNotFoundError = (value: unknown): value is ShellNotFoundError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ShellNotFoundError"
 
-export type WorktreeError = {
-  readonly _tag: "WorktreeError"
-  readonly name: "WorktreeError"
-  readonly data: { readonly message: string; readonly forceRequired?: boolean | undefined }
-}
-export const isWorktreeError = (value: unknown): value is WorktreeError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "WorktreeError"
-
-export type VcsInitNotSupportedError = {
-  readonly _tag: "VcsInitNotSupportedError"
-  readonly providerID: string
-  readonly message: string
-}
-export const isVcsInitNotSupportedError = (value: unknown): value is VcsInitNotSupportedError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "VcsInitNotSupportedError"
-
 export type ServerInfoOutput = ServerInfo
-
-export type LocationGetInput = { readonly zone?: string | undefined }
-
-export type LocationGetOutput = ZoneInfo
-
-export type LocationReloadOutput = void
 
 export type AgentListInput = { readonly zone?: string | undefined }
 
@@ -4153,7 +4044,6 @@ export type MessageListInput = {
 export type MessageListOutput = SessionMessagesResponse
 
 export type ModelListInput = {
-  readonly zone?: string | undefined
   readonly types?:
     | ReadonlyArray<
         "chat" | "decision" | "image" | "video" | "realtime" | "embedding" | "transcription" | "speech" | (string & {})
@@ -4161,11 +4051,9 @@ export type ModelListInput = {
     | undefined
 }
 
-export type ModelListOutput = { zone: ZoneRef; data: Array<ModelInfo> }
+export type ModelListOutput = Array<ModelInfo>
 
-export type ModelDefaultInput = { readonly zone?: string | undefined }
-
-export type ModelDefaultOutput = { zone: ZoneRef; data: ModelInfo | null }
+export type ModelDefaultOutput = ModelInfo | null
 
 export type ExperimentalGenerateTextInput = {
   readonly prompt: string
@@ -4271,25 +4159,20 @@ export type ExperimentalVoiceSessionInput = {
 
 export type ExperimentalVoiceSessionOutput = VoiceSessionResponse["data"]
 
-export type ProviderListInput = { readonly zone?: string | undefined }
+export type ProviderListOutput = Array<ProviderInfo>
 
-export type ProviderListOutput = { zone: ZoneRef; data: Array<ProviderInfo> }
+export type ProviderGetInput = { readonly providerID: string }
 
-export type ProviderGetInput = { readonly providerID: string; readonly zone?: string | undefined }
+export type ProviderGetOutput = ProviderInfo
 
-export type ProviderGetOutput = { zone: ZoneRef; data: ProviderInfo }
+export type IntegrationListOutput = Array<IntegrationInfo>
 
-export type IntegrationListInput = { readonly zone?: string | undefined }
+export type IntegrationGetInput = { readonly integrationID: string }
 
-export type IntegrationListOutput = { zone: ZoneRef; data: Array<IntegrationInfo> }
-
-export type IntegrationGetInput = { readonly integrationID: string; readonly zone?: string | undefined }
-
-export type IntegrationGetOutput = { zone: ZoneRef; data: IntegrationInfo }
+export type IntegrationGetOutput = IntegrationInfo
 
 export type IntegrationConnectKeyInput = {
   readonly integrationID: string
-  readonly zone?: string | undefined
   readonly key: string
   readonly answer?: { readonly [x: string]: string | number | boolean | ReadonlyArray<string> } | undefined
   readonly label?: string | undefined
@@ -4299,7 +4182,6 @@ export type IntegrationConnectKeyOutput = void
 
 export type IntegrationConnectExternalInput = {
   readonly integrationID: string
-  readonly zone?: string | undefined
   readonly methodID: string
   readonly answer?: { readonly [x: string]: string | number | boolean | ReadonlyArray<string> } | undefined
   readonly label?: string | undefined
@@ -4309,65 +4191,46 @@ export type IntegrationConnectExternalOutput = void
 
 export type IntegrationOauthConnectInput = {
   readonly integrationID: string
-  readonly zone?: string | undefined
   readonly methodID: string
   readonly answer?: { readonly [x: string]: string | number | boolean | ReadonlyArray<string> } | undefined
   readonly label?: string | undefined
 }
 
-export type IntegrationOauthConnectOutput = { zone: ZoneRef; data: IntegrationAttempt }
+export type IntegrationOauthConnectOutput = IntegrationAttempt
 
-export type IntegrationOauthStatusInput = {
-  readonly integrationID: string
-  readonly attemptID: string
-  readonly zone?: string | undefined
-}
+export type IntegrationOauthStatusInput = { readonly integrationID: string; readonly attemptID: string }
 
-export type IntegrationOauthStatusOutput = { zone: ZoneRef; data: IntegrationAttemptStatus }
+export type IntegrationOauthStatusOutput = IntegrationAttemptStatus
 
 export type IntegrationOauthCompleteInput = {
   readonly integrationID: string
   readonly attemptID: string
-  readonly zone?: string | undefined
   readonly code?: string | undefined
 }
 
 export type IntegrationOauthCompleteOutput = void
 
-export type IntegrationOauthCancelInput = {
-  readonly integrationID: string
-  readonly attemptID: string
-  readonly zone?: string | undefined
-}
+export type IntegrationOauthCancelInput = { readonly integrationID: string; readonly attemptID: string }
 
 export type IntegrationOauthCancelOutput = void
 
 export type IntegrationCommandConnectInput = {
   readonly integrationID: string
-  readonly zone?: string | undefined
   readonly methodID: string
   readonly label?: string | undefined
 }
 
-export type IntegrationCommandConnectOutput = { zone: ZoneRef; data: IntegrationCommandAttempt }
+export type IntegrationCommandConnectOutput = IntegrationCommandAttempt
 
-export type IntegrationCommandStatusInput = {
-  readonly integrationID: string
-  readonly attemptID: string
-  readonly zone?: string | undefined
-}
+export type IntegrationCommandStatusInput = { readonly integrationID: string; readonly attemptID: string }
 
-export type IntegrationCommandStatusOutput = { zone: ZoneRef; data: IntegrationCommandAttemptStatus }
+export type IntegrationCommandStatusOutput = IntegrationCommandAttemptStatus
 
-export type IntegrationCommandCancelInput = {
-  readonly integrationID: string
-  readonly attemptID: string
-  readonly zone?: string | undefined
-}
+export type IntegrationCommandCancelInput = { readonly integrationID: string; readonly attemptID: string }
 
 export type IntegrationCommandCancelOutput = void
 
-export type ExperimentalIntegrationWellknownAddInput = { readonly zone?: string | undefined; readonly url: string }
+export type ExperimentalIntegrationWellknownAddInput = { readonly url: string }
 
 export type ExperimentalIntegrationWellknownAddOutput = void
 
@@ -4607,8 +4470,6 @@ export type EventSubscribeInput = {
         | "permission.asked"
         | "permission.replied"
         | "project.updated"
-        | "worktree.updated"
-        | "worktree.resolved"
         | "command.updated"
         | "config.updated"
         | "shell.created"
@@ -4624,12 +4485,10 @@ export type EventSubscribeInput = {
         | "session.asset.added"
         | "session.asset.updated"
         | "session.asset.removed"
-        | "env_secret.updated"
         | "session.status"
         | "session.idle"
         | "installation.updated"
         | "installation.update-available"
-        | "vcs.branch.updated"
         | `${"rpc."}${string}`
       >
     | undefined
@@ -4728,30 +4587,6 @@ export type ExperimentalArtifactsViewInput = {
 }
 
 export type ExperimentalArtifactsViewOutput = globalThis.Uint8Array
-
-export type ExperimentalSecretListInput = {
-  readonly projectID?: string | undefined
-  readonly scope?: ("global" | "project") | undefined
-}
-
-export type ExperimentalSecretListOutput = { data: Array<EnvSecretSummary> }["data"]
-
-export type ExperimentalSecretSetInput = {
-  readonly name: string
-  readonly value: string
-  readonly scope: "global" | "project"
-  readonly projectID?: string | undefined
-}
-
-export type ExperimentalSecretSetOutput = { data: EnvSecretSummary }["data"]
-
-export type ExperimentalSecretRemoveInput = {
-  readonly name: string
-  readonly scope: "global" | "project"
-  readonly projectID?: string | undefined
-}
-
-export type ExperimentalSecretRemoveOutput = void
 
 export type ExperimentalJobListInput = {
   readonly sessionID?: string | undefined
@@ -4920,62 +4755,6 @@ export type ReferenceListInput = { readonly zone?: string | undefined }
 
 export type ReferenceListOutput = { zone: ZoneRef; data: Array<ReferenceInfo> }
 
-export type WorktreeListInput = { readonly projectID: string }
-
-export type WorktreeListOutput = WorktreeList
-
-export type WorktreeCreateInput = {
-  readonly projectID: string
-  readonly from?: string | undefined
-  readonly branch?: string | undefined
-  readonly directory?: string | undefined
-  readonly name?: string | undefined
-}
-
-export type WorktreeCreateOutput = WorktreeInfo
-
-export type WorktreeRemoveInput = { readonly projectID: string; readonly directory: string; readonly force: boolean }
-
-export type WorktreeRemoveOutput = void
-
-export type WorktreeRefreshInput = { readonly projectID: string }
-
-export type WorktreeRefreshOutput = void
-
-export type VcsInitInput = { readonly zone?: string | undefined; readonly provider?: string | undefined }
-
-export type VcsInitOutput = void
-
-export type VcsGetInput = { readonly zone?: string | undefined }
-
-export type VcsGetOutput = { zone: ZoneRef; data: VcsInfo }
-
-export type VcsBaseInput = { readonly zone?: string | undefined }
-
-export type VcsBaseOutput = { zone: ZoneRef; data: VcsBase | null }
-
-export type VcsStatusInput = { readonly zone?: string | undefined }
-
-export type VcsStatusOutput = { zone: ZoneRef; data: Array<VcsFileStatus> }
-
-export type VcsBranchListInput = {
-  readonly zone?: string | undefined
-  readonly search?: string | undefined
-  readonly limit?: number | undefined
-}
-
-export type VcsBranchListOutput = { zone: ZoneRef; data: VcsBranchList }
-
-export type VcsDiffInput = {
-  readonly zone?: string | undefined
-  readonly mode: "working" | "branch" | "committed"
-  readonly base?: string | undefined
-  readonly context?: number | undefined
-  readonly untracked?: ("files" | "folders") | undefined
-}
-
-export type VcsDiffOutput = { zone: ZoneRef; data: Array<FileDiffInfo> }
-
 export type DebugHeapDumpInput = { readonly directory?: string | undefined }
 
 export type DebugHeapDumpOutput = {
@@ -4983,12 +4762,6 @@ export type DebugHeapDumpOutput = {
   pid: number
   memory: { rss: number; heapTotal: number; heapUsed: number; external: number; arrayBuffers: number }
 }
-
-export type DebugLocationListOutput = Array<ZoneRef>
-
-export type DebugLocationEvictInput = { readonly zone?: string | undefined }
-
-export type DebugLocationEvictOutput = void
 
 export type WebsearchProvidersInput = { readonly zone?: string | undefined }
 
@@ -5006,12 +4779,6 @@ export type ExperimentalUsageLimitsInput = { readonly zone?: string | undefined 
 
 export type ExperimentalUsageLimitsOutput = { zone: ZoneRef; data: UsageLimitsInfo | null }
 
-export type ExperimentalFlagGetInput = { readonly zone?: string | undefined }
-
-export type ExperimentalFlagGetOutput = { zone: ZoneRef; data: { [x: string]: boolean } }
-
-export type ConfigGetInput = { readonly zone?: string | undefined }
-
 export type ConfigGetOutput = Array<ConfigEntry>
 
 export type ConfigShellsOutput = Array<ConfigShellOption>
@@ -5019,7 +4786,6 @@ export type ConfigShellsOutput = Array<ConfigShellOption>
 export type ExperimentalConfigUpdateInput = {
   readonly shell?: string | null | undefined
   readonly agents?: { readonly [x: string]: { readonly model?: string | null } } | undefined
-  readonly experimental?: { readonly env_secrets?: boolean | null } | undefined
 }
 
 export type ExperimentalConfigUpdateOutput = void

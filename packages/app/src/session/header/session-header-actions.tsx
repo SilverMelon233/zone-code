@@ -1,9 +1,7 @@
 import { Show } from "solid-js"
 import { Icon } from "@zonecode/ui/icon"
 import { IconButton } from "@zonecode/ui/icon-button"
-import { Keybind } from "@zonecode/ui/keybind"
 import { Tooltip } from "@zonecode/ui/tooltip"
-import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useSessionLayout } from "@/session/session-layout"
 
@@ -11,7 +9,6 @@ import { useSessionLayout } from "@/session/session-layout"
 export const reviewGlyphFill = (open: number) => `matrix(${open} 0 0 1 ${2.917 * (1 - open)} 0)`
 
 export function SessionReviewToggle(props: { onToggle: () => void; glyph?: (fill: SVGPathElement) => void }) {
-  const command = useCommand()
   const language = useLanguage()
   const { view } = useSessionLayout()
 
@@ -19,7 +16,6 @@ export function SessionReviewToggle(props: { onToggle: () => void; glyph?: (fill
     <SessionHeaderActions
       state={{
         reviewLabel: language.t("command.review.toggle"),
-        reviewKeybind: command.keybindParts("review.toggle"),
         reviewVisible: true,
         reviewOpened: view().side.opened(),
         onReviewToggle: props.onToggle,
@@ -31,7 +27,6 @@ export function SessionReviewToggle(props: { onToggle: () => void; glyph?: (fill
 
 export type SessionHeaderActionsState = {
   reviewLabel: string
-  reviewKeybind: string[]
   reviewVisible: boolean
   reviewOpened: boolean
   onReviewToggle: () => void
@@ -46,14 +41,7 @@ export function SessionHeaderActions(props: { state: SessionHeaderActionsState }
         <Tooltip
           class="shrink-0"
           placement="bottom"
-          value={
-            <>
-              {props.state.reviewLabel}
-              <Show when={props.state.reviewKeybind.length > 0}>
-                <Keybind keys={props.state.reviewKeybind} variant="neutral" />
-              </Show>
-            </>
-          }
+          value={props.state.reviewLabel}
         >
           <IconButton
             type="button"

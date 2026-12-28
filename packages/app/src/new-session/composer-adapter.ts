@@ -238,7 +238,7 @@ export function createNewSessionComposerAdapter(props: {
     handoff: server.ctx.handoff.forSession(id),
     api: serverSDK.api.session,
     file: serverSDK.api.file,
-    data,
+    data: { ...data, zone: data.zone, session: data.session },
     current: () => data.session.get(id),
     admitted: (messageID) => data.session.input.has(id, messageID) || !!data.session.message.get(id, messageID),
   })

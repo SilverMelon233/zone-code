@@ -38,7 +38,6 @@ export type CommandPaletteEntry = {
   title: string
   description?: string
   keywords?: string
-  keybind?: string
   category: string
   option?: CommandOption
   path?: string
@@ -220,7 +219,6 @@ export function createCommandPaletteCommandEntry(option: CommandOption, category
     title: option.title,
     description: option.description,
     keywords: option.keywords,
-    keybind: option.keybind,
     category,
     option,
   }

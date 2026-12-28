@@ -4,7 +4,7 @@ import { createMemo, createSignal, onCleanup, untrack } from "solid-js"
 import { useComposerState } from "@/composer/persistence"
 import { useData } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { useLanguage } from "@/runtime/i18n/language"
 
 import { extractPromptContext, extractPromptFromMessage } from "@/composer/prompt"
@@ -34,7 +34,7 @@ export function createSessionRevert(input: {
   const prompt = useComposerState()
   const server = useServerSDK()
   const data = useData()
-  const location = useWorkspaceLocation()
+  const location = useZone()
   const language = useLanguage()
 
   // One revert lifecycle per Session: this stays mounted while tabs switch, and a rewind can settle in the background.

@@ -55,7 +55,7 @@ export function DialogUsage(props: {
 
   const start = startUsageDialog({
     key: key(props.location),
-    cached: untrack(() => data.location.usage.limits(props.location)),
+    cached: untrack(() => data.zone.usage.limits(props.location)),
   })
 
   const [usageState, setUsageState] = createSignal(start.state)
@@ -89,11 +89,11 @@ export function DialogUsage(props: {
     }
 
     const location = untrack(() => props.location)
-    data.location.usage.invalidate(location)
-    data.location.usage
+    data.zone.usage.invalidate(location)
+    data.zone.usage
       .sync(location)
       .then(() => {
-        const limits = data.location.usage.limits(location)
+        const limits = data.zone.usage.limits(location)
 
         // The server answers null when signed out; a load that leaves nothing cached found nothing to show.
         if (limits === undefined) return dispatch({ type: "load.failed", attempt })
@@ -111,13 +111,13 @@ export function DialogUsage(props: {
     on(
       () => props.location,
       (location) =>
-        dispatch({ type: "location.changed", key: key(location), cached: data.location.usage.limits(location) }),
+        dispatch({ type: "location.changed", key: key(location), cached: data.zone.usage.limits(location) }),
       { defer: true },
     ),
   )
   createEffect(
     on(
-      () => data.location.usage.limits(props.location),
+      () => data.zone.usage.limits(props.location),
       (limits) => dispatch({ type: "cache.synced", key: key(untrack(() => props.location)), limits }),
       { defer: true },
     ),

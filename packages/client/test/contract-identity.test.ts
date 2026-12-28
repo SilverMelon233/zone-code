@@ -6,7 +6,6 @@ import { Model } from "@zonecode/schema/model"
 import { Prompt } from "@zonecode/schema/prompt"
 import { Session } from "@zonecode/schema/session"
 import { SessionMessage } from "@zonecode/schema/session-message"
-import { Vcs } from "@zonecode/schema/vcs"
 
 const Client = await import("../src/effect")
 
@@ -15,7 +14,6 @@ test("effect entrypoint exposes canonical Schema contracts", () => {
   expect(Client.Config).toBe(Config)
   expect(Client.Model).toBe(Model)
   expect(Client.Session).toBe(Session)
-  expect(Client.Vcs.Base).toBe(Vcs.Base)
 })
 
 test("generated Effect API names canonical and composed outputs", async () => {

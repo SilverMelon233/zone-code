@@ -109,13 +109,13 @@ export function createProviderDialogController(options: {
 
     if (!id) return []
 
-    return (data.location.provider.list(location()) ?? []).filter((item) => item.id === id || item.integrationID === id)
+    return (data.provider.list() ?? []).filter((item) => item.id === id || item.integrationID === id)
   })
 
   const connectionModels = createMemo(() => {
     const ids = new Set(connectionProviders().map((item) => item.id))
 
-    return (data.location.model.list(location()) ?? []).filter(
+    return (data.model.list() ?? []).filter(
       (model) => ids.has(model.providerID) && model.enabled && model.status !== "deprecated",
     )
   })
@@ -229,9 +229,9 @@ export function createProviderDialogController(options: {
     // A signed-out `claude` still lists its models, and the login problem arrives in a separate event,
     // so read the connection again before treating the models as a working login.
     if (effect.type === "claude.confirm") {
-      data.location.integration.invalidate(location())
-      void data.location.integration
-        .sync(location())
+      data.integration.invalidate()
+      void data.integration
+        .sync()
         .catch(() => undefined)
         .then(() =>
           dispatch({
@@ -278,15 +278,17 @@ export function createProviderDialogController(options: {
       return
     }
 
-    void tabs.newDraft(
-      {
-        server: ServerConnection.key(serverSDK.server),
-        zone: options.zone ?? data.location.default().zone,
-        directory: options.directory ?? `/home/${options.zone ?? data.location.default().zone}`,
-      },
-      undefined,
-      effect.selection,
-    )
+    if (options.zone) {
+      void tabs.newDraft(
+        {
+          server: ServerConnection.key(serverSDK.server),
+          zone: options.zone,
+          directory: options.directory ?? `/home/${options.zone}`,
+        },
+        undefined,
+        effect.selection,
+      )
+    }
   }
 
   const runConnect = (input: Extract<ProviderDialogEffect, { type: "connect.effect" }>) => {
@@ -299,8 +301,8 @@ export function createProviderDialogController(options: {
 
     if (effect.type === "load") {
       void serverSDK.api.integration
-        .get({ integrationID, zone: zone() })
-        .then((response) => response.data)
+        .get({ integrationID })
+        .then((response) => response)
         .catch(() => undefined)
         .then((integration) =>
           result({
@@ -378,7 +380,7 @@ export function createProviderDialogController(options: {
     }
 
     if (effect.type === "cancel") {
-      const request = { integrationID, attemptID: effect.attemptID, zone: zone() }
+      const request = { integrationID, attemptID: effect.attemptID }
 
       const cancel: Promise<unknown> =
         effect.target === "command"
@@ -393,11 +395,10 @@ export function createProviderDialogController(options: {
     if (effect.type === "submit") {
       const request: Promise<unknown> =
         effect.signIn.kind === "key"
-          ? serverSDK.api.integration.connect.key({ integrationID, zone: zone(), key: effect.value, answer: effect.answer })
+          ? serverSDK.api.integration.connect.key({ integrationID, key: effect.value, answer: effect.answer })
           : serverSDK.api.integration.oauth.complete({
               integrationID,
               attemptID: effect.signIn.authorization.attemptID,
-              zone: zone(),
               code: effect.value,
             })
 
@@ -417,7 +418,7 @@ export function createProviderDialogController(options: {
 
     if (effect.type === "paste") {
       void serverSDK.api.integration.oauth
-        .complete({ integrationID, attemptID: effect.signIn.authorization.attemptID, zone: zone(), code: effect.value })
+        .complete({ integrationID, attemptID: effect.signIn.authorization.attemptID, code: effect.value })
         .then(
           () => result({ type: "paste.accepted", attempt: effect.attempt }),
           (error) =>
@@ -441,8 +442,8 @@ export function createProviderDialogController(options: {
     const failed = (error: string) => result({ type: "start.failed", attempt: effect.attempt, error })
 
     if (effect.method.type === "command") {
-      void serverSDK.api.integration.command.connect({ integrationID, methodID: effect.method.id, zone: zone() }).then(
-        (response) => result({ type: "command.started", attempt: effect.attempt, command: response.data }),
+      void serverSDK.api.integration.command.connect({ integrationID, methodID: effect.method.id }).then(
+        (response) => result({ type: "command.started", attempt: effect.attempt, command: response }),
         (error) => failed(formatServerError(error, language.t)),
       )
 
@@ -463,12 +464,12 @@ export function createProviderDialogController(options: {
     void serverSDK.api.integration.oauth.connect(input).then(
       (response) => {
         if (!isConsole || platform.platform !== "desktop")
-          return result({ type: "oauth.started", attempt: effect.attempt, authorization: response.data })
-        const url = new URL(response.data.url)
+          return result({ type: "oauth.started", attempt: effect.attempt, authorization: response })
+        const url = new URL(response.url)
         url.searchParams.set("client_id", "zonecode-desktop")
         // Lets the Console return link focus the window that started the sign-in.
         url.searchParams.set("return_window", platform.windowID)
-        result({ type: "oauth.started", attempt: effect.attempt, authorization: { ...response.data, url: url.href } })
+        result({ type: "oauth.started", attempt: effect.attempt, authorization: { ...response, url: url.href } })
       },
       (error) =>
         failed(isConsole ? language.t("provider.connect.console.startFailed") : formatServerError(error, language.t)),
@@ -487,10 +488,10 @@ export function createProviderDialogController(options: {
 
     if (effect.signIn.kind === "command") {
       void serverSDK.api.integration.command
-        .status({ integrationID, attemptID: effect.signIn.command.attemptID, zone: zone() })
+        .status({ integrationID, attemptID: effect.signIn.command.attemptID })
         .then(
           (response) => {
-            const status = response.data
+            const status = response
 
             if (status.status === "pending") return polled({ status: "pending", output: status.message ?? "" })
 
@@ -508,10 +509,10 @@ export function createProviderDialogController(options: {
     }
 
     void serverSDK.api.integration.oauth
-      .status({ integrationID, attemptID: effect.signIn.authorization.attemptID, zone: zone() })
+      .status({ integrationID, attemptID: effect.signIn.authorization.attemptID })
       .then(
         (response) => {
-          const status = response.data
+          const status = response
 
           if (status.status === "pending") return polled({ status: "pending" })
 
@@ -544,14 +545,14 @@ export function createProviderDialogController(options: {
   }
 
   const sync = () => {
-    data.location.integration.invalidate(location())
-    data.location.provider.invalidate(location())
-    data.location.model.invalidate(location())
+    data.integration.invalidate()
+    data.provider.invalidate()
+    data.model.invalidate()
 
     return Promise.all([
-      data.location.integration.sync(location()),
-      data.location.provider.sync(location()),
-      data.location.model.sync(location()),
+      data.integration.sync(),
+      data.provider.sync(),
+      data.model.sync(),
     ])
       .then(() => true)
       .catch(() => false)

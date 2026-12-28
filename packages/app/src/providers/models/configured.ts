@@ -1,21 +1,21 @@
 import { createEffect, createMemo, on } from "solid-js"
 import { useData } from "@/runtime/server/current"
-import { useWorkspaceLocation } from "@/workspaces/location"
+import { useZone } from "@/workspaces/zone"
 import { useServerSDK } from "@/runtime/server/client"
 
 export function useConfiguredModel() {
   const data = useData()
-  const location = useWorkspaceLocation()
+  const zone = useZone()
   const server = useServerSDK()
   createEffect(
     on(
-      () => [location().ref.directory, server.connection.status()] as const,
-      ([directory]) => {
-        void data.location.config.sync({ zone: location().ref.zone, directory: location().ref.directory }).catch(() => undefined)
+      () => [zone().ref.directory, server.connection.status()] as const,
+      () => {
+        void data.config.sync().catch(() => undefined)
       },
     ),
   )
-  const documents = () => data.location.config.list(location().ref)
+  const documents = () => data.config.list()
 
   const model = createMemo(() => {
     const entry = documents()?.findLast((entry) => entry.type === "document" && entry.info.model !== undefined)

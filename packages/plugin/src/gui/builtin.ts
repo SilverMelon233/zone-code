@@ -81,21 +81,14 @@ export interface BuiltinPromptGate {
 export const BuiltinPromptGate = Registry.define<BuiltinPromptGate>("prompt-gate")
 
 /** A `Command` with the fields only built-ins set. */
-export interface BuiltinCommand extends Command {
-  /**
-   * Published command id whose shortcut this command shares, e.g. `tab.close` for a command that closes a tab inside
-   * its `scope`. The command takes that command's custom shortcut, or `bind` while it has none, and Settings >
-   * Shortcuts lists only that command. Pair it with `scope`, so the shared shortcut reaches this command only there.
-   */
-  readonly follows?: string
-}
+export interface BuiltinCommand extends Command {}
 
 /**
  * The `Command` registry, with the fields only built-ins set. The host reads every command through it.
  *
  * @example
  * ```ts
- * ctx.add(BuiltinCommand, { id: "close", title: ctx.t("close"), follows: "tab.close", scope: SCOPE, run: close })
+ * ctx.add(BuiltinCommand, { id: "close", title: ctx.t("close"), run: close })
  * ```
  */
 export const BuiltinCommand = Registry.define<BuiltinCommand>("command")

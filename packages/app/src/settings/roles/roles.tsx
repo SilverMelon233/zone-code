@@ -11,7 +11,7 @@ import { useServer } from "@/runtime/server/current"
 import { SettingsList } from "@/settings/list"
 import { SettingsRow } from "@/settings/row"
 import { SettingsServerDataScope } from "@/settings/server-scope"
-import { LocationProvider } from "@/workspaces/location"
+import { ZoneProvider } from "@/workspaces/zone"
 import {
   createAgentModelSelection,
   createAgentModelsController,
@@ -78,9 +78,9 @@ function RoleModelRow(rowProps: {
   const openPicker = () => {
     void dialog.show(() => (
       <SettingsServerDataScope server={server.conn} directory={rowProps.directory}>
-        <LocationProvider zone={rowProps.zone ?? ""}>
+        <ZoneProvider zone={rowProps.zone ?? ""}>
           <DialogSelectModel model={selection} />
-        </LocationProvider>
+        </ZoneProvider>
       </SettingsServerDataScope>
     ))
   }

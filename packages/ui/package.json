@@ -52,7 +52,6 @@
     "./icons/registry": "./src/icons/registry.ts",
     "./icon-button": "./src/actions/icon-button/icon-button.tsx",
     "./inline-input": "./src/forms/inline-input/inline-input.tsx",
-    "./keybind": "./src/data-display/keybind/keybind.tsx",
     "./line-comment": "./src/data-display/line-comment/line-comment.tsx",
     "./line-comment/machine": "./src/data-display/line-comment/machine.ts",
     "./loader": "./src/feedback/loader/loader.tsx",
