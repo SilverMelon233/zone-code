@@ -271,8 +271,6 @@ function MessageTimelineView(
             category: language.t("command.category.session"),
             title: language.t("command.session.rename"),
             description: language.t("command.session.rename.description"),
-            slash: "rename",
-            slashArguments: true,
             disabled: !sessionID() || !!parentID() || title().editing || props.title.generating(),
             onSelect: (source, input) => (source === "slash" ? props.title.set(input ?? "") : props.title.edit()),
           },

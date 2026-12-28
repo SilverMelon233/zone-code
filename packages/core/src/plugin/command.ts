@@ -4,7 +4,6 @@ import { define } from "@zonecode/plugin/effect/plugin"
 import { Effect } from "effect"
 import { Location } from "../location.js"
 import PROMPT_INITIALIZE from "./command/initialize.txt"
-import PROMPT_REVIEW from "./command/review.txt"
 
 export const Plugin = define({
   id: "zonecode.command",
@@ -13,7 +12,6 @@ export const Plugin = define({
     yield* ctx.command.transform((editor) => {
       for (const [name, description, template] of [
         ["init", "guided DEVELOP.md setup", PROMPT_INITIALIZE],
-        ["review", "review changes [commit|branch|pr], defaults to uncommitted", PROMPT_REVIEW],
       ] as const) {
         editor.add({
           name,

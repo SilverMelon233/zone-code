@@ -78,7 +78,6 @@ export const useComposerCommands = (input: { model?: ModelSelection } = {}) => {
       id: "model.choose",
       title: language.t("command.model.choose"),
       description: language.t("command.model.choose.description"),
-      slash: "model",
       onSelect: chooseModel,
     }),
     modelCommand({
@@ -107,7 +106,6 @@ export const useComposerCommands = (input: { model?: ModelSelection } = {}) => {
             id: "model.speed.fast",
             title: language.t("command.model.speed.fast"),
             description: language.t("command.model.speed.fast.description"),
-            slash: "fast",
             onSelect: () => {
               const speed = model.speed
 
@@ -123,7 +121,6 @@ export const useComposerCommands = (input: { model?: ModelSelection } = {}) => {
             id: "model.speed.cycle",
             title: language.t("command.model.speed.cycle"),
             description: language.t("command.model.speed.cycle.description"),
-            slash: "speed",
             onSelect: () => model.speed?.cycle(),
           }),
         ]
@@ -132,21 +129,18 @@ export const useComposerCommands = (input: { model?: ModelSelection } = {}) => {
       id: "usage.view",
       title: language.t("command.usage.view"),
       description: language.t("command.usage.view.description"),
-      slash: "usage",
       onSelect: () => void viewUsage(),
     }),
     providerCommand({
       id: "provider.connect",
       title: language.t("command.provider.connect"),
       description: language.t("command.provider.connect.description"),
-      slash: "connect",
       onSelect: connectProvider,
     }),
     agentCommand({
       id: "agent.cycle",
       title: language.t("command.agent.cycle"),
       description: language.t("command.agent.cycle.description"),
-      slash: "agent",
       disabled: !local.agent.visible(),
       onSelect: () => local.agent.move(1),
     }),

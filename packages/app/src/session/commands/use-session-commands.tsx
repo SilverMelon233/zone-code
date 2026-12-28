@@ -418,14 +418,12 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     sessionCommand({
       id: "session.new",
       title: language.t("command.session.new"),
-      slash: "new",
       onSelect: (source) => command.trigger("tab.new", source),
     }),
     sessionCommand({
       id: "session.undo",
       title: language.t("command.session.undo"),
       description: language.t("command.session.undo.description"),
-      slash: "undo",
       disabled: !canUndo(),
       onSelect: undo,
     }),
@@ -463,7 +461,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
       id: "session.export",
       title: language.t("command.session.export"),
       description: language.t("command.session.export.description"),
-      slash: "export",
       disabled:
         !actions.session.identity.params.id ||
         exporter.exporting({ server: server.key, sessionID: actions.session.identity.params.id }),
@@ -498,7 +495,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
         id: "file.open",
         title: language.t("command.file.open"),
         description: language.t("palette.search.placeholder"),
-          slash: "open",
         onSelect: openFile,
       }),
       fileCommand({

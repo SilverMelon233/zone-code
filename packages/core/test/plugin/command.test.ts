@@ -15,13 +15,11 @@ import { location, localWorkspaceConnector } from "../fixture/location"
 import { testEffect } from "../lib/effect"
 import { host } from "./host"
 import PROMPT_INITIALIZE from "../../src/plugin/command/initialize.txt"
-import PROMPT_REVIEW from "../../src/plugin/command/review.txt"
 
 const directory = AbsolutePath.make("/repo/packages/app")
-const project = AbsolutePath.make("/repo")
 const locationLayer = Layer.succeed(
   Location.Service,
-  Location.Service.of(location({ zone: "test", directory }, { projectDirectory: project })),
+  Location.Service.of(location({ zone: "test", directory })),
 )
 const it = testEffect(
   AppNodeBuilder.build(LayerNode.group([Command.node, Bus.node]), [
@@ -29,7 +27,7 @@ const it = testEffect(
 )
 
 describe("CommandPlugin.Plugin", () => {
-  it.effect("registers built-in init and review commands", () =>
+  it.effect("registers the built-in init command", () =>
     Effect.gen(function* () {
       const command = yield* Command.Service
       const prompts: {
@@ -60,34 +58,20 @@ describe("CommandPlugin.Plugin", () => {
           },
         }),
       ).pipe(
-        Effect.provideService(
-          Location.Service,
-          Location.Service.of(location({ zone: "test", directory }, { projectDirectory: project })),
-        ),
+        Effect.provideService(Location.Service, Location.Service.of(location({ zone: "test", directory }))),
       )
 
       expect(yield* command.get("init")).toMatchObject({
         name: "init",
         description: "guided DEVELOP.md setup",
       })
-      expect(yield* command.get("review")).toMatchObject({
-        name: "review",
-        description: "review changes [commit|branch|pr], defaults to uncommitted",
-      })
+      expect(yield* command.get("review")).toBeUndefined()
       yield* command.execute({
         name: "init",
         invocation: {
           sessionID: Session.ID.make("ses_test"),
           prompt: { text: "extra context", files: [{ uri: "file:///tmp/context.md" }] },
           delivery: "queue",
-        },
-      })
-      yield* command.execute({
-        name: "review",
-        invocation: {
-          sessionID: Session.ID.make("ses_test"),
-          prompt: { text: "  branch $& $$ $` $'  " },
-          delivery: "steer",
         },
       })
       yield* command.execute({
@@ -98,14 +82,6 @@ describe("CommandPlugin.Plugin", () => {
           delivery: "steer",
         },
       })
-      yield* command.execute({
-        name: "review",
-        invocation: {
-          sessionID: Session.ID.make("ses_test"),
-          prompt: { text: "   " },
-          delivery: "steer",
-        },
-      })
       expect(prompts).toEqual([
         {
           text: PROMPT_INITIALIZE.replace("${path}", directory).replaceAll("$ARGUMENTS", "extra context"),
@@ -113,17 +89,7 @@ describe("CommandPlugin.Plugin", () => {
           delivery: "queue",
         },
         {
-          text: PROMPT_REVIEW.replace("${path}", project).replaceAll("$ARGUMENTS", () => "branch $& $$ $` $'"),
-          files: undefined,
-          delivery: "steer",
-        },
-        {
           text: PROMPT_INITIALIZE.replace("${path}", directory).replaceAll("$ARGUMENTS", ""),
-          files: undefined,
-          delivery: "steer",
-        },
-        {
-          text: PROMPT_REVIEW.replace("${path}", project).replaceAll("$ARGUMENTS", ""),
           files: undefined,
           delivery: "steer",
         },
