@@ -1,7 +1,6 @@
 import type { ComposerHistoryEntry, ComposerPersistedState, ComposerSuggestion } from "../types"
-import { isAttachment } from "../prompt-parts"
 
-export type ComposerMode = "normal" | "shell"
+export type ComposerMode = "normal" | "shell" | "btw" | "goal"
 
 /** The draft history replaced, put back when the user browses past the newest entry or cancels a preview. */
 export type ComposerSavedDraft = {
@@ -13,9 +12,6 @@ export type ComposerPopoverState =
   | { readonly type: "closed" }
   // Plain arrows recall history entries into the draft, with no list open.
   | { readonly type: "browsing"; readonly index: number; readonly saved: ComposerSavedDraft }
-  | { readonly type: "context"; readonly query: string; readonly activeID?: string; readonly chosen?: boolean }
-  | { readonly type: "command-inline"; readonly query: string; readonly activeID?: string; readonly chosen?: boolean }
-  | { readonly type: "command-menu"; readonly query: string; readonly activeID?: string; readonly chosen?: boolean }
   | {
       readonly type: "history"
       readonly query: string
@@ -26,13 +22,13 @@ export type ComposerPopoverState =
       readonly height?: number
     }
 
-type OpenPopover = Exclude<ComposerPopoverState, { type: "closed" } | { type: "browsing" }>
+type OpenPopover = Extract<ComposerPopoverState, { type: "history" }>
 
 // The draft's `mode` is the only record of the composer mode; the machine reads it and asks for changes.
 export type ComposerInteractionState = {
   readonly popover: ComposerPopoverState
   readonly drag: "idle" | "active"
-  readonly focus: "editor" | "command-search" | "history-search" | "external"
+  readonly focus: "editor" | "history-search" | "external"
   readonly activeContextID?: string
 }
 
@@ -40,8 +36,6 @@ export type ComposerInteractionEvent =
   | { readonly type: "input.changed"; readonly value: string; readonly persist?: boolean }
   /** The draft changed outside typing (an attachment or a comment); recalled history becomes the draft. */
   | { readonly type: "draft.edited" }
-  | { readonly type: "commands.open" }
-  | { readonly type: "context.open" }
   | { readonly type: "history.open"; readonly id: string; readonly saved: ComposerSavedDraft; readonly height?: number }
   | {
       readonly type: "history.step"
@@ -71,6 +65,7 @@ export type ComposerInteractionEvent =
     }
   | { readonly type: "mode.shell" }
   | { readonly type: "mode.normal" }
+  | { readonly type: "mode.set"; readonly mode: ComposerMode }
   /** Something other than this machine wrote the draft's mode: hydration, a queue edit or a send. */
   | { readonly type: "mode.synced"; readonly mode: ComposerMode }
   | { readonly type: "drag.enter" }
@@ -81,14 +76,9 @@ export type ComposerInteractionEvent =
 
 export type ComposerInteractionCommand =
   | { readonly type: "draft.setMode"; readonly mode: ComposerMode }
-  | { readonly type: "draft.setText"; readonly value: string }
-  | { readonly type: "draft.addText"; readonly value: string }
-  | { readonly type: "draft.removeTextBefore"; readonly value: string }
-  | { readonly type: "mention.add"; readonly item: ComposerSuggestion; readonly range?: { start: number; end: number } }
-  | { readonly type: "popover.filter"; readonly popover: "command" | "context"; readonly query: string }
   | { readonly type: "suggestion.select"; readonly id: string }
   | { readonly type: "focus.editor" }
-  | { readonly type: "focus.command-search" }
+  | { readonly type: "focus.history-search" }
   | { readonly type: "history.preview"; readonly id: string }
   | { readonly type: "history.apply"; readonly entry: ComposerHistoryEntry; readonly cursor?: number }
   | { readonly type: "history.restore"; readonly draft: ComposerSavedDraft; readonly focus: boolean }
@@ -102,8 +92,6 @@ export type ComposerEditorTransition = {
 const CLOSED: ComposerPopoverState = Object.freeze({ type: "closed" })
 
 const NO_COMMANDS: readonly ComposerInteractionCommand[] = Object.freeze([])
-
-const SHELL: ComposerInteractionCommand = Object.freeze({ type: "draft.setMode", mode: "shell" })
 
 const NORMAL: ComposerInteractionCommand = Object.freeze({ type: "draft.setMode", mode: "normal" })
 
@@ -119,7 +107,7 @@ export function selectComposerMode(persisted: Pick<ComposerPersistedState, "mode
 export function isComposerPopoverOpen(
   state: ComposerInteractionState,
 ): state is ComposerInteractionState & { popover: OpenPopover } {
-  return state.popover.type !== "closed" && state.popover.type !== "browsing"
+  return state.popover.type === "history"
 }
 
 export function composerPopoverActiveID(state: ComposerInteractionState) {
@@ -139,10 +127,6 @@ export function transitionComposer(
 
   if (event.type === "draft.edited")
     return state.popover.type === "browsing" ? changed({ ...state, popover: CLOSED }) : unchanged(state)
-
-  if (event.type === "commands.open") return openCommands(state, persisted)
-
-  if (event.type === "context.open") return openContext(state)
 
   if (event.type === "history.open") return openHistory(state, event)
 
@@ -168,20 +152,19 @@ export function transitionComposer(
 
   if (event.type === "popover.active") return activeChanged(state, event.id)
 
-  if (event.type === "popover.select") return suggestionSelected(state, event.item, persisted)
+  if (event.type === "popover.select") return suggestionSelected(state, event.item)
 
   if (event.type === "key.down") return keyDown(state, event, selectComposerMode(persisted))
 
-  if (event.type === "mode.shell") return enterShell(state, selectComposerMode(persisted))
+  if (event.type === "mode.shell") return enterMode(state, "shell", selectComposerMode(persisted))
 
   if (event.type === "mode.normal") return leaveShell(state, selectComposerMode(persisted))
+
+  if (event.type === "mode.set") return enterMode(state, event.mode, selectComposerMode(persisted))
 
   // A recalled entry or preview belongs to the other mode's history, and the draft's new owner replaced it.
   if (event.type === "mode.synced") {
     if (state.popover.type === "closed") return unchanged(state)
-
-    if (event.mode === "normal" && isComposerPopoverOpen(state) && state.popover.type !== "history")
-      return unchanged(state)
 
     return changed({ ...state, popover: CLOSED })
   }
@@ -198,95 +181,19 @@ export function transitionComposer(
     return changed({ ...state, activeContextID: state.activeContextID === event.id ? undefined : event.id })
   }
 
-  return state.focus === "external" ? unchanged(state) : changed({ ...state, focus: "external" })
+  return unchanged(state)
 }
 
 function inputChanged(
   state: ComposerInteractionState,
   value: string,
   persist: boolean,
-  persisted: ComposerPersistedState,
+  _persisted: ComposerPersistedState,
 ): ComposerEditorTransition {
-  if (selectComposerMode(persisted) === "normal" && value === "!") {
-    return changed({ ...state, popover: CLOSED, focus: "editor" }, [SHELL, { type: "draft.setText", value: "" }])
-  }
-
-  // An open mention keeps single spaces so multi-word session titles stay searchable.
-  const context = value.includes("@")
-    ? value
-        .slice(0, persisted.cursor ?? value.length)
-        .match(state.popover.type === "context" ? /(?:^|\s)@((?:[^\s@]+(?: [^\s@]+)* ?)?)$/ : /(?:^|\s)@([^\s@]*)$/)
-    : null
-
-  if (context) {
-    const query = context[1] ?? ""
-
-    return changed({ ...state, popover: { type: "context", query }, focus: "editor" }, [
-      ...(persist ? [{ type: "draft.setText" as const, value }] : []),
-      { type: "popover.filter", popover: "context", query },
-    ])
-  }
-
-  const command = value.startsWith("/") ? value.match(/^\/(\S*)$/) : null
-
-  if (command) {
-    const query = command[1] ?? ""
-
-    return changed({ ...state, popover: { type: "command-inline", query }, focus: "editor" }, [
-      ...(persist ? [{ type: "draft.setText" as const, value }] : []),
-      { type: "popover.filter", popover: "command", query },
-    ])
-  }
-
-  const commands = persist ? [{ type: "draft.setText" as const, value }] : NO_COMMANDS
-
   // Typing is the hot path: plain text in a composer with nothing open changes nothing here.
-  if (state.popover.type === "closed" && state.focus === "editor") return unchanged(state, false, commands)
+  if (state.popover.type === "closed" && state.focus === "editor") return unchanged(state, false)
 
-  // Typing in the editor leaves the command menu, whose own search field takes its input, and makes recalled history
-  // the draft.
-  return changed({ ...state, popover: CLOSED, focus: "editor" }, commands)
-}
-
-function openCommands(state: ComposerInteractionState, persisted: ComposerPersistedState): ComposerEditorTransition {
-  // A second press closes the commands, taking back the slash the first one typed.
-  if (state.popover.type === "command-inline" || state.popover.type === "command-menu") {
-    const typed = state.popover.type === "command-inline" && promptText(persisted) === "/"
-
-    return changed({ ...state, popover: CLOSED, focus: "editor" }, [
-      ...(typed ? [{ type: "draft.setText" as const, value: "" }] : []),
-      { type: "focus.editor" },
-    ])
-  }
-
-  if (!populated(persisted)) {
-    return changed({ ...state, popover: { type: "command-inline", query: "" }, focus: "editor" }, [
-      { type: "draft.addText", value: "/" },
-      { type: "popover.filter", popover: "command", query: "" },
-      { type: "focus.editor" },
-    ])
-  }
-
-  return changed({ ...state, popover: { type: "command-menu", query: "" }, focus: "command-search" }, [
-    { type: "popover.filter", popover: "command", query: "" },
-    { type: "focus.command-search" },
-  ])
-}
-
-function openContext(state: ComposerInteractionState): ComposerEditorTransition {
-  // A second press closes the context list, taking back the @ it typed when nothing follows it yet.
-  if (state.popover.type === "context") {
-    return changed({ ...state, popover: CLOSED, focus: "editor" }, [
-      ...(state.popover.query ? [] : [{ type: "draft.removeTextBefore" as const, value: "@" }]),
-      { type: "focus.editor" },
-    ])
-  }
-
-  return changed({ ...state, popover: { type: "context", query: "" }, focus: "editor" }, [
-    { type: "draft.addText", value: "@" },
-    { type: "popover.filter", popover: "context", query: "" },
-    { type: "focus.editor" },
-  ])
+  return changed({ ...state, popover: CLOSED, focus: "editor" })
 }
 
 function openHistory(
@@ -357,14 +264,7 @@ function stepHistory(
 function queryChanged(state: ComposerInteractionState, query: string): ComposerEditorTransition {
   if (!isComposerPopoverOpen(state)) return unchanged(state)
 
-  if (state.popover.type === "history")
-    return changed({ ...state, popover: { ...state.popover, query, activeID: undefined, chosen: undefined } })
-
-  const popover = state.popover.type === "context" ? "context" : "command"
-
-  return changed({ ...state, popover: { ...state.popover, query, activeID: undefined, chosen: undefined } }, [
-    { type: "popover.filter", popover, query },
-  ])
+  return changed({ ...state, popover: { ...state.popover, query, activeID: undefined, chosen: undefined } })
 }
 
 function resultsChanged(state: ComposerInteractionState, ids: readonly string[]): ComposerEditorTransition {
@@ -372,67 +272,32 @@ function resultsChanged(state: ComposerInteractionState, ids: readonly string[])
 
   // Until the user picks a row, the highlight follows the first row as results arrive and reorder.
   const kept =
-    !!state.popover.activeID &&
-    ids.includes(state.popover.activeID) &&
-    (state.popover.chosen || state.popover.type === "history")
+    !!state.popover.activeID && ids.includes(state.popover.activeID) && (state.popover.chosen || state.popover.type === "history")
 
   const activeID = kept ? state.popover.activeID : ids[0]
 
   if (activeID === state.popover.activeID) return unchanged(state)
 
-  return changed(
-    { ...state, popover: { ...state.popover, activeID, chosen: kept && state.popover.chosen } },
-    state.popover.type === "history" && activeID ? [{ type: "history.preview", id: activeID }] : NO_COMMANDS,
-  )
+  return changed({ ...state, popover: { ...state.popover, activeID } })
 }
 
 function activeChanged(state: ComposerInteractionState, id: string): ComposerEditorTransition {
-  if (!isComposerPopoverOpen(state) || (state.popover.activeID === id && state.popover.chosen)) return unchanged(state)
+  if (!isComposerPopoverOpen(state) || state.popover.activeID === id) return unchanged(state)
 
-  return changed(
-    { ...state, popover: { ...state.popover, activeID: id, chosen: true } },
-    state.popover.type === "history" ? [{ type: "history.preview", id }] : NO_COMMANDS,
-  )
+  return changed({ ...state, popover: { ...state.popover, activeID: id, chosen: true } })
 }
 
 function suggestionSelected(
   state: ComposerInteractionState,
   item: ComposerSuggestion,
-  persisted: ComposerPersistedState,
 ): ComposerEditorTransition {
-  if (item.kind === "history") {
-    if (state.popover.type !== "history" || !item.history) return unchanged(state)
+  if (item.kind !== "history" || !item.history) return unchanged(state)
 
-    return changed(
-      { ...state, popover: CLOSED, focus: "editor" },
-      [{ type: "history.apply", entry: item.history }],
-      true,
-    )
-  }
-
-  const current = promptText(persisted)
-  const commands: ComposerInteractionCommand[] = []
-
-  if (item.kind === "command") {
-    commands.push({
-      type: "draft.setText",
-      value:
-        state.popover.type === "command-menu"
-          ? current.trim()
-            ? `${item.label} ${current.trim()}`
-            : `${item.label} `
-          : replaceTrigger(current, "/", `${item.label} `),
-    })
-  } else {
-    commands.push({
-      type: "mention.add",
-      item,
-    })
-  }
-
-  commands.push({ type: "focus.editor" })
-
-  return changed({ ...state, popover: CLOSED, focus: "editor" }, commands)
+  return changed(
+    { ...state, popover: CLOSED, focus: "editor" },
+    [{ type: "history.apply", entry: item.history }],
+    true,
+  )
 }
 
 function keyDown(
@@ -459,13 +324,6 @@ function keyDown(
   if (event.ctrl && event.key.toLowerCase() === "g")
     return changed({ ...state, popover: CLOSED, focus: "editor" }, [{ type: "focus.editor" }], true)
 
-  // Backspace on an empty search backs out of the command menu, as it closes inline commands by deleting their slash.
-  // iOS does not move the keyboard to the search field the menu focuses, so the key can arrive from the editor; it is
-  // handled there too, so backing out never also deletes from the draft.
-  if (event.key === "Backspace" && state.popover.type === "command-menu" && !state.popover.query) {
-    return changed({ ...state, popover: CLOSED, focus: "editor" }, [{ type: "focus.editor" }], true)
-  }
-
   // Tab keeps the previewed entry as the draft.
   if (event.key === "Escape" || (state.popover.type === "history" && event.key === "Tab")) {
     return changed({ ...state, popover: CLOSED, focus: "editor" }, [{ type: "focus.editor" }], true)
@@ -478,9 +336,9 @@ function keyDown(
   }
 
   const direction =
-    event.key === "ArrowDown" || (event.ctrl && event.key === "n")
+    event.key === "ArrowDown" || (event.ctrl && event.key.toLowerCase() === "n")
       ? 1
-      : event.key === "ArrowUp" || (event.ctrl && event.key === "p")
+      : event.key === "ArrowUp" || (event.ctrl && event.key.toLowerCase() === "p")
         ? -1
         : 0
 
@@ -506,15 +364,15 @@ function keyDown(
   )
 }
 
-function enterShell(state: ComposerInteractionState, mode: ComposerMode): ComposerEditorTransition {
-  if (mode === "shell" && state.popover.type === "closed") return unchanged(state)
+function enterMode(state: ComposerInteractionState, next: ComposerMode, mode: ComposerMode): ComposerEditorTransition {
+  if (next === mode && state.popover.type === "closed") return unchanged(state)
 
   // A history preview is cancelled, not kept: its entry belongs to the prompt history.
   return changed({ ...state, popover: CLOSED }, [
     ...(state.popover.type === "history"
       ? [{ type: "history.restore" as const, draft: state.popover.saved, focus: false }]
       : []),
-    ...(mode === "shell" ? [] : [SHELL]),
+    ...(next === mode ? [] : [{ type: "draft.setMode" as const, mode: next }]),
   ])
 }
 
@@ -532,24 +390,6 @@ function canNavigateHistory(direction: "up" | "down", text: string, cursor: numb
   if (direction === "up") return position === 0 && text.length === 0
 
   return position === text.length
-}
-
-function promptText(persisted: ComposerPersistedState) {
-  return persisted.prompt.map((part) => (part.type === "text" ? part.content : "")).join("")
-}
-
-function populated(persisted: ComposerPersistedState) {
-  return (
-    !!promptText(persisted).trim() ||
-    persisted.context.items.length > 0 ||
-    persisted.prompt.some((part) => part.type === "file" || isAttachment(part))
-  )
-}
-
-function replaceTrigger(value: string, trigger: "@" | "/", replacement: string) {
-  const index = trigger === "/" ? value.indexOf(trigger) : value.lastIndexOf(trigger)
-
-  return index < 0 ? replacement : value.slice(0, index) + replacement
 }
 
 function changed(

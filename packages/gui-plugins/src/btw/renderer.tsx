@@ -1,6 +1,8 @@
 import { createMemo, lazy, onCleanup, Show, Suspense } from "solid-js"
 import { Icon } from "@zonecode/ui/icon"
-import { Command, createKeyed, usePanel, type PanelTab, type Plugin } from "@zonecode/plugin/gui"
+import { Command, ComposerPill, createKeyed, Style, usePanel, type PanelTab, type Plugin } from "@zonecode/plugin/gui"
+import { Button } from "@zonecode/ui/button"
+import styles from "./btw.css?inline"
 import { BuiltinPanel, onIdle } from "@zonecode/plugin/gui/builtin"
 import type Btw from "./index"
 import type { BtwTabView } from "./machine"
@@ -9,7 +11,6 @@ import { createBtw } from "./model"
 const setup: Plugin.Setup<typeof Btw> = (ctx) => {
   const SessionBtwPanel = lazy(() => import("./panel"))
   onCleanup(onIdle(() => void SessionBtwPanel.preload()))
-  const layout = ctx.layout
   const sessions = ctx.sessions
   const btw = createBtw(ctx)
   // Changes when a session mounts or unmounts, not on every switch between sessions.
@@ -36,6 +37,84 @@ const setup: Plugin.Setup<typeof Btw> = (ctx) => {
     },
   )
 
+  ctx.add(Style, styles)
+
+  ctx.add(ComposerPill, {
+    id: "btw",
+    order: 10,
+    show: (input) => {
+      const current = btw.latest(input.session)
+
+      if (!current) return
+
+      const view = current.view
+      const running = view.phase === "running"
+      const failed = view.phase === "failed"
+
+      return {
+        label: ctx.t(running ? "pill.running" : failed ? "pill.failed" : "pill.done"),
+        icon: "comment",
+        tone: running ? undefined : failed ? "danger" : "success",
+        align: "end",
+        title: view.phase === "loading" || view.phase === "missing" ? undefined : view.question,
+      }
+    },
+    menu: (input) => {
+      const current = () => btw.latest(input.session)
+      const view = () => current()?.view
+
+      return (
+        <div data-component="btw-panel">
+          <Show when={view()} keyed>
+            {(value) => (
+              <>
+                <p dir="auto" data-slot="btw-question" data-scrollable>
+                  {value.phase === "loading" || value.phase === "missing" ? "" : value.question}
+                </p>
+                <div data-slot="btw-status" data-status={value.phase}>
+                  {ctx.t(value.phase === "running" ? "pill.running" : value.phase === "failed" ? "pill.failed" : "pill.done")}
+                </div>
+                {value.phase === "answered" && (
+                  <p dir="auto" data-slot="btw-answer" data-scrollable>
+                    {value.answer}
+                  </p>
+                )}
+                <div class="flex flex-wrap gap-2 pt-1">
+                  <Button
+                    data-action="btw-view"
+                    size="small"
+                    onClick={() => {
+                      const id = current()?.id
+
+                      if (!id) return
+                      input.close()
+                      ctx.layout.open(`${ctx.id}:${id}`, input.session)
+                    }}
+                  >
+                    {ctx.t("pill.view")}
+                  </Button>
+                  <Button
+                    data-action="btw-clear"
+                    size="small"
+                    variant="danger"
+                    onClick={() => {
+                      const id = current()?.id
+
+                      if (id) btw.clear(input.session, id)
+                      input.close()
+                    }}
+                  >
+                    {ctx.t("pill.clear")}
+                  </Button>
+                </div>
+              </>
+            )}
+          </Show>
+        </div>
+      )
+    },
+  })
+
   ctx.add(
     Command,
     (): Command => ({
@@ -45,8 +124,8 @@ const setup: Plugin.Setup<typeof Btw> = (ctx) => {
       group: ctx.t("command.category.session"),
       slash: { name: "btw", arguments: true },
       hidden: true,
-      // Offered only while a session is open in a desktop-width window.
-      enabled: !layout.narrow() && mounted(),
+      // Offered while a session is open; the composer's mode picker runs it on every screen width.
+      enabled: mounted(),
       run: (input) => btw.ask(input),
     }),
   )
@@ -55,6 +134,7 @@ const setup: Plugin.Setup<typeof Btw> = (ctx) => {
     id: "main",
     region: "side",
     transient: true,
+    mobile: { get title() { return ctx.t("tab.title") }, order: 50, kind: "tab", icon: "comment" },
     // Layouts saved before plugins store the tab as "btw"; as a panel key it leaves like any unlisted transient tab.
     legacy: { btw: "main" },
     // One tab per question. A restored tab stays listed but hidden until the session's store loads so restore keeps
@@ -103,14 +183,19 @@ const setup: Plugin.Setup<typeof Btw> = (ctx) => {
     },
     render: (props) => {
       const panel = usePanel()
+      const id = () => (panel.placement() === "mobile" ? btw.latest(props.session)?.id : props.tab.id)
       createKeyed(
-        () => panel.visible() && props.tab.id,
-        (id) => btw.seen(props.session, id),
+        () => panel.visible() && id(),
+        (current) => {
+          if (typeof current === "string") btw.seen(props.session, current)
+        },
       )
 
       return (
         <Suspense>
-          <SessionBtwPanel btw={btw} session={props.session} id={props.tab.id} />
+          <Show when={id()} keyed>
+            {(current) => <SessionBtwPanel btw={btw} session={props.session} id={current} />}
+          </Show>
         </Suspense>
       )
     },

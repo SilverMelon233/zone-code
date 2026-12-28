@@ -15,7 +15,7 @@ export type QueuedPrompt = Extract<SessionInboxInfo, { type: "user" }>
 export type EditStash = {
   readonly prompt: Prompt
   readonly cursor: number
-  readonly mode: "normal" | "shell"
+  readonly mode: "normal" | "shell" | "btw" | "goal"
   readonly retry: ReturnType<ComposerStateTarget["retry"]["current"]>
 }
 
@@ -155,7 +155,7 @@ export type QueueEvent =
   | { readonly type: "steer.requested"; readonly id: string }
   | { readonly type: "steer-first.requested" }
   | { readonly type: "remove.requested"; readonly id: string }
-  | { readonly type: "undo.requested"; readonly id: string; readonly mode: "normal" | "shell" }
+  | { readonly type: "undo.requested"; readonly id: string; readonly mode: "normal" | "shell" | "btw" | "goal" }
   | { readonly type: "mutation.moved"; readonly attempt: number; readonly moved: Readonly<Record<string, string>> }
   | { readonly type: "mutation.admitted"; readonly attempt: number }
   | { readonly type: "mutation.succeeded"; readonly attempt: number }

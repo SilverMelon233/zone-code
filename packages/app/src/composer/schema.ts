@@ -365,7 +365,7 @@ export const ComposerStore = Persistence.struct({
     ),
   ),
   model: Persistence.optional(PromptModel),
-  mode: Persistence.optional(Schema.Literals(["normal", "shell"])),
+  mode: Persistence.optional(Schema.Literals(["normal", "shell", "btw", "goal"])),
   // A retry stored before it carried its payload's fingerprint cannot prove its payload, so it reads as none.
   retry: Persistence.optional(Schema.Struct({ id: SessionMessage.ID, fingerprint: Schema.NonEmptyString })),
   context: Persistence.struct({ items: Persistence.array(ContextEntry) }),

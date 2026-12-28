@@ -21,7 +21,6 @@ export function QuoteCommentEditor(props: {
   /** The saved comment. */
   comment: string
   view: QuoteCommentView
-  mention: (query: string) => Promise<string[]>
   onInput: (draft: string) => void
   onSubmit: (comment: string) => void
   onClose: (focus?: boolean) => void
@@ -145,7 +144,6 @@ export function QuoteCommentEditor(props: {
                   : "session.quote.done",
             )}
             allowEmpty
-            mention={{ items: props.mention }}
             selection={<span dir="auto">{props.text}</span>}
           />
           <Show when={props.view.failed}>

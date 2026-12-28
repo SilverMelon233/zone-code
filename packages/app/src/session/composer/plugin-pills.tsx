@@ -50,27 +50,44 @@ export function SessionPluginPills(props: {
     host.items(ComposerPill).toSorted((a, b) => (a.value.order ?? 0) - (b.value.order ?? 0)),
   )
 
+  const start = createMemo(() =>
+    items().filter((item) => item.value.show(input)?.align !== "end"),
+  )
+
+  const end = createMemo(() => items().filter((item) => item.value.show(input)?.align === "end"))
+
   return (
     <Show when={items().length > 0}>
-      <div
-        data-component="session-plugin-pills"
-        class="flex min-w-0 shrink items-center gap-2 [&:not(:has(*))]:hidden"
-        classList={{ "-order-2": alignment() === "end", "order-2": alignment() !== "end" }}
-      >
-        <For each={items()}>
-          {(item) => (
-            <Contribution plugin={item.plugin}>
-              {() => <PluginPill pill={item.value} input={input} alignment={alignment} />}
-            </Contribution>
-          )}
-        </For>
+      <div data-component="session-plugin-pills" class="flex min-w-0 flex-1 items-center gap-2">
+        <div class="flex min-w-0 shrink items-center gap-2 [&:not(:has(*))]:hidden">
+          <For each={start()}>
+            {(item) => (
+              <Contribution plugin={item.plugin}>
+                {() => <PluginPill pill={item.value} input={input} alignment={alignment} />}
+              </Contribution>
+            )}
+          </For>
+        </div>
+        <div class="ms-auto flex min-w-0 shrink items-center gap-2 [&:not(:has(*))]:hidden">
+          <For each={end()}>
+            {(item) => (
+              <Contribution plugin={item.plugin}>
+                {() => <PluginPill pill={item.value} input={input} alignment={alignment} />}
+              </Contribution>
+            )}
+          </For>
+        </div>
       </div>
     </Show>
   )
 }
 
 function PluginPill(props: { pill: ComposerPill; input: ComposerPillProps; alignment: Accessor<Alignment> }) {
-  const alignment = props.alignment
+  const alignment = createMemo(() => {
+    const view = props.pill.show(props.input)
+
+    return view?.align === "end" ? ("end" as const) : view?.align === "start" ? ("start" as const) : props.alignment()
+  })
   const view = createMemo(() => props.pill.show(props.input))
   const [state, setState] = createStore({ open: false })
 

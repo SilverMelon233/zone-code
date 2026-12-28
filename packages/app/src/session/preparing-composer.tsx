@@ -13,9 +13,6 @@ export function PreparingComposer(props: { sessionID: string; pending: PendingSe
 
   const editor = createComposerEditor({
     store: () => props.pending.composer.store,
-    commands: () => [],
-    context: () => [],
-    searchContextFiles: () => [],
     onEditor: setElement,
     view: {
       draftOnly: true,

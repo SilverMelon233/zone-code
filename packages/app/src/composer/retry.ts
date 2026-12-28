@@ -8,7 +8,7 @@ import type { ContextItem, Prompt } from "./schema"
 export type ComposerRetry = { readonly id: SessionMessage.ID; readonly fingerprint: string }
 
 export type ComposerRetryPayload = {
-  readonly mode: "normal" | "shell"
+  readonly mode: "normal" | "shell" | "btw" | "goal"
   readonly delivery: ComposerDelivery
   readonly selection: ComposerSelection
   readonly prompt: Prompt

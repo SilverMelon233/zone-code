@@ -102,12 +102,12 @@ const waiting = new Map<string, Set<Gate>>()
 
 type ComposerSubmitInput = {
   adapter: ComposerAdapter
-  mode: Accessor<"normal" | "shell">
+  mode: Accessor<"normal" | "shell" | "btw" | "goal">
   commands: Accessor<readonly { name: string }[] | undefined>
   editor: () => HTMLDivElement | undefined
   queueScroll: () => void
-  addToHistory: (prompt: Prompt, mode: "normal" | "shell") => void
-  removeFromHistory: (prompt: Prompt, mode: "normal" | "shell", comments: PromptHistoryComment[]) => void
+  addToHistory: (prompt: Prompt, mode: "normal" | "shell" | "btw" | "goal") => void
+  removeFromHistory: (prompt: Prompt, mode: "normal" | "shell" | "btw" | "goal", comments: PromptHistoryComment[]) => void
   resetHistory: () => void
   closePopover: () => void
   delivery?: (alternate: boolean) => ComposerDelivery
@@ -466,7 +466,7 @@ function snapshot(input: ComposerSubmitInput, alternate: boolean, first = false)
     retry: target.retry.current(),
     id: SessionMessage.ID.create(),
     commands: input.commands(),
-    clientCommand: mode === "normal" ? input.clientCommand?.(text) : undefined,
+    clientCommand: mode === "normal" || mode === "btw" ? input.clientCommand?.(text) : undefined,
     comments: input.comments.capture(),
     session: input.adapter.kind === "active-session" ? input.adapter.session() : undefined,
   }
@@ -778,7 +778,7 @@ function restoreSubmission(
 // Puts a cleared draft back, unless the composer changed since it cleared: then the edit is the user's.
 function restoreDraft(
   input: ComposerSubmitInput,
-  submission: { draft: CapturedDraft; mode: "normal" | "shell"; comments: PromptHistoryComment[] },
+  submission: { draft: CapturedDraft; mode: "normal" | "shell" | "btw" | "goal"; comments: PromptHistoryComment[] },
   back: ClearedComposer,
 ) {
   const target = submission.draft.target

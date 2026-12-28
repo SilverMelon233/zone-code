@@ -76,7 +76,7 @@ const MobilePanelDrawer = lazy(async () => {
   return { default: MobilePanelDrawer }
 })
 
-type ComposerMode = "normal" | "shell"
+type ComposerMode = "normal" | "shell" | "btw" | "goal"
 
 const COMPOSER_SUGGESTION_MAX_HEIGHT = 320
 
@@ -221,18 +221,11 @@ export function ComposerEditor(props: ComposerEditorProps) {
 
   const mode = createMemo(() => props.controller.mode())
 
-  const activeAttachmentID = createMemo(() => {
-    if (state.popover.type !== "context") return undefined
-    const id = composerPopoverActiveID(state)
-
-    if (!id?.startsWith("attachment:")) return undefined
-
-    return id.slice("attachment:".length)
-  })
+  const activeAttachmentID = () => undefined
 
   const buttons = createMemo(() => ({
-    opacity: mode() === "normal" ? 1 : 0,
-    "pointer-events": mode() === "normal" ? ("auto" as const) : ("none" as const),
+    opacity: mode() !== "shell" ? 1 : 0,
+    "pointer-events": mode() !== "shell" ? ("auto" as const) : ("none" as const),
     transition: "opacity 200ms ease",
   }))
 
@@ -254,12 +247,12 @@ export function ComposerEditor(props: ComposerEditorProps) {
   // Kept out of JSX: an inline ternary prop compiles to a memo created on every read, and the popover reads
   // search from a ResizeObserver callback, where that memo has no owner and is never disposed.
   const search = () => {
-    if (state.popover.type !== "history" && state.popover.type !== "command-menu") return
+    if (state.popover.type !== "history") return
 
     return {
       value: state.popover.query,
-      label: i18n.t(state.popover.type === "history" ? "ui.promptInput.history" : "ui.promptInput.commands"),
-      placeholder: state.popover.type === "history" ? i18n.t("ui.promptInput.history.search") : "/",
+      label: i18n.t("ui.promptInput.history"),
+      placeholder: i18n.t("ui.promptInput.history.search"),
       onValueChange: props.controller.setQuery,
       onKeyDown: props.controller.onKeyDown,
     }
@@ -287,12 +280,12 @@ export function ComposerEditor(props: ComposerEditorProps) {
         <ComposerEditorPopover
           id={suggestionsID}
           emptyLabel={i18n.t("ui.promptInput.noMatchingItems")}
-          label={i18n.t(state.popover.type === "context" ? "ui.promptInput.context" : "ui.promptInput.commands")}
+          label={i18n.t("ui.promptInput.history")}
           items={props.controller.suggestions()}
           boundary={props.suggestionBoundary}
           activeID={composerPopoverActiveID(state)}
           search={search()}
-          history={state.popover.type === "history" ? mode() : undefined}
+          history={state.popover.type === "history" ? (mode() === "shell" ? "shell" : "normal") : undefined}
           // Clicking into the draft keeps the previewed entry to edit; anywhere else cancels back to the draft.
           onClose={(target) =>
             props.controller.dispatch({ type: editor?.contains(target) ? "popover.close" : "popover.dismiss" })
@@ -330,7 +323,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
           style={{ "--composer-fade-bottom": `${fadeBottom()}px` }}
           onScroll={updateScroll}
         >
-          <Show when={mode() === "normal"}>
+          <Show when={mode() !== "shell"}>
             <ComposerAttachments
               attachments={props.controller.attachments()}
               uploads={props.controller.uploads()}
@@ -351,7 +344,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
               onQuoteFocus={props.controller.focusQuotePrompt}
               onQuoteComment={(quote, comment) => props.controller.commentQuote(quote.key, comment)}
               quoteSubmit={view.submit.quote}
-              searchPaths={props.controller.searchPaths}
             />
           </Show>
 
@@ -383,18 +375,18 @@ export function ComposerEditor(props: ComposerEditorProps) {
                     )
                   : undefined
               }
-              dir={mode() === "normal" ? "auto" : "ltr"}
+              dir={mode() !== "shell" ? "auto" : "ltr"}
               contenteditable={!props.disabled && !props.readOnly}
-              autocapitalize={mode() === "normal" ? "sentences" : "off"}
-              autocorrect={mode() === "normal" ? "on" : "off"}
+              autocapitalize={mode() !== "shell" ? "sentences" : "off"}
+              autocorrect={mode() !== "shell" ? "on" : "off"}
               enterkeyhint={touch() ? "enter" : undefined}
-              spellcheck={mode() === "normal"}
+              spellcheck={mode() !== "shell"}
               // @ts-expect-error
               autocomplete="off"
               class="relative z-10 block w-full whitespace-pre-wrap bg-transparent ps-4 pe-[var(--composer-scroll-end)] pt-4 pb-2 text-[13px] font-[440] leading-5 text-v2-text-text-base focus:outline-none [&_[data-mention=file]]:text-syntax-property [&_[data-mention=attachment]]:text-syntax-property [&_[data-mention=agent]]:text-syntax-type [&_[data-mention=reference]]:text-v2-text-text-muted"
               classList={{ "font-mono! tracking-[-0.04px]": mode() === "shell", "opacity-50": props.disabled }}
               style={{
-                "unicode-bidi": mode() === "normal" ? "plaintext" : undefined,
+                "unicode-bidi": mode() !== "shell" ? "plaintext" : undefined,
                 "text-align": "start",
               }}
               onContextMenu={(event) => {
@@ -429,13 +421,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                 // Cmd+Return sends there.
                 if (touch() && event.key === "Enter" && !event.metaKey && !event.ctrlKey) return
 
-                // Capture the opening footprint before the controller applies its first history preview.
-                const height =
-                  !isComposerPopoverOpen(state) && event.shiftKey && event.key === "ArrowUp"
-                    ? composer?.getBoundingClientRect().height
-                    : undefined
-
-                if (!view.draftOnly && props.controller.onKeyDown(event, height)) return
+                if (!view.draftOnly && props.controller.onKeyDown(event)) return
 
                 const mod = event.metaKey || event.ctrlKey
 
@@ -510,15 +496,19 @@ export function ComposerEditor(props: ComposerEditorProps) {
             />
             <Show when={!props.controller.value()}>
               <div
-                dir={mode() === "normal" ? "auto" : "ltr"}
+                dir={mode() !== "shell" ? "auto" : "ltr"}
                 class="pointer-events-none absolute inset-x-0 top-0 ps-4 pe-[var(--composer-scroll-end)] pt-4 text-[13px] font-[440] leading-5 text-v2-text-text-faint"
                 classList={{ "font-mono! tracking-[-0.04px]": mode() === "shell" }}
-                style={{ "unicode-bidi": mode() === "normal" ? "plaintext" : undefined, "text-align": "start" }}
+                style={{ "unicode-bidi": mode() !== "shell" ? "plaintext" : undefined, "text-align": "start" }}
               >
                 {view.placeholder?.() ??
                   (mode() === "shell"
                     ? i18n.t("ui.promptInput.placeholder.shell")
-                    : i18n.t("ui.promptInput.placeholder.normal", { slash: "/", at: "@" }))}
+                    : mode() === "btw"
+                      ? i18n.t("ui.promptInput.placeholder.btw")
+                      : mode() === "goal"
+                        ? i18n.t("ui.promptInput.placeholder.goal")
+                        : i18n.t("ui.promptInput.placeholder.normal", { slash: "/", at: "@" }))}
               </div>
             </Show>
           </div>
@@ -536,13 +526,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                 disabled={view.draftOnly || mode() === "shell"}
                 title={i18n.t("ui.promptInput.add")}
                 attachLabel={i18n.t("ui.promptInput.attachments")}
-                commandsLabel={i18n.t("ui.promptInput.commands")}
-                contextLabel={i18n.t("ui.promptInput.context")}
-                shellLabel={i18n.t("ui.promptInput.shell")}
                 onAttach={props.controller.attach}
-                onCommands={props.controller.openCommands}
-                onContext={props.controller.openContext}
-                onShell={props.controller.openShell}
               />
             </div>
           </Show>
@@ -561,11 +545,11 @@ export function ComposerEditor(props: ComposerEditorProps) {
             style={buttons()}
           >
             <div ref={controlsContent} class="flex h-full w-max min-w-full items-center gap-0.5">
-              <Show when={view.agent} keyed>
+              <Show when={view.mode} keyed>
                 {(control) => (
                   <ComposerEditorConfiguredSelect
                     fitMenuToOptions
-                    title={i18n.t("ui.promptInput.chooseAgent")}
+                    title={i18n.t("ui.promptInput.chooseMode")}
                     control={control}
                   />
                 )}
@@ -602,27 +586,11 @@ export function ComposerEditor(props: ComposerEditorProps) {
           </div>
           <Show when={!touch()}>
             <div data-slot="composer-actions" class="flex shrink-0 items-center">
-              <Show when={mode() === "normal"}>
+              <Show when={mode() !== "shell"}>
                 <ComposerEditorAlternateDelivery
                   controller={props.controller}
                   firstLabel={props.queueFirstLabel}
                 />
-              </Show>
-              <Show when={mode() === "shell"}>
-                <Button
-                  data-action="composer-exit-shell"
-                  type="button"
-                  variant="ghost-faint"
-                  size="small"
-                  class="me-3 gap-1.5 px-1.5"
-                  onClick={() => {
-                    // Before the mode change unmounts this button, so focus keeps its ring state.
-                    props.controller.restoreFocus()
-                    props.controller.dispatch({ type: "mode.normal" })
-                  }}
-                >
-                  {i18n.t("ui.promptInput.exitShell")}
-                </Button>
               </Show>
               <ComposerEditorSubmitButton
                 mode={mode()}
@@ -839,7 +807,6 @@ function ComposerAttachments(props: {
   onQuoteFocus?: () => void
   onQuoteComment?: (quote: Extract<ComposerComment, { type: "quote" }>, comment: string) => void
   quoteSubmit?: ComposerEditorModel["view"]["submit"]["quote"]
-  searchPaths?: (query: string) => Promise<string[]>
 }) {
   const i18n = useI18n()
   const percent = (upload: Upload) => (upload.size === 0 ? 100 : Math.floor((upload.loaded / upload.size) * 100))
@@ -1076,7 +1043,6 @@ function ComposerAttachments(props: {
                   text={current.text}
                   comment={current.comment ?? ""}
                   view={selectQuoteCommentView(props.quoteComment.state(), current.key, current.comment ?? "")}
-                  mention={(query) => props.searchPaths?.(query) ?? Promise.resolve([])}
                   onInput={props.quoteComment.setDraft}
                   send={
                     props.quoteSubmit && {
@@ -1109,13 +1075,7 @@ function ComposerEditorAddMenu(props: {
   disabled?: boolean
   title: string
   attachLabel: string
-  commandsLabel: string
-  contextLabel: string
-  shellLabel: string
   onAttach: () => void
-  onCommands: () => void
-  onContext: () => void
-  onShell: () => void
 }) {
   const focus = pointerFocusReturn()
 
@@ -1142,10 +1102,6 @@ function ComposerEditorAddMenu(props: {
             style={{ "min-width": "180px" }}
           >
             <Menu.Item onSelect={props.onAttach}>{props.attachLabel}</Menu.Item>
-            <Menu.Separator />
-            <Menu.Item onSelect={props.onCommands}>{props.commandsLabel}</Menu.Item>
-            <Menu.Item onSelect={props.onContext}>{props.contextLabel}</Menu.Item>
-            <Menu.Item onSelect={props.onShell}>{props.shellLabel}</Menu.Item>
           </Menu.Content>
         </Menu.Portal>
       </Menu>
@@ -1663,7 +1619,7 @@ function ComposerEditorSubmitButton(props: {
         data-action="composer-submit"
         type="button"
         disabled={!props.stopping && props.disabled}
-        tabIndex={props.mode === "normal" ? undefined : -1}
+        tabIndex={props.mode !== "shell" ? undefined : -1}
         icon={
           props.busy && !props.stopping ? (
             <Loader class="size-4" />
@@ -1753,56 +1709,16 @@ function ComposerEditorTouchBar(props: { controller: ComposerEditorModel; docked
           !!props.docked,
       }}
     >
-      <Show
-        when={props.controller.mode() === "normal"}
-        fallback={
-          <Button
-            data-action="composer-exit-shell"
-            variant="ghost-muted"
-            class="h-11 rounded-lg px-3 text-[15px] leading-5"
-            onMouseDown={keep}
-            onClick={() => {
-              props.controller.restoreFocus()
-              props.controller.dispatch({ type: "mode.normal" })
-            }}
-          >
-            {i18n.t("ui.promptInput.exitShell")}
-          </Button>
-        }
-      >
-        <IconButton
-          data-action="composer-attach-file"
-          variant="ghost-muted"
-          class="size-11 rounded-lg"
-          icon={<Icon name="plus" />}
-          aria-label={i18n.t("ui.promptInput.add")}
-          disabled={view.draftOnly}
-          onMouseDown={keep}
-          onClick={props.controller.attach}
-        />
-        <For
-          each={
-            [
-              { action: "composer-commands", glyph: "/", label: "ui.promptInput.commands", run: "openCommands" },
-              { action: "composer-context", glyph: "@", label: "ui.promptInput.context", run: "openContext" },
-              { action: "composer-shell", glyph: "!", label: "ui.promptInput.shell", run: "openShell" },
-            ] as const
-          }
-        >
-          {(key) => (
-            <IconButton
-              data-action={key.action}
-              variant="ghost-muted"
-              class="size-11 rounded-lg"
-              icon={<span class="font-mono text-[17px] leading-5">{key.glyph}</span>}
-              aria-label={i18n.t(key.label)}
-              disabled={view.draftOnly}
-              onMouseDown={keep}
-              onClick={() => props.controller[key.run]()}
-            />
-          )}
-        </For>
-      </Show>
+      <IconButton
+        data-action="composer-attach-file"
+        variant="ghost-muted"
+        class="size-11 rounded-lg"
+        icon={<Icon name="plus" />}
+        aria-label={i18n.t("ui.promptInput.add")}
+        disabled={view.draftOnly}
+        onMouseDown={keep}
+        onClick={props.controller.attach}
+      />
       <div class="flex-1" />
       <Show
         when={!view.submit.stopping()}

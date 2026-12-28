@@ -1,12 +1,10 @@
 import { ImagePreview } from "@zonecode/ui/image-preview"
 import { useDialog } from "@zonecode/ui/context/dialog"
-import type { ReferenceInfo, SessionInfo } from "@zonecode/client/promise"
 import type { Links, MountedSession } from "@zonecode/plugin/gui"
 import { createComponent, createEffect, createMemo, on, onCleanup } from "solid-js"
 import { Predicate } from "effect"
-import type { ComposerSuggestion } from "./types"
 import { createComposerEditor, type ComposerEditorModel } from "./editor/interaction"
-import { selectionFromLines, type SelectedLineRange, useFile } from "@/workspaces/files/model"
+import { selectionFromLines, type SelectedLineRange } from "@/workspaces/files/model"
 import { useComments } from "@/composer/comments"
 import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -15,33 +13,23 @@ import { usePluginHost } from "@/runtime/plugin/host"
 import { usePluginAttachment } from "@/runtime/plugin/host-apis"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useZone } from "@/workspaces/zone"
-import { useData, useServer } from "@/runtime/server/current"
+import { useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { readLocalImage } from "@/runtime/server/image"
 import { showToast } from "@/shell/notifications/toast"
 import { formatServerError } from "@/runtime/server/errors"
-import { Session } from "@zonecode/schema/session"
 import { abort } from "@zonecode/util/abort"
-import { parseSessionMention } from "@zonecode/util/session-mention"
-import { createKnownServerSessions, createServerSessionEntries } from "@/shell/commands/palette"
-import { rankSessionTitle } from "./session-match"
-import { useTabs } from "@/shell/tabs/tabs"
 import type { ComposerAdapter, ComposerControls, ComposerQueue } from "./adapter"
-import { attachmentMentionLabels, isAttachment } from "./prompt-parts"
-import { isCommentItem, type AttachmentMentionPart } from "./state"
+import { isAttachment } from "./prompt-parts"
+import { isCommentItem } from "./state"
 import type { ComposerAttachment } from "./types"
 import type { PromptHistoryComment } from "./history/entry"
 import { createComposerHistory } from "./history/store"
 import { createComposerSubmit } from "./submit"
 import { composerSubmitView } from "./machine"
 import { useAttachmentDestination } from "./attachments/destination"
-import { parseClientSlashCommand } from "./client-slash-command"
 
 const NO_ATTACHMENTS: ComposerAttachment[] = []
-
-const NO_ATTACHMENT_MENTIONS: AttachmentMentionPart[] = []
-
-const NO_SUGGESTIONS: ComposerSuggestion[] = []
 
 function sameAttachments(a: readonly ComposerAttachment[], b: readonly ComposerAttachment[]) {
   if (a.length !== b.length) return false
@@ -63,12 +51,6 @@ function sameAttachments(a: readonly ComposerAttachment[], b: readonly ComposerA
   })
 }
 
-function sameAttachmentMentions(a: readonly AttachmentMentionPart[], b: readonly AttachmentMentionPart[]) {
-  if (a.length !== b.length) return false
-
-  return a.every((item, index) => item.attachmentID === b[index]!.attachmentID && item.content === b[index]!.content)
-}
-
 export type ComposerModel = ComposerEditorModel & {
   readonly model: ComposerControls["model"]
 }
@@ -81,13 +63,11 @@ const sendFailedTitle = {
 
 export function createComposerModel(adapter: ComposerAdapter, options?: { queue?: ComposerQueue }): ComposerModel {
   const sdk = useZone()
-  const data = useData()
   const server = useServer()
 
   const available = () =>
     server.conn.type !== "plugin" || !server.conn.managed || server.ctx.sdk.connection.status() === "connected"
 
-  const files = useFile()
   const links = usePluginHost().links
   const plugins = usePluginAttachment()
   const comments = useComments()
@@ -96,7 +76,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   const language = useLanguage()
   const platform = usePlatform()
   const serverSDK = useServerSDK()
-  const tabs = useTabs()
   const prompt = adapter.state
   let editor: HTMLDivElement | undefined
   // Editor actions write the captured store directly, rather than going through the context methods.
@@ -117,13 +96,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   const mode = () => prompt.mode.current()
   const history = createComposerHistory()
 
-  const recent = createMemo(() => {
-    const all = plugins.files.opened()
-    const active = plugins.files.active()
-
-    return active ? [active, ...all.filter((path) => path !== active)] : all
-  })
-
   const attachments = createMemo(
     () => {
       const items = prompt.current().filter(isAttachment)
@@ -132,16 +104,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     },
     NO_ATTACHMENTS,
     { equals: sameAttachments },
-  )
-
-  const attachmentPills = createMemo(
-    () => {
-      const items = prompt.current().filter((part): part is AttachmentMentionPart => part.type === "attachment")
-
-      return items.length ? items : NO_ATTACHMENT_MENTIONS
-    },
-    NO_ATTACHMENT_MENTIONS,
-    { equals: sameAttachmentMentions },
   )
 
   const commentCount = createMemo(() => {
@@ -165,9 +127,9 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     if (mode() === "shell") return language.t("prompt.placeholder.shell", { example: "git status" })
 
     if (adapter.working() || (options?.queue?.count() ?? 0) > 0)
-      return language.t("ui.promptInput.placeholder.followUp", { slash: "/", at: "@" })
+      return language.t("ui.promptInput.placeholder.followUp")
 
-    return language.t("ui.promptInput.placeholder.normal", { slash: "/", at: "@" })
+    return language.t("ui.promptInput.placeholder.normal")
   }
 
   const historyComments = () => {
@@ -226,146 +188,12 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     ])
   }
 
-  const referenceDescription = (reference: ReferenceInfo) =>
-    reference.source.type === "git" ? reference.source.repository : reference.source.path
-
-  const references = createMemo(() =>
-    (data.zone.reference.list(sdk().ref) ?? [])
-      .filter((reference) => !reference.hidden)
-      .map((reference) => ({
-        id: `reference:${reference.name}`,
-        kind: "reference" as const,
-        label: `@${reference.name}`,
-        path: reference.path,
-        description: reference.description ?? referenceDescription(reference),
-        mention: {
-          type: "file" as const,
-          path: reference.path,
-          content: `@${reference.name}`,
-          start: 0,
-          end: 0,
-          mime: "application/x-directory",
-          filename: reference.name,
-        },
-      })),
-  )
-
-
-  // Keep searched sessions local until one is actually picked, so opening `@` does not flush the global session
-  // store once per search result across every open tab.
-  const searchedSessions = new Map<string, SessionInfo>()
-
-  const sessions = createServerSessionEntries({
-    server: server.key,
-    known: createKnownServerSessions(() => server.ctx),
-    apply: server.ctx.data.session.apply,
-    projects: server.ctx.projects.list,
-    load: async (search, signal) => {
-      const page = await serverSDK.api.session.list({ parentID: null, search, archived: false, limit: 50 }, { signal })
-      page.data.forEach((session) => searchedSessions.set(session.id, session))
-
-      return page
-    },
-    get: async (sessionID, signal) => {
-      const session = await serverSDK.api.session.get({ sessionID }, { signal })
-      searchedSessions.set(session.id, session)
-
-      return session
-    },
-    untitled: () => language.t("command.session.new"),
-    category: () => language.t("command.category.session"),
-    recentCategory: () => language.t("palette.group.recentSessions"),
-    recentLimit: Number.POSITIVE_INFINITY,
-  })
-
-  const attachedMentions = createMemo<ComposerSuggestion[]>(() => {
-    const items = attachments()
-
-    if (items.length === 0) return NO_SUGGESTIONS
-    const labels = attachmentMentionLabels(items, attachmentPills())
-
-    return items.map((attachment) => {
-      const label = labels.get(attachment.id) ?? attachment.filename
-      const detail = attachment.type === "path" ? attachment.path : attachment.sourcePath
-
-      return {
-        id: `attachment:${attachment.id}`,
-        kind: "attachment" as const,
-        label,
-        description: detail && detail !== label ? detail : undefined,
-        attachment,
-        mention: {
-          type: "attachment" as const,
-          attachmentID: attachment.id,
-          filename: attachment.filename,
-          mime: attachment.mime,
-          content: `@${label}`,
-          start: 0,
-          end: 0,
-        },
-      }
-    })
-  })
-
-  const context = createMemo<ComposerSuggestion[]>(() => [
-    ...attachedMentions(),
-    ...references(),
-    ...adapter
-      .controls()
-      .agents.available.filter((agent) => !agent.hidden && agent.mode !== "primary")
-      .map((agent) => ({
-        id: `agent:${agent.name}`,
-        kind: "agent" as const,
-        label: `@${agent.name}`,
-        mention: { type: "agent" as const, name: agent.name, content: `@${agent.name}`, start: 0, end: 0 },
-      })),
-    ...recent().map((path) => ({
-      id: `file:${path}`,
-      kind: "file" as const,
-      label: path,
-      path,
-      recent: true,
-      mention: { type: "file" as const, path, content: `@${path}`, start: 0, end: 0 },
-    })),
-  ])
-
-  const slashCommands = createMemo(() => [
-    ...(data.zone.command.list(sdk().ref) ?? []).map((item) => ({
-      id: `custom.${item.name}`,
-      trigger: item.name,
-      title: item.name,
-      description: item.description,
-      type: "custom" as const,
-    })),
-    ...command.options
-      .filter((item) => !item.disabled && !item.id.startsWith("suggested.") && item.slash)
-      .map((item) => ({
-        id: item.id,
-        trigger: item.slash!,
-        title: item.title,
-        description: item.description,
-        arguments: item.slashArguments,
-        type: "builtin" as const,
-      })),
-  ])
-
-  const commands = createMemo<ComposerSuggestion[]>(() => [
-    ...slashCommands().map((item) => ({
-      id: item.id,
-      kind: "command" as const,
-      label: `/${item.trigger}`,
-      trigger: item.trigger,
-      title: item.title,
-      description: item.description,
-    })),
-  ])
-
   const variants = createMemo(() => ["default", ...adapter.controls().model.selection.variant.list()])
 
   const submission = createComposerSubmit({
     adapter,
     mode,
-    commands: () => data.zone.command.list(sdk().ref),
+    commands: () => undefined,
     editor: () => editor,
     queueScroll: () => requestAnimationFrame(() => editor?.scrollIntoView({ block: "nearest" })),
     addToHistory: (value, mode) => controller.addHistory(value, mode),
@@ -404,13 +232,14 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       restore: restoreHistoryComments,
     },
     clientCommand: (text) => {
-      const selected = parseClientSlashCommand(slashCommands(), text)
+      if (mode() !== "btw" || !text.trim()) return
 
-      if (!selected) return
+      const option = command.options.find((item) => item.slash === "btw" && !item.disabled)
 
-      // A command declines only keys, so a slash command's `false` means nothing more.
+      if (!option) return
+
       return async () => {
-        await command.trigger(selected.id, "slash", selected.input)
+        await command.trigger(option.id, "slash", text)
       }
     },
   })
@@ -429,66 +258,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       // SAFETY: `entries` stores each entry's comments as its metadata, and the editor restores only metadata it read there.
       restore: (metadata) => restoreHistoryComments(metadata as PromptHistoryComment[]),
     },
-    commands,
-    context,
     // The server narrows by the first word; the title match then needs the whole query.
-    requestSessionSearch: (word, signal) => sessions.search(word, signal).then(() => undefined),
-    searchSessions: (query) => {
-      const zone = sdk().current?.zone
-
-      const open = new Set(
-        tabs.store.flatMap((tab) => (tab.type === "session" && tab.server === server.key ? [tab.sessionId] : [])),
-      )
-
-      return sessions
-        .items("")
-        .flatMap((entry) => {
-          if (adapter.kind === "active-session" && entry.sessionID === adapter.session().id) return []
-          const mention = entry.sessionID && parseSessionMention(entry.sessionID)
-
-          if (!mention) return []
-          const local = !zone || entry.directory === sdk().directory
-
-          // A bare `@` offers this project's recent sessions; other projects appear once a title is typed.
-          if (!query && !local) return []
-          const rank = query ? rankSessionTitle(entry.title, query) : 0
-
-          if (rank === undefined) return []
-
-          const suggestion: ComposerSuggestion = {
-            id: `session:${mention.id}`,
-            kind: "session",
-            label: entry.title,
-            description: entry.description,
-            mention: {
-              type: "session",
-              id: Session.ID.make(mention.id),
-              content: `@${entry.title}`,
-              start: 0,
-              end: 0,
-            },
-          }
-
-          return [{ suggestion, local, rank, open: open.has(mention.id), updated: entry.updated ?? 0 }]
-        })
-        .toSorted(
-          (a, b) =>
-            Number(b.local) - Number(a.local) ||
-            a.rank - b.rank ||
-            Number(b.open) - Number(a.open) ||
-            b.updated - a.updated,
-        )
-        .slice(0, 5)
-        .map((item) => item.suggestion)
-    },
-    searchContextFiles: async (query, signal) =>
-      (await files.searchFilesAndDirectories(query, { signal })).map((path) => ({
-        id: `file:${path}`,
-        kind: "file",
-        label: path,
-        path,
-        mention: { type: "file", path, content: `@${path}`, start: 0, end: 0 },
-      })),
     onQuoteComment: (item, comment) => prompt.context.updateComment(item.commentID, { comment }),
     quoteComment: prompt.quoteComment,
     onContextRemove(item) {
@@ -534,24 +304,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
 
       if (adapter.kind === "active-session") adapter.setEditor(editor)
     },
-    onSuggestionSelect(item) {
-      if (item.kind === "session" && item.mention?.type === "session") {
-        const session = searchedSessions.get(item.mention.id)
-
-        if (session) data.session.remember(session)
-
-        return
-      }
-
-      if (item.kind !== "command") return
-      const selected = slashCommands().find((entry) => entry.id === item.id)
-
-      if (!selected || selected.type === "custom") return
-
-      if (selected.arguments) return
-
-      return () => command.trigger(selected.id, "slash")
-    },
     attachments: {
       picker: platform.openAttachmentPickerDialog,
       directory: () => sdk().directory,
@@ -577,6 +329,36 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     },
     view: {
       placeholder,
+      get mode() {
+        const agents = adapter.controls().agents
+        const options = [
+          ...agents.options.map((name) => ({ id: `agent:${name}`, label: name })),
+          { id: "mode:btw", label: language.t("composer.mode.btw") },
+          { id: "mode:shell", label: language.t("composer.mode.shell") },
+          { id: "mode:goal", label: language.t("composer.mode.goal") },
+        ]
+        const currentMode = mode()
+
+        return {
+          options: () => options,
+          current: () =>
+            currentMode === "btw" || currentMode === "shell" || currentMode === "goal"
+              ? `mode:${currentMode}`
+              : `agent:${agents.current}`,
+          onSelect: (value: string) => {
+            if (value === "mode:btw" || value === "mode:shell" || value === "mode:goal") {
+              controller.setMode(value.slice("mode:".length) as "btw" | "shell" | "goal")
+
+              return
+            }
+
+            if (value.startsWith("agent:")) {
+              controller.setMode("normal")
+              agents.select(value.slice("agent:".length))
+            }
+          },
+        }
+      },
       get agent() {
         const agents = adapter.controls().agents
 

@@ -68,7 +68,8 @@ export function createBtw(ctx: SetupContext<typeof Btw>) {
     }
 
     if (effect.type === "open-tab") {
-      ctx.layout.open(`${ctx.id}:${effect.id}`, session, { tab: "select" })
+      // On narrow screens, keep the conversation and let the pill offer the panel; desktop opens the side tab.
+      if (!ctx.layout.narrow()) ctx.layout.open(`${ctx.id}:${effect.id}`, session, { tab: "select" })
 
       return
     }
@@ -179,8 +180,28 @@ export function createBtw(ctx: SetupContext<typeof Btw>) {
     )
   }
 
+  const latest = (session: MountedSession) => {
+    const current = state()
+    const live = current.status === "active" ? current.sessions.get(session.key) : undefined
+    const stored = saved(session) ?? []
+    const entries = [
+      ...stored.map((chat) => ({ id: chat.id, created: chat.created ?? 0 })),
+      ...[...(live ?? new Map()).values()].map((chat) => ({ id: chat.id, created: chat.created ?? 0 })),
+    ]
+
+    const top = entries.toSorted((a, b) => b.created - a.created)[0]
+
+    return top ? { id: top.id, view: btwChatView(state(), saved(session), session.key, top.id) } : undefined
+  }
+
+  const clear = (session: MountedSession, id: string) => {
+    dispatch({ type: "chat.removed", sessionKey: session.key, id }, session)
+  }
+
   return {
     ask,
+    latest,
+    clear,
     tab: (session: MountedSession, id: string) => btwTabView(state(), saved(session), session.key, id),
     view: (session: MountedSession, id: string) => btwChatView(state(), saved(session), session.key, id),
     retry: (session: MountedSession, id: string) => {

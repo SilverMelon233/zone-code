@@ -12,9 +12,9 @@ import { clonePrompt } from "../prompt-parts"
 import { PromptHistoryState } from "../schema"
 
 export type ComposerHistoryStore = {
-  entries: (mode: "normal" | "shell") => PromptHistoryStoredEntry[]
-  add: (prompt: Prompt, mode: "normal" | "shell", comments: PromptHistoryComment[]) => void
-  remove: (prompt: Prompt, mode: "normal" | "shell", comments: PromptHistoryComment[]) => void
+  entries: (mode: "normal" | "shell" | "btw" | "goal") => PromptHistoryStoredEntry[]
+  add: (prompt: Prompt, mode: "normal" | "shell" | "btw" | "goal", comments: PromptHistoryComment[]) => void
+  remove: (prompt: Prompt, mode: "normal" | "shell" | "btw" | "goal", comments: PromptHistoryComment[]) => void
 }
 
 type PromptHistoryState = typeof PromptHistoryState.Type
@@ -63,7 +63,7 @@ export function createComposerHistory() {
 
   return {
     ...history,
-    add(prompt: Prompt, mode: "normal" | "shell", comments: PromptHistoryComment[]) {
+    add(prompt: Prompt, mode: "normal" | "shell" | "btw" | "goal", comments: PromptHistoryComment[]) {
       const ready = mode === "shell" ? shellInit : normalInit
 
       if (!(ready instanceof Promise)) return history.add(prompt, mode, comments)
@@ -71,7 +71,7 @@ export function createComposerHistory() {
       const metadata = clonePromptHistoryComments(comments)
       void ready.then(() => history.add(saved, mode, metadata))
     },
-    remove(prompt: Prompt, mode: "normal" | "shell", comments: PromptHistoryComment[]) {
+    remove(prompt: Prompt, mode: "normal" | "shell" | "btw" | "goal", comments: PromptHistoryComment[]) {
       const ready = mode === "shell" ? shellInit : normalInit
 
       if (!(ready instanceof Promise)) return history.remove(prompt, mode, comments)

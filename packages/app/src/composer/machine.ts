@@ -10,7 +10,7 @@ import type { ComposerStateTarget } from "./submission-state"
 
 export type ComposerSubmission = {
   id: SessionMessage.ID
-  mode: "normal" | "shell"
+  mode: "normal" | "shell" | "btw" | "goal"
   prompt: Prompt
   context: ComposerStore["context"]["items"]
   text: string
@@ -102,7 +102,7 @@ export type SubmitSnapshot = {
   /** The composer's prompt as JSON, to notice an edit while the send is held. */
   serialized: string
   text: string
-  mode: "normal" | "shell"
+  mode: "normal" | "shell" | "btw" | "goal"
   alternate: boolean
   first?: boolean
   delivery: ComposerDelivery
@@ -188,7 +188,7 @@ export type ComposerSubmitEffect =
       context: ComposerSubmission["context"]
       sources: CapturedDraft["sources"]
     }
-  | { type: "history.record"; prompt: Prompt; mode: "normal" | "shell" }
+  | { type: "history.record"; prompt: Prompt; mode: "normal" | "shell" | "btw" | "goal" }
   | {
       type: "handoff"
       attempt: number
@@ -396,7 +396,7 @@ function submit(state: ComposerSubmitState, snapshot: SubmitSnapshot, done: Subm
   if (state.type !== "idle") return { state, effects: [{ type: "done", done, sent: false }] }
   const attempt = state.attempt + 1
 
-  if (snapshot.mode === "normal" && snapshot.clientCommand)
+  if ((snapshot.mode === "normal" || snapshot.mode === "btw") && snapshot.clientCommand)
     return {
       state: { type: "running", attempt, gate: "none", done },
       effects: [{ type: "command.run", attempt, prompt: snapshot.draft.prompt, run: snapshot.clientCommand }],
@@ -436,7 +436,12 @@ function prepare(
   cleared: Prompt | undefined,
 ): ComposerSubmitTransition {
   // Capture command intent before starting a session in a worktree whose catalog has not loaded.
-  const command = snapshot.mode === "normal" ? findCommand(snapshot.commands, snapshot.text) : undefined
+  const command =
+    snapshot.mode === "normal"
+      ? findCommand(snapshot.commands, snapshot.text)
+      : snapshot.mode === "goal"
+        ? { command: "goal", arguments: snapshot.text.trim() }
+        : undefined
 
   const kind: SubmissionKind =
     snapshot.mode === "shell" ? { type: "shell" } : command ? { type: "command", command } : { type: "prompt" }
@@ -474,7 +479,11 @@ function prepare(
 }
 
 function showsWhileHeld(snapshot: SubmitSnapshot) {
-  return snapshot.mode === "normal" && snapshot.delivery === "steer" && !parseSlashCommand(snapshot.text)
+  return (
+    (snapshot.mode === "normal" || snapshot.mode === "goal") &&
+    snapshot.delivery === "steer" &&
+    !parseSlashCommand(snapshot.text)
+  )
 }
 
 // A shown hold returns its prompt to the composer it left and removes it from the timeline.
@@ -525,6 +534,8 @@ function blank(snapshot: SubmitSnapshot) {
   // A shell command needs text. Like the TUI's blank Enter, file chips alone send nothing; they wait for text.
   return (
     snapshot.mode === "shell" ||
+    snapshot.mode === "btw" ||
+    snapshot.mode === "goal" ||
     (!snapshot.draft.prompt.some(isAttachment) && !snapshot.draft.context.some(isCommentItem))
   )
 }

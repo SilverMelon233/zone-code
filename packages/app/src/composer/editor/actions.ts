@@ -42,7 +42,7 @@ export function createComposerEditorActions(input: ComposerStateStoreInput) {
       if (untrack(() => store().cursor) === cursor) return
       setStore()("cursor", cursor)
     },
-    setMode(mode: "normal" | "shell") {
+    setMode(mode: "normal" | "shell" | "btw" | "goal") {
       if (untrack(() => (store().mode ?? "normal") === mode)) return
       setStore()("mode", mode)
     },

@@ -101,7 +101,7 @@ export interface ComposerStateValue {
   }
   readonly mode: {
     readonly current: () => NonNullable<ComposerStore["mode"]>
-    readonly set: (mode: "normal" | "shell") => void
+    readonly set: (mode: "normal" | "shell" | "btw" | "goal") => void
   }
   readonly retry: {
     readonly current: () => ComposerStore["retry"]
@@ -152,7 +152,7 @@ function createComposerStateValue(store: ComposerStore, setStore: SetStoreFuncti
     },
     mode: {
       current: () => store.mode ?? "normal",
-      set: (mode: "normal" | "shell") => {
+      set: (mode: "normal" | "shell" | "btw" | "goal") => {
         if (untrack(() => (store.mode ?? "normal") === mode)) return
         setStore("mode", mode)
       },
