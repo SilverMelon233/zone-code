@@ -44,6 +44,7 @@
 /* Keep the strip mounted for tab shortcuts and session metadata while collapsed. */
 [data-slot="mobile-tabs-drawer"] {
   display: flex;
+  flex: 1;
   min-height: 0;
   flex-direction: column;
   gap: 8px;
@@ -61,6 +62,7 @@
 /* The drawer's customised/navigation sidebars grow to fill the drawer and scroll within their strip. */
 [data-slot="mobile-tabs-drawer-list"] > [data-slot="vertical-tabs"],
 [data-slot="mobile-tabs-drawer-list"] [data-slot="vertical-tabs-sidebar"] {
+  flex: 1;
   min-height: 0;
 }
 
@@ -71,6 +73,8 @@
 
 [data-slot="mobile-tabs-drawer"] [data-slot="vertical-tabs-scroll"] {
   min-height: 0;
+  flex: 1;
+  max-height: 100%;
   overscroll-behavior: contain;
 }
 
