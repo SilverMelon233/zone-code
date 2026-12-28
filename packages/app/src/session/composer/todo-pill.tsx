@@ -28,11 +28,7 @@ export function SessionTodoPill(props: { todos: readonly Todo[]; defaultOpen?: b
 
   return (
     // Sits beside the activity capsule, on the side away from the lane's aligned edge.
-    <div
-      data-component="session-todo-pill"
-      class="flex min-w-0 shrink"
-      classList={{ "-order-1": alignment() === "end", "order-1": alignment() !== "end" }}
-    >
+    <div data-component="session-todo-pill" class="flex shrink-0">
       <Popover
         open={state.open}
         onOpenChange={(open) => {

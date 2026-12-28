@@ -636,8 +636,6 @@ export interface ComposerPillView {
   readonly icon?: IconName
   /** Colors the capsule's icon. */
   readonly tone?: ComposerPillTone
-  /** Which edge of the composer lane the capsule sits on. Defaults to `start`. */
-  readonly align?: "start" | "end"
   /**
    * Accessible name, and the heading of the menu of `rows`, when it differs from `label`. The heading wraps to at most
    * three lines, then truncates. A pill's own popover (`menu`) has no heading; it takes this as its accessible name.

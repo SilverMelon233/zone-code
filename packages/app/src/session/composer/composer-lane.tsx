@@ -32,14 +32,17 @@ export function SessionComposerLane(props: ParentProps) {
     <div
       data-component="session-composer-lane"
       data-alignment={alignment()}
-      class="pointer-events-none absolute inset-x-0 bottom-full flex items-end gap-2 pb-2.5"
-      classList={{
-        "justify-start": alignment() === "start",
-        "justify-center": alignment() === "center",
-        "justify-end": alignment() === "end",
-      }}
+      class="pointer-events-none absolute inset-x-0 bottom-full flex items-end overflow-x-auto overflow-y-hidden overscroll-x-contain no-scrollbar"
     >
-      {props.children}
+      {/* Auto margins center or right-align the row while it fits, and collapse to zero when it overflows so the
+          whole row stays scrollable from its first pill. */}
+      <div
+        data-slot="session-composer-lane-row"
+        class="pointer-events-auto flex shrink-0 items-end gap-2 pb-2.5 pr-0.5"
+        classList={{ "ms-auto": alignment() === "end", "mx-auto": alignment() === "center" }}
+      >
+        {props.children}
+      </div>
     </div>
   )
 }

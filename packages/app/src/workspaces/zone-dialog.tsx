@@ -31,7 +31,6 @@ export type CreatedZone = {
 
 const MIB = 1024 * 1024
 
-
 /**
  * Opens the "new zone" dialog for a server. Every project is a new zone: zone-daemon creates it at
  * /home/<name>, and zonecode never turns its own filesystem into a project.
@@ -71,9 +70,9 @@ function CreateZoneDialog(props: {
   const global = useGlobal()
   const language = useLanguage()
   const [name, setName] = createSignal("")
-  const [memory, setMemory] = createSignal<number | undefined>(undefined)
-  const [cpu, setCpu] = createSignal<number | undefined>(undefined)
-  const [pids, setPids] = createSignal<number | undefined>(undefined)
+  const [memory, setMemory] = createSignal<number>(1024)
+  const [cpu, setCpu] = createSignal<number>(0.5)
+  const [pids, setPids] = createSignal<number>(1024)
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string | undefined>()
 
@@ -84,9 +83,7 @@ function CreateZoneDialog(props: {
     const invalid = zoneNameError(value)
     if (invalid) {
       setError(
-        invalid === "name"
-          ? language.t("workspace.zone.name.required")
-          : language.t("workspace.zone.name.invalid"),
+        invalid === "name" ? language.t("workspace.zone.name.required") : language.t("workspace.zone.name.invalid"),
       )
       return
     }
@@ -103,9 +100,9 @@ function CreateZoneDialog(props: {
     try {
       const zone = await ctx.sdk.api.zone.create({
         name: value,
-        ...(memMib === undefined ? {} : { memoryMax: Math.round(memMib * MIB) }),
-        ...(cpuValue === undefined ? {} : { cpuMax: cpuValue }),
-        ...(pidsValue === undefined ? {} : { pidsMax: Math.round(pidsValue) }),
+        memoryMax: Math.round(memMib * MIB),
+        cpuMax: cpuValue,
+        pidsMax: Math.round(pidsValue),
       })
       await props.onCreated(zone)
     } catch (cause) {
@@ -143,11 +140,11 @@ function CreateZoneDialog(props: {
                 label={language.t("zone.limits.memory")}
                 hint={language.t("zone.limits.memoryHint")}
                 steps={ZONE_MEMORY_STEPS}
-                value={memory() ?? 0}
+                value={memory()}
                 disabled={busy()}
                 format={(value) => formatZoneMemoryStep(language, value)}
                 onChange={(value) => {
-                  setMemory(value || undefined)
+                  setMemory(value)
                   setError(undefined)
                 }}
               />
@@ -156,11 +153,13 @@ function CreateZoneDialog(props: {
                 label={language.t("zone.limits.cpu")}
                 hint={language.t("zone.limits.cpuHint")}
                 steps={ZONE_CPU_STEPS}
-                value={cpu() ?? 0}
+                value={cpu()}
                 disabled={busy()}
-                format={(value) => (value <= 0 ? language.t("zone.limits.unlimited") : `${value} ${language.t("zone.limits.cpuUnit")}`)}
+                format={(value) =>
+                  value <= 0 ? language.t("zone.limits.unlimited") : `${value} ${language.t("zone.limits.cpuUnit")}`
+                }
                 onChange={(value) => {
-                  setCpu(value || undefined)
+                  setCpu(value)
                   setError(undefined)
                 }}
               />
@@ -169,10 +168,10 @@ function CreateZoneDialog(props: {
                 label={language.t("zone.limits.pids")}
                 hint={language.t("zone.limits.pidsHint")}
                 steps={ZONE_PIDS_STEPS}
-                value={pids() ?? 0}
+                value={pids()}
                 disabled={busy()}
                 onChange={(value) => {
-                  setPids(value || undefined)
+                  setPids(value)
                   setError(undefined)
                 }}
               />

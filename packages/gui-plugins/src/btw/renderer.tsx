@@ -55,7 +55,6 @@ const setup: Plugin.Setup<typeof Btw> = (ctx) => {
         label: ctx.t(running ? "pill.running" : failed ? "pill.failed" : "pill.done"),
         icon: "comment",
         tone: running ? undefined : failed ? "danger" : "success",
-        align: "end",
         title: view.phase === "loading" || view.phase === "missing" ? undefined : view.question,
       }
     },
@@ -72,7 +71,9 @@ const setup: Plugin.Setup<typeof Btw> = (ctx) => {
                   {value.phase === "loading" || value.phase === "missing" ? "" : value.question}
                 </p>
                 <div data-slot="btw-status" data-status={value.phase}>
-                  {ctx.t(value.phase === "running" ? "pill.running" : value.phase === "failed" ? "pill.failed" : "pill.done")}
+                  {ctx.t(
+                    value.phase === "running" ? "pill.running" : value.phase === "failed" ? "pill.failed" : "pill.done",
+                  )}
                 </div>
                 {value.phase === "answered" && (
                   <p dir="auto" data-slot="btw-answer" data-scrollable>
@@ -134,7 +135,14 @@ const setup: Plugin.Setup<typeof Btw> = (ctx) => {
     id: "main",
     region: "side",
     transient: true,
-    mobile: { get title() { return ctx.t("tab.title") }, order: 50, kind: "menu", icon: "comment" },
+    mobile: {
+      get title() {
+        return ctx.t("tab.title")
+      },
+      order: 50,
+      kind: "menu",
+      icon: "comment",
+    },
     // Layouts saved before plugins store the tab as "btw"; as a panel key it leaves like any unlisted transient tab.
     legacy: { btw: "main" },
     // One tab per question. A restored tab stays listed but hidden until the session's store loads so restore keeps

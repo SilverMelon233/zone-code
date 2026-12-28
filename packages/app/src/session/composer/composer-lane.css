@@ -91,3 +91,13 @@
     transform: translateY(4px) scale(0.98);
   }
 }
+
+/* Horizontal scrolling over the pills stays with the row: a touch drag scrolls it instead of the page. */
+[data-component="session-composer-lane"] {
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+}
+
+[data-component="session-composer-lane"] > [data-slot="session-composer-lane-row"] > * {
+  pointer-events: auto;
+}

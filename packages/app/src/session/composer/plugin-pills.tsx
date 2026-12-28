@@ -17,7 +17,6 @@ import { usePluginHost } from "@/runtime/plugin/host"
 import { Contribution } from "@/runtime/plugin/render"
 import { composerLanePlacement, type useComposerLaneAlignment } from "./composer-lane"
 
-
 type Alignment = ReturnType<ReturnType<typeof useComposerLaneAlignment>>
 
 const tones: Record<ComposerPillTone, string> = {
@@ -26,8 +25,8 @@ const tones: Record<ComposerPillTone, string> = {
   danger: "text-v2-state-fg-danger",
 }
 
-// Plugin pills in the composer lane, after the app's own: on the side away from the lane's aligned edge. A pill with
-// nothing to show renders no element, so the row hides while it is empty and takes no gap in the lane.
+// Plugin pills in the composer lane, after the app's own, left to right. A pill with nothing to show renders no
+// element, so the row hides while it is empty and takes no gap in the lane.
 export function SessionPluginPills(props: {
   session: MountedSession
   screen: SessionScreen
@@ -50,44 +49,23 @@ export function SessionPluginPills(props: {
     host.items(ComposerPill).toSorted((a, b) => (a.value.order ?? 0) - (b.value.order ?? 0)),
   )
 
-  const start = createMemo(() =>
-    items().filter((item) => item.value.show(input)?.align !== "end"),
-  )
-
-  const end = createMemo(() => items().filter((item) => item.value.show(input)?.align === "end"))
-
   return (
     <Show when={items().length > 0}>
-      <div data-component="session-plugin-pills" class="flex min-w-0 flex-1 items-center gap-2">
-        <div class="flex min-w-0 shrink items-center gap-2 [&:not(:has(*))]:hidden">
-          <For each={start()}>
-            {(item) => (
-              <Contribution plugin={item.plugin}>
-                {() => <PluginPill pill={item.value} input={input} alignment={alignment} />}
-              </Contribution>
-            )}
-          </For>
-        </div>
-        <div class="ms-auto flex min-w-0 shrink items-center gap-2 [&:not(:has(*))]:hidden">
-          <For each={end()}>
-            {(item) => (
-              <Contribution plugin={item.plugin}>
-                {() => <PluginPill pill={item.value} input={input} alignment={alignment} />}
-              </Contribution>
-            )}
-          </For>
-        </div>
+      <div data-component="session-plugin-pills" class="flex shrink-0 items-center gap-2 [&:not(:has(*))]:hidden">
+        <For each={items()}>
+          {(item) => (
+            <Contribution plugin={item.plugin}>
+              {() => <PluginPill pill={item.value} input={input} alignment={alignment} />}
+            </Contribution>
+          )}
+        </For>
       </div>
     </Show>
   )
 }
 
 function PluginPill(props: { pill: ComposerPill; input: ComposerPillProps; alignment: Accessor<Alignment> }) {
-  const alignment = createMemo(() => {
-    const view = props.pill.show(props.input)
-
-    return view?.align === "end" ? ("end" as const) : view?.align === "start" ? ("start" as const) : props.alignment()
-  })
+  const alignment = props.alignment
   const view = createMemo(() => props.pill.show(props.input))
   const [state, setState] = createStore({ open: false })
 

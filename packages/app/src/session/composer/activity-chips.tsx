@@ -178,8 +178,7 @@ export function SessionActivityChips(props: {
   const view = panel.view
 
   const counts = createMemo(() => view().counts, undefined, {
-    equals: (previous, next) =>
-      previous.subagents === next.subagents && previous.shells === next.shells,
+    equals: (previous, next) => previous.subagents === next.subagents && previous.shells === next.shells,
   })
 
   const active = () => view().active
@@ -284,7 +283,7 @@ export function SessionActivityChips(props: {
   // that starts while the session is open fades in.
   return (
     <Show when={active()}>
-      <div data-component="session-activity-chips" class="flex min-w-0 shrink items-center">
+      <div data-component="session-activity-chips" class="flex shrink-0 items-center">
         <Menu gutter={8} placement={composerLanePlacement(alignment())} open={view().open} onOpenChange={panel.toggle}>
           <Menu.Trigger
             as="button"
@@ -406,9 +405,7 @@ export function SessionActivityChips(props: {
                         )
                       }}
                     </Key>
-                    <Show
-                      when={props.subagents.length > 0 && props.shells.length > 0}
-                    >
+                    <Show when={props.subagents.length > 0 && props.shells.length > 0}>
                       <Menu.Separator />
                     </Show>
                     <Key each={props.shells} by="key">
