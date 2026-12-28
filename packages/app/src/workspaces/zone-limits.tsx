@@ -43,9 +43,9 @@ export function zoneNameFromHome(home: string) {
 }
 
 
-export const ZONE_MEMORY_STEPS = [0, 1, 2, 4, 8, 16, 32, 64, 128]
-export const ZONE_CPU_STEPS = [0, 1, 2, 4, 8, 16, 32, 64]
-export const ZONE_PIDS_STEPS = [0, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768]
+export const ZONE_MEMORY_STEPS = [1, 2, 4, 8, 16, 32, 64, 128, 0]
+export const ZONE_CPU_STEPS = [1, 2, 4, 8, 16, 32, 64, 0]
+export const ZONE_PIDS_STEPS = [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 0]
 
 export function nearestStepIndex(steps: readonly number[], value: number) {
   let best = 0
@@ -98,11 +98,6 @@ export function ZoneStepSlider(props: {
         aria-valuetext={label(props.steps[index()] ?? 0)}
         onInput={(event) => props.onChange(props.steps[Number(event.currentTarget.value)] ?? 0)}
       />
-      <span class="flex justify-between text-10-regular text-v2-text-text-faint" aria-hidden="true">
-        {props.steps.map((step) => (
-          <span>{label(step)}</span>
-        ))}
-      </span>
     </label>
   )
 }
