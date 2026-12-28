@@ -37,10 +37,6 @@ export function apply(db: Database) {
   })
 }
 
-/**
- * Older builds keyed saved permissions, artifacts and sessions by `project_id`. Upgrade those tables in place to the
- * zone schema, keeping sessions, so a pre-existing data directory keeps working after the project model was removed.
- */
 function upgradeLegacyZoneSchema(db: Database, tableNames: readonly string[]) {
   return Effect.gen(function* () {
     const has = (name: string) => tableNames.includes(name)
@@ -49,13 +45,6 @@ function upgradeLegacyZoneSchema(db: Database, tableNames: readonly string[]) {
         Effect.map((rows) => new Set(rows.map((row) => row.name))),
       )
 
-    // SQLite rewrites views and triggers that reference a renamed table, so a half-finished upgrade can leave them
-    // pointing at the temporary `session_v2_legacy` name. Drop those so MessageChain and the search index rebuild them.
-    const stale = yield* db.all<{ type: string; name: string }>(
-      sql`SELECT type, name FROM sqlite_master WHERE type IN ('view', 'trigger') AND sql LIKE '%session_v2_legacy%'`,
-    )
-    for (const object of stale) yield* db.run(sql.raw(`DROP ${object.type === "view" ? "VIEW" : "TRIGGER"} IF EXISTS \`${object.name}\``))
-
     const permission = yield* columns("permission")
     const artifact = yield* columns("artifact")
     const session = yield* columns("session_v2")
@@ -63,6 +52,15 @@ function upgradeLegacyZoneSchema(db: Database, tableNames: readonly string[]) {
     const legacyArtifact = artifact.has("project_id") && !artifact.has("zone")
     const legacySession = session.has("project_id") || session.has("path")
     const legacyTables = ["project", "project_directory", "worktree", "env_secret"].filter(has)
+
+    // SQLite rewrites views and triggers that mention a renamed table, and a half-finished upgrade can leave them
+    // pointing at a temporary name. Drop every view and trigger that mentions `session_v2`; MessageChain and the
+    // search index recreate the ones they own below and on their next ensure.
+    const dependents = yield* db.all<{ type: string; name: string }>(
+      sql`SELECT type, name FROM sqlite_master WHERE type IN ('view', 'trigger') AND (sql LIKE '%session_v2%' OR sql LIKE '%session_search_source%' OR sql LIKE '%session_message_view%')`,
+    )
+    for (const object of dependents)
+      yield* db.run(sql.raw(`DROP ${object.type === "view" ? "VIEW" : "TRIGGER"} IF EXISTS \`${object.name}\``))
 
     if (!legacyPermission && !legacyArtifact && !legacySession && legacyTables.length === 0) return
 
@@ -112,18 +110,7 @@ function upgradeLegacyZoneSchema(db: Database, tableNames: readonly string[]) {
           }
 
           if (legacySession) {
-            for (const name of [
-              "session_message_view_delete",
-              "session_message_view_insert",
-              "session_message_view_update",
-              "session_search_session_insert",
-              "session_search_session_update",
-              "session_search_session_delete",
-            ])
-              yield* tx.run(sql.raw(`DROP TRIGGER IF EXISTS \`${name}\``))
-            for (const name of ["session_message_view", "session_search_source"])
-              yield* tx.run(sql.raw(`DROP VIEW IF EXISTS \`${name}\``))
-            yield* tx.run("ALTER TABLE \`session_v2\` RENAME TO \`session_v2_legacy\`")
+            yield* tx.run("ALTER TABLE \`session_v2\` RENAME TO \`session_v2_old\`")
             yield* tx.run(`
               CREATE TABLE \`session_v2\` (
                 \`id\` text PRIMARY KEY,
@@ -179,9 +166,9 @@ function upgradeLegacyZoneSchema(db: Database, tableNames: readonly string[]) {
                 tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write, revert,
                 permission, agent, model, time_created, time_updated, time_busy, time_idle, time_viewed, idle_outcome,
                 time_compacting, time_archived, time_suspended, resume_attempts, doorbell
-              FROM \`session_v2_legacy\`;
+              FROM \`session_v2_old\`;
             `)
-            yield* tx.run("DROP TABLE \`session_v2_legacy\`")
+            yield* tx.run("DROP TABLE \`session_v2_old\`")
             yield* tx.run("CREATE INDEX IF NOT EXISTS \`session_v2_workspace_idx\` ON \`session_v2\` (\`workspace_id\`);")
             yield* tx.run(
               "CREATE INDEX IF NOT EXISTS \`session_v2_parent_time_updated_idx\` ON \`session_v2\` (\`parent_id\`,\`time_updated\`);",
@@ -194,7 +181,7 @@ function upgradeLegacyZoneSchema(db: Database, tableNames: readonly string[]) {
             )
           }
 
-          for (const name of legacyTables) yield* tx.run(`DROP TABLE IF EXISTS \`${name}\``)
+          for (const name of legacyTables) yield* tx.run(sql.raw(`DROP TABLE IF EXISTS \`${name}\``))
         }),
       )
       .pipe(Effect.orDie)
