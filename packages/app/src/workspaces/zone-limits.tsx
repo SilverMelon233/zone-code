@@ -7,6 +7,7 @@ import { formatServerError } from "@/runtime/server/errors"
 import { showToast } from "@/shell/notifications/toast"
 
 const GIB = 1024 * 1024 * 1024
+const MIB = 1024 * 1024
 
 export type ZoneLimitsInfo = {
   readonly name: string
@@ -17,7 +18,7 @@ export type ZoneLimitsInfo = {
   readonly pidsMax: number
 }
 
-const toGib = (bytes: number) => (bytes > 0 ? Math.round((bytes / GIB) * 100) / 100 : 0)
+const toMib = (bytes: number) => (bytes > 0 ? Math.round(bytes / MIB) : 0)
 
 export function formatZoneMemory(language: ReturnType<typeof useLanguage>, bytes: number) {
   if (bytes <= 0) return language.t("zone.limits.unlimited")
@@ -43,9 +44,16 @@ export function zoneNameFromHome(home: string) {
 }
 
 
-export const ZONE_MEMORY_STEPS = [1, 2, 4, 8, 16, 32, 64, 128, 0]
-export const ZONE_CPU_STEPS = [1, 2, 4, 8, 16, 32, 64, 0]
+/** Memory steps in MiB. */
+export const ZONE_MEMORY_STEPS = [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 0]
+export const ZONE_CPU_STEPS = [0.1, 0.2, 0.5, 1, 2, 4, 8, 16, 0]
 export const ZONE_PIDS_STEPS = [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 0]
+
+export function formatZoneMemoryStep(language: ReturnType<typeof useLanguage>, mib: number) {
+  if (mib <= 0) return language.t("zone.limits.unlimited")
+  if (mib >= 1024) return `${mib / 1024} GiB`
+  return `${mib} MiB`
+}
 
 export function nearestStepIndex(steps: readonly number[], value: number) {
   let best = 0
@@ -131,7 +139,7 @@ export function ZoneQuotaEditor(props: { server: ServerConnection.Any; zoneName:
   const sync = () => {
     const z = zone()
     if (!z) return
-    setMemory(toGib(z.memoryMax))
+    setMemory(toMib(z.memoryMax))
     setCpu(z.cpuMax)
     setPids(z.pidsMax)
   }
@@ -152,7 +160,7 @@ export function ZoneQuotaEditor(props: { server: ServerConnection.Any; zoneName:
     if (busy()) return
     const z = current()
     if (!z) return
-    const memGiB = memory()
+    const memMib = memory()
     const cpuValue = cpu()
     const pidsValue = pids()
     const serverCtx = ctx()
@@ -166,7 +174,7 @@ export function ZoneQuotaEditor(props: { server: ServerConnection.Any; zoneName:
     try {
       await serverCtx.sdk.api.zone.updateLimits({
         name: z.name,
-        memoryMax: Math.round(memGiB * GIB),
+        memoryMax: Math.round(memMib * MIB),
         cpuMax: cpuValue,
         pidsMax: Math.round(pidsValue),
       })
@@ -197,7 +205,7 @@ export function ZoneQuotaEditor(props: { server: ServerConnection.Any; zoneName:
                 steps={ZONE_MEMORY_STEPS}
                 value={memory()}
                 disabled={busy()}
-                format={(value) => (value <= 0 ? language.t("zone.limits.unlimited") : `${value} GiB`)}
+                format={(value) => formatZoneMemoryStep(language, value)}
                 onChange={(value) => {
                   setMemory(value)
                   setError(undefined)

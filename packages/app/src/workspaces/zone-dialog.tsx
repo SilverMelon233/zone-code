@@ -2,7 +2,7 @@ import { Button } from "@zonecode/ui/button"
 import { useDialog } from "@zonecode/ui/context/dialog"
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@zonecode/ui/dialog"
 import { TextInput } from "@zonecode/ui/text-input"
-import { ZONE_CPU_STEPS, ZONE_MEMORY_STEPS, ZONE_PIDS_STEPS, ZoneStepSlider } from "./zone-limits"
+import { formatZoneMemoryStep, ZONE_CPU_STEPS, ZONE_MEMORY_STEPS, ZONE_PIDS_STEPS, ZoneStepSlider } from "./zone-limits"
 import { uuid } from "@zonecode/util/uuid"
 import { createSignal, Show } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -29,7 +29,7 @@ export type CreatedZone = {
   readonly pidsMax?: number
 }
 
-const GIB = 1024 * 1024 * 1024
+const MIB = 1024 * 1024
 
 
 /**
@@ -90,7 +90,7 @@ function CreateZoneDialog(props: {
       )
       return
     }
-    const memGiB = memory()
+    const memMib = memory()
     const cpuValue = cpu()
     const pidsValue = pids()
     const ctx = global.serverCtx(ServerConnection.key(props.server))
@@ -103,7 +103,7 @@ function CreateZoneDialog(props: {
     try {
       const zone = await ctx.sdk.api.zone.create({
         name: value,
-        ...(memGiB === undefined ? {} : { memoryMax: Math.round(memGiB * GIB) }),
+        ...(memMib === undefined ? {} : { memoryMax: Math.round(memMib * MIB) }),
         ...(cpuValue === undefined ? {} : { cpuMax: cpuValue }),
         ...(pidsValue === undefined ? {} : { pidsMax: Math.round(pidsValue) }),
       })
@@ -145,7 +145,7 @@ function CreateZoneDialog(props: {
                 steps={ZONE_MEMORY_STEPS}
                 value={memory() ?? 0}
                 disabled={busy()}
-                format={(value) => (value <= 0 ? language.t("zone.limits.unlimited") : `${value} GiB`)}
+                format={(value) => formatZoneMemoryStep(language, value)}
                 onChange={(value) => {
                   setMemory(value || undefined)
                   setError(undefined)
