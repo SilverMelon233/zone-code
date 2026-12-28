@@ -491,13 +491,6 @@ export function SessionIdentityHeader(props: { sessionID: string; session?: Sess
       info()?.directory,
   )
 
-  const zone = createMemo(
-    () =>
-      props.session?.zone.zone ??
-      pending()?.draft.zone ??
-      project()?.zone,
-  )
-
   const title = createMemo(() =>
     pending()
       ? language.t("session.tab.session")
@@ -518,6 +511,13 @@ export function SessionIdentityHeader(props: { sessionID: string; session?: Sess
       ) ?? server.ctx.sync.data.project.find((item) => isProjectDirectory(item, value))
     )
   })
+
+  const zone = createMemo(
+    () =>
+      props.session?.zone.zone ??
+      pending()?.draft.zone ??
+      project()?.zone,
+  )
 
   return (
     <Show when={title() || parentTitle()}>
