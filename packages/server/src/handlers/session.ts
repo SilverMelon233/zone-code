@@ -301,15 +301,47 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
       .handle(
         "session.fork",
         Effect.fnUntraced(function* (ctx) {
-          return {
-            data: yield* session.fork({ sessionID: ctx.params.sessionID, before: ctx.payload.before }).pipe(
-              Effect.catchTag("Session.NotFoundError", missingSession),
-              Effect.catchTag("Session.MessageNotFoundError", missingMessage),
-              Effect.catchTag(
-                "Session.ForkEmptyError",
-                (error) => new InvalidRequestError({ message: error.message, kind: "empty_session" }),
+          if (ctx.payload.zone !== undefined) {
+            const zone = ctx.payload.zone.trim()
+            if (!zone)
+              return yield* Effect.fail(
+                new InvalidRequestError({
+                  message: "A zone is required: pass zone (for example zone001).",
+                  field: "zone",
+                }),
+              )
+            if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(zone) || zone.includes("--"))
+              return yield* Effect.fail(
+                new InvalidRequestError({ message: `Invalid zone name: ${JSON.stringify(zone)}`, field: "zone" }),
+              )
+            const zones = yield* ZoneDaemon.zones().pipe(
+              Effect.mapError(() =>
+                new InvalidRequestError({
+                  message: "No zone is available: zone-daemon is not reachable.",
+                  field: "zone",
+                }),
               ),
-            ),
+            )
+            if (!zones.some((item) => item.name === zone))
+              return yield* Effect.fail(
+                new InvalidRequestError({ message: `Zone ${JSON.stringify(zone)} does not exist.`, field: "zone" }),
+              )
+          }
+          return {
+            data: yield* session
+              .fork({ sessionID: ctx.params.sessionID, before: ctx.payload.before, zone: ctx.payload.zone?.trim() })
+              .pipe(
+                Effect.catchTag("Session.NotFoundError", missingSession),
+                Effect.catchTag("Session.MessageNotFoundError", missingMessage),
+                Effect.catchTag(
+                  "Session.ForkEmptyError",
+                  (error) => new InvalidRequestError({ message: error.message, kind: "empty_session" }),
+                ),
+                Effect.catchTag(
+                  "Session.InvalidLocationError",
+                  (error) => new InvalidRequestError({ message: error.message, field: "zone" }),
+                ),
+              ),
           }
         }),
       )

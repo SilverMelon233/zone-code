@@ -108,6 +108,7 @@ describe("Bus Session routing", () => {
           const payload = {
             sessionID: child,
             parentID: id,
+            zone: b,
             boundary: { type: "before" as const, messageID: boundary.id },
           }
           const eventID = Event.ID.create()
@@ -117,7 +118,7 @@ describe("Bus Session routing", () => {
             yield* bus.replay(
               {
                 id: eventID,
-                type: Bus.versionedType(SessionEvent.Forked.type, 2),
+                type: Bus.versionedType(SessionEvent.Forked.type, 3),
                 seq: 0,
                 aggregateID: child,
                 data: payload,
@@ -126,8 +127,8 @@ describe("Bus Session routing", () => {
             )
           const after = yield* bus.publish(SessionEvent.Execution.Succeeded, { sessionID: child })
           const done = yield* bus.publish(Done, {})
-          expect((yield* Fiber.join(first)).map((event) => event.id)).toEqual([eventID, after.id, done.id])
-          expect(yield* Fiber.join(second)).toEqual([done])
+          expect((yield* Fiber.join(first)).map((event) => event.id)).toEqual([done.id])
+          expect((yield* Fiber.join(second)).map((event) => event.id)).toEqual([eventID, after.id, done.id])
         }),
       )
     }),

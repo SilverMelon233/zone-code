@@ -4,7 +4,7 @@
 export const SESSION_DIALOG_LOAD_TIMEOUT_MS = 15_000
 
 /** The lazily loaded dialogs: the /fork picker and the /open file palette. */
-export type SessionDialogKind = "fork" | "jump" | "palette"
+export type SessionDialogKind = "fork" | "forkMessage" | "jump" | "palette"
 
 /**
  * The session commands stay mounted while tabs switch between sessions, so compactions are keyed by the session they

@@ -189,11 +189,12 @@ export const Forked = Event.durable({
   type: "session.forked",
   durable: {
     aggregate: "sessionID",
-    version: 2,
+    version: 3,
   },
   schema: {
     ...Base,
     parentID: SessionID,
+    zone: Location.Ref,
     boundary: SessionFork.Boundary,
     instructions: Instruction.Values.pipe(optional),
     instructionEntries: InstructionEntry.Snapshot.pipe(optional),

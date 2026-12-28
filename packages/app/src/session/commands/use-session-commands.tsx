@@ -34,6 +34,7 @@ type SessionCommandSource = {
 
 export type SessionCommandContext = {
   session: SessionCommandSource
+  forkMessageID?: string
   region: Region
   background: {
     blocking: () => boolean
@@ -66,6 +67,14 @@ async function loadDialog(kind: SessionDialogKind, context: SessionCommandContex
     const { DialogFork } = await import("@/session/commands/fork-dialog")
 
     return () => <DialogFork />
+  }
+
+  if (kind === "forkMessage") {
+    const { DialogForkMessage } = await import("@/session/commands/fork-dialog")
+    const sessionID = context.session.identity.params.id
+    const messageID = context.forkMessageID
+
+    return () => <DialogForkMessage sessionID={sessionID ?? ""} messageID={messageID ?? ""} />
   }
 
   if (kind === "palette") {
@@ -187,7 +196,12 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     if (effect.type === "dialog.show") {
       const render = dialogs[effect.kind]
 
-      if (render) dialog.show(render, undefined, effect.kind === "jump" ? jumpDialog : undefined)
+      if (render)
+        dialog.show(
+          render,
+          undefined,
+          effect.kind === "jump" ? jumpDialog : effect.kind === "fork" || effect.kind === "forkMessage" ? "fork" : undefined,
+        )
 
       return
     }
@@ -406,6 +420,11 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     if (actions.session.identity.params.id) openDialog("fork")
   }
 
+  const openForkMessage = (input: { sessionID: string; messageID: string }) => {
+    actions.forkMessageID = input.messageID
+    openDialog("forkMessage")
+  }
+
   // Every change to what the list below reads rebuilds all commands, registers every keybind again and re-renders the
   // controls that show one. The transcript changes with each message, tool update and history page, so the list reads
   // it only through values that change when a command does.
@@ -597,4 +616,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     ...messageCmds(),
     ...permissionsCmds(),
   ])
+
+  return { openForkMessage }
 }

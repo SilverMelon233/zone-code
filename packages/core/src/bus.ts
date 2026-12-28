@@ -261,16 +261,16 @@ export function configured(options?: Options) {
           for (const event of events) {
             if (!isSessionEvent(event)) continue
             const id = event.data.sessionID
-            if (event.type === "session.created") {
+            if (event.type === "session.created" || event.type === "session.forked") {
               updates.set(id, event.data.zone)
               resolved.set(event, [event.zone ?? event.data.zone])
               continue
             }
-            if (event.zone && event.type !== "session.forked" && event.type !== "session.moved") {
+            if (event.zone && event.type !== "session.moved") {
               if (event.type === "session.deleted") updates.set(id, undefined)
               continue
             }
-            const owner = event.type === "session.forked" ? event.data.parentID : id
+            const owner = id
             let ref = updates.has(owner) ? updates.get(owner) : sessions.get(owner)
             if (!ref && !updates.has(owner)) {
               const row = yield* db
@@ -294,7 +294,6 @@ export function configured(options?: Options) {
               resolved.set(event, ref ? [ref, event.data.zone] : [event.data.zone])
               continue
             }
-            if (event.type === "session.forked") updates.set(id, ref)
             resolved.set(event, event.zone ? [event.zone] : ref ? [ref] : [])
             if (event.type === "session.deleted") updates.set(id, undefined)
           }

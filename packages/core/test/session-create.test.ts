@@ -376,6 +376,28 @@ describe("Session.create", () => {
     }),
   )
 
+  it.effect("forks into another zone when a target zone is given, and stays in the source zone by default", () =>
+    Effect.gen(function* () {
+      const session = yield* Session.Service
+      const bus = yield* Bus.Service
+      const { db } = yield* Database.Service
+      const parent = yield* session.create({ zone: "test", title: "Parent" })
+      yield* session.prompt({ sessionID: parent.id, text: "First", resume: false })
+      yield* SessionInbox.promote(db, bus, parent.id, "steer")
+
+      const sameZone = yield* session.fork({ sessionID: parent.id })
+      expect(sameZone.zone).toEqual({ zone: "test", directory: "/home/test" })
+      expect(sameZone.fork).toEqual({ sessionID: parent.id, boundary: { type: "through", messageID: expect.any(String) } })
+
+      const otherZone = yield* session.fork({ sessionID: parent.id, zone: "other" })
+      expect(otherZone.zone).toEqual({ zone: "other", directory: "/home/other" })
+      expect(otherZone.fork?.sessionID).toBe(parent.id)
+      expect(yield* session.context(otherZone.id)).toMatchObject([Expected.user("First")])
+      const row = yield* db.select().from(SessionTable).where(eq(SessionTable.id, otherZone.id)).get().pipe(Effect.orDie)
+      expect(row).toMatchObject({ workspace_id: "zone:other", directory: "/home/other" })
+    }),
+  )
+
   liveIt.live("queues a fork notice after copied history and before the first prompt", () =>
     withZoneTmp("zone001", (directory) =>
       Effect.gen(function* () {

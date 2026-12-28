@@ -20,6 +20,7 @@ const draft: SessionForkDraft = { prompt: [{ type: "text", content: "retry this"
 const request = (messageID = "msg_1"): SessionForkEvent => ({
   type: "fork.requested",
   sessionID: "ses_1",
+  zone: "test",
   boundary: { type: "before", messageID, draft },
 })
 
@@ -40,7 +41,7 @@ describe("transitionSessionFork", () => {
     const [first, second, other] = replay([request(), request(), request("msg_2")], createSessionForkState("dialog"))
 
     expect(first?.effects).toEqual([
-      { type: "fork.start", attempt: 1, sessionID: "ses_1", before: "msg_1", timeoutMs: FORK_TIMEOUT_MS },
+      { type: "fork.start", attempt: 1, sessionID: "ses_1", before: "msg_1", zone: "test", timeoutMs: FORK_TIMEOUT_MS },
     ])
     expect(second?.state).toBe(first!.state)
     expect(second?.effects).toEqual([])
@@ -88,14 +89,14 @@ describe("transitionSessionFork", () => {
   test("a full-session fork copies the whole history and opens with an empty composer", () => {
     const [started, opened] = replay(
       [
-        { type: "fork.requested", sessionID: "ses_1", boundary: { type: "full" } },
+        { type: "fork.requested", sessionID: "ses_1", zone: "test", boundary: { type: "full" } },
         { type: "fork.succeeded", attempt: 1, session: forked },
       ],
       createSessionForkState("dialog"),
     )
 
     expect(started?.effects).toEqual([
-      { type: "fork.start", attempt: 1, sessionID: "ses_1", before: undefined, timeoutMs: FORK_TIMEOUT_MS },
+      { type: "fork.start", attempt: 1, sessionID: "ses_1", before: undefined, zone: "test", timeoutMs: FORK_TIMEOUT_MS },
     ])
     expect(selectSessionForkView(started!.state)).toEqual({ disabled: true, pending: { type: "full" } })
     expect(opened?.effects).toEqual([
@@ -113,7 +114,7 @@ describe("transitionSessionFork", () => {
     expect(opened?.state).toEqual({ status: "idle", surface: "inline", attempt: 1 })
     expect(opened?.effects).toEqual([{ type: "fork.open", attempt: 1, session: forked, draft }])
     expect(again?.effects).toEqual([
-      { type: "fork.start", attempt: 2, sessionID: "ses_1", before: "msg_2", timeoutMs: FORK_TIMEOUT_MS },
+      { type: "fork.start", attempt: 2, sessionID: "ses_1", before: "msg_2", zone: "test", timeoutMs: FORK_TIMEOUT_MS },
     ])
   })
 

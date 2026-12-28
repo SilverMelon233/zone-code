@@ -2184,11 +2184,12 @@ export type SessionForked = {
   created: number
   metadata?: { [x: string]: any }
   type: "session.forked"
-  durable: { aggregateID: string; seq: EventSeq; version: 2 }
+  durable: { aggregateID: string; seq: EventSeq; version: 3 }
   zone?: ZoneRef
   data: {
     sessionID: SessionID
     parentID: SessionID
+    zone: ZoneRef
     boundary: SessionForkBoundary
     instructions?: { [x: InstructionKey]: InstructionHash }
     instructionEntries?: InstructionEntrySnapshot
@@ -3396,7 +3397,11 @@ export type SessionRemoveInput = { readonly sessionID: string }
 
 export type SessionRemoveOutput = void
 
-export type SessionForkInput = { readonly sessionID: string; readonly before?: string | undefined }
+export type SessionForkInput = {
+  readonly sessionID: string
+  readonly before?: string | undefined
+  readonly zone?: string | undefined
+}
 
 export type SessionForkOutput = { data: SessionInfo }["data"]
 

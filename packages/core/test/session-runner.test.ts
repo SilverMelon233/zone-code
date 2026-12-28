@@ -2084,7 +2084,7 @@ describe("SessionRunnerLLM", () => {
     const forkEvent = yield* s.db
       .select()
       .from(EventTable)
-      .where(and(eq(EventTable.aggregate_id, forked.id), eq(EventTable.type, "session.forked.2")))
+      .where(and(eq(EventTable.aggregate_id, forked.id), eq(EventTable.type, "session.forked.3")))
       .get()
     if (!forkEvent) return yield* Effect.die(new Error("Fork event not recorded"))
     const state = s.db.select().from(InstructionStateTable).where(eq(InstructionStateTable.session_id, forked.id)).get()

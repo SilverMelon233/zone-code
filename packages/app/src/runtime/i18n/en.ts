@@ -460,6 +460,10 @@ export const dict = {
   "dialog.fork.full": "Full session",
 
   "dialog.fork.empty": "No messages to fork from",
+  "dialog.fork.zone": "Target zone",
+  "dialog.fork.message.title": "Fork from message",
+  "dialog.fork.message.description": "The new session copies history up to this message and starts in the selected zone.",
+  "dialog.fork.message.submit": "Fork",
   "dialog.jump.title": "Jump to message",
   "dialog.jump.description": "Choose a message to jump to",
   "command.session.jumpToMessage.description": "Search sent prompts in this session",

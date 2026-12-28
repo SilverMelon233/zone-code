@@ -34,7 +34,6 @@ import type { SessionScreenLayout } from "../screen-layout"
 import { syncPromptModel } from "../session-model-helpers"
 import type { SessionTimelineInteraction } from "../timeline/interaction"
 import { createSessionRevert } from "../revert"
-import { useSessionFork } from "../fork"
 import { SessionComposerRegion } from "./session-composer-region"
 import { createSessionComposerController, type SessionComposerController } from "./controller"
 import { SessionQueuePanel } from "./queue-panel"
@@ -250,8 +249,10 @@ export function createActiveSessionRegion(input: {
   const revertMessage: NonNullable<SessionUserActions["revert"]> = (target) =>
     revert.to(target.messageID, target.sessionID)
 
-  const fork = useSessionFork()
-  const forkMessage: NonNullable<SessionUserActions["fork"]> = (target) => fork(target).then(() => undefined)
+  let openForkMessage: ((input: { sessionID: string; messageID: string }) => void) | undefined
+  const forkMessage: NonNullable<SessionUserActions["fork"]> = (target) => {
+    openForkMessage?.(target)
+  }
 
   // The free allowance, a Go usage limit or Go's standing stops a prompt after it was sent. Hand its text back so
   // switching models and resending is one step, unless the user has already started typing something else.
@@ -324,7 +325,7 @@ export function createActiveSessionRegion(input: {
   }
 
   useComposerCommands()
-  useSessionCommands({
+  const sessionCommands = useSessionCommands({
     session: input.session,
     region: input.region,
     background: {
@@ -344,6 +345,7 @@ export function createActiveSessionRegion(input: {
       return model ? { id: model.id, providerID: model.provider.id, variant: selection.variant.current() } : undefined
     },
   })
+  openForkMessage = sessionCommands.openForkMessage
   command.register("palette", () => [
     {
       id: "command.palette",

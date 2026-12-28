@@ -1,4 +1,4 @@
-import { createEffect, createSignal, on, onCleanup, type Accessor } from "solid-js"
+import { createEffect, createMemo, createSignal, on, onCleanup, onMount, type Accessor } from "solid-js"
 import { useNavigate, useParams } from "@solidjs/router"
 import { base64Encode } from "@zonecode/util/encode"
 import { useComposerState } from "@/composer/persistence"
@@ -74,7 +74,7 @@ export function createSessionForkController(options: SessionForkControllerOption
         done: Promise.withResolvers<boolean>(),
       })
       serverSDK.api.session
-        .fork({ sessionID: effect.sessionID, before: effect.before }, { signal: controller.signal })
+        .fork({ sessionID: effect.sessionID, before: effect.before, zone: effect.zone }, { signal: controller.signal })
         .then(
           (session) => dispatch({ type: "fork.succeeded", attempt: effect.attempt, session }),
           (cause: unknown) =>
@@ -135,13 +135,13 @@ export function createSessionForkController(options: SessionForkControllerOption
     }
   }
 
-  const fork = (input: { sessionID: string; target: SessionForkTarget }) => {
+  const fork = (input: { sessionID: string; target: SessionForkTarget; zone: string }) => {
     const resolved = boundary(input.sessionID, input.target)
 
     if (!resolved) return Promise.resolve(false)
     const before = machine()
 
-    dispatch({ type: "fork.requested", sessionID: input.sessionID, boundary: resolved })
+    dispatch({ type: "fork.requested", sessionID: input.sessionID, zone: input.zone, boundary: resolved })
     const after = machine()
 
     if (after === before || after.status !== "forking") return Promise.resolve(false)
@@ -171,10 +171,30 @@ export function createSessionForkController(options: SessionForkControllerOption
   }
 }
 
-/** The timeline's "Fork from here", resolving to whether the fork opened. */
+/** A single fork, resolving to whether it opened. */
 export function useSessionFork() {
   const controller = createSessionForkController({ surface: "inline" })
 
-  return (input: { sessionID: string; messageID: string }) =>
-    controller.fork({ sessionID: input.sessionID, target: { type: "before", messageID: input.messageID } })
+  return (input: { sessionID: string; messageID: string; zone: string }) =>
+    controller.fork({
+      sessionID: input.sessionID,
+      target: { type: "before", messageID: input.messageID },
+      zone: input.zone,
+    })
+}
+
+
+/** Zones a fork can target: the server's zones, and the source zone if the list has not caught up yet. */
+export function useForkZones(sourceZone: () => string) {
+  const data = useData()
+
+  onMount(() => {
+    void data.zone.syncZones().catch(() => undefined)
+  })
+
+  return createMemo(() => {
+    const names = data.zone.list().map((zone) => zone.name)
+    const source = sourceZone()
+    return source && !names.includes(source) ? [source, ...names] : names
+  })
 }

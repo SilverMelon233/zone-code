@@ -296,23 +296,6 @@
             "description": "Only sessions whose directory is exactly this absolute path."
           },
           {
-            "name": "project",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/Project.ID"
-            },
-            "required": false
-          },
-          {
-            "name": "subpath",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/RelativePath"
-            },
-            "required": false,
-            "description": "With project, only sessions at this path relative to the project directory."
-          },
-          {
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -537,14 +520,6 @@
             },
             "required": false,
             "description": "End of the range in Unix milliseconds, exclusive. Defaults to now."
-          },
-          {
-            "name": "project",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/Project.ID"
-            },
-            "required": false
           },
           {
             "name": "timezone",
@@ -1150,7 +1125,7 @@
             }
           }
         },
-        "description": "Create a child session with this session's history before a message. Omit before to copy the full history.",
+        "description": "Create a session with this session's history before a message, in the chosen zone. Omit before to copy the full history. Omit zone to stay in the source session's zone.",
         "summary": "Fork session",
         "requestBody": {
           "content": {
@@ -1167,6 +1142,17 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "zone": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Zone the forked session runs in. Defaults to the source session's zone."
                   }
                 },
                 "additionalProperties": false
@@ -1369,7 +1355,7 @@
             }
           }
         },
-        "description": "Move a session to another project directory at the requested delivery boundary.",
+        "description": "Move a session to another directory at the requested delivery boundary.",
         "summary": "Move session",
         "requestBody": {
           "content": {
@@ -6922,148 +6908,6 @@
         "summary": "Activate credential"
       }
     },
-    "/api/project": {
-      "get": {
-        "tags": ["project"],
-        "operationId": "project.list",
-        "parameters": [
-          {
-            "name": "archived",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": ["true", "false"]
-            },
-            "required": false,
-            "description": "Set to true to include archived projects."
-          }
-        ],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Project"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "InvalidRequestError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UnauthorizedError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
-                }
-              }
-            }
-          }
-        },
-        "description": "List known projects. Archived projects are excluded unless archived=true.",
-        "summary": "List projects"
-      }
-    },
-    "/api/project/{projectID}": {
-      "patch": {
-        "tags": ["project"],
-        "operationId": "project.update",
-        "parameters": [
-          {
-            "name": "projectID",
-            "in": "path",
-            "schema": {
-              "$ref": "#/components/schemas/Project.ID"
-            },
-            "required": true
-          }
-        ],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Project",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Project"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "InvalidRequestError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UnauthorizedError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "ProjectNotFoundError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectNotFoundErrorEncoded"
-                }
-              }
-            }
-          }
-        },
-        "description": "Update the project canonical directory, display metadata, and workspace commands.",
-        "summary": "Update project",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "canonical": {
-                    "$ref": "#/components/schemas/AbsolutePath_1"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "icon": {
-                    "$ref": "#/components/schemas/Project.Icon"
-                  },
-                  "commands": {
-                    "$ref": "#/components/schemas/Project.Commands"
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          },
-          "required": true
-        }
-      }
-    },
     "/api/zone": {
       "get": {
         "tags": ["zone"],
@@ -7112,7 +6956,7 @@
             }
           }
         },
-        "description": "List the zones zone-daemon serves with their resource limits. A zone is a workspace (wrk_zone_<zone>) with root /home/<zone>.",
+        "description": "List the zones zone-daemon serves with their resource limits. A zone is a workspace with root /home/<zone>.",
         "summary": "List zones"
       },
       "post": {
@@ -7169,7 +7013,7 @@
             }
           }
         },
-        "description": "Create a new zone through zone-daemon and return it. Each project is its own zone rooted at /home/<name>.",
+        "description": "Create a new zone through zone-daemon and return it. Each zone is rooted at /home/<name>.",
         "summary": "Create zone",
         "requestBody": {
           "content": {
@@ -7526,13 +7370,17 @@
         "operationId": "permission.saved.list",
         "parameters": [
           {
-            "name": "projectID",
+            "name": "zone",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/Project.ID"
+              "anyOf": [
+                {
+                  "type": "string"
+                }
+              ]
             },
             "required": false,
-            "description": "Project whose saved permissions to list. Defaults to the project of the requested location."
+            "description": "Zone to run the request in, for example zone001."
           }
         ],
         "security": [],
@@ -7588,7 +7436,7 @@
             }
           }
         },
-        "description": "Retrieve saved permissions, optionally filtered by project.",
+        "description": "Retrieve saved permissions for the requested zone.",
         "summary": "List saved permissions"
       }
     },
@@ -7666,7 +7514,7 @@
             }
           }
         },
-        "description": "Change the action or resource of a saved permission. Fails with a conflict when the project already has a saved permission with the same action and resource.",
+        "description": "Change the action or resource of a saved permission. Fails with a conflict when the zone already has a saved permission with the same action and resource.",
         "summary": "Update saved permission",
         "requestBody": {
           "content": {
@@ -9003,7 +8851,6 @@
                     "reference.updated",
                     "permission.asked",
                     "permission.replied",
-                    "project.updated",
                     "command.updated",
                     "config.updated",
                     "shell.created",
@@ -9100,7 +8947,6 @@
                           "reference.updated",
                           "permission.asked",
                           "permission.replied",
-                          "project.updated",
                           "command.updated",
                           "config.updated",
                           "shell.created",
@@ -14757,9 +14603,6 @@
               "home_memory": {
                 "type": "boolean"
               },
-              "project_overlay": {
-                "type": "boolean"
-              },
               "sqlite_fts": {
                 "type": "boolean"
               },
@@ -15766,6 +15609,10 @@
       "Event.VersionEncoded_c77c5abcb68d": {
         "type": "number",
         "enum": [1]
+      },
+      "Event.VersionEncoded_f5b9b460a443": {
+        "type": "number",
+        "enum": [3]
       },
       "EventLog.Synced": {
         "type": "object",
@@ -19643,8 +19490,8 @@
           "id": {
             "$ref": "#/components/schemas/PermissionSaved.ID"
           },
-          "projectID": {
-            "$ref": "#/components/schemas/Project.ID"
+          "zone": {
+            "type": "string"
           },
           "action": {
             "type": "string"
@@ -19666,7 +19513,7 @@
             "additionalProperties": false
           }
         },
-        "required": ["id", "projectID", "action", "resource", "time"],
+        "required": ["id", "zone", "action", "resource", "time"],
         "additionalProperties": false
       },
       "PermissionSavedNotFoundErrorEncoded": {
@@ -19684,120 +19531,6 @@
           }
         },
         "required": ["_tag", "id", "message"],
-        "additionalProperties": false
-      },
-      "Project": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Project.ID"
-          },
-          "zone": {
-            "type": "string",
-            "description": "Zone name when this project is a zone root (/home/<zone>)."
-          },
-          "canonical": {
-            "$ref": "#/components/schemas/AbsolutePath_1"
-          },
-          "vcs": {
-            "$ref": "#/components/schemas/Project.Vcs"
-          },
-          "name": {
-            "type": "string"
-          },
-          "icon": {
-            "$ref": "#/components/schemas/Project.Icon"
-          },
-          "commands": {
-            "$ref": "#/components/schemas/Project.Commands"
-          },
-          "time": {
-            "$ref": "#/components/schemas/Project.Time"
-          },
-          "sandboxes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": ["id", "canonical", "time", "sandboxes"],
-        "additionalProperties": false
-      },
-      "Project.Commands": {
-        "type": "object",
-        "properties": {
-          "start": {
-            "type": "string",
-            "description": "Startup script to run when creating a new workspace (worktree)"
-          }
-        },
-        "additionalProperties": false
-      },
-      "Project.ID": {
-        "type": "string"
-      },
-      "Project.Icon": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string"
-          },
-          "override": {
-            "type": "string"
-          },
-          "color": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      },
-      "Project.Time": {
-        "type": "object",
-        "properties": {
-          "created": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "updated": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "active": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "archived": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": ["created", "updated", "active"],
-        "additionalProperties": false
-      },
-      "Project.Vcs": {
-        "type": "string",
-        "pattern": "^[a-z][a-z0-9._-]*$"
-      },
-      "ProjectNotFoundErrorEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": {
-            "type": "string",
-            "enum": ["ProjectNotFoundError"]
-          },
-          "projectID": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": ["_tag", "projectID", "message"],
         "additionalProperties": false
       },
       "Prompt.AgentAttachment": {
@@ -20931,7 +20664,7 @@
                 "enum": ["move"]
               },
               "payload": {
-                "$ref": "#/components/schemas/Session.Inbox.MovePayload_1"
+                "$ref": "#/components/schemas/Session.Inbox.MovePayload"
               },
               "delivery": {
                 "$ref": "#/components/schemas/Session.Inbox.Delivery"
@@ -20978,33 +20711,11 @@
       "Session.Inbox.MovePayload": {
         "type": "object",
         "properties": {
-          "projectID": {
-            "$ref": "#/components/schemas/Project.ID"
-          },
-          "subpath": {
-            "$ref": "#/components/schemas/RelativePath"
-          },
           "zone": {
             "$ref": "#/components/schemas/Zone.Ref"
           }
         },
-        "required": ["projectID", "zone"],
-        "additionalProperties": false
-      },
-      "Session.Inbox.MovePayload_1": {
-        "type": "object",
-        "properties": {
-          "zone": {
-            "$ref": "#/components/schemas/Zone.Ref"
-          },
-          "projectID": {
-            "$ref": "#/components/schemas/Project.ID"
-          },
-          "subpath": {
-            "$ref": "#/components/schemas/RelativePath"
-          }
-        },
-        "required": ["zone", "projectID"],
+        "required": ["zone"],
         "additionalProperties": false
       },
       "Session.Inbox.Synthetic": {
@@ -21136,9 +20847,6 @@
             "required": ["sessionID", "boundary"],
             "additionalProperties": false
           },
-          "projectID": {
-            "$ref": "#/components/schemas/Project.ID"
-          },
           "agent": {
             "$ref": "#/components/schemas/Agent.ID"
           },
@@ -21183,9 +20891,6 @@
           "title": {
             "type": "string"
           },
-          "subpath": {
-            "$ref": "#/components/schemas/RelativePath"
-          },
           "metadata": {
             "$ref": "#/components/schemas/Session.Metadata"
           },
@@ -21199,7 +20904,7 @@
             "$ref": "#/components/schemas/Zone.Ref"
           }
         },
-        "required": ["id", "projectID", "cost", "tokens", "time", "zone"],
+        "required": ["id", "cost", "tokens", "time", "zone"],
         "additionalProperties": false
       },
       "Session.Message.AgentSelected": {
@@ -21712,12 +21417,6 @@
             "type": "string",
             "enum": ["location-switched"]
           },
-          "projectID": {
-            "$ref": "#/components/schemas/Project.ID"
-          },
-          "subpath": {
-            "$ref": "#/components/schemas/RelativePath"
-          },
           "zone": {
             "$ref": "#/components/schemas/Zone.Ref"
           },
@@ -21728,12 +21427,6 @@
                 "properties": {
                   "zone": {
                     "$ref": "#/components/schemas/Zone.Ref"
-                  },
-                  "projectID": {
-                    "$ref": "#/components/schemas/Project.ID"
-                  },
-                  "subpath": {
-                    "$ref": "#/components/schemas/RelativePath"
                   }
                 },
                 "required": ["zone"],
@@ -24050,9 +23743,6 @@
             "$ref": "#/components/schemas/permission.replied"
           },
           {
-            "$ref": "#/components/schemas/project.updated"
-          },
-          {
             "$ref": "#/components/schemas/command.updated"
           },
           {
@@ -25315,67 +25005,6 @@
         "required": ["id", "created", "type", "data"],
         "additionalProperties": false
       },
-      "project.updated": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Event.ID"
-          },
-          "created": {
-            "type": "number"
-          },
-          "metadata": {
-            "type": "object"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["project.updated"]
-          },
-          "zone": {
-            "$ref": "#/components/schemas/Zone.Ref"
-          },
-          "data": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "$ref": "#/components/schemas/Project.ID"
-              },
-              "zone": {
-                "type": "string",
-                "description": "Zone name when this project is a zone root (/home/<zone>)."
-              },
-              "canonical": {
-                "$ref": "#/components/schemas/AbsolutePath_1"
-              },
-              "vcs": {
-                "$ref": "#/components/schemas/Project.Vcs"
-              },
-              "name": {
-                "type": "string"
-              },
-              "icon": {
-                "$ref": "#/components/schemas/Project.Icon"
-              },
-              "commands": {
-                "$ref": "#/components/schemas/Project.Commands"
-              },
-              "time": {
-                "$ref": "#/components/schemas/Project.Time"
-              },
-              "sandboxes": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            },
-            "required": ["id", "canonical", "time", "sandboxes"],
-            "additionalProperties": false
-          }
-        },
-        "required": ["id", "created", "type", "data"],
-        "additionalProperties": false
-      },
       "provider.updated": {
         "type": "object",
         "properties": {
@@ -25913,14 +25542,8 @@
               "sessionID": {
                 "$ref": "#/components/schemas/Session.ID"
               },
-              "projectID": {
-                "$ref": "#/components/schemas/Project.ID"
-              },
               "zone": {
                 "$ref": "#/components/schemas/Zone.Ref"
-              },
-              "subpath": {
-                "$ref": "#/components/schemas/RelativePath"
               },
               "parentID": {
                 "$ref": "#/components/schemas/Session.ID"
@@ -25947,7 +25570,7 @@
                 "type": "string"
               }
             },
-            "required": ["sessionID", "projectID", "zone", "slug", "version"],
+            "required": ["sessionID", "zone", "slug", "version"],
             "additionalProperties": false
           }
         },
@@ -26232,7 +25855,7 @@
                 "$ref": "#/components/schemas/Event.Seq"
               },
               "version": {
-                "$ref": "#/components/schemas/Event.VersionEncoded_c3ea984aceae"
+                "$ref": "#/components/schemas/Event.VersionEncoded_f5b9b460a443"
               }
             },
             "required": ["aggregateID", "seq", "version"],
@@ -26250,6 +25873,9 @@
               "parentID": {
                 "$ref": "#/components/schemas/Session.ID"
               },
+              "zone": {
+                "$ref": "#/components/schemas/Zone.Ref"
+              },
               "boundary": {
                 "$ref": "#/components/schemas/Session.ForkBoundary"
               },
@@ -26266,7 +25892,7 @@
                 "$ref": "#/components/schemas/InstructionEntry.Snapshot"
               }
             },
-            "required": ["sessionID", "parentID", "boundary"],
+            "required": ["sessionID", "parentID", "zone", "boundary"],
             "additionalProperties": false
           }
         },
@@ -26794,15 +26420,9 @@
               },
               "zone": {
                 "$ref": "#/components/schemas/Zone.Ref"
-              },
-              "projectID": {
-                "$ref": "#/components/schemas/Project.ID"
-              },
-              "subpath": {
-                "$ref": "#/components/schemas/RelativePath"
               }
             },
-            "required": ["sessionID", "zone", "projectID"],
+            "required": ["sessionID", "zone"],
             "additionalProperties": false
           }
         },
@@ -28830,10 +28450,6 @@
     },
     {
       "name": "credential"
-    },
-    {
-      "name": "project",
-      "description": "Project routes."
     },
     {
       "name": "zone",

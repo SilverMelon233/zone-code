@@ -204,13 +204,16 @@ const projectFork = Effect.fn("SessionProjector.projectFork")(function* (
       fork_session_id: event.data.parentID,
       fork_boundary: event.data.boundary,
       tip_id: (tipID ?? null) as SessionMessage.ID | null,
-      workspace_id: parent.workspace_id,
+      workspace_id: event.data.zone.zone ? (`zone:${event.data.zone.zone}` as Workspace.ID) : null,
       slug: Slug.create(),
-      directory: parent.directory,
+      directory: event.data.zone.directory,
       title: forkTitle(parent.title ?? undefined),
       agent: parent.agent,
       model: parent.model,
-      metadata: parent.metadata,
+      metadata:
+        event.data.zone.zone && event.data.zone.zone !== ZoneDaemon.zoneNameOfWorkspace(parent.workspace_id)
+          ? SessionCwdStore.writeStored(parent.metadata, undefined)
+          : parent.metadata,
       permission: parent.permission,
       version: parent.version,
       cost: 0,

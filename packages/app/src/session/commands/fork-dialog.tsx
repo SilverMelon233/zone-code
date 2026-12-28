@@ -1,16 +1,20 @@
-import { Component, createMemo, For, Show } from "solid-js"
+import { Button } from "@zonecode/ui/button"
+import { Component, createMemo, createSignal, For, Show } from "solid-js"
 import { useParams } from "@solidjs/router"
 import { useData } from "@/runtime/server/current"
 import { useDialog } from "@zonecode/ui/context/dialog"
-import { Dialog, DialogBody, DialogTitle, DialogTitleGroup } from "@zonecode/ui/dialog"
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle, DialogTitleGroup } from "@zonecode/ui/dialog"
 import { useFilteredList } from "@zonecode/ui/hooks"
 import { Icon } from "@zonecode/ui/icon"
 import { Loader } from "@zonecode/ui/loader"
 import { MenuScroll } from "@zonecode/ui/menu-scroll"
+import { Select } from "@zonecode/ui/select"
 import { TextInput } from "@zonecode/ui/text-input"
 import { useLanguage } from "@/runtime/i18n/language"
 import { createSessionForkController } from "@/session/fork"
 import type { SessionForkTarget } from "@/session/fork-machine"
+import { useZone } from "@/workspaces/zone"
+import { useForkZones } from "@/session/fork"
 import "@/shell/commands/dialog.css"
 import "@/shell/palette-menu.css"
 import "@/shell/search-list.css"
@@ -35,14 +39,16 @@ function targetKey(target: SessionForkTarget) {
   return target.type === "full" ? FULL_SESSION_KEY : target.messageID
 }
 
-function formatTime(date: Date): string {
-  return date.toLocaleTimeString(undefined, { timeStyle: "short" })
+function formatTime(date: Date, locale: string): string {
+  return date.toLocaleTimeString(locale, { timeStyle: "short" })
 }
 
 export const DialogFork: Component = () => {
   const params = useParams()
   const data = useData()
   const dialog = useDialog()
+  const location = useZone()
+  const language = useLanguage()
 
   // A close from inside the dialog targets its own layer, and the controller stops once that layer starts closing.
   const fork = createSessionForkController({
@@ -50,6 +56,12 @@ export const DialogFork: Component = () => {
     closing: () => dialog.closing,
     onClose: () => dialog.close(),
   })
+
+  const sourceZone = () => data.session.get(params.id ?? "")?.zone.zone ?? location().zone
+  const zones = useForkZones(sourceZone)
+  const [selectedZone, setSelectedZone] = createSignal<string | undefined>(undefined)
+  const zone = () => selectedZone() ?? sourceZone()
+  const setZone = (next: string) => setSelectedZone(next)
 
   const messages = createMemo((): ForkableMessage[] => {
     const sessionID = params.id
@@ -65,7 +77,7 @@ export const DialogFork: Component = () => {
       result.push({
         id: message.id,
         text: message.text.replace(/\n/g, " ").slice(0, 200),
-        time: formatTime(new Date(message.time.created)),
+        time: formatTime(new Date(message.time.created), language.intl()),
       })
     }
 
@@ -75,12 +87,15 @@ export const DialogFork: Component = () => {
   const handleSelect = (target: SessionForkTarget) => {
     const sessionID = params.id
 
-    if (sessionID) void fork.fork({ sessionID, target })
+    if (sessionID) void fork.fork({ sessionID, target, zone: zone() })
   }
 
   return (
     <ForkDialog
       messages={messages()}
+      zones={zones()}
+      zone={zone()}
+      onZoneChange={setZone}
       disabled={fork.view().disabled}
       pending={fork.view().pending}
       onSelect={handleSelect}
@@ -88,8 +103,76 @@ export const DialogFork: Component = () => {
   )
 }
 
+export const DialogForkMessage: Component<{ sessionID: string; messageID: string }> = (props) => {
+  const data = useData()
+  const dialog = useDialog()
+  const location = useZone()
+  const language = useLanguage()
+
+  const fork = createSessionForkController({
+    surface: "dialog",
+    closing: () => dialog.closing,
+    onClose: () => dialog.close(),
+  })
+
+  const sourceZone = () => data.session.get(props.sessionID)?.zone.zone ?? location().zone
+  const zones = useForkZones(sourceZone)
+  const [selectedZone, setSelectedZone] = createSignal<string | undefined>(undefined)
+  const zone = () => selectedZone() ?? sourceZone()
+  const setZone = (next: string) => setSelectedZone(next)
+  const disabled = () => fork.view().disabled
+
+  const submit = () => {
+    if (disabled()) return
+    void fork.fork({
+      sessionID: props.sessionID,
+      target: { type: "before", messageID: props.messageID },
+      zone: zone(),
+    })
+  }
+
+  return (
+    <Dialog fit>
+      <DialogHeader hideClose>
+        <DialogTitleGroup
+          title={language.t("dialog.fork.message.title")}
+          description={language.t("dialog.fork.message.description")}
+        />
+      </DialogHeader>
+      <DialogBody class="flex w-full min-w-0 flex-col gap-3 px-4 pt-4 pb-2">
+        <div class="fork-dialog-zone-row">
+          <span class="fork-dialog-zone-label">{language.t("dialog.fork.zone")}</span>
+          <Select
+            aria-label={language.t("dialog.fork.zone")}
+            options={zones()}
+            current={zones().includes(zone()) ? zone() : zones()[0]}
+            value={(item) => item}
+            label={(item) => item}
+            appearance="base"
+            placement="bottom-end"
+            gutter={6}
+            disabled={disabled()}
+            onSelect={(item) => item && setZone(item)}
+          />
+        </div>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="neutral" disabled={disabled()} onClick={() => dialog.close()}>
+          {language.t("common.cancel")}
+        </Button>
+        <Button variant="contrast" disabled={disabled()} onClick={submit}>
+          {language.t("dialog.fork.message.submit")}
+        </Button>
+      </DialogFooter>
+    </Dialog>
+  )
+}
+
 export function ForkDialog(props: {
   messages: ForkableMessage[]
+  zones: string[]
+  zone: string
+  onZoneChange: (zone: string) => void
   disabled?: boolean
   pending?: SessionForkTarget
   onSelect: (target: SessionForkTarget) => void
@@ -174,6 +257,21 @@ export function ForkDialog(props: {
             clearIcon="close"
             clearLabel={language.t("common.clear")}
             onClearClick={() => list.clear()}
+          />
+        </div>
+        <div class="fork-dialog-section fork-dialog-zone-row">
+          <span class="fork-dialog-zone-label">{language.t("dialog.fork.zone")}</span>
+          <Select
+            aria-label={language.t("dialog.fork.zone")}
+            options={props.zones}
+            current={props.zones.includes(props.zone) ? props.zone : props.zones[0]}
+            value={(item) => item}
+            label={(item) => item}
+            appearance="small"
+            placement="bottom-end"
+            gutter={6}
+            disabled={props.disabled}
+            onSelect={(item) => item && props.onZoneChange(item)}
           />
         </div>
         <div class="fork-dialog-section">

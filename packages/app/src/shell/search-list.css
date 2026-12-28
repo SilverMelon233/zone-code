@@ -268,6 +268,27 @@
   padding-inline: 8px 6px;
 }
 
+.fork-dialog-zone-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fork-dialog-zone-label {
+  flex-shrink: 0;
+  color: var(--v2-text-text-faint);
+  font-size: 12px;
+  font-weight: 440;
+  line-height: 18px;
+  letter-spacing: 0.05px;
+}
+
+.fork-dialog-zone-row [data-component="select-v2"] {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
 .fork-dialog .search-list-trailing {
   font-size: 11px;
   letter-spacing: 0.05px;

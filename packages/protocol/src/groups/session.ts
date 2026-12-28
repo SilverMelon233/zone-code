@@ -297,7 +297,13 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
     .add(
       HttpApiEndpoint.post("session.fork", "/api/session/:sessionID/fork", {
         params: { sessionID: Session.ID },
-        payload: Schema.Struct({ before: SessionMessage.ID.pipe(Schema.optional) }),
+        payload: Schema.Struct({
+          before: SessionMessage.ID.pipe(Schema.optional),
+          zone: Schema.String.pipe(Schema.optional).annotate({
+            description:
+              "Zone the forked session runs in. Defaults to the source session's zone.",
+          }),
+        }),
         success: Schema.Struct({ data: PublicSessionInfo }),
         error: [SessionNotFoundError, MessageNotFoundError, InvalidRequestError],
       }).annotateMerge(
@@ -305,7 +311,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
           identifier: "session.fork",
           summary: "Fork session",
           description:
-            "Create a child session with this session's history before a message. Omit before to copy the full history.",
+            "Create a session with this session's history before a message, in the chosen zone. Omit before to copy the full history. Omit zone to stay in the source session's zone.",
         }),
       ),
     )

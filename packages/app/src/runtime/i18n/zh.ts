@@ -259,6 +259,10 @@ export const dict = {
   "prompt.toast.promptSendFailed.title": "发送提示失败",
 
   "dialog.fork.empty": "没有可用于创建新会话的消息",
+  "dialog.fork.zone": "目标区域",
+  "dialog.fork.message.title": "从此消息创建新会话",
+  "dialog.fork.message.description": "新会话将复制截至此消息的历史，并在所选区域中开始。",
+  "dialog.fork.message.submit": "创建分支会话",
 
   "dialog.directory.action.selectFile": "选择文件",
   "dialog.directory.action.selectFolder": "选择文件夹",

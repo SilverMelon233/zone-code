@@ -30,6 +30,8 @@ export type SessionForkState =
       readonly surface: SessionForkSurface
       readonly attempt: number
       readonly sessionID: string
+      /** Target zone the fork is created in. */
+      readonly zone: string
       readonly boundary: SessionForkBoundary
     }
   | { readonly status: "closed"; readonly surface: SessionForkSurface; readonly attempt: number }
@@ -38,6 +40,7 @@ export type SessionForkEvent =
   | {
       readonly type: "fork.requested"
       readonly sessionID: string
+      readonly zone: string
       readonly boundary: SessionForkBoundary
     }
   | { readonly type: "fork.succeeded"; readonly attempt: number; readonly session: SessionInfo }
@@ -55,6 +58,8 @@ export type SessionForkEffect =
       readonly sessionID: string
       /** The prompt the fork ends before, or undefined to copy the full history. */
       readonly before: string | undefined
+      /** The zone the fork is created in. */
+      readonly zone: string
       readonly timeoutMs: number
     }
   /** Ends a run nobody waits for any more: aborts its request and resolves its caller with false. */
@@ -112,6 +117,7 @@ export function transitionSessionFork(state: SessionForkState, event: SessionFor
         surface: state.surface,
         attempt,
         sessionID: event.sessionID,
+        zone: event.zone,
         boundary: event.boundary,
       },
       effects: [
@@ -120,6 +126,7 @@ export function transitionSessionFork(state: SessionForkState, event: SessionFor
           attempt,
           sessionID: event.sessionID,
           before: event.boundary.type === "before" ? event.boundary.messageID : undefined,
+          zone: event.zone,
           timeoutMs: FORK_TIMEOUT_MS,
         },
       ],

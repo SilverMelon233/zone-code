@@ -83,6 +83,7 @@ const durableIt = testEffect(
 )
 const sessionsLayer = AppNodeBuilder.build(Session.node, [SessionExecution.node.replace(SessionExecution.noopLayer), memoryWorkspaceNode, memoryWorkspaceProviderNode ])
 const sessionID = Session.ID.make("ses_projector_test")
+const forkZone = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") })
 const created = DateTime.makeUnsafe(0)
 const model = { id: Model.ID.make("model"), providerID: Provider.ID.make("provider") }
 const previousModel = { ...model, variant: Model.VariantID.make("medium") }
@@ -2030,6 +2031,7 @@ describe("SessionProjector", () => {
       yield* bus.publish(SessionEvent.Forked, {
         sessionID: childID,
         parentID: sessionID,
+        zone: forkZone,
         boundary: { type: "through", messageID: legacyID },
       })
       yield* bus.publish(SessionEvent.Deleted, { sessionID })
@@ -2128,6 +2130,7 @@ describe("SessionProjector", () => {
       yield* bus.publish(SessionEvent.Forked, {
         sessionID: childID,
         parentID: sessionID,
+        zone: forkZone,
         boundary: { type: "through", messageID: id },
       })
       expect(
@@ -2178,6 +2181,7 @@ describe("SessionProjector", () => {
       yield* bus.publish(SessionEvent.Forked, {
         sessionID: childID,
         parentID: sessionID,
+        zone: forkZone,
         boundary: { type: "through", messageID: assistantMessageID },
       })
 
@@ -2334,6 +2338,7 @@ describe("SessionProjector", () => {
         yield* bus.publish(SessionEvent.Forked, {
           sessionID: forkedSessionID,
           parentID: sessionID,
+          zone: forkZone,
           boundary: { type: "through", messageID: assistantMessageID },
         })
         const forkedMessage = yield* db
@@ -2609,6 +2614,7 @@ describe("SessionProjector", () => {
       yield* bus.publish(SessionEvent.Forked, {
         sessionID: childID,
         parentID: sessionID,
+        zone: forkZone,
         boundary: { type: "through", messageID },
       })
       expect(yield* store.messages({ sessionID: childID, order: "asc" })).toMatchObject([
@@ -2679,6 +2685,7 @@ describe("SessionProjector", () => {
       yield* bus.publish(SessionEvent.Forked, {
         sessionID: childID,
         parentID: sessionID,
+        zone: forkZone,
         boundary: { type: "through", messageID: boundary },
       })
 
@@ -2710,6 +2717,7 @@ describe("SessionProjector", () => {
       yield* bus.publish(SessionEvent.Forked, {
         sessionID: childID,
         parentID: sessionID,
+        zone: forkZone,
         boundary: { type: "through", messageID: boundary },
       })
 
@@ -2808,6 +2816,7 @@ describe("SessionProjector", () => {
       yield* bus.publish(SessionEvent.Forked, {
         sessionID: childID,
         parentID: sessionID,
+        zone: forkZone,
         boundary: { type: "through", messageID },
       })
 
@@ -2938,6 +2947,7 @@ describe("SessionProjector", () => {
       yield* bus.publish(SessionEvent.Forked, {
         sessionID: childID,
         parentID: sessionID,
+        zone: forkZone,
         boundary: { type: "through", messageID: ids.at(-1)! },
       })
       expect(withoutIDs(yield* store.messages({ sessionID: childID, order: "asc" }))).toEqual(withoutIDs(parent))

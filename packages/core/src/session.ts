@@ -108,6 +108,8 @@ type CompactInput = Parameters<Session.Handle["compact"]>[0] & { sessionID: Sess
 type ForkInput = {
   sessionID: SessionSchema.ID
   before?: SessionMessage.ID
+  /** Target zone for the forked session. Defaults to the source session's zone. */
+  zone?: string
 }
 
 export {
@@ -144,7 +146,7 @@ export interface Interface {
   ) => Effect.Effect<SessionSchema.Info, NotFoundError | FolderNotFoundError | InvalidLocationError>
   readonly fork: (
     input: ForkInput,
-  ) => Effect.Effect<SessionSchema.Info, NotFoundError | MessageNotFoundError | ForkEmptyError>
+  ) => Effect.Effect<SessionSchema.Info, NotFoundError | MessageNotFoundError | ForkEmptyError | InvalidLocationError>
   readonly get: (sessionID: SessionSchema.ID) => Effect.Effect<SessionSchema.Info, NotFoundError>
   readonly environment: (input: {
     readonly sessionID: SessionSchema.ID
@@ -425,6 +427,38 @@ const layer = Layer.effect(
             messageID: input.before,
           })
         if (!boundary) return yield* new ForkEmptyError({ sessionID: input.sessionID })
+        const targetZone = input.zone?.trim() || parent.zone.zone
+        if (!targetZone)
+          return yield* new InvalidLocationError({ message: "A zone is required to fork a session" })
+        const targetZoneChanged = targetZone !== parent.zone.zone
+        const targetRef = targetZoneChanged
+          ? Location.Ref.make({ zone: targetZone, directory: AbsolutePath.make(`/home/${targetZone}`) })
+          : parent.zone
+        const targetLocation = LocationServiceMap.canonical(targetRef)
+        const workspaceID = Workspace.ID.make(`zone:${targetZone}`)
+        if (targetZoneChanged) {
+          yield* workspaces.create({ id: workspaceID, provider: "zone" }).pipe(
+            Effect.catchTag("Workspace.CreateConflict", () =>
+              Effect.fail(
+                new InvalidLocationError({
+                  message: `Workspace ${workspaceID} exists with a different provider`,
+                }),
+              ),
+            ),
+            Effect.catchTag("WorkspaceDriver.ProviderNotFound", () =>
+              Effect.fail(new InvalidLocationError({ message: "The zone workspace provider is not available" })),
+            ),
+          )
+          const root = yield* workspaces.root(workspaceID).pipe(Effect.catchCause(() => Effect.undefined))
+          if (
+            root !== undefined &&
+            targetLocation.directory !== root &&
+            !targetLocation.directory.startsWith(`${root}/`)
+          )
+            return yield* new InvalidLocationError({
+              message: `Zone directory ${targetLocation.directory} is outside workspace ${workspaceID} (${root})`,
+            })
+        }
         const sessionID = SessionSchema.ID.create()
         const inherited = yield* db
           .transaction(() =>
@@ -436,15 +470,20 @@ const layer = Layer.effect(
           .pipe(Effect.orDie)
         // The projector seeds the fork from the parent's instruction state at the boundary when it can; these newest
         // values are its fallback.
-        // The parent's location, not the caller's, decides whether the copy's media is stored as blobs.
-        const media = yield* mediaBlob(parent)
+        // The fork's location, not the caller's, decides whether the copy's media is stored as blobs.
+        const media = yield* mediaBlob({ ...parent, zone: targetLocation })
         yield* bus
-          .publish(SessionEvent.Forked, {
-            sessionID,
-            parentID: parent.id,
-            boundary: { type: before ? "before" : "through", messageID: boundary.id },
-            ...inherited,
-          })
+          .publish(
+            SessionEvent.Forked,
+            {
+              sessionID,
+              parentID: parent.id,
+              zone: targetLocation,
+              boundary: { type: before ? "before" : "through", messageID: boundary.id },
+              ...inherited,
+            },
+            { zone: targetLocation },
+          )
           .pipe(Effect.provideService(SessionBlob.ForkMedia, media))
         const forked = yield* result.get(sessionID).pipe(Effect.orDie)
         yield* Effect.gen(function* () {
