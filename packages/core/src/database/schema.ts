@@ -49,6 +49,13 @@ function upgradeLegacyZoneSchema(db: Database, tableNames: readonly string[]) {
         Effect.map((rows) => new Set(rows.map((row) => row.name))),
       )
 
+    // SQLite rewrites views and triggers that reference a renamed table, so a half-finished upgrade can leave them
+    // pointing at the temporary `session_v2_legacy` name. Drop those so MessageChain and the search index rebuild them.
+    const stale = yield* db.all<{ type: string; name: string }>(
+      sql`SELECT type, name FROM sqlite_master WHERE type IN ('view', 'trigger') AND sql LIKE '%session_v2_legacy%'`,
+    )
+    for (const object of stale) yield* db.run(sql.raw(`DROP ${object.type === "view" ? "VIEW" : "TRIGGER"} IF EXISTS \`${object.name}\``))
+
     const permission = yield* columns("permission")
     const artifact = yield* columns("artifact")
     const session = yield* columns("session_v2")
@@ -105,6 +112,17 @@ function upgradeLegacyZoneSchema(db: Database, tableNames: readonly string[]) {
           }
 
           if (legacySession) {
+            for (const name of [
+              "session_message_view_delete",
+              "session_message_view_insert",
+              "session_message_view_update",
+              "session_search_session_insert",
+              "session_search_session_update",
+              "session_search_session_delete",
+            ])
+              yield* tx.run(sql.raw(`DROP TRIGGER IF EXISTS \`${name}\``))
+            for (const name of ["session_message_view", "session_search_source"])
+              yield* tx.run(sql.raw(`DROP VIEW IF EXISTS \`${name}\``))
             yield* tx.run("ALTER TABLE \`session_v2\` RENAME TO \`session_v2_legacy\`")
             yield* tx.run(`
               CREATE TABLE \`session_v2\` (
