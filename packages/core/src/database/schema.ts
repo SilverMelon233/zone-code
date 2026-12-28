@@ -62,6 +62,36 @@ function upgradeLegacyZoneSchema(db: Database, tableNames: readonly string[]) {
     for (const object of dependents)
       yield* db.run(sql.raw(`DROP ${object.type === "view" ? "VIEW" : "TRIGGER"} IF EXISTS \`${object.name}\``))
 
+    // A table renamed by an older upgrade had its name rewritten into every foreign key that referenced it. Rebuild
+    // those tables from their SQL with the name restored; views and triggers were dropped above and come back by
+    // their owners.
+    const broken = yield* db.all<{ name: string; sql: string }>(
+      sql`SELECT name, sql FROM sqlite_master WHERE type = 'table' AND sql LIKE '%session_v2_legacy%'`,
+    )
+    if (broken.length > 0) {
+      yield* db.run("PRAGMA foreign_keys = OFF")
+      yield* db
+        .transaction((tx) =>
+          Effect.gen(function* () {
+            for (const table of broken) {
+              const fixed = table.sql.replaceAll("session_v2_legacy", "session_v2")
+              const temporary = `${table.name}__repair`
+              const create = fixed.replace(/^CREATE TABLE [`"]?[^`"]+[`"]?/i, `CREATE TABLE \`${temporary}\``)
+              const indexes = yield* tx.all<{ sql: string | null }>(
+                sql`SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ${table.name} AND sql IS NOT NULL`,
+              )
+              yield* tx.run(sql.raw(create))
+              yield* tx.run(sql.raw(`INSERT INTO \`${temporary}\` SELECT * FROM \`${table.name}\``))
+              yield* tx.run(sql.raw(`DROP TABLE \`${table.name}\``))
+              yield* tx.run(sql.raw(`ALTER TABLE \`${temporary}\` RENAME TO \`${table.name}\``))
+              for (const index of indexes) if (index.sql) yield* tx.run(sql.raw(index.sql))
+            }
+          }),
+        )
+        .pipe(Effect.orDie)
+      yield* db.run("PRAGMA foreign_keys = ON")
+    }
+
     if (!legacyPermission && !legacyArtifact && !legacySession && legacyTables.length === 0) return
 
     yield* db.run("PRAGMA foreign_keys = OFF")
@@ -110,7 +140,9 @@ function upgradeLegacyZoneSchema(db: Database, tableNames: readonly string[]) {
           }
 
           if (legacySession) {
+            yield* tx.run("PRAGMA legacy_alter_table = ON")
             yield* tx.run("ALTER TABLE \`session_v2\` RENAME TO \`session_v2_old\`")
+            yield* tx.run("PRAGMA legacy_alter_table = OFF")
             yield* tx.run(`
               CREATE TABLE \`session_v2\` (
                 \`id\` text PRIMARY KEY,
