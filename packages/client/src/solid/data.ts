@@ -1563,7 +1563,7 @@ export function createData(config: CreateDataInput) {
           setStore("session", "info", event.data.sessionID, "revert", undefined)
         }
         // The projector also deletes inbox items enqueued at or after the boundary without a cancel event. Prompt IDs
-        // minted by `ascending()` sort in admission order, so this hides those at once; other IDs (automation prompts
+        // minted by `ascending()` sort in admission order, so this hides those at once; other IDs (synthetic prompts
         // are `msg_aut_*`) do not, in either direction, so read the inbox again to settle what is left.
         const pending = store.session.pending[event.data.sessionID] ?? []
         if (pending.length) {
@@ -1577,7 +1577,7 @@ export function createData(config: CreateDataInput) {
           refresh(() => result.session.pending.sync(event.data.sessionID))
         }
         // IDs don't follow the transcript: a queued or steered prompt keeps the ID it was admitted with and moves to the
-        // end on delivery, and automation prompts are `msg_aut_*`. So cut at the boundary's place.
+        // end on delivery, and synthetic prompts are `msg_syn_*`. So cut at the boundary's place.
         if (messageIndex.get(event.data.sessionID)?.has(event.data.to)) {
           message.update(event.data.sessionID, (draft, index) => {
             const position = index.get(event.data.to)

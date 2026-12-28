@@ -8,7 +8,7 @@ import { SessionSearchIndex } from "./search-index.js"
 export interface Interface {
   /**
    * Waits for {@link start}, then runs the one-time build of existing history until it is done, from its persisted
-   * cursor; triggers keep the index current after that. The server forks it, like `Automation.Service.run`, so it runs
+   * cursor; triggers keep the index current after that. The server forks it, like `SessionSearchBuild`, so it runs
    * once per server process and never in a Durable Object. A build that failed before is retried once.
    */
   readonly run: Effect.Effect<void>

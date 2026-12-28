@@ -215,22 +215,6 @@ import type {
   ExperimentalBlobUpdateOutput,
   ExperimentalBlobRemoveInput,
   ExperimentalBlobRemoveOutput,
-  ExperimentalAutomationCreateInput,
-  ExperimentalAutomationCreateOutput,
-  ExperimentalAutomationListInput,
-  ExperimentalAutomationListOutput,
-  ExperimentalAutomationGetInput,
-  ExperimentalAutomationGetOutput,
-  ExperimentalAutomationUpdateInput,
-  ExperimentalAutomationUpdateOutput,
-  ExperimentalAutomationPauseInput,
-  ExperimentalAutomationPauseOutput,
-  ExperimentalAutomationResumeInput,
-  ExperimentalAutomationResumeOutput,
-  ExperimentalAutomationRunInput,
-  ExperimentalAutomationRunOutput,
-  ExperimentalAutomationDeleteInput,
-  ExperimentalAutomationDeleteOutput,
   ExperimentalArtifactsProvidersInput,
   ExperimentalArtifactsProvidersOutput,
   ExperimentalArtifactsListInput,
@@ -1454,115 +1438,6 @@ export function make(options: ClientOptions) {
               path: `/api/experimental/blob/${encodeURIComponent(input.blobID)}`,
               successStatus: 204,
               declaredStatuses: [400, 401, 404, 409],
-              empty: true,
-            },
-            requestOptions,
-          ),
-      },
-      automation: {
-        create: (input: ExperimentalAutomationCreateInput, requestOptions?: RequestOptions) =>
-          request<{ readonly data: ExperimentalAutomationCreateOutput }>(
-            {
-              method: "POST",
-              path: `/api/experimental/automation`,
-              body: {
-                sessionID: input["sessionID"],
-                directory: input["directory"],
-                name: input["name"],
-                trigger: input["trigger"],
-                action: input["action"],
-                expires: input["expires"],
-                timeout: input["timeout"],
-                state: input["state"],
-              },
-              successStatus: 200,
-              declaredStatuses: [400, 401, 403, 404],
-              empty: false,
-            },
-            requestOptions,
-          ).then((value) => value.data),
-        list: (input?: ExperimentalAutomationListInput, requestOptions?: RequestOptions) =>
-          request<{ readonly data: ExperimentalAutomationListOutput }>(
-            {
-              method: "GET",
-              path: `/api/experimental/automation`,
-              query: { sessionID: input?.["sessionID"], directory: input?.["directory"] },
-              successStatus: 200,
-              declaredStatuses: [400, 401, 403, 404],
-              empty: false,
-            },
-            requestOptions,
-          ).then((value) => value.data),
-        get: (input: ExperimentalAutomationGetInput, requestOptions?: RequestOptions) =>
-          request<{ readonly data: ExperimentalAutomationGetOutput }>(
-            {
-              method: "GET",
-              path: `/api/experimental/automation/${encodeURIComponent(input.automationID)}`,
-              successStatus: 200,
-              declaredStatuses: [400, 401, 403, 404],
-              empty: false,
-            },
-            requestOptions,
-          ).then((value) => value.data),
-        update: (input: ExperimentalAutomationUpdateInput, requestOptions?: RequestOptions) =>
-          request<{ readonly data: ExperimentalAutomationUpdateOutput }>(
-            {
-              method: "PATCH",
-              path: `/api/experimental/automation/${encodeURIComponent(input.automationID)}`,
-              body: {
-                name: input["name"],
-                trigger: input["trigger"],
-                action: input["action"],
-                expires: input["expires"],
-                timeout: input["timeout"],
-                state: input["state"],
-              },
-              successStatus: 200,
-              declaredStatuses: [400, 401, 403, 404],
-              empty: false,
-            },
-            requestOptions,
-          ).then((value) => value.data),
-        pause: (input: ExperimentalAutomationPauseInput, requestOptions?: RequestOptions) =>
-          request<{ readonly data: ExperimentalAutomationPauseOutput }>(
-            {
-              method: "POST",
-              path: `/api/experimental/automation/${encodeURIComponent(input.automationID)}/pause`,
-              successStatus: 200,
-              declaredStatuses: [400, 401, 403, 404],
-              empty: false,
-            },
-            requestOptions,
-          ).then((value) => value.data),
-        resume: (input: ExperimentalAutomationResumeInput, requestOptions?: RequestOptions) =>
-          request<{ readonly data: ExperimentalAutomationResumeOutput }>(
-            {
-              method: "POST",
-              path: `/api/experimental/automation/${encodeURIComponent(input.automationID)}/resume`,
-              successStatus: 200,
-              declaredStatuses: [400, 401, 403, 404],
-              empty: false,
-            },
-            requestOptions,
-          ).then((value) => value.data),
-        run: (input: ExperimentalAutomationRunInput, requestOptions?: RequestOptions) =>
-          request<{ readonly data: ExperimentalAutomationRunOutput }>(
-            {
-              method: "POST",
-              path: `/api/experimental/automation/${encodeURIComponent(input.automationID)}/run`,
-              successStatus: 200,
-              declaredStatuses: [400, 401, 403, 404],
-              empty: false,
-            },
-            requestOptions,
-          ).then((value) => value.data),
-        delete: (input: ExperimentalAutomationDeleteInput, requestOptions?: RequestOptions) =>
-          request<ExperimentalAutomationDeleteOutput>(
-            {
-              method: "DELETE",
-              path: `/api/experimental/automation/${encodeURIComponent(input.automationID)}`,
-              successStatus: 204,
-              declaredStatuses: [400, 401, 403, 404],
               empty: true,
             },
             requestOptions,

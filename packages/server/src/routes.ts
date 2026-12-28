@@ -36,7 +36,6 @@ import { Machines } from "@zonecode/core/machine/machines"
 import { SessionSearchBuild } from "@zonecode/core/session/search-build"
 import { ModelsDev } from "@zonecode/core/models-dev"
 import { SessionRestart } from "@zonecode/core/session/execution/restart"
-import { Automation } from "@zonecode/core/automation"
 import { SdkPlugins } from "@zonecode/core/plugin/sdk"
 import { WellKnown } from "@zonecode/core/wellknown"
 import { PushList } from "@zonecode/core/push/list"
@@ -99,7 +98,6 @@ const applicationServiceNodes = [
   LocationServiceMap.node,
   LocationActivity.node,
   SessionRestart.node,
-  Automation.node,
   // Read by the blob route.
   BlobStore.node,
   // Started with the server, so its leader election and polling resume jobs even before anyone calls the video API.

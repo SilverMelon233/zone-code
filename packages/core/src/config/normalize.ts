@@ -220,7 +220,6 @@ export function normalize(input: unknown): Result {
     enterprise: Info.fields.enterprise,
     username: Info.fields.username,
     timezone: Info.fields.timezone,
-    automations: Info.fields.automations,
     snapshots: Info.fields.snapshots,
     media: Info.fields.media,
     tool_output: Info.fields.tool_output,
@@ -362,14 +361,6 @@ function normalizeExperimental(
       unsupportedExperimental.forEach((key) =>
         unsupportedIfPresent(experimental, key, ["experimental", key], diagnostics),
       )
-      for (const key of ["automations", "schedules"]) {
-        if (!own(experimental, key)) continue
-        diagnostics.push({
-          kind: "removed",
-          path: ["experimental", key],
-          message: "Use the top-level automations setting. Automations are enabled by default.",
-        })
-      }
       // `policies` merges into top-level `policies` in normalizePolicies.
       Object.entries(ConfigExperimental.Info.fields).forEach(([key, schema]) => {
         if (key === "policies" || !own(experimental, key)) return

@@ -436,7 +436,7 @@ const layer = Layer.effect(
     })
     const durableRunner = (
       tools: ReadonlyMap<string, Tool.Info>,
-      // An automation's own call IDs, which are not nested under a permission parent, as for its other calls.
+      // A Code Mode call's own IDs, which are not nested under a permission parent.
       callID?: Effect.Effect<Tool.CallID>,
     ): CodeModeTool.Durable => ({
       start: Effect.fn("Tool.durable.start")(function* (name, tool, input, context) {

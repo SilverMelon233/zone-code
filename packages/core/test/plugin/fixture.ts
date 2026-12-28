@@ -3,7 +3,6 @@ import { App } from "@zonecode/core/app"
 import { Artifact } from "@zonecode/core/artifact"
 import { BlobStore } from "@zonecode/core/blob-store"
 import { AISDK } from "@zonecode/core/aisdk"
-import { Automation } from "@zonecode/core/automation"
 import { Command } from "@zonecode/core/command"
 import { Config } from "@zonecode/core/config"
 import { Credential } from "@zonecode/core/credential"
@@ -137,7 +136,6 @@ export const makePluginTestLayer = (
       Agent.node,
       Artifact.node,
       AISDK.node,
-      Automation.node,
       BlobStore.node,
       ClaudeWebSearch.node,
       Provider.node,

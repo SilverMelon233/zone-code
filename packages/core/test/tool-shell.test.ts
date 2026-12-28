@@ -43,7 +43,6 @@ import { Model } from "@zonecode/core/model"
 import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Agent } from "@zonecode/core/agent"
-import { Automation } from "@zonecode/schema/automation"
 import { Job } from "@zonecode/core/job"
 import { Session } from "@zonecode/core/session"
 import { SessionEvent } from "@zonecode/core/session/event"
@@ -1724,7 +1723,7 @@ describe("ShellTool", () => {
     }),
   )
 
-  codeModeIt.live("runs a multi-line command from an input block exactly, in a script and in an automation", () =>
+  codeModeIt.live("runs a multi-line command from an input block exactly, in a script", () =>
     withTempDir((tmp) => {
       reset()
       return withSession(tmp.path, (registry) =>
@@ -1751,22 +1750,6 @@ describe("ShellTool", () => {
           )
           expect(result.status).toBe("completed")
           expect(result.output.output.trimEnd()).toBe(text)
-          const automation = yield* registry.check({
-            code: script,
-            tools: ["shell"],
-            bindings: {},
-            mode: { full: true, agents: false },
-            services,
-            policy: Permission.Policy.fromRules([{ action: "*", resource: "*", effect: "allow" }]),
-            limits: { timeoutMs: 30_000, maxOutputBytes: 32 * 1024 },
-            context: {
-              sessionID,
-              ...toolIdentity,
-              progress: () => Effect.void,
-              automation: { id: Automation.ID.make("aut_shell_block") },
-            },
-          })
-          expect(automation).toMatchObject({ ok: true, value: result.output.output })
         }),
       )
     }),
@@ -2568,103 +2551,6 @@ describe("ShellTool", () => {
           yield* Effect.yieldNow
           expect(yield* jobs.pendingBackground).toEqual([])
           expect(yield* sessions.inbox(sessionID)).toEqual([])
-        }),
-      )
-    }),
-  )
-
-  // Runs a program the way an automation does: no model, and the automation named on each tool call.
-  const runAutomationCode = (registry: Interface, code: string) =>
-    Effect.gen(function* () {
-      yield* registry.transform((editor) =>
-        editor.update("shell", (tool) => {
-          tool.options = { ...tool.options, codemode: true }
-        }),
-      )
-      return yield* registry.check({
-        code,
-        tools: ["shell"],
-        bindings: {},
-        policy: Permission.Policy.fromRules([{ action: "*", resource: "*", effect: "allow" }]),
-        limits: { timeoutMs: 30_000, maxOutputBytes: 32 * 1024 },
-        context: {
-          sessionID,
-          ...toolIdentity,
-          progress: () => Effect.void,
-          automation: { id: Automation.ID.make("aut_shell_test") },
-        },
-      })
-    })
-
-  it.live("rejects a persistent shell started inside an automation without starting it", () =>
-    withTempDir((tmp) => {
-      reset()
-      return withSession(tmp.path, (registry) =>
-        Effect.gen(function* () {
-          const result = yield* runAutomationCode(
-            registry,
-            `try { await tools.shell({ command: ${JSON.stringify(idleCommand)}, persistent: true }); return "finished" }
-             catch (error) { return error.message }`,
-          )
-          expect(result).toMatchObject({ ok: true })
-          expect(String(result.ok ? result.value : result.error)).toContain(
-            "Persistent shells cannot be started inside automations.",
-          )
-          const shell = yield* Shell.Service
-          expect(yield* shell.list()).toEqual([])
-          const jobs = yield* Job.Service
-          expect(yield* jobs.backgroundJobs).toEqual([])
-        }),
-      )
-    }),
-  )
-
-  it.live("stops an automation's command at its timeout and fails the call", () =>
-    withTempDir((tmp) => {
-      reset()
-      return withSession(tmp.path, (registry) =>
-        Effect.gen(function* () {
-          const result = yield* runAutomationCode(
-            registry,
-            `try { await tools.shell({ command: ${JSON.stringify(idleCommand)}, timeout: 50 }); return "finished" }
-             catch (error) { return error.message }`,
-          )
-          expect(result).toMatchObject({
-            ok: true,
-            value: expect.stringContaining(
-              `\`${idleCommand}\` was stopped at its 0.05-second timeout. If it needs longer, pass a larger timeout (or 0 for no timeout).\n\n`,
-            ),
-          })
-          const shell = yield* Shell.Service
-          expect(yield* shell.list()).toEqual([])
-        }),
-      )
-    }),
-  )
-
-  it.live("keeps an automation's command out of reach of the session's move to the background", () =>
-    withTempDir((tmp) => {
-      reset()
-      return withSession(tmp.path, (registry) =>
-        Effect.gen(function* () {
-          const command = JSON.stringify(progressOverflowCommand(0, "release"))
-          const running = yield* runAutomationCode(
-            registry,
-            `return await tools.shell({ command: ${command}, timeout: 10000 })`,
-          ).pipe(Effect.forkScoped({ startImmediately: true }))
-          const shell = yield* Shell.Service
-          const [started] = yield* shell
-            .list()
-            .pipe(
-              Effect.repeat({ until: (shells) => shells.length > 0, schedule: Schedule.spaced("10 millis") }),
-              Effect.timeout("10 seconds"),
-            )
-          const jobs = yield* Job.Service
-          expect(yield* jobs.backgroundAll({ sessionID })).toEqual([])
-          yield* Effect.promise(() => Bun.write(path.join(tmp.path, "release"), ""))
-          expect(yield* Fiber.join(running)).toMatchObject({ ok: true, value: { exitCode: 0 } })
-          // A finished job stays listed, so this proves the command never had one for the session to take.
-          expect(yield* jobs.get(started!.id)).toBeUndefined()
         }),
       )
     }),
@@ -3949,7 +3835,7 @@ describe("ShellTool persistent shells", () => {
     }),
   )
 
-  it.live("wakes open Code Mode agent() children and automation run children for a persistent shell", () =>
+  it.live("wakes open Code Mode agent() children for a persistent shell", () =>
     withTempDir((tmp) => {
       reset()
       return withSession(tmp.path, (registry) =>
@@ -3966,31 +3852,15 @@ describe("ShellTool persistent shells", () => {
               [CodeModeAgents.METADATA_KEY]: { childID: agentID, structured: false, kind: "agent" },
             },
           })
-          const automationID = Session.ID.make("ses_aut_persistent_child")
-          const automationChild = yield* sessions.create({
-            id: automationID,
-            parentID: parent.id,
-            title: "automation-child",
-          })
-
           const agentRun = yield* executePersistentShell(registry, agentChild.id, "call-agent-child")
-          const automationRun = yield* executePersistentShell(registry, automationChild.id, "call-automation-child")
           const agentShellID = String(agentRun.metadata?.shellID)
-          const automationShellID = String(automationRun.metadata?.shellID)
           const hasNotice = (inbox: ReadonlyArray<{ type: string; payload: unknown }>, shellID: string) =>
             inbox.some(
               (item) =>
                 item.type === "synthetic" &&
                 (item.payload as { metadata?: { shellID?: string } }).metadata?.shellID === shellID,
             )
-          yield* waitUntil(
-            Effect.all([sessions.inbox(agentChild.id), sessions.inbox(automationChild.id)]).pipe(
-              Effect.map(
-                ([agentInbox, automationInbox]) =>
-                  hasNotice(agentInbox, agentShellID) && hasNotice(automationInbox, automationShellID),
-              ),
-            ),
-          )
+          yield* waitUntil(Effect.map(sessions.inbox(agentChild.id), (agentInbox) => hasNotice(agentInbox, agentShellID)))
           const noticeOf = (inbox: ReadonlyArray<{ type: string; payload: unknown }>, shellID: string) =>
             inbox.find(
               (item) =>
@@ -4006,20 +3876,7 @@ describe("ShellTool persistent shells", () => {
               },
             },
           })
-          expect(noticeOf(yield* sessions.inbox(automationChild.id), automationShellID)).toMatchObject({
-            payload: {
-              metadata: {
-                source: "shell",
-                shellID: automationShellID,
-                state: "completed",
-              },
-            },
-          })
-          yield* waitUntil(
-            Effect.all([jobs.get(agentShellID), jobs.get(automationShellID)]).pipe(
-              Effect.map(([agentJob, automationJob]) => agentJob === undefined && automationJob === undefined),
-            ),
-          )
+          yield* waitUntil(Effect.map(jobs.get(agentShellID), (agentJob) => agentJob === undefined))
         }),
       )
     }),

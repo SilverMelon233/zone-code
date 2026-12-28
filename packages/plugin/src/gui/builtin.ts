@@ -324,7 +324,7 @@ export interface BuiltinStorage extends WindowStorage {
 /** `Desktop` with the abilities only built-ins use. */
 export interface BuiltinDesktop extends Desktop {
   /**
-   * Keeps the window focused for automation and debugging.
+   * Keeps the window focused for debugging.
    *
    * @param enabled - Turns it on or off.
    */

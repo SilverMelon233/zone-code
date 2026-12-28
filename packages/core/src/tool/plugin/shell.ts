@@ -134,7 +134,6 @@ const DurableData = Schema.Struct({
   command: Schema.String,
   timeout: Schema.Number,
   background: Schema.Boolean,
-  automation: Schema.Boolean,
   timeoutBackgrounds: Schema.Boolean,
   ...ShellPersistent.fields,
 })
@@ -172,7 +171,7 @@ const toolResult = (output: Output, timeout?: number, structured = output) => {
   }
 }
 
-// The error a Code Mode or automation call throws once its timeout stopped the command.
+// The error a Code Mode call throws once its timeout stopped the command.
 const timedOut = (command: string, timeout: number, output: Output) => {
   const line = command.trim().split("\n")[0] ?? ""
   const shown = line.length > 80 ? `${line.slice(0, 80)}…` : line
@@ -530,8 +529,6 @@ export const Plugin = {
     // Spawns the command: everything decided once for the call is in the data it returns.
     const start = (input: StartInput, context: Tool.Context) => {
       const state = flags.current()
-      if (context.automation !== undefined && ShellPersistent.isMarked(input))
-        return Effect.fail(new ToolFailure({ message: "Persistent shells cannot be started inside automations." }))
       const persistent = ShellPersistent.isMarked(input)
       // Code Mode input has no background parameter; persistent implies background on both surfaces.
       const background = ("background" in input && input.background === true) || persistent
@@ -549,9 +546,8 @@ export const Plugin = {
             ? (requested ?? 0)
             : Math.min(requested || DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS)
       const finalTimeout = { value: timeout }
-      // An automation's code has nobody to hear how a backgrounded command ends. There a timeout stops the command
-      // and fails the call, and the command gets no job the session could move to the background or be told about.
-      const timeoutBackgrounds = !stops && context.automation === undefined
+      // A foreground command whose timeout stops it gets a job the session could move to the background.
+      const timeoutBackgrounds = !stops
       // The data, as soon as the command exists: an interrupt delivered as start returns would otherwise leave the
       // command running with nothing to wait on or cancel it.
       let data: Data | undefined
@@ -653,14 +649,12 @@ export const Plugin = {
             // Until start returns its data nothing else can release the shell, so a failure here stops it.
             const started = yield* Effect.gen(function* () {
               yield* context.progress({ shellID: info.id })
-              return context.automation === undefined
-                ? yield* startJob(jobs, shell, {
-                    sessionID: context.sessionID,
-                    info,
-                    background: persistent,
-                    timeout: () => finalTimeout.value,
-                  })
-                : undefined
+              return yield* startJob(jobs, shell, {
+                sessionID: context.sessionID,
+                info,
+                background: persistent,
+                timeout: () => finalTimeout.value,
+              })
             }).pipe(
               Effect.onError(() =>
                 shell
@@ -675,7 +669,6 @@ export const Plugin = {
               timeout: finalTimeout.value,
               background,
               ...(persistent ? ShellPersistent.marked : {}),
-              automation: context.automation !== undefined,
               timeoutBackgrounds,
             }
             return data
@@ -715,8 +708,8 @@ export const Plugin = {
         const settled = yield* (
           entry === undefined ? reconnect(data, context) : settle(data, entry, context, timeout)
         ).pipe(Effect.ensuring(release(data.shellID)))
-        // A Code Mode or automation command its timeout stopped fails the call; the script may catch it.
-        if ((context.codemode === true || data.automation) && "timeout" in settled.model && settled.model.timeout)
+        // A Code Mode command its timeout stopped fails the call; the script may catch it.
+        if (context.codemode === true && "timeout" in settled.model && settled.model.timeout)
           return yield* new ToolFailure({
             message: timedOut(data.command, timeout.value, settled.model),
           })
@@ -823,14 +816,13 @@ export const Plugin = {
       return yield* resolveOutput(info, model, context.codemode === true)
     })
 
-    // A real interrupt stops the command. An automation's command has no job to cancel.
+    // A real interrupt stops the command.
     const cancel = (data: Data) =>
       Effect.gen(function* () {
         yield* release(data.shellID)
         if (!Schema.is(ID)(data.shellID)) return
         // The call is over without reading a result, so nothing needs the shell kept.
         yield* shell.release(data.shellID).pipe(Effect.ignore)
-        if (data.automation) return yield* shell.stop(data.shellID, "killed").pipe(Effect.ignore)
         // The job is the shell's ID. Without it here, as after a resume in another process, stop the shell itself.
         const job = yield* jobs.cancel(data.shellID).pipe(Effect.orElseSucceed(() => undefined))
         if (job === undefined) yield* shell.stop(data.shellID, "killed").pipe(Effect.ignore)

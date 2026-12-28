@@ -307,15 +307,6 @@ export class ProviderRequestError extends Schema.TaggedError<ProviderRequestErro
   { httpApiStatus: 502 },
 ) {}
 
-export class AutomationNotFoundError extends Schema.TaggedError<AutomationNotFoundError>()(
-  "AutomationNotFoundError",
-  {
-    automationID: Schema.String,
-    message: Schema.String,
-  },
-  { httpApiStatus: 404 },
-) {}
-
 export class VideoNotFoundError extends Schema.TaggedError<VideoNotFoundError>()(
   "VideoNotFoundError",
   {

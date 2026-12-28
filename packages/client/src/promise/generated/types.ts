@@ -396,22 +396,6 @@ export type SpaceRevision = number
 
 export type BlobListCursor = string
 
-export type AutomationID = string
-
-export type AutomationTriggerAt = { type: "at"; at: string; tz?: string }
-
-export type AutomationDuration = string
-
-export type AutomationTriggerCron = { type: "cron"; cron: string; tz?: string }
-
-export type AutomationActionCode = { type: "code"; code: string; args?: JsonValue }
-
-export type AutomationActionShell = { type: "shell"; command: string }
-
-export type AutomationStatus = "active" | "paused" | "done"
-
-export type AutomationOutcome = "fired" | "late" | "skipped" | "disabled" | "failed" | "expired"
-
 export type ArtifactCapability =
   | "static"
   | "spa"
@@ -528,10 +512,6 @@ export type ConfigModelVariantSettings = { compaction?: ProviderCompaction; enco
 }
 
 export type PermissionRule = { action: string; resource: string; effect: PermissionEffect }
-
-export type AutomationTarget =
-  | { session: SessionID; subagent?: never; model?: never }
-  | { subagent: AgentID; session?: never; model?: string }
 
 export type SessionForkBoundary =
   | { type: "before"; messageID: SessionMessageID }
@@ -1177,8 +1157,6 @@ export type FormMultiselectField1 = {
 export type FormAnswer1 = { [x: string]: FormValue1 }
 
 export type SpaceEntry = { key: SpaceKey; value: SpaceValue }
-
-export type AutomationTriggerEvery = { type: "every"; every: AutomationDuration; tz?: string }
 
 export type ArtifactProvider = {
   id: string
@@ -2182,8 +2160,6 @@ export type ModelVariant = {
 
 export type PermissionRuleset = Array<PermissionRule>
 
-export type AutomationActionPrompt = { type: "prompt"; prompt: string; to: AutomationTarget }
-
 export type UsageLimitsBudget = {
   id: string
   limit: MoneyUSD
@@ -2479,8 +2455,6 @@ export type SpaceDelta = {
   deleted: Array<SpaceKey>
 }
 
-export type AutomationTrigger = AutomationTriggerAt | AutomationTriggerEvery | AutomationTriggerCron
-
 export type ArtifactContent = {
   info: ArtifactInfo
   files: { [x: string]: string }
@@ -2648,7 +2622,6 @@ export type ConfigEntry =
         enterprise?: { url?: string }
         username?: string
         timezone?: string
-        automations?: boolean
         permissions?: PermissionRuleset
         policies?: Array<{
           action:
@@ -2854,8 +2827,6 @@ export type ConfigEntry =
     }
   | { type: "directory"; path: AbsolutePath }
 
-export type AutomationAction = AutomationActionPrompt | AutomationActionCode | AutomationActionShell
-
 export type UsageLimitsInfo = {
   workspace: { id: string; name?: string; usageURL: string }
   go?: UsageLimitsGo
@@ -2982,28 +2953,6 @@ export type AgentInfo = {
 export type SessionsResponse = {
   data: Array<SessionInfo>
   cursor: { previous?: SessionsCursor | null; next?: SessionsCursor | null }
-}
-
-export type AutomationInfo = {
-  id: AutomationID
-  name: string
-  projectID: ProjectID
-  sessionID?: SessionID
-  directory: string
-  trigger: AutomationTrigger
-  tz: string
-  action: AutomationAction
-  expires?: number
-  status: AutomationStatus
-  nextDueAt?: number
-  runCount: number
-  lastRunAt?: number
-  lastOutcome?: AutomationOutcome
-  lastOutput?: string
-  timeout?: AutomationDuration
-  running?: boolean
-  state?: JsonValue
-  time: { created: number; updated: number }
 }
 
 export type SessionInboxInfo = SessionInboxUser | SessionInboxSynthetic | SessionInboxCompaction | SessionInboxMove
@@ -3541,14 +3490,6 @@ export const isBlobNotFoundError = (value: unknown): value is BlobNotFoundError 
 export type ForbiddenError = { readonly _tag: "ForbiddenError"; readonly message: string }
 export const isForbiddenError = (value: unknown): value is ForbiddenError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ForbiddenError"
-
-export type AutomationNotFoundError = {
-  readonly _tag: "AutomationNotFoundError"
-  readonly automationID: string
-  readonly message: string
-}
-export const isAutomationNotFoundError = (value: unknown): value is AutomationNotFoundError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "AutomationNotFoundError"
 
 export type ArtifactNotFoundError = {
   readonly _tag: "ArtifactNotFoundError"
@@ -4814,88 +4755,6 @@ export type ExperimentalBlobUpdateOutput = { data: BlobInfo }["data"]
 export type ExperimentalBlobRemoveInput = { readonly blobID: string }
 
 export type ExperimentalBlobRemoveOutput = void
-
-export type ExperimentalAutomationCreateInput = {
-  readonly sessionID?: string | undefined
-  readonly directory?: string | undefined
-  readonly name: string
-  readonly trigger:
-    | { readonly type: "at"; readonly at: string; readonly tz?: string }
-    | { readonly type: "every"; readonly every: string; readonly tz?: string }
-    | { readonly type: "cron"; readonly cron: string; readonly tz?: string }
-  readonly action:
-    | {
-        readonly type: "prompt"
-        readonly prompt: string
-        readonly to?:
-          | { readonly session: string; readonly subagent?: never; readonly model?: never }
-          | { readonly subagent: string; readonly session?: never; readonly model?: string }
-      }
-    | { readonly type: "code"; readonly code: string; readonly args?: JsonValue }
-    | { readonly type: "shell"; readonly command: string }
-  readonly expires?: string | undefined
-  readonly timeout?: string | undefined
-  readonly state?: JsonValue | undefined
-}
-
-export type ExperimentalAutomationCreateOutput = { data: AutomationInfo }["data"]
-
-export type ExperimentalAutomationListInput = {
-  readonly sessionID?: string | undefined
-  readonly directory?: string | undefined
-}
-
-export type ExperimentalAutomationListOutput = { data: Array<AutomationInfo> }["data"]
-
-export type ExperimentalAutomationGetInput = { readonly automationID: string }
-
-export type ExperimentalAutomationGetOutput = { data: AutomationInfo }["data"]
-
-export type ExperimentalAutomationUpdateInput = {
-  readonly automationID: string
-  readonly name?: string | undefined
-  readonly trigger?:
-    | (
-        | { readonly type: "at"; readonly at: string; readonly tz?: string }
-        | { readonly type: "every"; readonly every: string; readonly tz?: string }
-        | { readonly type: "cron"; readonly cron: string; readonly tz?: string }
-      )
-    | undefined
-  readonly action?:
-    | (
-        | {
-            readonly type: "prompt"
-            readonly prompt: string
-            readonly to?:
-              | { readonly session: string; readonly subagent?: never; readonly model?: never }
-              | { readonly subagent: string; readonly session?: never; readonly model?: string }
-          }
-        | { readonly type: "code"; readonly code: string; readonly args?: JsonValue }
-        | { readonly type: "shell"; readonly command: string }
-      )
-    | undefined
-  readonly expires?: string | false | undefined
-  readonly timeout?: string | false | undefined
-  readonly state?: JsonValue | undefined
-}
-
-export type ExperimentalAutomationUpdateOutput = { data: AutomationInfo }["data"]
-
-export type ExperimentalAutomationPauseInput = { readonly automationID: string }
-
-export type ExperimentalAutomationPauseOutput = { data: AutomationInfo }["data"]
-
-export type ExperimentalAutomationResumeInput = { readonly automationID: string }
-
-export type ExperimentalAutomationResumeOutput = { data: AutomationInfo }["data"]
-
-export type ExperimentalAutomationRunInput = { readonly automationID: string }
-
-export type ExperimentalAutomationRunOutput = { data: AutomationInfo }["data"]
-
-export type ExperimentalAutomationDeleteInput = { readonly automationID: string }
-
-export type ExperimentalAutomationDeleteOutput = void
 
 export type ExperimentalArtifactsProvidersInput = {
   readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined

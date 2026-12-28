@@ -45,7 +45,7 @@ const DEADLINE = Duration.hours(2)
 const RETENTION = Duration.hours(24)
 const PREFIX = "video:"
 /**
- * One server per database polls and downloads every job: the one holding this lease, elected like the automation
+ * One server per database polls and downloads every job: the one holding this lease, elected like the session search
  * scheduler. Any server submits jobs and answers reads. Outside `PREFIX`, so record scans never see it.
  */
 const LEADER = "video-leader"

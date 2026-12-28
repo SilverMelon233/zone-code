@@ -4,7 +4,7 @@ import { Keybind } from "@zonecode/ui/keybind"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useSettings } from "@/settings/model"
 
-/** A row in the vertical sidebar's action block: All sessions, Automations, Settings and the like. */
+/** A row in the vertical sidebar's action block: All sessions, Settings and the like. */
 export function SidebarAction(props: {
   action: string
   icon: string

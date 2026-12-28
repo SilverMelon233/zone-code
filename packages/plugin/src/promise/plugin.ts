@@ -1,4 +1,3 @@
-import type { ZoneCodeClient } from "@zonecode/client"
 import type { CredentialApi, ExperimentalGenerateApi } from "@zonecode/client/promise/api"
 import type { Location } from "@zonecode/schema/location"
 import type { PluginOptions } from "../options.js"
@@ -39,8 +38,6 @@ export interface Context {
      */
     readonly generate: Omit<ExperimentalGenerateApi, "video" | "speech">
     readonly artifact: ExperimentalArtifactDomain
-    /** Create, list and delete automations. Creation fails while automations are off where they would run. */
-    readonly automation: Pick<ZoneCodeClient["experimental"]["automation"], "create" | "list" | "delete">
     /** Send phone notifications, and edit or drop them before they are sent. */
     readonly push: ExperimentalPushDomain
   }

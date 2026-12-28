@@ -234,7 +234,6 @@ export function fromPromise(plugin: Plugin) {
         const AgentEndpoints = ClientApi.groups["server.agent"].endpoints
         const CommandEndpoints = ClientApi.groups["server.command"].endpoints
         const CredentialEndpoints = ClientApi.groups["server.credential"].endpoints
-        const ExperimentalEndpoints = ClientApi.groups["server.experimental"].endpoints
         const GenerateEndpoints = ClientApi.groups["server.generate"].endpoints
         const IntegrationEndpoints = ClientApi.groups["server.integration"].endpoints
         const ModelEndpoints = ClientApi.groups["server.model"].endpoints
@@ -427,11 +426,6 @@ export function fromPromise(plugin: Plugin) {
                     })
                   }),
                 ),
-            },
-            automation: {
-              create: adaptApiMethod(ExperimentalEndpoints["automation.create"], host.experimental.automation.create),
-              list: adaptApiMethod(ExperimentalEndpoints["automation.list"], host.experimental.automation.list),
-              delete: adaptApiMethod(ExperimentalEndpoints["automation.delete"], host.experimental.automation.delete),
             },
             push: {
               hook: (name, callback) =>

@@ -2,7 +2,6 @@ import type { FileSystem } from "@zonecode/core/filesystem"
 import { describe, expect } from "bun:test"
 import { AIError } from "@zonecode/ai/effect"
 import { Agent } from "@zonecode/core/agent"
-import { Automation } from "@zonecode/schema/automation"
 import { CodeModeAgents } from "@zonecode/core/codemode/agents"
 import { Bus } from "@zonecode/core/bus"
 import { Database } from "@zonecode/core/database/database"
@@ -85,46 +84,6 @@ describe("SubagentReport settlement", () => {
     }),
   )
 
-  it.effect("keeps an automation run's child quiet unless the parent followed up through a Job", () =>
-    Effect.gen(function* () {
-      const database = yield* Database.Service
-      const jobs = yield* Job.Service
-      const parent = sessionID("ses_automation_parent")
-      const child = Automation.runSessionID(Automation.ID.make("aut_quiet"), 1)
-      yield* seedSessions(database, [parent])
-      yield* seedSessions(database, [child], { parent_id: parent, agent: "explore", title: "Morning triage" })
-
-      const scope = yield* Scope.make()
-      yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void))
-      const context = yield* buildExecution(scope, replies(database, child, "Triage done", "Follow-up done"))
-      const execution = Context.get(context, SessionExecution.Service)
-
-      yield* execution.wake(child)
-      yield* execution.awaitIdle(child)
-      yield* execution.awaitIdle(parent)
-      expect(yield* claims(database)).toEqual({ [parent]: false, [child]: false })
-      expect(yield* SessionInbox.list(database.db, parent)).toEqual([])
-
-      // A follow-up the parent sends with the subagent tool runs as a Job, and that reports as usual.
-      const job = yield* jobs.start({
-        id: child,
-        type: "subagent",
-        recovery: {
-          kind: "subagent",
-          parentSessionID: parent,
-          childSessionID: child,
-          agent: "explore",
-          description: "Morning triage",
-        },
-        background: true,
-        run: execution.resume(child).pipe(Effect.as("")),
-      })
-      yield* jobs.wait({ id: job.id })
-      const reports = yield* SessionInbox.list(database.db, parent)
-      expect(reports).toHaveLength(1)
-      expect(text(reports[0])).toContain("Follow-up done")
-    }),
-  )
 
   it.effect("does not report a Code Mode agent() child unless a follow-up is sent through a Job", () =>
     Effect.gen(function* () {

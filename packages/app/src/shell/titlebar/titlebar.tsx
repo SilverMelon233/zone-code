@@ -319,7 +319,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                   return true
                 }
 
-                case "automations":
                 case "settings":
                 case "connect":
                 case "components":
@@ -384,9 +383,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
             )
 
             const homeLabel = useSidebarHomeLabel()
-
-            const toggleAutomations = () =>
-              tabs.toggleAutomations({ automations: layout.route().type === "automations", current: currentTab() })
 
             const homeButton = (vertical = false) => (
               <Show
@@ -488,36 +484,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
               </Show>
             )
 
-            const automationsButton = (vertical = false) => (
-              <Show
-                when={vertical}
-                fallback={
-                  <Tooltip placement="bottom" value={language.t("automations.title")} class="shrink-0">
-                    <IconButton
-                      type="button"
-                      variant="ghost-muted"
-                      size="large"
-                      class="!w-9 shrink-0"
-                      icon={<Icon name="clock" />}
-                      state={layout.route().type === "automations" ? "pressed" : undefined}
-                      onClick={toggleAutomations}
-                      aria-label={language.t("automations.title")}
-                      aria-pressed={layout.route().type === "automations"}
-                    />
-                  </Tooltip>
-                }
-              >
-                <SidebarAction
-                  action="vertical-tabs-automations"
-                  icon="clock"
-                  label={language.t("automations.title")}
-                  keybind={command.keybindParts("automations.open")}
-                  pressed={layout.route().type === "automations"}
-                  onClick={toggleAutomations}
-                />
-              </Show>
-            )
-
             command.register("titlebar-home", () => [
               {
                 id: "home.toggle",
@@ -531,12 +497,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                   if (layout.route().type !== "home") layout.home.searchFocus.request()
                   toggleHome()
                 },
-              },
-              {
-                id: "automations.open",
-                title: language.t("automations.title"),
-                category: language.t("command.category.view"),
-                onSelect: toggleAutomations,
               },
               {
                 id: "sessions.search",
@@ -814,7 +774,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                           <div class="-me-0.5 flex shrink-0 items-center gap-0.5">
                             {homeButton()}
                             <Show when={!settings.appearance.navigationPrototype()}>{searchButton()}</Show>
-                            {automationsButton()}
                           </div>
                         </Show>
 
@@ -1057,7 +1016,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                           fallback={
                                             <>
                                               {searchButton(true)}
-                                              {automationsButton(true)}
                                               <Show when={projectNavigation()} fallback={newSessionButton()}>
                                                 {settingsButton()}
                                               </Show>
@@ -1065,7 +1023,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                           }
                                         >
                                           {homeButton(true)}
-                                          {automationsButton(true)}
                                           {settingsButton()}
                                         </Show>
                                       </div>
@@ -1090,7 +1047,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                               actions={
                                                 <>
                                                   {homeButton(true)}
-                                                  {automationsButton(true)}
                                                   {settingsButton()}
                                                 </>
                                               }

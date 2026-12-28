@@ -2,7 +2,6 @@ import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Api } from "../api"
 import { makeArtifact } from "./artifact"
-import { makeAutomation } from "./automation"
 import { makeBlob } from "./blob"
 import { makeEnvSecret } from "./env-secret"
 import { makeJob } from "./job"
@@ -18,7 +17,6 @@ export const ExperimentalHandler = HttpApiBuilder.group(Api, "server.experimenta
     const space = yield* makeSpace
     const mediaGet = yield* makeMediaGet
     const blob = yield* makeBlob
-    const automation = yield* makeAutomation
     const machine = yield* makeMachine
     const machineLink = yield* makeMachineLink
     const push = yield* makePush
@@ -68,13 +66,5 @@ export const ExperimentalHandler = HttpApiBuilder.group(Api, "server.experimenta
       .handle("artifacts.update", (ctx) => artifact.update(ctx.params.artifactID, ctx.query, ctx.payload, ctx.request))
       .handle("artifacts.delete", (ctx) => artifact.remove(ctx.params.artifactID, ctx.query, ctx.request))
       .handleRaw("artifacts.view", (ctx) => artifact.view(ctx.params.artifactID, ctx.query, ctx.request))
-      .handle("automation.create", (ctx) => automation.create(ctx.payload))
-      .handle("automation.update", (ctx) => automation.update(ctx.params.automationID, ctx.payload))
-      .handle("automation.list", (ctx) => automation.list(ctx.query))
-      .handle("automation.get", (ctx) => automation.get(ctx.params.automationID))
-      .handle("automation.pause", (ctx) => automation.pause(ctx.params.automationID))
-      .handle("automation.resume", (ctx) => automation.resume(ctx.params.automationID))
-      .handle("automation.run", (ctx) => automation.run(ctx.params.automationID))
-      .handle("automation.delete", (ctx) => automation.remove(ctx.params.automationID))
   }),
 )

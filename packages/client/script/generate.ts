@@ -10,7 +10,6 @@ import {
 } from "@zonecode/protocol/client"
 import { Agent } from "@zonecode/schema/agent"
 import { Artifact } from "@zonecode/schema/artifact"
-import { Automation } from "@zonecode/schema/automation"
 import { BlobStore } from "@zonecode/schema/blob-store"
 import { Command } from "@zonecode/schema/command"
 import { Config } from "@zonecode/schema/config"
@@ -70,7 +69,6 @@ const effectTypeReferences = [
   ...namespaceTypes("Agent", "@zonecode/schema/agent", Agent),
   ...namespaceTypes("Artifact", "@zonecode/schema/artifact", Artifact),
   ...namespaceTypes("BlobStore", "@zonecode/schema/blob-store", BlobStore),
-  ...namespaceTypes("Automation", "@zonecode/schema/automation", Automation),
   ...namespaceTypes("Command", "@zonecode/schema/command", Command),
   ...namespaceTypes("Config", "@zonecode/schema/config", Config),
   ...namespaceTypes("Credential", "@zonecode/schema/credential", Credential),

@@ -5,7 +5,6 @@ import { Document, Event, Info } from "@zonecode/schema/config"
 import { ConfigExperimental } from "@zonecode/schema/config/experimental"
 import { PluginHost } from "@zonecode/core/plugin/host"
 import { ArtifactTools } from "@zonecode/core/tool/plugin/artifact"
-import { AutomationTools } from "@zonecode/core/tool/plugin/automation"
 import { ImageGenerateTool } from "@zonecode/core/tool/plugin/image-generate"
 import { VideoGenerateTool } from "@zonecode/core/tool/plugin/video-generate"
 import { WebSearchTool } from "@zonecode/core/tool/plugin/websearch"
@@ -125,7 +124,6 @@ describe("Flag-driven tool reloads", () => {
       yield* CancelTool.Plugin.effect(host)
       yield* ImageGenerateTool.Plugin.effect(host)
       yield* VideoGenerateTool.Plugin.effect(host)
-      yield* AutomationTools.Plugin.effect(host)
       const builds = { count: 0 }
       yield* tools.transform(() => {
         builds.count++

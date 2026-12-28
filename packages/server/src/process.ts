@@ -4,7 +4,6 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { NodeHttpCompression, NodeStream } from "@effect/platform-node-shared"
 import { Bus } from "@zonecode/core/bus"
 import { SessionRestart } from "@zonecode/core/session/execution/restart"
-import { Automation } from "@zonecode/core/automation"
 import { SessionSearchBuild } from "@zonecode/core/session/search-build"
 import { InstallationEvent } from "@zonecode/schema/installation-event"
 import { hasMachineFileTicketURL, isMachineLinkUpgrade } from "@zonecode/protocol/groups/machine"
@@ -195,8 +194,6 @@ export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
     if (lifecycle) {
       yield* installRestartContinuity(context).pipe(Effect.provideService(Scope.Scope, applicationScope))
     }
-    // Automations run from any server process (`service`, `zonecode serve`, or `--standalone`); the table holds all their state.
-    yield* Effect.forkIn(Context.get(context, Automation.Service).run, applicationScope)
     // Likewise the one-time session search build, once a location has sqlite_fts on.
     yield* Effect.forkIn(Context.get(context, SessionSearchBuild.Service).run, applicationScope)
     yield* Ref.set(machinesFlag, yield* machinesEnabled.pipe(Effect.provide(context)))

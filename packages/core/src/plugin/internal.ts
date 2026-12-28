@@ -59,7 +59,6 @@ import { Reference } from "../reference.js"
 import { WebSearch } from "../websearch.js"
 import { Ripgrep } from "../ripgrep.js"
 import { RipgrepBinary } from "../ripgrep/binary.js"
-import { Automation } from "../automation.js"
 import { Session } from "../session.js"
 import { SessionCompaction } from "../session/compaction.js"
 import { SessionContext } from "../session/context.js"
@@ -87,7 +86,6 @@ import { ZoneCodeTools } from "../tool/plugin/zonecode.js"
 import { QuestionTool } from "../tool/plugin/question.js"
 import { ReadTool } from "../tool/plugin/read.js"
 import { ArtifactTools } from "../tool/plugin/artifact.js"
-import { AutomationTools } from "../tool/plugin/automation.js"
 import { CrossSessionTools } from "../tool/plugin/cross-session.js"
 import { SessionInterruptTool } from "../tool/plugin/session-interrupt.js"
 import { CancelTool } from "../tool/plugin/cancel.js"
@@ -177,7 +175,6 @@ const nodes = [
   WebSearch.node,
   Ripgrep.node,
   RipgrepBinary.node,
-  Automation.node,
   Session.node,
   SessionCompaction.node,
   SessionContext.node,
@@ -236,7 +233,6 @@ const pre = [
   QuestionTool.Plugin,
   ReadTool.Plugin,
   ArtifactTools.Plugin,
-  AutomationTools.Plugin,
   CancelTool.Plugin,
   CdTool.Plugin,
   MachineTools.Plugin,

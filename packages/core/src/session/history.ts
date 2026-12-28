@@ -418,10 +418,9 @@ export interface TaskInputsCursor {
 }
 
 /**
- * The user messages and automation tasks (`metadata.source === "automation"`) `load(db, sessionID, "local")` would
- * return, newest first in chronological pages of up to `2 * limit - 1` rows. Pass `next` back as `cursor` for the next
- * page; it carries the resolved local compaction boundary so compaction rows are scanned once. Queries `user` and
- * `synthetic` separately so both use `session_message_session_type_seq_idx` instead of walking assistant rows.
+ * The user messages `load(db, sessionID, "local")` would return, newest first in chronological pages of up to `limit`
+ * rows. Pass `next` back as `cursor` for the next page; it carries the resolved local compaction boundary so
+ * compaction rows are scanned once.
  */
 export const taskInputs = Effect.fn("SessionHistory.taskInputs")(function* (
   db: DatabaseService,
@@ -441,29 +440,10 @@ export const taskInputs = Effect.fn("SessionHistory.taskInputs")(function* (
     .limit(limit)
     .all()
     .pipe(Effect.orDie)
-  // On a full user page, bound synthetics to the oldest user row so non-automation synthetics are not re-scanned later.
   const oldestUser = users.length === limit ? users.at(-1)?.seq : undefined
-  const synthetics = yield* db
-    .select()
-    .from(SessionMessageTable)
-    .where(
-      and(
-        eq(SessionMessageTable.session_id, sessionID),
-        eq(SessionMessageTable.type, "synthetic"),
-        sql`json_extract(${SessionMessageTable.data}, '$.metadata.source') = 'automation'`,
-        seqRange(oldestUser ?? after, before),
-      ),
-    )
-    .orderBy(desc(SessionMessageTable.seq))
-    .limit(limit)
-    .all()
-    .pipe(Effect.orDie)
-  // A full synthetic page may leave older automation rows above `oldestUser`; stop at `oldestSynth` to leave no gap.
-  const oldestSynth = synthetics.length === limit ? synthetics.at(-1)?.seq : undefined
-  const keptUsers = oldestSynth === undefined ? users : users.filter((row) => row.seq >= oldestSynth)
-  const page = [...keptUsers, ...synthetics].sort((a, b) => a.seq - b.seq)
+  const page = users
   const messages = yield* decodeMessageRows(db, page)
-  const floor = oldestSynth ?? oldestUser
+  const floor = oldestUser
   return { messages, next: floor === undefined ? undefined : { before: floor, after } }
 })
 

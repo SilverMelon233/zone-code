@@ -1601,7 +1601,7 @@ describe("Tool", () => {
     }),
   )
 
-  it.effect("an automation's durable calls keep its call IDs", () =>
+  it.effect("durable calls keep their call IDs", () =>
     Effect.gen(function* () {
       const service = yield* Tool.Service
       const hooks = yield* PluginHooks.Service

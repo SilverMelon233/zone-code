@@ -303,7 +303,7 @@ export const estimateMedia = (mime: string, base64Length: number) => {
   return 0
 }
 
-/** Keep whole user messages and automation tasks within the token budget. */
+/** Keep whole user messages within the token budget. */
 export const recentUserMessages = (
   messages: ReadonlyArray<SessionMessage.Info>,
   model: Pick<SessionContext.Loaded["model"], "ref" | "capabilities" | "model">,
@@ -319,7 +319,7 @@ const taskInputMessages = (
   model: Pick<SessionContext.Loaded["model"], "ref" | "capabilities" | "model">,
 ) => {
   const users = messages
-    .filter((message) => message.type === "user" || (message.type === "synthetic" && message.metadata?.source === "automation"))
+    .filter((message) => message.type === "user")
   return SessionModelRequest.unsupportedParts(
     toLLMMessages(users, model.ref),
     model.capabilities,

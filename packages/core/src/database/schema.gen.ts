@@ -56,33 +56,6 @@ const schema: Omit<DatabaseMigration.Imperative, "id"> = {
         );
       `)
       yield* tx.run(`
-        CREATE TABLE \`automation\` (
-          \`id\` text PRIMARY KEY,
-          \`project_id\` text NOT NULL,
-          \`session_id\` text,
-          \`directory\` text NOT NULL,
-          \`name\` text NOT NULL,
-          \`trigger\` text NOT NULL,
-          \`tz\` text NOT NULL,
-          \`action\` text NOT NULL,
-          \`status\` text DEFAULT 'active' NOT NULL,
-          \`next_due_at\` integer,
-          \`expires_at\` integer,
-          \`run_count\` integer DEFAULT 0 NOT NULL,
-          \`failures\` integer DEFAULT 0 NOT NULL,
-          \`last_run_at\` integer,
-          \`last_message_id\` text,
-          \`last_outcome\` text,
-          \`last_output\` text,
-          \`timeout\` text,
-          \`retry_at\` integer,
-          \`state\` text,
-          \`event_position\` text,
-          \`time_created\` integer NOT NULL,
-          \`time_updated\` integer NOT NULL
-        );
-      `)
-      yield* tx.run(`
         CREATE TABLE \`blob_v2\` (
           \`id\` text PRIMARY KEY,
           \`session_id\` text,
@@ -439,11 +412,6 @@ const schema: Omit<DatabaseMigration.Imperative, "id"> = {
       `)
       yield* tx.run(`CREATE INDEX \`artifact_project_idx\` ON \`artifact\` (\`project_id\`,\`time_updated\`);`)
       yield* tx.run(`CREATE INDEX \`artifact_session_idx\` ON \`artifact\` (\`session_id\`);`)
-      yield* tx.run(`CREATE INDEX \`automation_project_idx\` ON \`automation\` (\`project_id\`);`)
-      yield* tx.run(`CREATE INDEX \`automation_session_idx\` ON \`automation\` (\`session_id\`);`)
-      yield* tx.run(
-        `CREATE INDEX \`automation_active_idx\` ON \`automation\` (\`next_due_at\`) WHERE "automation"."status" = 'active';`,
-      )
       yield* tx.run(`CREATE INDEX \`blob_v2_hash_idx\` ON \`blob_v2\` (\`hash\`);`)
       yield* tx.run(`CREATE INDEX \`blob_v2_session_hash_idx\` ON \`blob_v2\` (\`session_id\`,\`hash\`);`)
       yield* tx.run(

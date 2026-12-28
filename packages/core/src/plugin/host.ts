@@ -10,7 +10,6 @@ import { Clock, Effect, Schema, Stream } from "effect"
 import { Agent } from "../agent.js"
 import { Artifact } from "../artifact.js"
 import { AISDK } from "../aisdk.js"
-import { Automation } from "../automation.js"
 import { Command } from "../command.js"
 import { Credential } from "../credential.js"
 import { Environment } from "../environment/index.js"
@@ -55,7 +54,6 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (_plugi
   const app = yield* App.Service
   const agents = yield* Agent.Service
   const artifacts = yield* Artifact.Service
-  const automations = yield* Automation.Service
   const aisdk = yield* AISDK.Service
   const providers = yield* Provider.Service
   const models = yield* Model.Service
@@ -299,18 +297,6 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (_plugi
               },
             })
           }),
-      },
-      automation: {
-        // A plugin has no UI listener to answer an interactive ask, so asks settle unattended, as they do over HTTP.
-        // A JavaScript plugin can pass any shape, so validate it against the type-side schema before storing it.
-        create: (input) =>
-          Schema.decodeUnknownEffect(Schema.toType(Automation.CreateInput))(input).pipe(
-            Effect.mapError((error) => new Automation.InvalidError({ reason: error.message })),
-            Effect.flatMap((decoded) => automations.create(decoded)),
-            Effect.provideService(Permission.Unattended, []),
-          ),
-        list: (input) => automations.list(input),
-        delete: (input) => automations.remove(input.automationID),
       },
       push: {
         hook: (name, callback) => hooks.register("push", name, callback),
@@ -699,7 +685,6 @@ export const requirements = LayerNode.group([
   Agent.node,
   Artifact.node,
   AISDK.node,
-  Automation.node,
   Provider.node,
   Model.node,
   Command.node,

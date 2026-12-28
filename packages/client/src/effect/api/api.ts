@@ -35,7 +35,6 @@ import type { FileSystem } from "@zonecode/schema/filesystem"
 import type { Command } from "@zonecode/schema/command"
 import type { ZoneCodeEvent } from "@zonecode/protocol/groups/event"
 import type { BlobStore } from "@zonecode/schema/blob-store"
-import type { Automation } from "@zonecode/schema/automation"
 import type { Artifact } from "@zonecode/schema/artifact"
 import type { EnvSecret } from "@zonecode/schema/env-secret"
 import type { Job } from "@zonecode/schema/job"
@@ -2237,74 +2236,6 @@ export type ExperimentalBlobRemoveOperation<E = never> = (
   input: ExperimentalBlobRemoveInput,
 ) => Effect.Effect<ExperimentalBlobRemoveOutput, E>
 
-export type ExperimentalAutomationCreateInput = {
-  readonly sessionID?: Session.ID | undefined
-  readonly directory?: string | undefined
-  readonly name: string
-  readonly trigger: Automation.Trigger
-  readonly action: Automation.ActionInput
-  readonly expires?: string | undefined
-  readonly timeout?: string | undefined
-  readonly state?: Schema.Json | undefined
-}
-export type ExperimentalAutomationCreateOutput = Automation.Info
-export type ExperimentalAutomationCreateOperation<E = never> = (
-  input: ExperimentalAutomationCreateInput,
-) => Effect.Effect<ExperimentalAutomationCreateOutput, E>
-
-export type ExperimentalAutomationListInput = {
-  readonly sessionID?: Session.ID | undefined
-  readonly directory?: string | undefined
-}
-export type ExperimentalAutomationListOutput = ReadonlyArray<Automation.Info>
-export type ExperimentalAutomationListOperation<E = never> = (
-  input?: ExperimentalAutomationListInput,
-) => Effect.Effect<ExperimentalAutomationListOutput, E>
-
-export type ExperimentalAutomationGetInput = { readonly automationID: Automation.ID }
-export type ExperimentalAutomationGetOutput = Automation.Info
-export type ExperimentalAutomationGetOperation<E = never> = (
-  input: ExperimentalAutomationGetInput,
-) => Effect.Effect<ExperimentalAutomationGetOutput, E>
-
-export type ExperimentalAutomationUpdateInput = {
-  readonly automationID: Automation.ID
-  readonly name?: string | undefined
-  readonly trigger?: Automation.Trigger | undefined
-  readonly action?: Automation.ActionInput | undefined
-  readonly expires?: string | false | undefined
-  readonly timeout?: string | false | undefined
-  readonly state?: Schema.Json | undefined
-}
-export type ExperimentalAutomationUpdateOutput = Automation.Info
-export type ExperimentalAutomationUpdateOperation<E = never> = (
-  input: ExperimentalAutomationUpdateInput,
-) => Effect.Effect<ExperimentalAutomationUpdateOutput, E>
-
-export type ExperimentalAutomationPauseInput = { readonly automationID: Automation.ID }
-export type ExperimentalAutomationPauseOutput = Automation.Info
-export type ExperimentalAutomationPauseOperation<E = never> = (
-  input: ExperimentalAutomationPauseInput,
-) => Effect.Effect<ExperimentalAutomationPauseOutput, E>
-
-export type ExperimentalAutomationResumeInput = { readonly automationID: Automation.ID }
-export type ExperimentalAutomationResumeOutput = Automation.Info
-export type ExperimentalAutomationResumeOperation<E = never> = (
-  input: ExperimentalAutomationResumeInput,
-) => Effect.Effect<ExperimentalAutomationResumeOutput, E>
-
-export type ExperimentalAutomationRunInput = { readonly automationID: Automation.ID }
-export type ExperimentalAutomationRunOutput = Automation.Info
-export type ExperimentalAutomationRunOperation<E = never> = (
-  input: ExperimentalAutomationRunInput,
-) => Effect.Effect<ExperimentalAutomationRunOutput, E>
-
-export type ExperimentalAutomationDeleteInput = { readonly automationID: Automation.ID }
-export type ExperimentalAutomationDeleteOutput = void
-export type ExperimentalAutomationDeleteOperation<E = never> = (
-  input: ExperimentalAutomationDeleteInput,
-) => Effect.Effect<ExperimentalAutomationDeleteOutput, E>
-
 export type ExperimentalArtifactsProvidersInput = {
   readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
 }
@@ -2645,16 +2576,6 @@ export interface ExperimentalApi<E = never> {
     readonly content: ExperimentalBlobContentOperation<E>
     readonly update: ExperimentalBlobUpdateOperation<E>
     readonly remove: ExperimentalBlobRemoveOperation<E>
-  }
-  readonly automation: {
-    readonly create: ExperimentalAutomationCreateOperation<E>
-    readonly list: ExperimentalAutomationListOperation<E>
-    readonly get: ExperimentalAutomationGetOperation<E>
-    readonly update: ExperimentalAutomationUpdateOperation<E>
-    readonly pause: ExperimentalAutomationPauseOperation<E>
-    readonly resume: ExperimentalAutomationResumeOperation<E>
-    readonly run: ExperimentalAutomationRunOperation<E>
-    readonly delete: ExperimentalAutomationDeleteOperation<E>
   }
   readonly artifacts: {
     readonly providers: ExperimentalArtifactsProvidersOperation<E>

@@ -1,6 +1,5 @@
 import { ScrollView } from "@zonecode/ui/scroll-view"
 import { createMediaQuery } from "@solid-primitives/media"
-import { useNavigate } from "@solidjs/router"
 import { createMemo, onMount, Show } from "solid-js"
 import { useLayout } from "@/shell/state/layout"
 import { useSettings } from "@/settings/model"
@@ -36,11 +35,8 @@ function HomeOverview() {
   const layout = useLayout()
   const settings = useSettings()
   const home = createHomeController()
-  const navigate = useNavigate()
 
-  const projects = createHomeProjectsController(home, {
-    automations: { open: () => navigate("/automations") },
-  })
+  const projects = createHomeProjectsController(home)
 
   const sessions = createHomeSessionsController(home)
   const search = createHomeSessionSearchController(home, sessions, settings.appearance.homeSearch)
@@ -144,7 +140,6 @@ export function HomeView(props: {
           class="flex"
           onOpenSettings={props.projects.utility.settings}
           onOpenHelp={props.projects.utility.help}
-          automations={props.projects.utility.automations}
           language={props.projects.copy.language}
         />
       </div>

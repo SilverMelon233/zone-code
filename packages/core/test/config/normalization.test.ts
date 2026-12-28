@@ -350,19 +350,17 @@ describe("ConfigNormalize", () => {
     expect(JSON.stringify(result.diagnostics)).not.toContain("TOPSECRET")
   })
 
-  test("recovers list items for skills, instructions, and permissions", () => {
+  test("recovers list items for instructions and permissions", () => {
     const result = normalized({
-      skills: { paths: ["./skills", 1], urls: [false, "https://example.com/skills"] },
       instructions: ["one", 2, "three"],
       permissions: [
         { action: "read", resource: "*", effect: "allow" },
         { action: "read", resource: "*", effect: "invalid" },
       ],
     })
-    expect(result.encoded.skills).toEqual(["./skills", "https://example.com/skills"])
     expect(result.encoded.instructions).toEqual(["one", "three"])
     expect(result.encoded.permissions).toEqual([{ action: "read", resource: "*", effect: "allow" }])
-    expect(result.diagnostics.filter((item) => item.kind === "invalid")).toHaveLength(4)
+    expect(result.diagnostics.filter((item) => item.kind === "invalid")).toHaveLength(2)
   })
 
   test("omits malformed collection roots instead of synthesizing empty values", () => {
@@ -496,26 +494,17 @@ describe("ConfigNormalize", () => {
     }
   })
 
-  test("normalizes flag booleans and keeps automations at the top level", () => {
+  test("normalizes flag booleans", () => {
     const result = normalized({
-      automations: false,
       experimental: {
         todo: true,
         media_blob: false,
         artifacts: "yes",
         full_codemode: true,
-        automations: false,
-        schedules: false,
       },
     })
-    expect(result.encoded.automations).toBe(false)
     expect(result.encoded.experimental).toEqual({ todo: true, media_blob: false, full_codemode: true })
-    expect(result.diagnostics.map((item) => [item.kind, item.path])).toEqual([
-      ["removed", ["experimental", "automations"]],
-      ["removed", ["experimental", "schedules"]],
-      ["invalid", ["experimental", "artifacts"]],
-    ])
-    expect(normalized({ experimental: { automations: false, schedules: false } }).encoded).toEqual({})
+    expect(result.diagnostics.map((item) => [item.kind, item.path])).toEqual([["invalid", ["experimental", "artifacts"]]])
   })
 
   test("accepts deprecated codemode_vm and ignores retired codemodeVm without diagnostics", () => {

@@ -1,6 +1,5 @@
 export * as SubagentReport from "./subagent-report.js"
 
-import { Automation } from "@zonecode/schema/automation"
 import { CodeModeAgents } from "../../codemode/agents.js"
 import { Cause, Effect, Result } from "effect"
 import type { Job } from "../../job.js"
@@ -386,7 +385,7 @@ export const make = (deps: Deps) => {
     const marker = initial ? CodeModeAgents.sessionMarker(sessionID, initial.metadata) : undefined
     const liveJob = (yield* deps.jobs.get(sessionID))?.status === "running"
     const reportEligible =
-      initial?.parentID !== undefined && !Automation.isRunSession(sessionID) && (marker === undefined || liveJob)
+      initial?.parentID !== undefined && (marker === undefined || liveJob)
     const savedAfterSeq =
       priorHeld === undefined && reportEligible ? yield* deps.jobs.subagentAfterSeq(sessionID) : undefined
     if (shouldHoldOutcome(outcome) && reportEligible) {
@@ -445,11 +444,8 @@ export const make = (deps: Deps) => {
     const boundGeneration = period?.boundGeneration ?? priorHeld?.boundGeneration
     if (priorHeld) held.delete(sessionID)
     const jobState = yield* deps.jobs.prepareSubagentReport(sessionID, boundGeneration)
-    // An automation run's child or a Code Mode agent() child finishes quietly; only a follow-up the parent sent through a Job reports back.
-    if (
-      (!initial?.parentID || Automation.isRunSession(sessionID) || marker !== undefined) &&
-      jobState.mode === "none"
-    ) {
+    // A Code Mode agent() child finishes quietly; only a follow-up the parent sent through a Job reports back.
+    if ((!initial?.parentID || marker !== undefined) && jobState.mode === "none") {
       return {
         mode: jobState.mode,
         commit: () => deps.store.release(sessionID),

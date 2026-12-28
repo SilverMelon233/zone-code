@@ -72,7 +72,7 @@ export type NavigationListProps = NavigationRowActions & {
   onNewSession: () => void
   /** The Filter button, at the end of the last action row (Settings). */
   options?: JSX.Element
-  /** The shell's own sidebar buttons (All sessions, Automations, Settings), after New session. */
+  /** The shell's own sidebar buttons (All sessions, Settings), after New session. */
   actions?: JSX.Element
   /** Under the actions, such as an inline search field. */
   search?: JSX.Element

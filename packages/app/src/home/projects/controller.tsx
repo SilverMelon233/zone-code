@@ -11,16 +11,14 @@ import { Schema } from "effect"
 import { Persistence } from "@/runtime/persistence/schema"
 import type { HomeController } from "../model"
 import { createProjectActions } from "./actions"
-import type { HomeAutomationsEntry } from "./view"
 
-export type HomeProjectsUtility = { settings: () => void; help: () => void; automations?: HomeAutomationsEntry }
+export type HomeProjectsUtility = { settings: () => void; help: () => void }
 
 export const HomeServersSchema = Schema.Struct({
   collapsed: Persistence.record(Persistence.fallback(Schema.Boolean, () => false)),
 })
 
-// Automations come from the shell's AutomationSource; surfaces mounted without it (pages) leave the entry out.
-export function createHomeProjectsController(home: HomeController, options?: { automations?: HomeAutomationsEntry }) {
+export function createHomeProjectsController(home: HomeController) {
   const platform = usePlatform()
 
   const createZone = useCreateZone()
@@ -55,7 +53,6 @@ export function createHomeProjectsController(home: HomeController, options?: { a
     help: () => platform.openExternal("https://zonecode.ai/desktop-feedback"),
   }
 
-  if (options?.automations) utility.automations = options.automations
 
   return {
     copy: {

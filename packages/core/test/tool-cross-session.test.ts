@@ -112,7 +112,6 @@ describe("cross-session tools", () => {
       const subagent = yield* child(parent.id)
       const prompt = (to: Session.ID) =>
         run(subagent.id, `tools.zonecode.session.prompt({ sessionID: "${to}", text: "hi" })`)
-      // An automation's subagent run reports to no one, so prompting its parent is how it sends results back.
       expect(JSON.parse(yield* prompt(parent.id))).toEqual({ delivered: true })
       expect(JSON.parse(yield* prompt(other.id))).toEqual({ delivered: true })
     }),

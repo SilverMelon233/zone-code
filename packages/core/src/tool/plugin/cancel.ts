@@ -9,7 +9,6 @@ import { Session } from "../../session.js"
 import { SessionStopTree } from "../../session/stop-tree.js"
 import { SessionBackground } from "../../session/background.js"
 import { CodeModeAgents } from "../../codemode/agents.js"
-import { Automation } from "@zonecode/schema/automation"
 
 export const name = "cancel"
 
@@ -54,9 +53,8 @@ export const Plugin = {
       const found = yield* sessions.get(sessionID.value).pipe(Effect.option)
       if (Option.isNone(found) || found.value.parentID !== callerID) return "missing" as const
       const child = found.value
-      // An agent() worker belongs to its script, and an automation run to its automation.
-      if (Automation.isRunSession(child.id) || CodeModeAgents.sessionMarker(child.id, child.metadata) !== undefined)
-        return "missing" as const
+      // An agent() worker belongs to its script.
+      if (CodeModeAgents.sessionMarker(child.id, child.metadata) !== undefined) return "missing" as const
       const active = yield* sessions.active
       const lookup = {
         get: (id: Session.ID) => sessions.get(id).pipe(Effect.option, Effect.map(Option.getOrUndefined)),
