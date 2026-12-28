@@ -28,14 +28,12 @@ import { WorktreeHandler } from "./handlers/worktree"
 import { VcsHandler } from "./handlers/vcs"
 import { EventFeed } from "./event-feed"
 import { SpaceStore } from "./space-store"
-import { MigrationHandler } from "./handlers/migration"
 import { ConfigHandler } from "./handlers/config"
 import { ExperimentalHandler } from "./handlers/experimental"
 
 export const handlers = Layer.mergeAll(
   ServerHandler,
   DebugHandler,
-  MigrationHandler,
   LocationHandler,
   ZoneHandler,
   AgentHandler,

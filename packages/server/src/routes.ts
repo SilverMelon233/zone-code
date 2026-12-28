@@ -1,5 +1,4 @@
 import { Database } from "@zonecode/core/database/database"
-import { V1Migration } from "@zonecode/core/database/v1-migration"
 import { App } from "@zonecode/core/app"
 import { CodeModeApi } from "@zonecode/core/codemode/api"
 import { CodeModeSnapshotFile } from "@zonecode/core/codemode/snapshot-file"
@@ -231,7 +230,7 @@ function makeRoutes(
         ),
         ServerInfo.layer(serviceURLs, Context.get(context, Global.Service).tmp, options.app),
       )
-      const api = HttpApiBuilder.layer(Api, { openapiPath: "/openapi.json" }).pipe(
+      return HttpApiBuilder.layer(Api, { openapiPath: "/openapi.json" }).pipe(
         Layer.provide(handlers.pipe(Layer.provide(services), Layer.provide(Layer.succeed(CorsConfig, options)))),
         Layer.provide(formLocationLayer),
         Layer.provide(sessionLocationLayer),
@@ -257,7 +256,6 @@ function makeRoutes(
           }),
         ),
       )
-      return Layer.merge(api, V1Migration.layer.pipe(Layer.provide(services)))
     }),
   )
 }

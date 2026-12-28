@@ -8,7 +8,7 @@ import { Global } from "@zonecode/util/global"
 import { closeSync, existsSync, openSync } from "node:fs"
 import { chmod } from "node:fs/promises"
 import { isAbsolute, join } from "path"
-import { DatabaseMigration } from "./migration.js"
+import { DatabaseSchema } from "./schema.js"
 import { MessageChain } from "../session/message-chain.js"
 import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 
@@ -31,9 +31,7 @@ export class Service extends Context.Service<Service, Interface>()("@zonecode/st
 // releasing a shared semaphore resumes the waiting object's fiber inside the
 // releasing object's I/O context, where its first storage call is rejected as
 // cross-object I/O.
-// Only a database file the user opens imports their legacy auth.json; in-memory and injected databases belong to
-// embedders and tests, which must not pick up the user's credentials.
-const databaseLayer = (lock: Effect.Effect<Semaphore.Semaphore>, legacyCredentials = false) =>
+const databaseLayer = (lock: Effect.Effect<Semaphore.Semaphore>) =>
   Layer.effect(
     Service,
     Effect.gen(function* () {
@@ -47,7 +45,7 @@ const databaseLayer = (lock: Effect.Effect<Semaphore.Semaphore>, legacyCredentia
         yield* db.run("PRAGMA foreign_keys = ON")
       }
       const semaphore = yield* lock
-      yield* semaphore.withPermit(DatabaseMigration.apply(db, { legacyCredentials }))
+      yield* semaphore.withPermit(DatabaseSchema.apply(db))
       yield* MessageChain.ensure(db)
 
       return { db }
@@ -70,10 +68,9 @@ export function layer(options: Options = { path: ":memory:" }) {
   return Layer.unwrap(
     Effect.gen(function* () {
       const provide = (filename: string) =>
-        (filename === ":memory:"
-          ? databaseLayer(Semaphore.make(1))
-          : databaseLayer(Effect.succeed(lockFor(filename)), true)
-        ).pipe(Layer.provide(sqliteLayer({ filename })))
+        databaseLayer(filename === ":memory:" ? Semaphore.make(1) : Effect.succeed(lockFor(filename))).pipe(
+          Layer.provide(sqliteLayer({ filename })),
+        )
       const filename = options.path ?? ":memory:"
       if (filename === ":memory:") return provide(filename)
       const file = isAbsolute(filename) ? filename : join((yield* Global.Service).data, filename)
@@ -102,12 +99,9 @@ async function restrictToOwner(filename: string) {
 
 // The database service over an injected SqlClient, for runtimes that receive
 // database storage instead of opening a filesystem path. Any client provided
-// here still goes through the pragma guards and migrations; Global is required
-// because migrations may read it (the v1 import). The lock is created per build
-// because every Durable Object builds this layer over its own storage.
-export const layerFromClient: Layer.Layer<Service, never, SqlClient.SqlClient | Global.Service> = databaseLayer(
-  Semaphore.make(1),
-)
+// here still goes through the pragma guards and schema bootstrap. The lock is
+// created per build because every Durable Object builds this layer over its own storage.
+export const layerFromClient: Layer.Layer<Service, never, SqlClient.SqlClient> = databaseLayer(Semaphore.make(1))
 
 export function configured(options?: Options) {
   return makeGlobalNode({ service: Service, layer: layer(options), deps: [Global.node] })
@@ -118,7 +112,7 @@ export function configuredClient(client: Layer.Layer<SqlClient.SqlClient>) {
   return makeGlobalNode({
     service: Service,
     layer: layerFromClient.pipe(Layer.provide(client)),
-    deps: [Global.node],
+    deps: [],
   })
 }
 

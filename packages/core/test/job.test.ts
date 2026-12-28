@@ -1,7 +1,5 @@
 import { describe, expect } from "bun:test"
 import { Database } from "@zonecode/core/database/database"
-import { DatabaseMigration } from "@zonecode/core/database/migration"
-import jobMigration from "@zonecode/core/database/migration/20261030054400_job"
 import { CodeModeAgents } from "@zonecode/core/codemode/agents"
 import { CodeModeJob } from "@zonecode/core/codemode/job"
 import { Flag } from "@zonecode/core/flag"
@@ -15,12 +13,11 @@ import { Job as JobSchema } from "@zonecode/schema/job"
 import type { Tool } from "@zonecode/core/tool"
 import { ToolOutput } from "@zonecode/core/tool-output"
 import { JobTable } from "@zonecode/core/job/sql"
-import { KVTable } from "@zonecode/core/kv/sql"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { Integration } from "@zonecode/core/integration"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
-import { eq, like } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 import { Cause, DateTime, Deferred, Effect, Exit, Fiber, Schema, Scope, Stream } from "effect"
 import { SessionMessage } from "@zonecode/core/session/message"
 import { SessionSchema } from "@zonecode/core/session/schema"
@@ -984,49 +981,6 @@ describe("Job", () => {
       yield* jobs.wait({ id: recovery.childSessionID })
       yield* jobs.completeBackground(notificationID)
       expect(yield* jobs.runningBackground).toEqual([])
-    }),
-  )
-
-  it.live("migrates legacy kv job.background/* markers into the job table", () =>
-    Effect.gen(function* () {
-      const db = (yield* Database.Service).db
-      const jobs = yield* Job.Service
-      const notificationID = SessionMessage.ID.create()
-      const sessionID = SessionSchema.ID.make("ses_migrated")
-
-      yield* db.run("DROP TABLE `job`")
-      yield* db
-        .insert(KVTable)
-        .values({
-          key: `job.background/${notificationID}`,
-          value: {
-            id: "shell_legacy",
-            notificationID,
-            recovery: {
-              kind: "shell",
-              sessionID,
-              shellID: "shell_legacy",
-              command: "bun test",
-            },
-            status: "completed",
-            output: "all green",
-          },
-        })
-        .run()
-
-      yield* db.transaction((tx) => DatabaseMigration.execute(jobMigration, tx))
-
-      expect(yield* db.select().from(KVTable).where(like(KVTable.key, "job.background/%")).all()).toEqual([])
-      expect(yield* jobs.pendingBackground).toMatchObject([
-        {
-          id: "shell_legacy",
-          notificationID,
-          status: "completed",
-          output: "all green",
-          recovery: { kind: "shell", sessionID, shellID: "shell_legacy", command: "bun test" },
-        },
-      ])
-      yield* jobs.completeBackground(notificationID)
     }),
   )
 

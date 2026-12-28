@@ -1,15 +1,12 @@
 import { createHash } from "node:crypto"
 import fs from "node:fs/promises"
 import path from "node:path"
-import { describe, expect } from "bun:test"
+import { expect } from "bun:test"
 import { Effect, Exit, Stream } from "effect"
 import { BlobStore } from "@zonecode/core/blob-store"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { SessionSchema } from "@zonecode/core/session/schema"
 import { Database } from "@zonecode/core/database/database"
-import catalog from "../src/database/migration/20261130201611_blob_catalog"
-import hashes from "../src/database/migration/20261202041631_blob_hash"
-import cleanup from "../src/database/migration/20261202051500_blob_hash_cleanup"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
 import { tmpdirScoped } from "./fixture/tmpdir"
@@ -163,88 +160,6 @@ it.effect("a failed write leaves no blob", () =>
     }).pipe(Effect.provide(app(dir)))
   }),
 )
-
-it.effect("the upgrade gives files the old store wrote a row each, then names them by hash", () =>
-  Effect.gen(function* () {
-    const dir = (yield* tmpdirScoped("zonecode-blob-store-")).path
-    const blobs = path.join(dir, "data", BlobStore.DIRECTORY)
-    const id = BlobStore.ID.create()
-    const copy = BlobStore.ID.create()
-    const gone = BlobStore.ID.create()
-    yield* Effect.promise(async () => {
-      await fs.mkdir(blobs, { recursive: true })
-      await fs.writeFile(path.join(blobs, id), png)
-      await fs.writeFile(path.join(blobs, copy), png)
-      await fs.writeFile(path.join(blobs, gone), png)
-      await fs.writeFile(path.join(blobs, "notes.txt"), "not a blob")
-      // A directory named like a blob can't be read as one; it is skipped.
-      await fs.mkdir(path.join(blobs, BlobStore.ID.create()))
-    })
-    yield* Effect.gen(function* () {
-      const db = (yield* Database.Service).db
-      // A new database starts at the latest schema; replay the upgrade from before `blob_v2`.
-      const global = Global.layerWith({ data: path.join(dir, "data"), config: path.join(dir, "config") })
-      yield* db.transaction((tx) =>
-        Effect.gen(function* () {
-          yield* tx.run("DROP TABLE blob_v2")
-          yield* catalog.up(tx)
-        }).pipe(Effect.provide(global)),
-      )
-      yield* Effect.promise(() => fs.rm(path.join(blobs, gone)))
-      // A commit that fails after the files were linked; the rerun still finds them.
-      yield* Effect.exit(
-        db.transaction((tx) => hashes.up(tx).pipe(Effect.andThen(Effect.fail("crash")))).pipe(Effect.provide(global)),
-      )
-      yield* db.transaction((tx) => hashes.up(tx)).pipe(Effect.provide(global))
-      yield* db.transaction((tx) => cleanup.up(tx)).pipe(Effect.provide(global))
-      const store = yield* BlobStore.Service
-      expect(yield* store.get(id)).toMatchObject({ id, type: "image", mime: "image/png", bytes: 24 })
-      expect((yield* text(yield* store.content(copy))).equals(Buffer.from(png))).toBe(true)
-      expect((yield* store.list()).data.map((blob) => blob.id).toSorted()).toEqual([id, copy].toSorted())
-      const left = yield* Effect.promise(() => fs.readdir(blobs))
-      expect(left).toContain(sha256(png))
-      expect(left).not.toContain(id)
-      expect(left).not.toContain(copy)
-    }).pipe(Effect.provide(app(dir)))
-  }),
-)
-
-// Creating a file symlink can require elevated privileges on Windows.
-describe.skipIf(process.platform === "win32")("blob hash upgrade", () => {
-  it.effect("the upgrade drops a blob whose file can't be read rather than holding up startup", () =>
-    Effect.gen(function* () {
-      const dir = (yield* tmpdirScoped("zonecode-blob-store-")).path
-      const blobs = path.join(dir, "data", BlobStore.DIRECTORY)
-      const kept = BlobStore.ID.create()
-      const broken = BlobStore.ID.create()
-      yield* Effect.promise(async () => {
-        await fs.mkdir(blobs, { recursive: true })
-        await fs.writeFile(path.join(blobs, kept), png)
-        await fs.writeFile(path.join(blobs, broken), png)
-      })
-      yield* Effect.gen(function* () {
-        const db = (yield* Database.Service).db
-        const global = Global.layerWith({ data: path.join(dir, "data"), config: path.join(dir, "config") })
-        yield* db.transaction((tx) =>
-          Effect.gen(function* () {
-            yield* tx.run("DROP TABLE blob_v2")
-            yield* catalog.up(tx)
-          }).pipe(Effect.provide(global)),
-        )
-        // A file that no retry can read: a symlink to itself fails with ELOOP.
-        yield* Effect.promise(async () => {
-          await fs.rm(path.join(blobs, broken))
-          await fs.symlink(path.join(blobs, broken), path.join(blobs, broken))
-        })
-        yield* db.transaction((tx) => hashes.up(tx)).pipe(Effect.provide(global))
-        yield* db.transaction((tx) => cleanup.up(tx)).pipe(Effect.provide(global))
-        const store = yield* BlobStore.Service
-        expect((yield* store.list()).data.map((blob) => blob.id)).toEqual([kept])
-        expect((yield* text(yield* store.content(kept))).equals(Buffer.from(png))).toBe(true)
-      }).pipe(Effect.provide(app(dir)))
-    }),
-  )
-})
 
 it.effect("removes a released file only once no row names its bytes", () =>
   Effect.gen(function* () {

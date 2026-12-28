@@ -1,24 +1,19 @@
 import fs from "node:fs/promises"
 import path from "node:path"
 import { describe, expect } from "bun:test"
-import { sql } from "drizzle-orm"
 import { Cause, Effect, Exit, Layer, Stream } from "effect"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { Artifact } from "@zonecode/core/artifact"
 import { ArtifactTable } from "@zonecode/core/artifact/sql"
 import { Config } from "@zonecode/core/config"
 import { Database } from "@zonecode/core/database/database"
-import { DatabaseMigration } from "@zonecode/core/database/migration"
 import { Environment } from "@zonecode/core/environment/index"
 import { FileAccess } from "@zonecode/core/file-access"
-import artifactMigration from "@zonecode/core/database/migration/20261125001949_artifact"
-import providerMigration from "@zonecode/core/database/migration/20261125002931_artifact-provider"
 import { Flag } from "@zonecode/core/flag"
 import { Image } from "@zonecode/core/image"
 import { KV } from "@zonecode/core/kv"
 import { Location } from "@zonecode/core/location"
 import { Permission } from "@zonecode/core/permission"
-import { PluginHost } from "@zonecode/core/plugin/host"
 import { Session } from "@zonecode/core/session"
 import { Tool } from "@zonecode/core/tool"
 import { ArtifactTools } from "@zonecode/core/tool/plugin/artifact"
@@ -442,92 +437,6 @@ describe("experimental.artifacts service and tools", () => {
     }),
   )
 
-  it.live("keeps the artifacts a previous release saved in KV", () =>
-    Effect.gen(function* () {
-      const dir = (yield* tmpdirScoped("zonecode-artifact-upgrade-")).path
-
-      yield* Effect.gen(function* () {
-        const artifacts = yield* Artifact.Service
-        const database = yield* Database.Service
-        const kv = yield* KV.Service
-        const location = yield* Location.Service
-        const sessions = yield* Session.Service
-        const session = yield* sessions.create({ location: Location.Ref.make({ directory: AbsolutePath.make(dir) }) })
-        const local = Artifact.ID.create()
-        const shared = Artifact.ID.create()
-        const legacy = (id: Artifact.ID, provider: string, url: string) => ({
-          info: {
-            id,
-            provider,
-            sessionID: session.id,
-            title: `${provider} page`,
-            entry: "index.html",
-            url,
-            time: { created: 100, updated: 200 },
-          },
-          directory: dir,
-          projectID: location.project.id,
-        })
-        const consoleStorage = PluginHost.storage(kv, "opencode.provider.opencode")
-        yield* kv.set(`artifact:item:${local}`, legacy(local, "local", `/api/experimental/artifacts/${local}/view/`))
-        yield* kv.set(
-          `artifact:item:${shared}`,
-          legacy(shared, "console", "https://opencode.ai/console/artifacts/shared"),
-        )
-        yield* consoleStorage.set(`artifact-slug:${shared}`, "console-page-abc123")
-        yield* Effect.promise(async () => {
-          await fs.mkdir(path.join(dir, ".data/artifacts", local, "assets"), { recursive: true })
-          await fs.writeFile(path.join(dir, ".data/artifacts", local, "index.html"), "<h1>legacy</h1>")
-          await fs.writeFile(path.join(dir, ".data/artifacts", local, "assets/app.js"), "console.log(1)")
-        })
-        // The database as the previous release left it, before this migration.
-        yield* database.db.run(sql`DROP TABLE artifact`)
-        yield* database.db.transaction((tx) =>
-          Effect.andThen(
-            DatabaseMigration.execute(artifactMigration, tx),
-            DatabaseMigration.execute(providerMigration, tx),
-          ),
-        )
-
-        expect(yield* artifacts.list()).toEqual(
-          [
-            {
-              id: shared,
-              provider: "console",
-              url: "https://opencode.ai/console/artifacts/shared",
-              visibility: "private" as const,
-            },
-            {
-              id: local,
-              provider: "local",
-              url: `/api/experimental/artifacts/${local}/view/`,
-              visibility: "local" as const,
-            },
-          ]
-            .toSorted((a, b) => b.id.localeCompare(a.id))
-            .map((item) => ({
-              ...item,
-              provider: Artifact.ProviderID.make(item.provider),
-              sessionID: session.id,
-              title: `${item.provider} page`,
-              entry: "index.html",
-              time: { created: 100, updated: 200 },
-            })),
-        )
-        expect(new TextDecoder().decode((yield* artifacts.readLocalFile(local, "assets/app.js")).bytes)).toBe(
-          "console.log(1)",
-        )
-        expect((yield* artifacts.get(local)).files).toEqual({
-          "index.html": "<h1>legacy</h1>",
-          "assets/app.js": "console.log(1)",
-        })
-        expect(yield* consoleStorage.get(`artifact-slug:${shared}`)).toBe("console-page-abc123")
-        // Only local artifacts had files on disk, so another host's can't be read until it's loaded.
-        expect(yield* artifacts.get(shared).pipe(Effect.flip)).toBeInstanceOf(Artifact.ProviderNotFoundError)
-        expect(yield* kv.get(`artifact:item:${local}`)).toBeUndefined()
-      }).pipe(Effect.provide(buildLayer(true, dir)))
-    }),
-  )
   it.live("meets the local provider's pinned conformance matrix", () =>
     Effect.gen(function* () {
       const dir = (yield* tmpdirScoped("zonecode-artifact-local-conformance-")).path

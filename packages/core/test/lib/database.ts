@@ -2,7 +2,6 @@ export * as TestDatabase from "./database"
 
 import Sqlite, { type SQLQueryBindings } from "bun:sqlite"
 import { Database } from "@zonecode/core/database/database"
-import { Global } from "@zonecode/util/global"
 import { Context, Effect, Layer, Semaphore, Stream } from "effect"
 import { Reactivity } from "effect/reactivity"
 import { SqlClient, Statement } from "effect/sql"
@@ -10,35 +9,34 @@ import type { SqlConnection } from "effect/sql"
 import { classifySqliteError, SqlError } from "effect/sql/SqlError"
 
 // Bootstrapping the schema runs ~14 ms per database. Each test database instead deserializes its own copy of
-// one migrated template. Every copy still goes through Database.layerFromClient so it gets the production
-// pragmas (deserialize resets foreign_keys and busy_timeout to 0) and the migration journal check. Tests of
-// file databases, WAL, locks, migrations, legacy auth.json import, or workerd keep Database.layer / configuredClient.
+// one bootstrapped template. Every copy still goes through Database.layerFromClient so it gets the production
+// pragmas (deserialize resets foreign_keys and busy_timeout to 0). Tests of file databases, WAL, locks,
+// or workerd keep Database.layer / configuredClient.
 
-const emptyGlobal = Layer.succeed(Global.Service, Global.make())
 const compiler = Statement.makeCompilerSqlite()
 
-// Built once per test process with an isolated empty Global so caller auth.json files can never leak into the template.
+// Built once per test process.
 const template = Effect.runSync(
   Effect.cached(
     Effect.scoped(
       Effect.gen(function* () {
         const database = new Sqlite(":memory:")
         const clientLayer = Layer.effect(SqlClient.SqlClient, make(database)).pipe(Layer.provide(Reactivity.layer))
-        yield* Layer.build(Database.layerFromClient.pipe(Layer.provide([clientLayer, emptyGlobal])))
+        yield* Layer.build(Database.layerFromClient.pipe(Layer.provide(clientLayer)))
         return database.serialize()
       }),
     ),
   ),
 )
 
-/** A closed SqlClient over a private copy of the migrated template. */
+/** A closed SqlClient over a private copy of the bootstrapped template. */
 export const client: Layer.Layer<SqlClient.SqlClient> = Layer.effect(
   SqlClient.SqlClient,
   Effect.flatMap(template, (bytes) => make(Sqlite.deserialize(bytes))),
 ).pipe(Layer.provide(Reactivity.layer))
 
-/** A closed Database.Service over a private copy of the migrated template with production pragmas applied. */
-export const layer: Layer.Layer<Database.Service> = Database.layerFromClient.pipe(Layer.provide([client, emptyGlobal]))
+/** A closed Database.Service over a private copy of the bootstrapped template with production pragmas applied. */
+export const layer: Layer.Layer<Database.Service> = Database.layerFromClient.pipe(Layer.provide(client))
 
 /** Use the template copy wherever a graph asks for Database.node. */
 export const replacement = Database.node.replace(layer)

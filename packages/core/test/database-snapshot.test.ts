@@ -4,7 +4,6 @@ import { sql } from "drizzle-orm"
 import { Cause, Deferred, Effect, Exit, Fiber, Layer } from "effect"
 import { Database } from "@zonecode/core/database/database"
 import { EffectDrizzleSqlite } from "@zonecode/core/database/drizzle"
-import { migrations } from "@zonecode/core/database/migration.gen"
 import { sqliteLayer } from "@zonecode/core/database/sqlite.bun"
 import { Global } from "@zonecode/util/global"
 import { TestDatabase } from "./lib/database"
@@ -71,17 +70,13 @@ describe("TestDatabase", () => {
     }).pipe(Effect.provide(TestDatabase.layer)),
   )
 
-  it.live("matches the schema and migration journal of a migrated database", () =>
+  it.live("matches the schema of a bootstrapped database", () =>
     Effect.gen(function* () {
       const read = Effect.gen(function* () {
         const db = yield* database
-        return {
-          schema: yield* db.all(sql`SELECT type, name, sql FROM sqlite_master ORDER BY type, name`),
-          journal: yield* db.all<{ id: string }>(sql`SELECT id FROM migration ORDER BY id`),
-        }
+        return yield* db.all(sql`SELECT type, name, sql FROM sqlite_master ORDER BY type, name`)
       })
       const expected = yield* read.pipe(Effect.provide(migrated))
-      expect(expected.journal.map((row) => row.id)).toEqual(migrations.map((migration) => migration.id).toSorted())
       expect(yield* read.pipe(Effect.provide(TestDatabase.layer))).toEqual(expected)
     }),
   )

@@ -30,7 +30,6 @@ import { CredentialGroup } from "./groups/credential.js"
 import { ProjectGroup } from "./groups/project.js"
 import { WorktreeGroup } from "./groups/worktree.js"
 import { VcsGroup } from "./groups/vcs.js"
-import { MigrationGroup } from "./groups/migration.js"
 import { ConfigGroup } from "./groups/config.js"
 import { ZoneGroup } from "./groups/zone.js"
 
@@ -85,7 +84,6 @@ type ApiGroups<
 > =
   | typeof ServerGroup
   | typeof DebugGroup
-  | typeof MigrationGroup
   | typeof WorktreeGroup
   | typeof GenerateGroup
   | typeof VoiceGroup
@@ -178,7 +176,6 @@ const makeApiFromGroup = <
     .add(WorktreeGroup)
     .add(VcsGroup.middleware(locationMiddleware))
     .add(DebugGroup)
-    .add(MigrationGroup)
     .add(WebSearchGroup.middleware(locationMiddleware))
     .add(UsageGroup.middleware(locationMiddleware))
     .add(FlagGroup.middleware(locationMiddleware))

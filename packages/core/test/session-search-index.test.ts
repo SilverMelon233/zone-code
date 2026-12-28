@@ -3,8 +3,7 @@ import { SqliteClient } from "@effect/sql-sqlite-bun"
 import { DateTime, Effect, Exit, Layer, Schema, SchemaAST } from "effect"
 import { and, eq, sql } from "drizzle-orm"
 import { Agent } from "@zonecode/core/agent"
-import { DatabaseMigration } from "@zonecode/core/database/migration"
-import { migrations } from "@zonecode/core/database/migration.gen"
+import { DatabaseSchema } from "@zonecode/core/database/schema"
 import { EffectDrizzleSqlite } from "@zonecode/core/database/drizzle"
 import { KVTable } from "@zonecode/core/kv/sql"
 import { Model } from "@zonecode/core/model"
@@ -62,11 +61,11 @@ const tool = (callID: string, output: string) =>
     time: { created },
   })
 
-const database = (migrate: (db: Db) => Effect.Effect<unknown, unknown, Global.Service> = DatabaseMigration.apply) =>
+const database = (bootstrap: (db: Db) => Effect.Effect<unknown, unknown> = DatabaseSchema.apply) =>
   Effect.gen(function* () {
     const db = yield* EffectDrizzleSqlite.makeWithDefaults()
     yield* db.run("PRAGMA foreign_keys = ON")
-    yield* migrate(db)
+    yield* bootstrap(db)
     yield* db
       .insert(ProjectTable)
       .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
@@ -169,11 +168,6 @@ const documents = (db: Db) =>
     `,
     )
     .pipe(Effect.map((rows) => rows.map((row) => row.source)))
-
-const triggers = (db: Db) =>
-  db
-    .all<{ name: string }>(sql`SELECT name FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'session_search*'`)
-    .pipe(Effect.map((rows) => rows.length))
 
 /** Changes whenever anything is written to the FTS table, including deletes. */
 const ftsWrites = (db: Db) =>
@@ -455,36 +449,6 @@ describe("SessionSearchIndex", () => {
       expect(yield* SessionSearchIndex.ensure(db)).toEqual({ status: "newer" })
       expect(yield* SessionSearchIndex.buildChunk(db)).toEqual({ done: true })
       expect(yield* find(db, "kept")).toEqual([id("1")])
-    }),
-  )
-
-  it.effect("keeps the index and triggers live across every migration since session_part", () =>
-    Effect.gen(function* () {
-      // The index needs session_part, so it can exist from that migration on; every later one runs over it.
-      // A future migration that rebuilds a source table fails here under legacy_alter_table = OFF unless it drops
-      // the search objects and clears kv['session.search'].
-      const first = migrations.findIndex((migration) => migration.id.endsWith("_session_part")) + 1
-      const db = yield* database((db) => DatabaseMigration.applyOnly(db, migrations.slice(0, first)))
-      yield* db.run("PRAGMA legacy_alter_table = OFF")
-      yield* db.run(sql`
-        INSERT INTO session_v2 (id, project_id, slug, directory, title, version, time_created, time_updated)
-        VALUES (${sessionA}, ${Project.ID.global}, 's', '/project', 'migrated title', 'test', 1, 1)
-      `)
-      yield* db.run(sql`
-        INSERT INTO session_message (id, session_id, type, seq, time_created, time_updated, data)
-        VALUES (${id("1")}, ${sessionA}, 'user', 1, 1, 1, ${JSON.stringify({ text: "migrated prompt", time: { created: 1 } })})
-      `)
-      yield* index(db)
-      yield* DatabaseMigration.applyOnly(db, migrations)
-      // The message-chain migration rebuilds the source tables, so it drops the runtime search
-      // objects; startup ensure (SessionSearchBuild) recreates and rebuilds them.
-      expect(yield* triggers(db)).toBe(0)
-      yield* SessionSearchIndex.ensure(db)
-      yield* build(db)
-      expect(yield* triggers(db)).toBeGreaterThan(0)
-      expect(yield* SessionSearchIndex.state(db)).toMatchObject({ status: "done" })
-      yield* addMessages(db, sessionA, [user("2", "live prompt")], 2)
-      expect(yield* find(db, "migrated live")).toEqual([id("1"), id("2"), sessionA])
     }),
   )
 

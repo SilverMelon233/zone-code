@@ -171,6 +171,8 @@ import type {
   ZoneCreateOutput,
   ZoneUpdateLimitsInput,
   ZoneUpdateLimitsOutput,
+  ZoneUpdateProxyInput,
+  ZoneUpdateProxyOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -313,7 +315,6 @@ import type {
   DebugLocationListOutput,
   DebugLocationEvictInput,
   DebugLocationEvictOutput,
-  ExperimentalMigrationV1StatusOutput,
   WebsearchProvidersInput,
   WebsearchProvidersOutput,
   WebsearchQueryInput,
@@ -1286,6 +1287,7 @@ const EndpointZoneCreate = (raw: RawClient["server.zone"]) => (input: ZoneCreate
         memoryMax: input["memoryMax"],
         cpuMax: input["cpuMax"],
         pidsMax: input["pidsMax"],
+        proxy: input["proxy"],
       },
     }).pipe(
       Effect.mapError(mapClientError),
@@ -1304,10 +1306,19 @@ const EndpointZoneUpdateLimits = (raw: RawClient["server.zone"]) => (input: Zone
     ),
   )
 
+const EndpointZoneUpdateProxy = (raw: RawClient["server.zone"]) => (input: ZoneUpdateProxyInput) =>
+  preserveEffect<ZoneUpdateProxyOutput>()(
+    raw["zone.updateProxy"]({ params: { name: input["name"] }, payload: { proxy: input["proxy"] } }).pipe(
+      Effect.mapError(mapClientError),
+      Effect.map((value) => value.data),
+    ),
+  )
+
 const adaptGroupZone = (raw: RawClient["server.zone"]) => ({
   list: EndpointZoneList(raw),
   create: EndpointZoneCreate(raw),
   updateLimits: EndpointZoneUpdateLimits(raw),
+  updateProxy: EndpointZoneUpdateProxy(raw),
 })
 
 const EndpointFormList = (raw: RawClient["server.form"]) => (input?: FormListInput) =>
@@ -2029,15 +2040,6 @@ const adaptGroupDebug = (raw: RawClient["server.debug"]) => ({
   location: { list: EndpointDebugLocationList(raw), evict: EndpointDebugLocationEvict(raw) },
 })
 
-const EndpointExperimentalMigrationV1Status = (raw: RawClient["server.migration"]) => () =>
-  preserveEffect<ExperimentalMigrationV1StatusOutput>()(
-    raw["migration.v1.status"]({}).pipe(Effect.mapError(mapClientError)),
-  )
-
-const adaptGroupExperimentalMigration = (raw: RawClient["server.migration"]) => ({
-  v1: { status: EndpointExperimentalMigrationV1Status(raw) },
-})
-
 const EndpointWebsearchProviders = (raw: RawClient["server.websearch"]) => (input?: WebsearchProvidersInput) =>
   preserveEffect<WebsearchProvidersOutput>()(
     raw["websearch.providers"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
@@ -2109,7 +2111,6 @@ const adaptClient = (raw: RawClient) => {
       voice: adaptGroupExperimentalVoice(raw["server.voice"]),
       integration: adaptGroupExperimentalIntegration(raw["server.integration"]),
       file: adaptGroupExperimentalFile(raw["server.fs"]),
-      migration: adaptGroupExperimentalMigration(raw["server.migration"]),
       usage: adaptGroupExperimentalUsage(raw["server.usage"]),
       flag: adaptGroupExperimentalFlag(raw["server.flag"]),
       config: adaptGroupExperimentalConfig(raw["server.config"]),
@@ -2192,14 +2193,6 @@ const adaptClient = (raw: RawClient) => {
       watch: client.experimental.file.watch,
       /** @deprecated Use `client.experimental.file.unwatch`. Removed in the next minor. */
       unwatch: client.experimental.file.unwatch,
-    },
-    /** @deprecated Use `client.experimental.migration`. Removed in the next minor. */
-    migration: {
-      /** @deprecated Use `client.experimental.migration.v1`. Removed in the next minor. */
-      v1: {
-        /** @deprecated Use `client.experimental.migration.v1.status`. Removed in the next minor. */
-        status: client.experimental.migration.v1.status,
-      },
     },
     /** @deprecated Use `client.experimental.usage`. Removed in the next minor. */
     usage: {

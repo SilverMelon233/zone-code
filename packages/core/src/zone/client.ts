@@ -59,6 +59,7 @@ export interface ZoneInfo {
   readonly memoryMax: number
   readonly cpuMax: number
   readonly pidsMax: number
+  readonly proxy: string
 }
 
 /** `~/.config/zonecode/zonecode.jsonc` (falls back to `.json`). */
@@ -160,6 +161,7 @@ export const info = (zone: string, conn: Connection = connectionFor()): Effect.E
         memoryMax: Number(r.memoryMax ?? 0),
         cpuMax: Number(r.cpuMax ?? 0),
         pidsMax: Number(r.pidsMax ?? 0),
+        proxy: String(r.proxy ?? ""),
       }),
     ),
   )
@@ -177,6 +179,7 @@ export interface ZoneSummary extends ZoneLimits {
   readonly name: string
   readonly home: string
   readonly workspaceID: string
+  readonly proxy: string
 }
 
 const toZoneLimits = (z: Record<string, unknown>): ZoneLimits => ({
@@ -192,11 +195,13 @@ const toZoneSummary = (z: Record<string, unknown>, fallbackName = "", conn?: Con
     home: String(z.home ?? `/home/${name}`),
     workspaceID: workspaceOfZone(name),
     ...toZoneLimits(z),
+    proxy: String(z.proxy ?? ""),
   }
 }
 
 export interface CreateZoneInput extends Partial<ZoneLimits> {
   readonly name: string
+  readonly proxy?: string
 }
 
 /** Create a new zone through zone-daemon (`POST /v1/zones`). Fails with ZoneError when the name is invalid or exists. */
@@ -214,6 +219,16 @@ export const updateLimits = (
   conn: Connection = connectionFor(),
 ): Effect.Effect<ZoneSummary, ZoneError> =>
   requestJson<any>(conn, "PATCH", `/v1/zones/${encodeURIComponent(zone)}/limits`, limits).pipe(
+    Effect.map((r) => toZoneSummary((r.zone ?? {}) as Record<string, unknown>, zone)),
+  )
+
+/** Update a zone's per-zone proxy URL (`PATCH /v1/zones/{zone}/proxy`). An empty string clears it. */
+export const updateProxy = (
+  zone: string,
+  proxy: string,
+  conn: Connection = connectionFor(),
+): Effect.Effect<ZoneSummary, ZoneError> =>
+  requestJson<any>(conn, "PATCH", `/v1/zones/${encodeURIComponent(zone)}/proxy`, { proxy }).pipe(
     Effect.map((r) => toZoneSummary((r.zone ?? {}) as Record<string, unknown>, zone)),
   )
 

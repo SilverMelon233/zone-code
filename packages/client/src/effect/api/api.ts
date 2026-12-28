@@ -1873,6 +1873,7 @@ export type ZoneListOutput = ReadonlyArray<{
   readonly memoryMax: number
   readonly cpuMax: number
   readonly pidsMax: number
+  readonly proxy: string
 }>
 export type ZoneListOperation<E = never> = () => Effect.Effect<ZoneListOutput, E>
 
@@ -1881,6 +1882,7 @@ export type ZoneCreateInput = {
   readonly memoryMax?: number | undefined
   readonly cpuMax?: number | undefined
   readonly pidsMax?: number | undefined
+  readonly proxy?: string | undefined
 }
 export type ZoneCreateOutput = {
   readonly name: string
@@ -1889,6 +1891,7 @@ export type ZoneCreateOutput = {
   readonly memoryMax: number
   readonly cpuMax: number
   readonly pidsMax: number
+  readonly proxy: string
 }
 export type ZoneCreateOperation<E = never> = (input: ZoneCreateInput) => Effect.Effect<ZoneCreateOutput, E>
 
@@ -1905,15 +1908,31 @@ export type ZoneUpdateLimitsOutput = {
   readonly memoryMax: number
   readonly cpuMax: number
   readonly pidsMax: number
+  readonly proxy: string
 }
 export type ZoneUpdateLimitsOperation<E = never> = (
   input: ZoneUpdateLimitsInput,
 ) => Effect.Effect<ZoneUpdateLimitsOutput, E>
 
+export type ZoneUpdateProxyInput = { readonly name: string; readonly proxy: string }
+export type ZoneUpdateProxyOutput = {
+  readonly name: string
+  readonly home: string
+  readonly workspaceID: string
+  readonly memoryMax: number
+  readonly cpuMax: number
+  readonly pidsMax: number
+  readonly proxy: string
+}
+export type ZoneUpdateProxyOperation<E = never> = (
+  input: ZoneUpdateProxyInput,
+) => Effect.Effect<ZoneUpdateProxyOutput, E>
+
 export interface ZoneApi<E = never> {
   readonly list: ZoneListOperation<E>
   readonly create: ZoneCreateOperation<E>
   readonly updateLimits: ZoneUpdateLimitsOperation<E>
+  readonly updateProxy: ZoneUpdateProxyOperation<E>
 }
 
 export type FormListInput = {
@@ -2813,26 +2832,6 @@ export interface DebugApi<E = never> {
   readonly location: { readonly list: DebugLocationListOperation<E>; readonly evict: DebugLocationEvictOperation<E> }
 }
 
-export type ExperimentalMigrationV1StatusOutput =
-  | { readonly status: "required" | "completed" }
-  | {
-      readonly status: "running"
-      readonly progress: {
-        readonly label: string
-        readonly numerator?: number | undefined
-        readonly denominator?: number | undefined
-      }
-    }
-  | { readonly status: "error"; readonly error: string }
-export type ExperimentalMigrationV1StatusOperation<E = never> = () => Effect.Effect<
-  ExperimentalMigrationV1StatusOutput,
-  E
->
-
-export interface ExperimentalMigrationApi<E = never> {
-  readonly v1: { readonly status: ExperimentalMigrationV1StatusOperation<E> }
-}
-
 export type WebsearchProvidersInput = {
   readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
 }
@@ -3063,12 +3062,6 @@ export type FileUnwatchOutput = ExperimentalFileUnwatchOutput
 /** @deprecated Use `ExperimentalFileUnwatchOperation`. Removed in the next minor. */
 export type FileUnwatchOperation<E = never> = ExperimentalFileUnwatchOperation<E>
 
-/** @deprecated Use `ExperimentalMigrationV1StatusOutput`. Removed in the next minor. */
-export type MigrationV1StatusOutput = ExperimentalMigrationV1StatusOutput
-
-/** @deprecated Use `ExperimentalMigrationV1StatusOperation`. Removed in the next minor. */
-export type MigrationV1StatusOperation<E = never> = ExperimentalMigrationV1StatusOperation<E>
-
 /** @deprecated Use `ExperimentalUsageLimitsInput`. Removed in the next minor. */
 export type UsageLimitsInput = ExperimentalUsageLimitsInput
 
@@ -3093,9 +3086,6 @@ export type GenerateApi<E = never> = ExperimentalGenerateApi<E>
 /** @deprecated Use `ExperimentalVoiceApi`. Removed in the next minor. */
 export type VoiceApi<E = never> = ExperimentalVoiceApi<E>
 
-/** @deprecated Use `ExperimentalMigrationApi`. Removed in the next minor. */
-export type MigrationApi<E = never> = ExperimentalMigrationApi<E>
-
 /** @deprecated Use `ExperimentalUsageApi`. Removed in the next minor. */
 export type UsageApi<E = never> = ExperimentalUsageApi<E>
 
@@ -3110,7 +3100,6 @@ export interface AppApi<E = never> {
     readonly voice: ExperimentalVoiceApi<E>
     readonly integration: ExperimentalIntegrationApi<E>
     readonly file: ExperimentalFileApi<E>
-    readonly migration: ExperimentalMigrationApi<E>
     readonly usage: ExperimentalUsageApi<E>
     readonly flag: ExperimentalFlagApi<E>
     readonly config: ExperimentalConfigApi<E>
@@ -3155,15 +3144,6 @@ export interface AppApi<E = never> {
 
     /** @deprecated Use `client.experimental.voice.session`. Removed in the next minor. */
     readonly session: ExperimentalVoiceSessionOperation<E>
-  }
-
-  /** @deprecated Use `client.experimental.migration`. Removed in the next minor. */
-  readonly migration: {
-    /** @deprecated Use `client.experimental.migration.v1`. Removed in the next minor. */
-    readonly v1: {
-      /** @deprecated Use `client.experimental.migration.v1.status`. Removed in the next minor. */
-      readonly status: ExperimentalMigrationV1StatusOperation<E>
-    }
   }
 
   /** @deprecated Use `client.experimental.usage`. Removed in the next minor. */

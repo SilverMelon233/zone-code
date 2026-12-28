@@ -165,6 +165,8 @@ import type {
   ZoneCreateOutput,
   ZoneUpdateLimitsInput,
   ZoneUpdateLimitsOutput,
+  ZoneUpdateProxyInput,
+  ZoneUpdateProxyOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -315,7 +317,6 @@ import type {
   DebugLocationListOutput,
   DebugLocationEvictInput,
   DebugLocationEvictOutput,
-  ExperimentalMigrationV1StatusOutput,
   WebsearchProvidersInput,
   WebsearchProvidersOutput,
   WebsearchQueryInput,
@@ -1887,21 +1888,6 @@ export function make(options: ClientOptions) {
             requestOptions,
           ),
       },
-      migration: {
-        v1: {
-          status: (requestOptions?: RequestOptions) =>
-            request<ExperimentalMigrationV1StatusOutput>(
-              {
-                method: "GET",
-                path: `/api/experimental/migration/v1`,
-                successStatus: 200,
-                declaredStatuses: [400, 401],
-                empty: false,
-              },
-              requestOptions,
-            ),
-        },
-      },
       usage: {
         limits: (input?: ExperimentalUsageLimitsInput, requestOptions?: RequestOptions) =>
           request<ExperimentalUsageLimitsOutput>(
@@ -2262,6 +2248,7 @@ export function make(options: ClientOptions) {
               memoryMax: input["memoryMax"],
               cpuMax: input["cpuMax"],
               pidsMax: input["pidsMax"],
+              proxy: input["proxy"],
             },
             successStatus: 200,
             declaredStatuses: [400, 401, 409],
@@ -2275,6 +2262,18 @@ export function make(options: ClientOptions) {
             method: "PATCH",
             path: `/api/zone/${encodeURIComponent(input.name)}/limits`,
             body: { memoryMax: input["memoryMax"], cpuMax: input["cpuMax"], pidsMax: input["pidsMax"] },
+            successStatus: 200,
+            declaredStatuses: [400, 401, 409],
+            empty: false,
+          },
+          requestOptions,
+        ).then((value) => value.data),
+      updateProxy: (input: ZoneUpdateProxyInput, requestOptions?: RequestOptions) =>
+        request<{ readonly data: ZoneUpdateProxyOutput }>(
+          {
+            method: "PATCH",
+            path: `/api/zone/${encodeURIComponent(input.name)}/proxy`,
+            body: { proxy: input["proxy"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 409],
             empty: false,
@@ -2856,14 +2855,6 @@ export function make(options: ClientOptions) {
       watch: client.experimental.file.watch,
       /** @deprecated Use `client.experimental.file.unwatch`. Removed in the next minor. */
       unwatch: client.experimental.file.unwatch,
-    },
-    /** @deprecated Use `client.experimental.migration`. Removed in the next minor. */
-    migration: {
-      /** @deprecated Use `client.experimental.migration.v1`. Removed in the next minor. */
-      v1: {
-        /** @deprecated Use `client.experimental.migration.v1.status`. Removed in the next minor. */
-        status: client.experimental.migration.v1.status,
-      },
     },
     /** @deprecated Use `client.experimental.usage`. Removed in the next minor. */
     usage: {

@@ -172,7 +172,6 @@ test("nests a method under client.experimental exactly when its route is experim
     "mcp.connect",
     "mcp.disconnect",
     "mcp.remove",
-    "migration.v1.status",
     "session.export",
     "session.import",
     "session.instructions.entry.list",

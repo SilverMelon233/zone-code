@@ -36,7 +36,6 @@ export const ClientApi: ClientApiShape = makeDefaultApi({
 export const groupNames = {
   "server.server": "server",
   "server.debug": "debug",
-  "server.migration": "migration",
   "server.location": "location",
   "server.agent": "agent",
   "server.session": "session",
@@ -83,7 +82,6 @@ export const deprecatedClientPaths = new Set([
   "generate.image",
   "generate.text",
   "integration.wellknown.add",
-  "migration.v1.status",
   "session.export",
   "session.import",
   "session.instructions.entry.list",

@@ -338,6 +338,7 @@ export type ZoneInfo = {
   memoryMax: number
   cpuMax: number
   pidsMax: number
+  proxy: string
 }
 
 export type PermissionID = string
@@ -4486,6 +4487,7 @@ export type ZoneCreateInput = {
   readonly memoryMax?: number | undefined
   readonly cpuMax?: number | undefined
   readonly pidsMax?: number | undefined
+  readonly proxy?: string | undefined
 }
 
 export type ZoneCreateOutput = { data: ZoneInfo }["data"]
@@ -4498,6 +4500,10 @@ export type ZoneUpdateLimitsInput = {
 }
 
 export type ZoneUpdateLimitsOutput = { data: ZoneInfo }["data"]
+
+export type ZoneUpdateProxyInput = { readonly name: string; readonly proxy: string }
+
+export type ZoneUpdateProxyOutput = { data: ZoneInfo }["data"]
 
 export type FormListInput = {
   readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
@@ -5097,11 +5103,6 @@ export type DebugLocationEvictInput = {
 
 export type DebugLocationEvictOutput = void
 
-export type ExperimentalMigrationV1StatusOutput =
-  | { status: "required" | "completed" }
-  | { status: "running"; progress: { label: string; numerator?: number | undefined; denominator?: number | undefined } }
-  | { status: "error"; error: string }
-
 export type WebsearchProvidersInput = {
   readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
 }
@@ -5245,9 +5246,6 @@ export type FileUnwatchInput = ExperimentalFileUnwatchInput
 
 /** @deprecated Use `ExperimentalFileUnwatchOutput`. Removed in the next minor. */
 export type FileUnwatchOutput = ExperimentalFileUnwatchOutput
-
-/** @deprecated Use `ExperimentalMigrationV1StatusOutput`. Removed in the next minor. */
-export type MigrationV1StatusOutput = ExperimentalMigrationV1StatusOutput
 
 /** @deprecated Use `ExperimentalUsageLimitsInput`. Removed in the next minor. */
 export type UsageLimitsInput = ExperimentalUsageLimitsInput

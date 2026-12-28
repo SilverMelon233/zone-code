@@ -1,7 +1,7 @@
 import { Effect } from "effect"
-import type { DatabaseMigration } from "./migration.js"
+import type { DatabaseSchema } from "./schema.js"
 
-const schema: Omit<DatabaseMigration.Imperative, "id"> = {
+const schema: DatabaseSchema.Base = {
   up(tx) {
     return Effect.gen(function* () {
       yield* tx.run(`

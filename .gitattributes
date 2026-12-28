@@ -2,7 +2,6 @@
 * text=auto eol=lf
 
 packages/core/migration/**/snapshot.json linguist-generated
-packages/core/src/database/migration.gen.ts linguist-generated
 packages/core/src/models-dev/snapshot.txt linguist-generated
 packages/core/src/database/schema.gen.ts linguist-generated
 packages/protocol/openapi.json linguist-generated
