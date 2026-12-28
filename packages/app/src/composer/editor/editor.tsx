@@ -514,7 +514,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
           </div>
         </div>
 
-        <div class="flex h-11 shrink-0 items-center px-2" classList={{ hidden: touch() && mode() === "shell" }}>
+        <div class="flex h-11 shrink-0 items-center px-2">
           <Show when={!touch()}>
             <div
               class="flex shrink-0 items-center"
@@ -530,6 +530,18 @@ export function ComposerEditor(props: ComposerEditorProps) {
               />
             </div>
           </Show>
+          <div class="flex shrink-0 items-center" data-slot="composer-mode">
+            <Show when={view.mode} keyed>
+              {(control) => (
+                <ComposerEditorConfiguredSelect
+                  mobileDrawer
+                  fitMenuToOptions
+                  title={i18n.t("ui.promptInput.chooseMode")}
+                  control={control}
+                />
+              )}
+            </Show>
+          </div>
           <div
             ref={controlsViewport}
             data-slot="composer-controls"
@@ -545,16 +557,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
             style={buttons()}
           >
             <div ref={controlsContent} class="flex h-full w-max min-w-full items-center gap-0.5">
-              <Show when={view.mode} keyed>
-                {(control) => (
-                  <ComposerEditorConfiguredSelect
-                    mobileDrawer
-                    fitMenuToOptions
-                    title={i18n.t("ui.promptInput.chooseMode")}
-                    control={control}
-                  />
-                )}
-              </Show>
               <Show when={props.modelControlsVisible ?? true}>
                 {props.modelControl}
                 <Show when={!props.modelControlTunes && view.variant} keyed>
