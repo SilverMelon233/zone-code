@@ -133,7 +133,7 @@ export function update(adapter: Adapter, event: SessionEvent.DurableEvent): Effe
             id: SessionMessage.ID.fromEvent(event.id),
             type: "location-switched",
             metadata: event.metadata,
-            location: event.data.location,
+            zone: event.data.zone,
             projectID: event.data.projectID,
             subpath: event.data.subpath,
             previous: yield* adapter.getLocation(),

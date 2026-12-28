@@ -114,7 +114,7 @@ export type DirectoryCacheEntry<T> =
   | { readonly status: "loading"; readonly attempt: number }
   | { readonly status: "ready"; readonly items: readonly T[] }
 
-export type PickerLocation = { readonly directory: string; readonly workspace?: string }
+export type PickerLocation = { readonly zone: string; readonly directory: string }
 
 /**
  * The picker dialog's cache of folder listings for path autocomplete. Concurrent lookups of one folder share a read.

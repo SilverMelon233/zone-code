@@ -76,10 +76,6 @@ export function createTimelineController(input: {
   active: Accessor<boolean>
   /** Whether this timeline is the New timeline experiment. */
   next: boolean
-  /** The server's `full_codemode` flag: without it, a script's changes neither show nor count. */
-  scriptDiffs: Accessor<boolean>
-  /** Flatten Code Mode scripts into native rows in the New timeline even when `full_codemode` is on. */
-  flattenCodeMode?: Accessor<boolean>
 }) {
   const navigate = useNavigate()
   const sdk = useWorkspaceLocation()
@@ -219,14 +215,10 @@ export function createTimelineController(input: {
     pendingInputIDs,
     queuedCompactionIDs,
     turnDiffs: settings.general.showTurnDiffs,
-    scriptDiffs: input.scriptDiffs,
   }
 
   const projection = input.next
-    ? createNextTimelineProjection({
-        ...projectionInput,
-        flattenCodeMode: input.flattenCodeMode,
-      })
+    ? createNextTimelineProjection(projectionInput)
     : createTimelineProjection({
         ...projectionInput,
         reasoningMode,
@@ -318,7 +310,7 @@ export function createTimelineController(input: {
 
     if (next) return navigate(href(next))
 
-    return tabs.newDraft({ server: server.key, directory: sdk().directory })
+    return tabs.newDraft({ server: server.key, zone: sdk().zone, directory: sdk().directory })
   }
 
   // Where the view goes once the session is gone, read before the delete hides it from the list.

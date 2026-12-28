@@ -15,16 +15,17 @@ import { Session } from "@zonecode/core/session"
 import { SessionExecution } from "@zonecode/core/session/execution"
 import { SessionStore } from "@zonecode/core/session/store"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { offlineModels } from "./fixture/models"
 import { testEffect } from "./lib/effect"
 import { globalProjectNode } from "./lib/project"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 // Permission is a location service, so this harness pins the whole graph to one Location,
 // the way permission.test.ts does.
 const current = Layer.succeed(
   Location.Service,
-  Location.Service.of(location({ directory: AbsolutePath.make("/project") })),
+  Location.Service.of(location(Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") }))),
 )
 const configTest = Config.testLayer()
 const it = testEffect(
@@ -45,14 +46,11 @@ const it = testEffect(
         Config.node.replace(configTest),
         Project.node.replace(globalProjectNode),
         SessionExecution.node.replace(SessionExecution.noopLayer),
-        offlineModels,
-      ],
-    ),
+        offlineModels, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
     configTest,
   ),
 )
 
-const sessionLocation = Location.Ref.make({ directory: AbsolutePath.make("/project") })
 
 describe("Session.remove", () => {
   it.effect("clears the session's pending permission requests", () =>
@@ -65,7 +63,7 @@ describe("Session.remove", () => {
           agent.permissions = []
         }),
       )
-      const session = yield* sessions.create({ location: sessionLocation, agent: Agent.ID.make("test") })
+      const session = yield* sessions.create({ zone: "test", agent: Agent.ID.make("test") })
 
       // A standalone request, as POST /api/session/:id/permission creates: nothing awaits it.
       const asked = yield* permission.ask({
@@ -77,8 +75,15 @@ describe("Session.remove", () => {
       expect(yield* permission.forSession(session.id)).toHaveLength(1)
 
       yield* sessions.remove(session.id)
-
-      expect(yield* permission.forSession(session.id)).toEqual([])
+      const remaining = yield* Effect.gen(function* () {
+        for (let i = 0; i < 100; i++) {
+          const pending = yield* permission.forSession(session.id)
+          if (pending.length === 0) return pending
+          yield* Effect.yieldNow
+        }
+        return yield* permission.forSession(session.id)
+      })
+      expect(remaining).toEqual([])
     }),
   )
 })

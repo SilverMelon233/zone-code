@@ -19,7 +19,7 @@ export const make = Effect.gen(function* () {
   const locations = yield* LocationServiceMap.Service
   return Config.Service.use((config) => config.entries()).pipe(
     Effect.map((entries) => ManagedPolicy.match(ManagedPolicy.statements(entries), "experimental.server.remote", "*")),
-    Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(global.config) }))),
+    Effect.provide(locations.get(Location.Ref.make({ zone: "config", directory: AbsolutePath.make(global.config) }))),
     Effect.orDie,
     Effect.map((policy) => (policy?.effect === "deny" ? `${policy.message}: remote access is turned off` : undefined)),
   )

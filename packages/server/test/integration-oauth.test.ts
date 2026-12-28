@@ -4,7 +4,7 @@ import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { Location } from "@zonecode/schema/location"
 import { AbsolutePath } from "@zonecode/schema/schema"
 import { Context, Effect, Exit, Scope } from "effect"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { serveRoutes } from "./fixture/routes"
 
@@ -21,7 +21,7 @@ it.live(
         config: { directory: tmp.path, project: false },
       })
       const location = Context.get(server.context, LocationServiceMap.Service).get(
-        Location.Ref.make({ directory: AbsolutePath.make(tmp.path) }),
+        Location.Ref.make({ zone: tmp.zone, directory: AbsolutePath.make(tmp.path) }),
       )
       const integrationID = Integration.ID.make("fixture")
       const methodID = Integration.MethodID.make("browser")
@@ -50,7 +50,7 @@ it.live(
       const request = (method: "GET" | "POST" | "DELETE", route: string, body?: unknown) =>
         Effect.promise(async () => {
           const url = new URL(route, "http://zonecode.local")
-          url.searchParams.set("location[directory]", tmp.path)
+          url.searchParams.set("zone", tmp.zone)
           const response = await server.fetch(url, {
             method,
             headers: {

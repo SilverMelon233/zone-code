@@ -10,7 +10,6 @@ import { Agent } from "../../agent.js"
 import { Config } from "../../config.js"
 import { Environment } from "../../environment/index.js"
 import { FileAccess } from "../../file-access.js"
-import { Location } from "../../location.js"
 import { Model } from "../../model.js"
 import { Session } from "../../session.js"
 import { SubagentDepth } from "../../session/subagent-depth.js"
@@ -93,15 +92,19 @@ export const Plugin = {
             "Create independent sessions in existing directories only when explicitly requested by the user. Use the built-in subagent tool for ordinary delegation; subagents return results through their normal final response, not session prompting tools.",
           input: CreateInput,
           output: Schema.Struct({ sessionID: Session.ID, directory: AbsolutePath }),
-          options: { namespace: "zonecode.session", codemode: { pinned: true } },
+          options: { namespace: "zonecode.session" },
           execute: (input, context) =>
             Effect.gen(function* () {
               const from = yield* caller(context.sessionID)
               const directory = AbsolutePath.make(
-                FileAccess.resolvePath(from.location.directory, input.directory?.trim() ?? "."),
+                FileAccess.resolvePath(from.zone.directory, input.directory?.trim() ?? "."),
               )
               if (!(yield* fs.isDir(directory)))
                 return yield* new ToolFailure({ message: `Directory does not exist: ${directory}` })
+              if (directory !== from.zone.directory || from.zone.zone === undefined)
+                return yield* new ToolFailure({
+                  message: `Sessions are only created at the zone root ${from.zone.directory}`,
+                })
               const agent = yield* agents.resolve(input.agent)
               if (agent === undefined || agent.hidden || agent.mode === "subagent")
                 return yield* new ToolFailure({ message: `Agent ${input.agent ?? "default"} can't run a session.` })
@@ -111,8 +114,10 @@ export const Plugin = {
                   : yield* Model.resolveRef(models, input.model).pipe(
                       Effect.mapError((error) => new ToolFailure({ message: error.reason })),
                     )
+              const zone = from.zone.zone || undefined
+              if (!zone) return yield* new ToolFailure({ message: `Sessions are only created in a zone` })
               const session = yield* sessions.create({
-                location: Location.Ref.make({ directory }),
+                zone,
                 agent: agent.id,
                 ...(input.title === undefined ? {} : { title: input.title }),
                 ...(model === undefined ? {} : { model }),
@@ -122,8 +127,8 @@ export const Plugin = {
               if (input.prompt !== undefined)
                 yield* sessions.prompt({ sessionID: session.id, text: input.prompt, metadata: metadata(from.id) })
               return {
-                output: { sessionID: session.id, directory: session.location.directory },
-                content: `Created session ${session.id} in ${session.location.directory}.${input.prompt === undefined ? "" : " Initial prompt delivered."}`,
+                output: { sessionID: session.id, directory: session.zone.directory },
+                content: `Created session ${session.id} in ${session.zone.directory}.${input.prompt === undefined ? "" : " Initial prompt delivered."}`,
               }
             }).pipe(Effect.mapError(toolFailure("Unable to create session"))),
         })
@@ -133,7 +138,7 @@ export const Plugin = {
             "Send a user-requested instruction to another independent session, immediately or queued. Use only when the user asks for cross-session communication or it is necessary within an explicitly requested cross-session workflow.",
           input: PromptInput,
           output: Schema.Struct({ delivered: Schema.Boolean }),
-          options: { namespace: "zonecode.session", codemode: true },
+          options: { namespace: "zonecode.session" },
           execute: (input, context) =>
             Effect.gen(function* () {
               const from = yield* caller(context.sessionID)

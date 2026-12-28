@@ -363,7 +363,7 @@ describe("OpencodePlugin", () => {
               expect(requests).toEqual([
                 "/auth/device/token",
                 "/api/v2/config",
-                ...(scenario.orgID === "org-missing" ? [] : ["/api/v2/instructions", "/api/v2/skills"]),
+                ...(scenario.orgID === "org-missing" ? [] : ["/api/v2/instructions"]),
               ])
               // The refresh and every Console fetch say which OpenCode is asking.
               expect(agents).toEqual(requests.map(() => "zonecode/beta/1.2.3/test"))

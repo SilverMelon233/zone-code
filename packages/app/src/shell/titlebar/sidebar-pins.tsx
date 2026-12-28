@@ -215,7 +215,7 @@ export function createPinnedSessions(input: {
     input.onSelect()
     void startTransition(() => {
       tabs.select(tabs.addSessionTab({ server: item.server, sessionId: item.session.id }))
-      ctx.projects.touch(ctx.projects.forSession(item.session)?.worktree ?? item.session.location.directory)
+      ctx.projects.touch(ctx.projects.forSession(item.session)?.worktree ?? item.session.zone.directory)
     })
   }
 
@@ -393,7 +393,7 @@ export function PinnedSessionRow(props: {
           props.pins.unpin(props.item.server, session.id)
           notifySessionTabsRemoved({
             server: props.item.server,
-            directory: session.location.directory,
+            directory: session.zone.directory,
             sessionIDs: ids,
           })
         }),

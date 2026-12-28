@@ -95,7 +95,7 @@ export function useDeepLinks() {
 
     const prompt = link.type === "new-session" ? link.prompt : undefined
 
-    await tabs.newDraft({ server: own, directory: project.worktree }, prompt)
+    await tabs.newDraft({ server: own, zone: project.zone ?? "", directory: project.worktree }, prompt)
   }
 
   // The app's own server first, then the others, all asked at once; the first in that list that has the session

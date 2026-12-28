@@ -11,13 +11,13 @@ export function tabProjectDirectory(ctx: ServerCtx | undefined, tab: Tab, cached
   const session =
     tab.type === "session" ? ctx?.data.session.get(routedID ?? tab.routeSessionId ?? tab.sessionId) : undefined
 
-  const directory = tab.type === "draft" ? tab.directory : (session?.location.directory ?? cached)
+  const directory = tab.type === "draft" ? tab.directory : (session?.zone.directory ?? cached)
 
   if (!directory) return
 
   return (
     (session && ctx?.projects.forSession(session)?.worktree) ||
-    ctx?.data.location.info({ directory })?.project.canonical ||
+    ctx?.data.location.info({ zone: session?.zone.zone ?? "", directory })?.project.canonical ||
     ctx?.projects.forDirectory(directory)?.worktree ||
     directory
   )
@@ -29,9 +29,11 @@ export function createProjectSessionActions() {
   const tabs = useTabs()
 
   return {
-    openProjectNewSession(conn: ServerConnection.Any, directory: string) {
-      global.serverCtx(ServerConnection.key(conn))?.projects.touch(directory)
-      void tabs.newDraft({ server: ServerConnection.key(conn), directory })
+    openProjectNewSession(conn: ServerConnection.Any, directory: string, zone?: string) {
+      const ctx = global.serverCtx(ServerConnection.key(conn))
+      const resolved = zone ?? ctx?.projects.forDirectory(directory)?.zone ?? ""
+      ctx?.projects.touch(directory)
+      void tabs.newDraft({ server: ServerConnection.key(conn), zone: resolved, directory })
     },
     openProjectSession(
       conn: ServerConnection.Any,

@@ -21,7 +21,7 @@ import { Document, Event, Info } from "@zonecode/schema/config"
 import { ConfigExperimental } from "@zonecode/schema/config/experimental"
 import { testEffect } from "./lib/effect"
 import { drain } from "./lib/clock"
-import { codeModeListings, executeTool, toolIdentity } from "./lib/tool"
+import { executeTool, toolIdentity } from "./lib/tool"
 import { makePluginTestLayer } from "./plugin/fixture"
 
 const callerSession = Session.ID.make("ses_caller")
@@ -37,19 +37,20 @@ const documents = (on?: boolean) =>
 const it = testEffect(SessionSearch.layer.pipe(Layer.provideMerge(makePluginTestLayer())))
 
 const paths = (registry: Tool.Interface) =>
-  registry
-    .snapshot()
-    .pipe(
-      Effect.map((snapshot) =>
-        snapshot.codeModeCatalog ? codeModeListings(snapshot.codeModeCatalog).map((tool) => tool.path) : [],
-      ),
-    )
+  registry.snapshot().pipe(Effect.map((snapshot) => snapshot.definitions.map((tool) => tool.name)))
 
-const runCode = (registry: Tool.Interface, code: string) =>
+const search = (registry: Tool.Interface, input: Record<string, unknown>) =>
   executeTool(registry, {
     sessionID: callerSession,
     ...toolIdentity,
-    call: { type: "tool-call", id: `call-${code.length}`, name: "execute", input: { code } },
+    call: { type: "tool-call", id: "call-session-search", name: "zonecode_session_search", input },
+  })
+
+const readSession = (registry: Tool.Interface, input: Record<string, unknown>) =>
+  executeTool(registry, {
+    sessionID: callerSession,
+    ...toolIdentity,
+    call: { type: "tool-call", id: "call-session-read", name: "zonecode_session_read", input },
   })
 
 describe("SessionSearchTools", () => {
@@ -62,30 +63,28 @@ describe("SessionSearchTools", () => {
       yield* config.setEntries(documents(false))
       yield* SessionSearchTools.Plugin.effect(yield* PluginHost.make(plugins, "test"))
 
-      expect(yield* paths(tools)).not.toContain("zonecode.session.search")
-      expect(yield* paths(tools)).not.toContain("zonecode.session.read")
+      expect(yield* paths(tools)).not.toContain("zonecode_session_search")
+      expect(yield* paths(tools)).not.toContain("zonecode_session_read")
 
       yield* config.setEntries(documents(true))
       yield* bus.publish(Event.Updated, {})
-      const deadline = Date.now() + 5_000
-      while (!(yield* paths(tools)).includes("zonecode.session.search") && Date.now() < deadline) {
-        yield* Effect.sleep("5 millis")
+      for (let attempt = 0; attempt < 100; attempt++) {
+        if ((yield* paths(tools)).includes("zonecode_session_search")) break
+        yield* Effect.promise(() => Bun.sleep(5))
       }
 
-      expect(yield* paths(tools)).toContain("zonecode.session.search")
-      expect(yield* paths(tools)).toContain("zonecode.session.read")
+      expect(yield* paths(tools)).toContain("zonecode_session_search")
+      expect(yield* paths(tools)).toContain("zonecode_session_read")
 
       const listed = yield* tools.list()
       const searchTool = listed.find((def) => def.name === "search")
       const readTool = listed.find((def) => def.name === "read")
       expect(searchTool?.options?.namespace).toBe("zonecode.session")
-      expect(searchTool?.options?.codemode).toEqual({ idempotent: true })
       expect(readTool?.options?.namespace).toBe("zonecode.session")
-      expect(readTool?.options?.codemode).toEqual({ idempotent: true })
     }),
   )
 
-  it.effect("executes session_search and session_read through Code Mode", () =>
+  it.effect("executes session_search and session_read", () =>
     Effect.gen(function* () {
       const db = (yield* Database.Service).db
       const config = yield* Config.Test
@@ -161,31 +160,22 @@ describe("SessionSearchTools", () => {
       yield* SessionSearchTools.Plugin.effect(yield* PluginHost.make(plugins, "test"))
 
       // Defaults to all projects; scope: "project" narrows to the caller's project unless directory is set.
-      const searched = yield* runCode(tools, `return await tools.zonecode.session.search({ query: "walrus" })`)
+      const searched = yield* search(tools, { query: "walrus" })
       expect(searched.status).toBe("completed")
       const all = JSON.parse(searched.content?.[0]?.type === "text" ? searched.content[0].text : "")
       expect(all.items.map((r: { sessionID: string }) => r.sessionID).toSorted()).toEqual(
         ["ses_elsewhere", targetSession].toSorted(),
       )
-      const narrowed = yield* runCode(
-        tools,
-        `return await tools.zonecode.session.search({ query: "walrus", scope: "project" })`,
-      )
+      const narrowed = yield* search(tools, { query: "walrus", scope: "project" })
       expect(narrowed.status).toBe("completed")
       const scoped = JSON.parse(narrowed.content?.[0]?.type === "text" ? narrowed.content[0].text : "")
       expect(scoped.items.map((r: { sessionID: string }) => r.sessionID)).toEqual([targetSession])
-      const bypassed = yield* runCode(
-        tools,
-        `return await tools.zonecode.session.search({ query: "walrus", scope: "project", directory: "/elsewhere" })`,
-      )
+      const bypassed = yield* search(tools, { query: "walrus", scope: "project", directory: "/elsewhere" })
       expect(bypassed.status).toBe("completed")
       const byDir = JSON.parse(bypassed.content?.[0]?.type === "text" ? bypassed.content[0].text : "")
       expect(byDir.items.map((r: { sessionID: string }) => r.sessionID)).toEqual(["ses_elsewhere"])
 
-      const read = yield* runCode(
-        tools,
-        `return await tools.zonecode.session.read({ sessionID: ${JSON.stringify(targetSession)}, messageID: ${JSON.stringify(targetMessage)} })`,
-      )
+      const read = yield* readSession(tools, { sessionID: targetSession, messageID: targetMessage })
       expect(read.status).toBe("completed")
       expect(JSON.parse(read.content?.[0]?.type === "text" ? read.content[0].text : "")).toMatchObject({
         session: { sessionID: targetSession },

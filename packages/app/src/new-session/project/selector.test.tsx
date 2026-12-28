@@ -19,6 +19,7 @@ describe("new session project selection", () => {
 
     const controls: PromptProjectControls = {
       available: [generic, current],
+      zone: "repo",
       directory: "/repo/.zonecode/worktree/feature",
       projectID: "current",
       select() {},
@@ -46,6 +47,7 @@ describe("new session project selection", () => {
 
     const controls: PromptProjectControls = {
       available: [remote, local],
+      zone: "local",
       directory: "/local/feature",
       projectID: "shared",
       server: "sidecar",
@@ -80,6 +82,7 @@ describe("new session project selection", () => {
         entry("apollo-unused", apollo, 5, false),
         entry("opencode", apollo, 3, true),
       ],
+      zone: "elsewhere",
       directory: "/elsewhere",
       server: "sidecar",
       select() {},
@@ -89,9 +92,9 @@ describe("new session project selection", () => {
     createRoot((dispose) => {
       const controller = createPromptProjectController({ controls: () => controls })
       expect(controller.projects().map((project) => `${project.server?.name}:${project.id}`)).toEqual([
-        "apollo:zonecode",
+        "apollo:opencode",
         "hailmary:local-used",
-        "hailmary:zonecode",
+        "hailmary:opencode",
         "hailmary:local-unused",
         "apollo:apollo-unused",
       ])

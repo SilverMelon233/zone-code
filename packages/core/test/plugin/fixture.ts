@@ -44,7 +44,9 @@ import { SharedCache } from "@zonecode/core/shared-cache"
 import { InstructionEntry } from "@zonecode/core/session/instruction-entry"
 import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { AbsolutePath } from "@zonecode/core/schema"
 import { Permission } from "@zonecode/core/permission"
+import { Project } from "@zonecode/core/project"
 import { Reference } from "@zonecode/core/reference"
 import { Rpc } from "@zonecode/core/rpc"
 import { Watcher } from "@zonecode/core/filesystem/watcher"
@@ -55,7 +57,10 @@ import { WebSearch } from "@zonecode/core/websearch"
 import { Worktree } from "@zonecode/core/worktree"
 import { WorktreeStrategies } from "@zonecode/core/worktree/strategies"
 import { Effect, Layer } from "effect"
-import { tempWorkspaceLocationLayer } from "../fixture/location"
+import { ChildProcessSpawner } from "effect/process"
+import { CrossSpawnSpawner } from "@zonecode/util/cross-spawn-spawner"
+import { makeLocationNode } from "@zonecode/util/effect/app-node"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "../fixture/location"
 import { offlineModels } from "../fixture/models"
 
 const npmLayer = Layer.succeed(
@@ -84,6 +89,21 @@ const generateLayer = Layer.succeed(
       status: () => Effect.die("unused"),
       result: () => Effect.die("unused"),
       cancel: () => Effect.die("unused"),
+    },
+  }),
+)
+
+// Plugin tests create sessions in zone "test"; their ambient Location must be that zone's root so plugin
+// callbacks (forms, tools) resolve the same Location instance the Session belongs to.
+const sessionLocationLayer = Layer.succeed(
+  Location.Service,
+  Location.Service.of({
+    directory: AbsolutePath.make("/home/test"),
+    zone: "test",
+    project: {
+      id: Project.ID.global,
+      directory: AbsolutePath.make("/home/test"),
+      canonical: AbsolutePath.make("/home/test"),
     },
   }),
 )
@@ -169,14 +189,22 @@ export const makePluginTestLayer = (
       WorktreeStrategies.node,
     ]),
     [
-      Location.node.replace(tempWorkspaceLocationLayer),
+      Location.node.replace(sessionLocationLayer),
+      Environment.node.replace(
+        makeLocationNode({
+          service: Environment.Service,
+          layer: Layer.effect(
+            Environment.Service,
+            Effect.map(ChildProcessSpawner.ChildProcessSpawner, (spawner) => Environment.local(spawner)),
+          ),
+          deps: [CrossSpawnSpawner.node],
+        }),
+      ),
       Npm.node.replace(npmLayer),
       Config.node.replace(configLayer),
       Generate.node.replace(generate),
       Permission.node.replace(permission),
       offlineModels,
-      ...replacements,
-    ],
-  ).pipe(Layer.provideMerge(configLayer))
+      ...replacements, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]).pipe(Layer.provideMerge(configLayer))
 
 export const PluginTestLayer = makePluginTestLayer()

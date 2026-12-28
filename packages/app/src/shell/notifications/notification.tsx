@@ -292,7 +292,7 @@ export function createServerNotificationState(input: {
       .list()
       .filter(
         (session) =>
-          !session.parentID && session.time.archived === undefined && session.location.directory === directory,
+          !session.parentID && session.time.archived === undefined && session.zone.directory === directory,
       )
 
   const view = (sessionID: string) => {

@@ -2,11 +2,8 @@ export * as ToolInputRepairPlugin from "./tool-input-repair.js"
 
 import { define } from "@zonecode/plugin/effect/plugin"
 import { Effect, JsonSchema, Option, Schema } from "effect"
-import { toolExpression } from "@zonecode/codemode"
 import { isRecord } from "@zonecode/util/record"
-import { CodeModeTool } from "../codemode/tool.js"
 import { definition, normalizeContent } from "../tool/runtime.js"
-import { ToolFailureWithNote } from "../session/to-session-error.js"
 
 // Repairs apply only when the input schema unambiguously supports them:
 // - Stringified root or nested object: '{"limit":"20"}' -> { limit: 20 }
@@ -32,59 +29,36 @@ export const Plugin = define({
   id: "zonecode.tool.input.repair",
   effect: (ctx) =>
     Effect.gen(function* () {
-      // Calls run under another tool or inside Code Mode, so the result can say how to call it next time. Keyed by the
-      // call's own copy of its input, which execute.after receives, so a call that never runs leaves nothing behind.
-      const notes = new WeakMap<
-        object,
-        { readonly called: string; readonly tool: string; readonly expression: string; readonly aliased: boolean }
-      >()
+      // Keyed by the call's own copy of its input, which execute.after receives, so a call that never runs leaves
+      // nothing behind.
+      const notes = new WeakMap<object, { readonly called: string; readonly tool: string; readonly aliased: boolean }>()
       yield* ctx.tool.hook("execute.before", (event) =>
         Effect.gen(function* () {
-          // The outer Code Mode tool is built per snapshot rather than registered; its `{ code }`
-          // input is trivial, and the tools it calls are repaired normally.
-          if (event.tool === "execute") return
           const tools = event.info ? [] : yield* ctx.tool.list()
           const alias = aliases.get(event.tool)
           const aliased = alias === undefined ? undefined : tools.find((tool) => tool.id === alias)
-          // A call to a Code Mode tool at the top level runs as a Code Mode call; see Tool's snapshot.execute.
-          const target =
-            aliased ?? tools.find((tool) => tool.id === event.tool || CodeModeTool.qualifiedName(tool) === event.tool)
+          const target = aliased ?? tools.find((tool) => tool.id === event.tool)
           const tool = event.info ?? target
           if (!tool) return
           const called = event.tool
           if (aliased) event.tool = aliased.id
-          const schema = definition(tool, event.codemode).inputSchema
+          const schema = definition(tool).inputSchema
           if (event.tool === "shell") event.input = renameCwd(event.input)
           if (schema.type === "object") event.input = repair(event.input, schema, schema, 0)
           if (!target || !isRecord(event.input)) return
           const input = { ...event.input }
           event.input = input
-          notes.set(input, {
-            called,
-            tool: target.id,
-            expression: toolExpression(CodeModeTool.qualifiedName(target)),
-            aliased: aliased !== undefined,
-          })
+          notes.set(input, { called, tool: target.id, aliased: aliased !== undefined })
         }),
       )
       yield* ctx.tool.hook("execute.after", (event) =>
         Effect.sync(() => {
           const call = isRecord(event.input) ? notes.get(event.input) : undefined
           if (call === undefined) return
-          const inProgram = event.codemode
-          if (!inProgram && !call.aliased) return
-          const note = `<tool-repair>\n${
-            !inProgram
-              ? `There is no "${call.called}" tool, so this ran as "${call.tool}". Call "${call.tool}" next time.`
-              : call.aliased
-                ? `There is no "${call.called}" tool, so this ran inside execute as ${call.expression}(input). Call it there next time.`
-                : `${call.called} is a Code Mode tool, so this ran inside execute as ${call.expression}(input). Call it there next time.`
-          }\n</tool-repair>`
+          if (!call.aliased) return
+          const note = `<tool-repair>\nThere is no "${call.called}" tool, so this ran as "${call.tool}". Call "${call.tool}" next time.\n</tool-repair>`
           // First, so it survives when a long result is cut at the tool output limit.
-          if (event.status === "error") {
-            event.error = new ToolFailureWithNote(event.error, note)
-            return
-          }
+          if (event.status === "error") return
           event.result = {
             ...event.result,
             content: [{ type: "text", text: note }, ...normalizeContent(event.result.content, event.result.output)],

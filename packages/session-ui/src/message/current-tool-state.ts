@@ -1,6 +1,5 @@
 import type { SessionMessageAssistant, SessionMessageAssistantTool } from "@zonecode/client/promise"
 import { Option, Predicate, Schema } from "effect"
-import type { ToolProps } from "../tools/tool-renderer"
 
 const decodeInput = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.JsonObject))
 
@@ -32,18 +31,15 @@ export function currentToolOutput(tool: SessionMessageAssistantTool) {
 }
 
 /**
- * The images a call's result carries, which the model sees but its text output leaves out: the files a script read, a
- * screenshot, a generated image. A read of an image previews it from its path in its own row instead.
+ * The images a call's result carries, which the model sees but its text output leaves out: a screenshot, a generated
+ * image. A read of an image previews it from its path in its own row instead.
  */
 export function currentToolImages(tool: SessionMessageAssistantTool) {
   if (!("content" in tool.state) || !tool.state.content) return []
 
-  const metadata = currentToolMetadata(tool)
-  const fromExecute = metadata.fromExecute === true
+  if (tool.name === "read" && readImagePath(currentToolInput(tool))) return []
 
-  if (!fromExecute && tool.name === "read" && readImagePath(currentToolInput(tool))) return []
-
-  const callID = Predicate.isString(metadata.sourceCallID) && metadata.sourceCallID ? metadata.sourceCallID : tool.id
+  const callID = tool.id
 
   // Each keeps its call and position, so a host that dropped its bytes can read it again.
   return tool.state.content.flatMap((item, index) =>
@@ -60,7 +56,6 @@ export function currentToolError(tool: SessionMessageAssistantTool) {
 export function currentToolFailed(tool: SessionMessageAssistantTool) {
   return (
     tool.state.status === "error" ||
-    (tool.name === "execute" && executeToolFailed(currentToolMetadata(tool))) ||
     (tool.name === "shell" && tool.state.status === "completed" && shellResultFailed(currentToolMetadata(tool)))
   )
 }
@@ -70,69 +65,6 @@ export function shellResultFailed(metadata: Schema.JsonObject) {
   return metadata.timeout === true || (Predicate.isNumber(metadata.exit) && metadata.exit !== 0)
 }
 
-function executeToolFailed(metadata: Schema.JsonObject) {
-  return metadata.error === true || executeToolErrorIndex(metadata) >= 0
-}
-
-const decodeExecuteCall = Schema.decodeUnknownOption(
-  Schema.Struct({
-    tool: Schema.String,
-    status: Schema.Literals(["running", "completed", "error", "interrupted"]),
-    input: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
-  }),
-)
-
-export type ExecuteToolCall = Option.Option.Value<ReturnType<typeof decodeExecuteCall>>
-
-// Code Mode streams the tools a script calls through metadata rather than child tool parts. A script can make thousands
-// of calls, so readers count and search them as they are and decode only the calls they show.
-function executeToolCallList(metadata: ToolProps["metadata"]): readonly unknown[] {
-  const calls = metadata.toolCalls
-
-  return Array.isArray(calls) ? calls : []
-}
-
-export function executeToolCallCount(metadata: ToolProps["metadata"]) {
-  return executeToolCallList(metadata).length
-}
-
-/** The position of the last call that failed, or -1. */
-export function executeToolErrorIndex(metadata: ToolProps["metadata"]) {
-  return executeToolCallList(metadata).findLastIndex(callFailed)
-}
-
-/** The calls from `start` on, each with its position among all of them. */
-export function executeToolCalls(metadata: ToolProps["metadata"], start = 0) {
-  return executeToolCallList(metadata)
-    .slice(start)
-    .flatMap((call, offset) =>
-      Option.toArray(decodeExecuteCall(call)).map((value) => ({ index: start + offset, call: value })),
-    )
-}
-
-// Matches only calls the rows can decode, so a failure is never counted on a call that shows nowhere.
-const callFailed = Schema.is(Schema.Struct({ tool: Schema.String, status: Schema.Literal("error") }))
-
-const isCallArg = Schema.is(Schema.Union([Schema.String, Schema.Number, Schema.Boolean]))
-
-export function executeToolCallArgs(call: ExecuteToolCall) {
-  return Object.entries(call.input ?? {})
-    .filter(([, value]) => isCallArg(value))
-    .map(([key, value]) => `${key}=${String(value).replace(/\s+/g, " ")}`)
-}
-
-// Collapsed rows name the failed call, or else the latest one.
-export function executeToolSubtitle(metadata: ToolProps["metadata"]) {
-  const calls = executeToolCallList(metadata)
-  const failed = calls.findIndex(callFailed)
-  const call = Option.getOrUndefined(decodeExecuteCall(calls[failed >= 0 ? failed : calls.length - 1]))
-
-  if (!call) return undefined
-  const args = executeToolCallArgs(call)
-
-  return args.length ? `${call.tool} [${args.join(", ")}]` : call.tool
-}
-
 export function currentToolHasLoadedFiles(tool: SessionMessageAssistantTool) {
   if (tool.name !== "read" || tool.state.status !== "completed") return false
   const loaded = tool.state.metadata?.loaded
@@ -140,7 +72,7 @@ export function currentToolHasLoadedFiles(tool: SessionMessageAssistantTool) {
   return Array.isArray(loaded) && loaded.some(Predicate.isString)
 }
 
-export function readImagePath(input: ToolProps["input"]) {
+export function readImagePath(input: Record<string, unknown>) {
   if (!Predicate.isString(input.path) || !/\.(png|jpe?g|gif|webp|svg|avif|bmp|ico)$/i.test(input.path)) return
 
   return input.path.replaceAll("\\", "/")
@@ -166,7 +98,7 @@ export function currentContentDefaultOpen(
   // Errored tools render the error card, which starts collapsed.
   if (content.state.status === "error") return false
 
-  if (content.name === "shell" || content.name === "execute") return shellExpanded
+  if (content.name === "shell") return shellExpanded
 
   if (content.name === "patch") return editExpanded
 

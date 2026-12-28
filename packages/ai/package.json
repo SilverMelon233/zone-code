@@ -185,7 +185,8 @@
     "@zonecode/schema": "workspace:*",
     "aws4fetch": "1.0.20",
     "effect": "catalog:",
-    "google-auth-library": "10.9.1"
+    "google-auth-library": "10.9.1",
+    "@zonecode/http-recorder": "workspace:*"
   },
   "repository": {
     "type": "git",

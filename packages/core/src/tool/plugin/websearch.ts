@@ -4,7 +4,6 @@ import type { Context } from "@zonecode/plugin/effect/plugin"
 import { ToolFailure } from "@zonecode/ai/effect"
 import { Effect, Schema, Semaphore } from "effect"
 import { HttpClientError } from "effect/http"
-import { Flag } from "../../flag.js"
 import { Form } from "../../form.js"
 import { Permission } from "../../permission.js"
 import { WebSearch } from "../../websearch.js"
@@ -42,16 +41,11 @@ export const Plugin = {
     const permission = yield* Permission.Service
     const forms = yield* Form.Service
     const websearch = yield* WebSearch.Service
-    const flags = yield* Flag.Service
 
     yield* ctx.tool
       .transform((editor) =>
         editor.add({
           name,
-          // Pinned so quick questions call it without searching the catalog first.
-          options: flags.current().full_codemode.enabled
-            ? { codemode: { pinned: true, idempotent: true } }
-            : { codemode: false },
           description,
           input: Input,
           output: Output,
@@ -193,7 +187,7 @@ export const Plugin = {
                     ? `Web search failed: ${error.cause.message}`
                     : status === undefined
                       ? fallback
-                      : status === 402 && error.providerID === "opencode"
+                      : status === 402 && (error.providerID === "opencode" || error.providerID === "zonecode")
                         ? hostedPaymentRequired
                         : (httpErrors.get(status) ?? `Web search request failed (HTTP ${status})`),
                   error,

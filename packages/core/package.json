@@ -73,10 +73,6 @@
     "#x25519": {
       "workerd": "./src/machine/x25519.workerd.ts",
       "default": "./src/machine/x25519.ts"
-    },
-    "#zstd": {
-      "bun": "./src/codemode/zstd.bun.ts",
-      "default": "./src/codemode/zstd.ts"
     }
   },
   "devDependencies": {
@@ -119,7 +115,6 @@
     "@modelcontextprotocol/core": "2.4.0",
     "@modelcontextprotocol/server": "2.4.0",
     "@zonecode/ai": "workspace:*",
-    "@zonecode/codemode": "workspace:*",
     "@zonecode/plugin": "workspace:*",
     "@zonecode/schema": "workspace:*",
     "@zonecode/util": "workspace:*",
@@ -130,7 +125,6 @@
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
     "fuzzysort": "3.1.0",
-    "gitlab-ai-provider": "6.25.1",
     "gray-matter": "4.0.3",
     "http-proxy-agent": "7.0.2",
     "https-proxy-agent": "7.0.6",

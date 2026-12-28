@@ -68,8 +68,9 @@ export type ProjectAvatarVariant = (typeof PROJECT_AVATAR_VARIANTS)[number]
 // "outline" is a neutral, muted style (e.g. recently closed projects) and is not part of the color rotation.
 export type ProjectAvatarStyle = ProjectAvatarVariant | "outline"
 
-// Project IDs hash the normalized origin remote (`git-remote:github.com/anomalyco/zonecode`); V1 used the root commit.
+// Project IDs hash the normalized origin remote; V1 used the root commit.
 const ZONECODE_PROJECT_IDS = new Set([
+  "1e6086671ea7634b158a87cccb100aecfc25b840",
   "012780c4098d08caa4ea8c479ed0a4690489f38d",
   "476fbfe6befa9e63ddd7f9ae71655999a0104256",
   "4b0ea68d7af9a6031a7ffda7ad66e0cb83315750",

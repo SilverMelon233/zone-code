@@ -32,7 +32,7 @@ describe("ConfigWatch.plan", () => {
       {
         path: project,
         type: "entries",
-        names: [".agents", ".claude", ".zonecode", "zonecode.json", "zonecode.jsonc", "system-zonecode"],
+        names: [".agents", ".claude", ".zonecode", "system-zonecode", "zonecode.json", "zonecode.jsonc"],
       },
     ])
   })

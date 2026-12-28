@@ -60,7 +60,10 @@ export default function SessionBtwPanel(props: { btw: BtwModel; session: Mounted
     const model = chat()?.model
 
     if (!model) return ""
-    const ref = props.session.directory ? { directory: props.session.directory } : undefined
+    const ref =
+      props.session.directory && props.session.zone
+        ? { zone: props.session.zone, directory: props.session.directory }
+        : undefined
     const models = props.session.server.data.location.model.list(ref)
 
     const found = models?.findLast(

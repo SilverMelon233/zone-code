@@ -2,11 +2,10 @@ import { $ } from "bun"
 import { describe, expect } from "bun:test"
 import fs from "fs/promises"
 import path from "path"
-import { Deferred, Effect, Fiber, Schema } from "effect"
-import { CodeMode, Tool } from "@zonecode/codemode"
+import { Effect } from "effect"
 import { Agent } from "@zonecode/core/agent"
+import { Layer } from "effect"
 import { Bus } from "@zonecode/core/bus"
-import { CodeModeRepl } from "@zonecode/core/codemode/repl"
 import { Database } from "@zonecode/core/database/database"
 import { Job } from "@zonecode/core/job"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
@@ -14,7 +13,6 @@ import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { Model } from "@zonecode/core/model"
 import { Plugin } from "@zonecode/core/plugin"
 import { Provider } from "@zonecode/core/provider"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionEvent } from "@zonecode/core/session/event"
 import { SessionExecution } from "@zonecode/core/session/execution"
@@ -28,15 +26,29 @@ import { Global } from "@zonecode/util/global"
 import { initGit } from "./fixture/git"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
-import { tmpdirScoped } from "./fixture/tmpdir"
+import { localWorkspaceConnector } from "./fixture/location"
+import { Environment } from "@zonecode/core/environment/index"
+import { makeLocationNode } from "@zonecode/util/effect/app-node"
+import { ChildProcessSpawner } from "effect/process"
+import { CrossSpawnSpawner } from "@zonecode/util/cross-spawn-spawner"
 import { testEffect } from "./lib/effect"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
+const localEnvironment = Environment.node.replace(
+  makeLocationNode({
+    service: Environment.Service,
+    layer: Layer.effect(
+      Environment.Service,
+      Effect.map(ChildProcessSpawner.ChildProcessSpawner, (spawner) => Environment.local(spawner)),
+    ),
+    deps: [CrossSpawnSpawner.node],
+  }),
+)
 const it = testEffect(
   AppNodeBuilder.build(
     LayerNode.group([
       Database.node,
       Bus.node,
-      CodeModeRepl.node,
       Job.node,
       SessionProjector.node,
       SessionInbox.node,
@@ -48,8 +60,8 @@ const it = testEffect(
       Global.node.replace(tempGlobalLayer),
       SessionExecution.node.replace(SessionExecution.noopLayer),
       offlineModels,
-    ],
-  ),
+      localWorkspaceConnector,
+      localEnvironment, memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
 
 describe("Session.revert files", () => {
@@ -57,12 +69,11 @@ describe("Session.revert files", () => {
     "undoes and restores a file rename without losing either path",
     () =>
       Effect.gen(function* () {
-        const tmp = yield* tmpdirScoped()
-        const directory = path.join(tmp.path, "project")
+        const directory = "/home/revertest"
         const original = path.join(directory, "old name.txt")
         const renamed = path.join(directory, "new name.txt")
         yield* Effect.promise(async () => {
-          await fs.mkdir(directory)
+          await fs.mkdir(directory, { recursive: true })
           await Bun.write(original, "Preserve this content.\n")
           await Bun.write(path.join(directory, "unrelated.txt"), "Unrelated content.\n")
           await $`git init -q`.cwd(directory).quiet()
@@ -72,7 +83,7 @@ describe("Session.revert files", () => {
         const session = yield* Session.Service
         const database = yield* Database.Service
         const bus = yield* Bus.Service
-        const created = yield* session.create({ location: { directory: AbsolutePath.make(directory) } })
+        const created = yield* session.create({ zone: "revertest" })
         const prompt = yield* session.prompt({ sessionID: created.id, text: "Rename the file", resume: false })
         yield* SessionInbox.promote(database.db, bus, created.id, "steer")
 
@@ -126,7 +137,7 @@ describe("Session.revert files", () => {
             "Keep this later edit.\n",
           )
           expect((yield* session.get(created.id)).revert).toBeUndefined()
-        }).pipe(Effect.provide(LocationServiceMap.Service.get(created.location)))
+        }).pipe(Effect.provide(LocationServiceMap.Service.get(created.zone)))
       }),
     // Real Location/plugin startup and Git snapshots can exceed five seconds under CI load.
     { timeout: 15_000 },
@@ -134,10 +145,10 @@ describe("Session.revert files", () => {
 
   it.live("preserves edits made after staging files: false when later staging and clearing a file revert", () =>
     Effect.gen(function* () {
-      const tmp = yield* tmpdirScoped()
-      const directory = path.join(tmp.path, "project")
+      const directory = "/home/reverttwo"
       const tracked = path.join(directory, "tracked.txt")
       yield* Effect.promise(async () => {
+        await fs.mkdir(directory, { recursive: true })
         await initGit(directory)
         await Bun.write(tracked, "Original content.\n")
         await $`git -c core.fsmonitor=false add .`.cwd(directory).quiet()
@@ -146,7 +157,7 @@ describe("Session.revert files", () => {
       const session = yield* Session.Service
       const database = yield* Database.Service
       const bus = yield* Bus.Service
-      const created = yield* session.create({ location: { directory: AbsolutePath.make(directory) } })
+      const created = yield* session.create({ zone: "reverttwo" })
       const prompt = yield* session.prompt({ sessionID: created.id, text: "Edit the file", resume: false })
       yield* SessionInbox.promote(database.db, bus, created.id, "steer")
 
@@ -195,119 +206,8 @@ describe("Session.revert files", () => {
         yield* session.revert.clear(created.id)
         expect(yield* Effect.promise(() => Bun.file(tracked).text())).toBe("User edit after files:false.\n")
         expect((yield* session.get(created.id)).revert).toBeUndefined()
-      }).pipe(Effect.provide(LocationServiceMap.Service.get(created.location)))
+      }).pipe(Effect.provide(LocationServiceMap.Service.get(created.zone)))
     }),
   )
 
-  it.live(
-    "cancels user-backgrounded and directly backgrounded REPL jobs on revert without touching non-REPL jobs",
-    () =>
-      Effect.gen(function* () {
-        const tmp = yield* tmpdirScoped()
-        const session = yield* Session.Service
-        const database = yield* Database.Service
-        const bus = yield* Bus.Service
-        const jobs = yield* Job.Service
-        const repl = yield* CodeModeRepl.Service
-        const created = yield* session.create({ location: { directory: AbsolutePath.make(tmp.path) } })
-        const prompt = yield* session.prompt({ sessionID: created.id, text: "seed", resume: false })
-        yield* SessionInbox.promote(database.db, bus, created.id, "steer")
-
-        const userStarted = yield* Deferred.make<void>()
-        const directStarted = yield* Deferred.make<void>()
-        const runtime = CodeMode.make({
-          tools: {
-            waitUser: Tool.make({
-              description: "wait",
-              input: Schema.Struct({}),
-              execute: () => Deferred.succeed(userStarted, undefined).pipe(Effect.andThen(Effect.never)),
-            }),
-            waitDirect: Tool.make({
-              description: "wait",
-              input: Schema.Struct({}),
-              execute: () => Deferred.succeed(directStarted, undefined).pipe(Effect.andThen(Effect.never)),
-            }),
-          },
-        })
-
-        const userRunID = "cm_user_bg"
-        const directRunID = "cm_direct_bg"
-        const plainRunID = "cm_plain_bg"
-        try {
-          yield* jobs.start({
-            id: userRunID,
-            type: "codemode",
-            title: "user bg repl",
-            recovery: { kind: "codemode", sessionID: created.id, jobID: userRunID },
-            run: repl
-              .program({
-                db: database.db,
-                sessionID: created.id,
-                messageID: prompt.id,
-                runID: userRunID,
-                runtime,
-                extensions: [],
-                modeKey: "full:plain",
-                code: "await tools.waitUser({})",
-                bindings: undefined,
-              })
-              .run()
-              .pipe(Effect.as("")),
-          })
-          const blocker = yield* jobs
-            .block({ id: userRunID, sessionID: created.id })
-            .pipe(Effect.forkScoped({ startImmediately: true }))
-          yield* Deferred.await(userStarted)
-          // Ensure Session.background marks active REPL runs immediately before any waiter handles the wake.
-          yield* session.background(created.id)
-          expect(repl.backgroundRuns(created.id)).toContain(userRunID)
-          expect(yield* Fiber.join(blocker)).toMatchObject({ type: "backgrounded" })
-
-          yield* jobs.start({
-            id: directRunID,
-            type: "codemode",
-            title: "direct bg repl",
-            recovery: { kind: "codemode", sessionID: created.id, jobID: directRunID },
-            run: repl
-              .program({
-                db: database.db,
-                sessionID: created.id,
-                messageID: prompt.id,
-                runID: directRunID,
-                runtime,
-                extensions: [],
-                modeKey: "full:plain",
-                code: "await tools.waitDirect({})",
-                bindings: undefined,
-              })
-              .run()
-              .pipe(Effect.as("")),
-          })
-          yield* Deferred.await(directStarted)
-          // Background directly without calling repl.markBackground.
-          yield* jobs.background(directRunID)
-          expect(repl.backgroundRuns(created.id)).not.toContain(directRunID)
-
-          yield* jobs.start({
-            id: plainRunID,
-            type: "codemode",
-            title: "non-repl bg",
-            recovery: { kind: "codemode", sessionID: created.id, jobID: plainRunID },
-            background: true,
-            run: Effect.never,
-          })
-
-          yield* session.revert.stage({ sessionID: created.id, messageID: prompt.id, files: false })
-
-          expect((yield* jobs.get(userRunID))?.status).toBe("cancelled")
-          expect((yield* jobs.get(directRunID))?.status).toBe("cancelled")
-          expect((yield* jobs.get(plainRunID))?.status).toBe("running")
-        } finally {
-          yield* jobs.cancel(userRunID, { quiet: true })
-          yield* jobs.cancel(directRunID, { quiet: true })
-          yield* jobs.cancel(plainRunID, { quiet: true })
-          repl.forget(created.id)
-        }
-      }).pipe(Effect.scoped),
-  )
 })

@@ -85,5 +85,5 @@ export function echoesUserShell(message: SessionMessageInfo, userShellIDs: Reado
 
 /** A move to where the session already is changes nothing, so it shows nothing. */
 export function movedInPlace(message: SessionMessageInfo) {
-  return message.type === "location-switched" && message.previous?.location.directory === message.location.directory
+  return message.type === "location-switched" && message.previous?.zone.directory === message.zone.directory
 }

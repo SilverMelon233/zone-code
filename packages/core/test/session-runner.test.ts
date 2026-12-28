@@ -105,12 +105,9 @@ import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { Expected } from "./lib/session-message"
 import { permissionLayer } from "./lib/permission"
 import { agentHost, modelHost, host, noProviders } from "./plugin/host"
-import { CodeModeAgents } from "@zonecode/core/codemode/agents"
-import { CodeModeCatalog } from "@zonecode/core/codemode/catalog"
-import { CodeModeInstructions } from "@zonecode/core/codemode/instructions"
 import { languageModel } from "../../ai/test/lib/model"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "./fixture/location"
 
-const emptyCodeMode = `${CodeModeInstructions.render(CodeModeCatalog.build({ tools: [] }))}\n\n`
 type ToolBarrier = {
   readonly count: number
   readonly started: Deferred.Deferred<void>
@@ -125,16 +122,8 @@ const testLLM = Layer.unwrap(
     return TestLLM.layer({
       fallback: [],
       transformRequest: (request) => {
-        const transformed = {
-          ...request,
-          system: request.system.map((part) => ({
-            ...part,
-            text: part.text.replace(emptyCodeMode, ""),
-          })),
-          tools: request.tools.filter((tool) => tool.name !== "execute"),
-        }
-        requests.push(transformed)
-        return transformed
+        requests.push(request)
+        return request
       },
     }).pipe(Layer.merge(Layer.succeed(LLMRequests, requests)))
   }),
@@ -360,7 +349,7 @@ const layer = Layer.unwrap(
               execute: () => Effect.succeed({ output: {} }),
             },
           },
-          { codemode: false },
+          { },
         ),
       ),
     )
@@ -455,7 +444,7 @@ const layer = Layer.unwrap(
       SessionRunnerModel.node.replace(models),
       InstructionBuiltIns.node.replace(systemContext),
       InstructionDiscovery.node.replace(instructionContext),
-      Location.node.replace(Location.boundNode({ directory: AbsolutePath.make("/project") })),
+      Location.node.replace(Location.boundNode({ zone: "test", directory: AbsolutePath.make("/project") })),
       ReferenceInstructions.node.replace(referenceInstructions),
       Permission.node.replace(permission),
       Config.node.replace(config),
@@ -464,8 +453,7 @@ const layer = Layer.unwrap(
       SessionModelTransport.node.replace(modelTransport),
     ]
     const runnerLayer = AppNodeBuilder.build(SessionRunnerLLM.node, [
-      ...replacements,
-    ])
+      ...replacements, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ])
     const execution = Layer.effect(
       SessionExecution.Service,
       Effect.gen(function* () {
@@ -552,9 +540,7 @@ const layer = Layer.unwrap(
         Bus.node.replace(Bus.configured({ persist: true })),
         LocationServiceMap.node.replace(promptLocationNode),
         Model.node.replace(promptModels),
-        SessionExecution.node.replace(execution),
-      ],
-    )
+        SessionExecution.node.replace(execution), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ])
   }),
 ).pipe(Layer.provideMerge(Layer.sync(RunnerState, makeRunnerState)), Layer.provideMerge(testLLM))
 const it = testEffect(layer)
@@ -572,6 +558,7 @@ const insertSession = (id: Session.ID, parentID?: Session.ID) =>
         project_id: Project.ID.global,
         slug: id,
         directory: "/project",
+        workspace_id: "zone:test" as any,
         title: "test",
         version: "test",
       })
@@ -1257,7 +1244,7 @@ describe("SessionRunnerLLM", () => {
             }),
         },
       },
-      { codemode: false },
+      { },
     )
     yield* s.admit("Use application context")
     yield* s.llm.push(TestLLM.toolCall("call-location", "location_context", { query: "hello" }), [])
@@ -1531,7 +1518,7 @@ describe("SessionRunnerLLM", () => {
       item: {
         type: "move",
         payload: {
-          location: Location.Ref.make({ directory: AbsolutePath.make("/project") }),
+          zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") }),
           projectID: Project.ID.global,
         },
         delivery: "queue",
@@ -1607,7 +1594,7 @@ describe("SessionRunnerLLM", () => {
             Effect.sync(() => executions.push("advertised")).pipe(Effect.as({ output: { value: "advertised" } })),
         },
       },
-      { codemode: false },
+      { },
     ).pipe(Scope.provide(scope))
     yield* s.admit("Use the reloaded tool")
     yield* s.llm.push(TestLLM.toolCall("call-reloaded", "reloaded", {}), [])
@@ -1626,7 +1613,7 @@ describe("SessionRunnerLLM", () => {
             Effect.sync(() => executions.push("replacement")).pipe(Effect.as({ output: { value: "replacement" } })),
         },
       },
-      { codemode: false },
+      { },
     )
     yield* run.finish
 
@@ -1746,7 +1733,7 @@ describe("SessionRunnerLLM", () => {
 
       yield* s.bus.publish(SessionEvent.Moved, {
         sessionID,
-        location: Location.Ref.make({ directory: AbsolutePath.make("/moved") }),
+        zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") }),
         projectID: Project.ID.global,
       })
       expect(
@@ -1780,7 +1767,7 @@ describe("SessionRunnerLLM", () => {
       item: {
         type: "move",
         payload: {
-          location: Location.Ref.make({ directory: AbsolutePath.make("/moved") }),
+          zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") }),
           projectID: Project.ID.global,
         },
         delivery: "queue",
@@ -1795,7 +1782,7 @@ describe("SessionRunnerLLM", () => {
     expect(reads).toBe(1)
     expect(s.requests).toHaveLength(0)
     expect(yield* s.inbox).toEqual([])
-    expect((yield* s.session.get(sessionID)).location.directory).toBe(AbsolutePath.make("/moved"))
+    expect((yield* s.session.get(sessionID)).zone.directory).toBe(AbsolutePath.make("/home/test"))
     expect((yield* s.messages).find((message) => message.id === compaction.id)).toMatchObject({
       type: "compaction",
       status: "failed",
@@ -1811,7 +1798,7 @@ describe("SessionRunnerLLM", () => {
       item: {
         type: "move",
         payload: {
-          location: Location.Ref.make({ directory: AbsolutePath.make("/moved") }),
+          zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") }),
           projectID: Project.ID.global,
         },
         delivery: "queue",
@@ -1820,7 +1807,7 @@ describe("SessionRunnerLLM", () => {
 
     yield* s.resume
 
-    expect((yield* s.session.get(sessionID)).location.directory).toBe(AbsolutePath.make("/moved"))
+    expect((yield* s.session.get(sessionID)).zone.directory).toBe(AbsolutePath.make("/home/test"))
     expect(yield* s.inbox).toEqual([])
     expect(s.requests).toEqual([])
     expect(s.closedTransports).toEqual([sessionID])
@@ -1858,7 +1845,7 @@ describe("SessionRunnerLLM", () => {
           item: {
             type: "move",
             payload: {
-              location: Location.Ref.make({ directory: AbsolutePath.make("/project") }),
+              zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
               projectID: Project.ID.global,
             },
             delivery,
@@ -1903,7 +1890,7 @@ describe("SessionRunnerLLM", () => {
       item: {
         type: "move",
         payload: {
-          location: Location.Ref.make({ directory: AbsolutePath.make("/project") }),
+          zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
           projectID: Project.ID.global,
         },
         delivery: "steer",
@@ -1941,7 +1928,7 @@ describe("SessionRunnerLLM", () => {
       item: {
         type: "move",
         payload: {
-          location: Location.Ref.make({ directory: AbsolutePath.make("/project") }),
+          zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
           projectID: Project.ID.global,
         },
         delivery: "steer",
@@ -2711,7 +2698,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.runPrompt("First")
 
     expect(s.requests.map((request) => request.system.map((part) => part.text))).toEqual([
-      [defaultSystem, fakeIdentity, "Build skills\n\nInitial context"],
+      [defaultSystem, fakeIdentity, "Initial context"],
     ])
   })
 
@@ -2758,10 +2745,8 @@ describe("SessionRunnerLLM", () => {
       ["Initial context", "", '<context key="deploy-target">', "production", "</context>"].join("\n"),
     ])
     // Each source stays keyed, so a provider can leave out what its own harness already supplies.
-    // `testLLM` strips the empty Code Mode notice from the text only.
     expect(s.requests[0]?.system.at(-1)?.metadata?.experimental).toEqual({
       instructions: [
-        expect.objectContaining({ key: "core/codemode" }),
         { key: "test/context", text: "Initial context" },
         { key: "api/deploy-target", text: '<context key="deploy-target">\nproduction\n</context>' },
       ],
@@ -2923,71 +2908,6 @@ describe("SessionRunnerLLM", () => {
       [defaultSystem, replacementIdentity, "Initial context"],
       [defaultSystem, replacementIdentity, "Initial context"],
     ])
-  })
-
-  scenario("narrates only the Code Mode tools that change, through compaction and fork", function* (s) {
-    const registry = yield* Tool.Service
-    const register = (name: string, count: number, from = 0) =>
-      Effect.gen(function* () {
-        const scope = yield* Scope.make()
-        const tools = Object.fromEntries(
-          Array.from({ length: count }, (_, offset) => [
-            `${name}_${from + offset}`,
-            {
-              name: `${name}_${from + offset}`,
-              description: `${name} tool ${from + offset}`,
-              input: Schema.Struct({ id: Schema.String }),
-              output: Schema.String,
-              execute: () => Effect.succeed({ output: "ok" }),
-            } satisfies ToolInfo,
-          ]),
-        )
-        yield* transformTools(registry, tools, { namespace: name }).pipe(Scope.provide(scope))
-        return scope
-      })
-    const catalogOf = (request: LLMRequest | undefined) =>
-      request?.system.map((part) => part.text).find((text) => text.includes("# Code Mode")) ?? ""
-    const updates = (request: LLMRequest | undefined) =>
-      request ? systemTexts(request).filter((text) => text.startsWith("Code Mode catalog updated")) : []
-    yield* register("alpha", 12)
-    yield* s.runPrompt("First")
-    expect(catalogOf(s.requests.at(-1))).toContain("\n- alpha\n")
-
-    const beta = yield* register("beta", 1)
-    yield* s.runPrompt("Second")
-    expect(updates(s.requests.at(-1))).toEqual([
-      "Code Mode catalog updated.\n\nAdded or updated namespaces (replaces any earlier entry):\n- beta",
-    ])
-    // The next step rebuilds the same catalog and has nothing to say.
-    yield* s.runPrompt("Again")
-    expect(updates(s.requests.at(-1))).toHaveLength(1)
-
-    yield* Scope.close(beta, Exit.void)
-    yield* s.runPrompt("Third")
-    expect(updates(s.requests.at(-1)).at(-1)).toBe(
-      "Code Mode catalog updated.\n\nNamespaces no longer available (do not call): `beta`.",
-    )
-
-    // A tool the catalog doesn't list changes nothing the model sees.
-    yield* register("alpha", 1, 12)
-    yield* s.runPrompt("Fourth")
-    expect(updates(s.requests.at(-1))).toHaveLength(2)
-
-    // Compaction restates the current catalog as the new baseline and has no update to send.
-    yield* s.llm.push(TestLLM.text("## Objective\n- summary", "catalog-summary"))
-    yield* s.session.compact({ sessionID })
-    yield* s.resume
-    const latest = yield* s.runPrompt("Fifth")
-    expect(catalogOf(s.requests.at(-1))).toContain("\n- alpha\n")
-    expect(catalogOf(s.requests.at(-1))).not.toContain("- beta")
-    expect(updates(s.requests.at(-1))).toEqual([])
-
-    // A fork starts from the same catalog and has nothing to narrate.
-    const forked = yield* s.session.fork({ sessionID, before: latest.id })
-    yield* s.session.prompt({ sessionID: forked.id, text: "Forked", resume: false })
-    yield* s.session.resume(forked.id)
-    expect(catalogOf(s.requests.at(-1))).toContain("\n- alpha\n")
-    expect(updates(s.requests.at(-1))).toEqual([])
   })
 
   scenario("moves the epoch at compaction and narrates later changes", function* (s) {
@@ -3195,7 +3115,7 @@ describe("SessionRunnerLLM", () => {
       item: {
         type: "move",
         payload: {
-          location: Location.Ref.make({ directory: AbsolutePath.make("/project") }),
+          zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
           projectID: Project.ID.global,
         },
         delivery: "steer",
@@ -5424,7 +5344,7 @@ describe("SessionRunnerLLM", () => {
   scenario("dispatches a queued move when a steer is cancelled during preparation", function* (s) {
     const runner = yield* SessionRunner.Service
 
-    const location = Location.Ref.make({ directory: AbsolutePath.make("/moved") })
+    const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/moved") })
     yield* s.admit("A")
     yield* s.llm.push(TestLLM.text("Done", "done"), TestLLM.text("Done", "done"))
     const stream = yield* s.llm.gate()
@@ -5436,7 +5356,7 @@ describe("SessionRunnerLLM", () => {
       sessionID,
       item: {
         type: "move",
-        payload: { location, projectID: Project.ID.global },
+        payload: { zone: location, projectID: Project.ID.global },
         delivery: "queue",
       },
     })
@@ -5447,9 +5367,9 @@ describe("SessionRunnerLLM", () => {
     })
     yield* stream.release
 
-    expect({ result: yield* Fiber.join(run), location: (yield* s.session.get(sessionID)).location }).toEqual({
+    expect({ result: yield* Fiber.join(run), zone: (yield* s.session.get(sessionID)).zone }).toEqual({
       result: SessionRunner.DrainResult.Moved({ at: { _tag: "BetweenTurns" } }),
-      location,
+      zone: location,
     })
     expect(s.requests.map(userTexts)).toEqual([["A"], ["A"]])
     expect(s.closedTransports).toEqual([sessionID])
@@ -6199,37 +6119,6 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests).toHaveLength(2)
   })
 
-  scenario("runs a top-level call to a Code Mode tool and records it as the model sent it", function* (s) {
-    const registry = yield* Tool.Service
-    yield* transformTools(
-      registry,
-      {
-        echo: {
-          name: "echo",
-          description: "Echo text",
-          input: Schema.Struct({ text: Schema.String }),
-          output: Schema.Struct({ text: Schema.String }),
-          execute: ({ text }) => Effect.succeed({ output: { text }, content: text }),
-        },
-      },
-      { namespace: "acme" },
-    )
-    yield* s.admit("Call echo directly")
-    yield* s.llm.push(TestLLM.toolCall("call-echo", "acme.echo", { text: "hi" }), TestLLM.text("Done", "done"))
-    yield* s.resume
-
-    expect(yield* s.context).toMatchObject([
-      Expected.user("Call echo directly"),
-      Expected.assistant({}, [
-        Expected.completedTool(
-          { id: "call-echo", name: "acme.echo" },
-          { input: { text: "hi" }, content: [Expected.text("hi")] },
-        ),
-      ]),
-      { type: "assistant", finish: "stop" },
-    ])
-  })
-
   scenario("durably settles local tool failures before continuing", function* (s) {
     yield* s.admit("Call missing")
 
@@ -6334,7 +6223,7 @@ describe("SessionRunnerLLM", () => {
             ),
         },
       },
-      { codemode: false },
+      { },
     )
     yield* s.admit("Call blocked")
 
@@ -6380,7 +6269,7 @@ describe("SessionRunnerLLM", () => {
             Effect.fail(new Tool.Error({ message: "Wrapped decline", error: new Permission.DeclinedError() })),
         },
       },
-      { codemode: false },
+      { },
     )
     yield* s.admit("Call declined")
 
@@ -6433,7 +6322,7 @@ describe("SessionRunnerLLM", () => {
             Effect.fail(new Tool.Error({ message: "Wrapped decline", error: new Permission.DeclinedError() })),
         },
       },
-      { codemode: false },
+      { },
     )
     yield* s.admit("Call wrapped")
 
@@ -6471,7 +6360,7 @@ describe("SessionRunnerLLM", () => {
             ),
         },
       },
-      { codemode: false },
+      { },
     )
     yield* s.admit("Call corrected")
 
@@ -6491,7 +6380,7 @@ describe("SessionRunnerLLM", () => {
 
   scenario("returns configured permission denials to the model and continues", function* (s) {
     const registry = yield* Tool.Service
-    yield* transformTools(registry, { permissionfail: permissionFail }, { codemode: false })
+    yield* transformTools(registry, { permissionfail: permissionFail }, { })
     yield* s.admit("Reject permission")
     yield* s.llm.push(
       TestLLM.toolCall("call-permission", "permissionfail", {}),
@@ -6532,7 +6421,7 @@ describe("SessionRunnerLLM", () => {
           execute: () => Effect.die(new QuestionTool.CancelledError()),
         },
       },
-      { codemode: false },
+      { },
     )
     yield* s.admit("Ask then stop")
 
@@ -6807,67 +6696,6 @@ describe("SessionRunnerLLM", () => {
       Expected.assistant({}, [Expected.completedTool({ id: "call-terminal" }, {})]),
       Expected.assistant({}, [
         Expected.failedTool({ id: "call-forbidden" }, { error: { message: expect.stringContaining("last step") } }),
-      ]),
-    ])
-  })
-
-  scenario("allows structured_output on an agent's configured final step while refusing other tools", function* (s) {
-    s.experimental = new ConfigExperimental.Info({ codemode_agents: true })
-    const agents = yield* Agent.Service
-    yield* agents.transform((editor) =>
-      editor.update(Agent.ID.make("build"), (agent) => {
-        agent.steps = 2
-      }),
-    )
-    const tools = yield* Tool.Service
-    const outputs: Array<unknown> = []
-    yield* transformTools(
-      tools,
-      {
-        [CodeModeAgents.OUTPUT_TOOL]: {
-          name: CodeModeAgents.OUTPUT_TOOL,
-          description: "Return structured result",
-          input: Schema.Struct({ answer: Schema.String }),
-          output: Schema.Struct({ answer: Schema.String }),
-          execute: (input) =>
-            Effect.sync(() => {
-              outputs.push(input)
-              return { output: input, content: "recorded" }
-            }),
-        },
-      },
-      { codemode: false },
-    )
-    yield* s.session.setMetadata({
-      sessionID,
-      metadata: { [CodeModeAgents.METADATA_KEY]: { childID: sessionID, structured: true } },
-    })
-    yield* s.admit("Return structured result at the limit")
-    yield* s.llm.push(
-      TestLLM.toolCall("call-work", "echo", { text: "work" }),
-      TestLLM.toolCalls(
-        StreamEvent.toolCall({ id: "call-blocked", name: "echo", input: { text: "blocked" } }),
-        StreamEvent.toolCall({ id: "call-output", name: CodeModeAgents.OUTPUT_TOOL, input: { answer: "final" } }),
-      ),
-    )
-
-    yield* s.resume
-
-    expect(s.requests).toHaveLength(2)
-    expect(s.requests[1]?.toolChoice).toBeUndefined()
-    expect(s.requests[1]?.tools).toEqual(s.requests[0]?.tools)
-    expect(s.requests[1]?.messages.at(-1)).toMatchObject({
-      role: "assistant",
-      content: [{ type: "text", text: expect.stringContaining(CodeModeAgents.OUTPUT_TOOL) }],
-    })
-    expect(s.executions).toEqual(["work"])
-    expect(outputs).toEqual([{ answer: "final" }])
-    expect(yield* s.context).toMatchObject([
-      Expected.user("Return structured result at the limit"),
-      Expected.assistant({}, [Expected.completedTool({ id: "call-work" }, {})]),
-      Expected.assistant({}, [
-        Expected.failedTool({ id: "call-blocked" }, { error: { message: expect.stringContaining("last step") } }),
-        Expected.completedTool({ id: "call-output" }, {}),
       ]),
     ])
   })
@@ -7254,7 +7082,7 @@ describe("SessionRunnerLLM", () => {
           execute: () => Effect.die(new Permission.DeclinedError()),
         },
       },
-      { codemode: false },
+      { },
     )
     const hooks = yield* PluginHooks.Service
     const retries: PluginHooks.Domains["session"]["retry"][] = []

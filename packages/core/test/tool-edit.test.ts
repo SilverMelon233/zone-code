@@ -18,7 +18,7 @@ import { Session } from "@zonecode/core/session"
 import { Tool } from "@zonecode/core/tool"
 import { EditTool } from "@zonecode/core/tool/plugin/edit"
 import { transformEnvironmentFiles } from "./fixture/environment"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { tmpdir, withTempDir } from "./fixture/tmpdir"
 import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { testEffect } from "./lib/effect"
@@ -95,7 +95,7 @@ const withTool = <A, E, R>(
 ) => {
   const activeLocation = Layer.succeed(
     Location.Service,
-    Location.Service.of(location({ directory: AbsolutePath.make(directory) })),
+    Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(directory) })),
   )
   return Effect.gen(function* () {
     const registry = yield* Tool.Service
@@ -118,8 +118,7 @@ const withTool = <A, E, R>(
         Location.node.replace(activeLocation),
         Formatter.node.replace(fixture.formatter),
         Permission.node.replace(fixture.permission),
-        Config.node.replace(Config.testLayer()),
-      ]),
+        Config.node.replace(Config.testLayer()), localWorkspaceConnector ]),
     ),
   )
 }
@@ -143,13 +142,12 @@ describe("EditTool", () => {
             Effect.gen(function* () {
               expect(yield* toolDefinitions(registry)).toMatchObject([
                 { name: "edit", outputSchema: { type: "string" } },
-                { name: "execute" },
               ])
               expect(
                 (yield* toolDefinitions(registry, [{ action: "edit", resource: "*", effect: "deny" }])).map(
                   (tool) => tool.name,
                 ),
-              ).toEqual(["execute"])
+              ).toEqual([])
               const settled = yield* executeTool(
                 registry,
                 call({ path: "hello.txt", oldString: "before", newString: "after" }),

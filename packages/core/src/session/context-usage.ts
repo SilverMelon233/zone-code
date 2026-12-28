@@ -10,8 +10,6 @@ import { Global } from "@zonecode/util/global"
 import { isRecord } from "@zonecode/util/record"
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
-import { CodeModeCatalog } from "../codemode/catalog.js"
-import { CodeModeInstructions } from "../codemode/instructions.js"
 import { Config } from "../config.js"
 import { DatabaseBatch } from "../database/batch.js"
 import { Database } from "../database/database.js"
@@ -89,7 +87,6 @@ const isToolFileRef = Schema.is(SessionStored.ToolFileRef)
 const isMessageID = Schema.is(SessionMessage.ID)
 const decodeModelJson = Schema.decodeUnknownOption(Schema.fromJsonString(Model.Ref))
 const decodeNativeWindow = Schema.decodeUnknownOption(SessionHistory.NativeWindow)
-const decodeCodeMode = Schema.decodeUnknownOption(Schema.toCodecJson(CodeModeCatalog.Catalog))
 const FALLBACK_MODEL: Model.Ref = { providerID: Provider.ID.make("unknown"), id: Model.ID.make("unknown") }
 
 const nonNeg = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0)
@@ -151,14 +148,14 @@ const resolvePrompt = Effect.fnUntraced(function* (
   sessionID: SessionSchema.ID,
   model: Model.Ref | undefined,
   directory: string,
-  workspaceID: string | undefined,
+  zone: string | undefined,
   rawValues: Readonly<Record<string, Schema.Json>>,
   keep: boolean,
   paths: GlobalPaths,
 ): Effect.fn.Return<ResolvedPrompt> {
   const sc = Option.getOrUndefined(yield* Effect.serviceOption(SessionContext.Service))
   const loc = Option.getOrUndefined(yield* Effect.serviceOption(Location.Service))
-  const mounted = loc && loc.directory === directory && loc.workspaceID === workspaceID ? sc : undefined
+  const mounted = loc && loc.directory === directory && loc.zone === zone ? sc : undefined
   const catalog = Option.getOrUndefined(yield* Effect.serviceOption(Model.Service))
   const info = model && catalog ? yield* catalog.get(model.providerID, model.id) : undefined
   const modelName = info?.name ?? model?.id
@@ -178,11 +175,7 @@ const resolvePrompt = Effect.fnUntraced(function* (
     }
   }
 
-  const toolNames = sel
-    ? sel.tools.definitions.map((t) => t.name)
-    : Object.hasOwn(values, "core/codemode")
-      ? ["execute"]
-      : []
+  const toolNames = sel ? sel.tools.definitions.map((t) => t.name) : []
   const rawBase = sel?.agent.info.system ?? SessionSystemPrompt.make(toolNames)
   const baseText =
     sel?.agent.info.system || !model
@@ -236,13 +229,6 @@ const resolvePrompt = Effect.fnUntraced(function* (
     for (const key of Object.keys(values).toSorted()) {
       const val = values[key]
       if (val === undefined) continue
-      if (key === "core/codemode") {
-        const rendered = Option.map(decodeCodeMode(val), CodeModeInstructions.render)
-        if (Option.isSome(rendered)) {
-          pushInstr(key, rendered.value)
-          continue
-        }
-      }
       if (key === "core/instructions" || key === "core/cwd-instructions") {
         const files = Array.isArray(val) ? val.filter(isFileEntry) : isFileEntry(val) ? [val] : []
         if (files.length > 0) {
@@ -438,7 +424,7 @@ function projectMessages(
       )
     } else if (m.type === "location-switched" || m.type === "model-switched") {
       const chars = wired[0]!.content.reduce((s, p) => s + partChars(p), 0)
-      const label = m.type === "location-switched" ? m.location.directory : "Effort change"
+      const label = m.type === "location-switched" ? m.zone.directory : "Effort change"
       makePut(items, `messages[${mi}]`, toRole(wired[0]!.role))(
         "notices",
         label,
@@ -592,7 +578,7 @@ function attributeEpoch(items: readonly EpochItem[], prompt: ResolvedPrompt, top
     const chars = toolsLen(prompt.tools)
     const tokens = estimateTokens(chars, 3.5)
     if (tokens > 0) {
-      const b = getB("cm_catalog")
+      const b = getB("baseline")
       b.tokens += tokens
       b.count += 1
       b.items.push({
@@ -728,16 +714,12 @@ function attributeEpoch(items: readonly EpochItem[], prompt: ResolvedPrompt, top
       id,
       tokens: b.tokens,
       count: b.count,
-      ...(id === "codemode" && b.inTok > 0 ? { inTok: b.inTok } : {}),
-      ...(id === "codemode" && b.outTok > 0 ? { outTok: b.outTok } : {}),
       items: b.items
         .toSorted((a, c) => c.tokens - a.tokens)
         .slice(0, topItems)
         .map(
           ({ inTok, outTok, ...r }): SCU.BucketItem => ({
             ...r,
-            ...(id === "codemode" && inTok > 0 ? { inTok } : {}),
-            ...(id === "codemode" && outTok > 0 ? { outTok } : {}),
           }),
         ),
     }))
@@ -783,7 +765,7 @@ const loadAndPrepare = Effect.fnUntraced(function* (sessionID: SessionSchema.ID,
   const header = yield* db
     .select({
       directory: SessionTable.directory,
-      workspaceID: SessionTable.workspace_id,
+      zone: SessionTable.workspace_id,
       model: SessionTable.model,
       epochStart: InstructionStateTable.epoch_start,
       initialValues: InstructionStateTable.initial_values,
@@ -892,7 +874,7 @@ const loadAndPrepare = Effect.fnUntraced(function* (sessionID: SessionSchema.ID,
     sessionID,
     model,
     header.directory,
-    header.workspaceID ?? undefined,
+    header.zone ?? undefined,
     rawValues,
     includeText,
     paths,
@@ -983,7 +965,7 @@ export const raw = Effect.fn("SessionContextUsage.raw")(function* (
       slot: "tools",
       wire: "tools.definitions[]",
       role: "tools",
-      category: "cm_catalog",
+      category: "baseline",
       title: `Tool definitions (${n})`,
       chars,
       tokens: estimateTokens(chars, 3.5),

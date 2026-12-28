@@ -5,7 +5,7 @@ import { ZoneCode, type PermissionRequest, type SessionInfo } from "@zonecode/cl
 import { createData, type CreateDataInput } from "@zonecode/client/solid"
 import { sessionRequests, sessionStatus } from "./project-avatar-state"
 
-const LOCATION = { directory: "/project" }
+const LOCATION = { zone: "project", directory: "/project" }
 
 const sessionInfo = (id: string, extra: Partial<SessionInfo> = {}): SessionInfo => ({
   id,
@@ -14,7 +14,7 @@ const sessionInfo = (id: string, extra: Partial<SessionInfo> = {}): SessionInfo 
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
   time: { created: 1, updated: 1 },
   title: id,
-  location: LOCATION,
+  zone: LOCATION,
   ...extra,
 })
 

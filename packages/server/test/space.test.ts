@@ -2,7 +2,7 @@ import path from "node:path"
 import { expect } from "bun:test"
 import { ZoneCode } from "@zonecode/client"
 import { Effect } from "effect"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
@@ -46,7 +46,8 @@ const subscribe = async (
 
 it.live("syncs a space through the API and follows it on the event stream, across a restart", () =>
   Effect.gen(function* () {
-    const dir = (yield* tmpdirScoped("zonecode-space-api-")).path
+    const root = yield* tmpdirScoped("zonecode-space-api-")
+    const dir = root.path
     const boot = ServerFetch.make({
       app: { version: "test" },
       password: "secret",
@@ -75,7 +76,7 @@ it.live("syncs a space through the API and follows it on the event stream, acros
           expect(connected.type).toBe("server.connected")
           const stream = (connected.data as { stream: string }).stream
           expect(stream).toMatch(/^[0-9a-f-]{36}$/u)
-          await writer.session.create({ location: { directory: dir } })
+          await writer.session.create({ zone: root.zone })
           expect((await plain.next()).type).toBe("session.created")
 
           // One write and one sync cover several spaces.
@@ -127,7 +128,7 @@ it.live("syncs a space through the API and follows it on the event stream, acros
           })
           await writer.experimental.space.write({ changes: [{ space: "other", key: "draft/1", value: "unseen" }] })
           await writer.experimental.space.write({ changes: [{ space: "app", key: "draft/1", value: null }] })
-          await writer.session.create({ location: { directory: dir } })
+          await writer.session.create({ zone: root.zone })
           expect(await reader.next()).toEqual({
             type: "experimental.space.deleted",
             data: { space: "app", key: "draft/1", revision: 3 },
@@ -329,7 +330,8 @@ it.live("syncs a space through the API and follows it on the event stream, acros
 
 it.live("two clients follow one space on their own streams, through unsubscribe and a reconnect", () =>
   Effect.gen(function* () {
-    const dir = (yield* tmpdirScoped("zonecode-space-clients-")).path
+    const root = yield* tmpdirScoped("zonecode-space-clients-")
+    const dir = root.path
     const handler = yield* ServerFetch.make({
       app: { version: "test" },
       password: "secret",
@@ -380,7 +382,7 @@ it.live("two clients follow one space on their own streams, through unsubscribe 
       // B stops following pins: A still gets z, and B's next event is the session created after it.
       await api.experimental.space.unsubscribe({ stream: b.stream, spaces: ["pins"] })
       await api.experimental.space.write({ changes: [{ space: "pins", key: "z", value: "3" }] })
-      await api.session.create({ location: { directory: dir } })
+      await api.session.create({ zone: root.zone })
       expect(await a.events.next()).toEqual(updated("z", "3", 4))
       expect((await a.events.next()).type).toBe("session.created")
       expect((await b.events.next()).type).toBe("session.created")

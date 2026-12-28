@@ -124,18 +124,16 @@ describe("SessionContextUsage", () => {
         const sessionID = sid("slim_core")
         yield* seedSession(db, sessionID)
 
-        // Cold persisted instruction baseline with global + local AGENTS.md files + codemode catalog
+        // Cold persisted instruction baseline with zone README.md baseline
         const instFiles = [
-          { path: "/home/dev/.config/zonecode/AGENTS.md", content: "Global rules: be concise." },
-          { path: "/project/AGENTS.md", content: "Local rules: keep PRs small." },
+          { path: "/home/dev/.config/zonecode/README.md", content: "Global rules: be concise." },
+          { path: "/project/README.md", content: "Local rules: keep PRs small." },
         ]
         const hInst = Instructions.hash(instFiles)
-        const hCm = Instructions.hash({ catalog: "execute(code)" })
         yield* db
           .insert(InstructionBlobTable)
           .values([
             { hash: hInst, value: instFiles },
-            { hash: hCm, value: { catalog: "execute(code)" } },
           ])
           .run()
           .pipe(Effect.orDie)
@@ -145,8 +143,8 @@ describe("SessionContextUsage", () => {
             session_id: sessionID,
             epoch_start: 1,
             through_seq: 1,
-            initial_values: { "core/instructions": hInst, "core/codemode": hCm },
-            current_values: { "core/instructions": hInst, "core/codemode": hCm },
+            initial_values: { "core/instructions": hInst },
+            current_values: { "core/instructions": hInst },
           })
           .run()
           .pipe(Effect.orDie)
@@ -157,10 +155,10 @@ describe("SessionContextUsage", () => {
         })
         yield* insertMsg(db, sessionID, 2, mid("sys1"), "system", {
           text: "<system-update>Catalog refreshed.</system-update>",
-          metadata: { instructionSources: ["core/codemode"] },
+          metadata: { instructionSources: ["core/instructions"] },
           time: { created: t0 + 1 },
         })
-        // Step 1: initial request, produces encrypted reasoning + codemode execute call (mixed tools -> codemode) + 2 file reads
+        // Step 1: initial request, produces encrypted reasoning + a custom tool call + 2 file reads
         yield* insertMsg(db, sessionID, 3, mid("a1"), "assistant", {
           agent: Agent.ID.make("build"),
           model: claudeRef,
@@ -170,13 +168,12 @@ describe("SessionContextUsage", () => {
             { type: "reasoning", text: "", native: { signature: "enc_sig" } },
             {
               type: "tool",
-              id: "call_cm1",
-              name: "execute",
+              id: "call_custom1",
+              name: "custom.ping",
               state: {
                 status: "completed",
-                input: { code: "return await tools.custom.ping()" },
+                input: {},
                 content: [{ type: "text", text: "pong ".repeat(40) }],
-                metadata: { toolCalls: [{ tool: "custom.ping", input: {} }] },
               },
               time: { created: t0 + 2, ran: t0 + 3, completed: t0 + 4 },
             },
@@ -237,7 +234,7 @@ describe("SessionContextUsage", () => {
         expect(usage.steps[0]!.seq).toBe(3)
         expect(usage.steps[1]!.delta).toBe(900)
 
-        // Global vs local AGENTS.md split in cold mode
+        // Global vs local README.md split in cold mode
         expect(usage.buckets.find((b) => b.id === "agents_global")?.tokens).toBeGreaterThan(0)
         expect(usage.buckets.find((b) => b.id === "agents_local")?.tokens).toBeGreaterThan(0)
 
@@ -251,15 +248,6 @@ describe("SessionContextUsage", () => {
         expect(files.items).toHaveLength(1)
         expect(files.items[0]!.label).toBe("b.ts")
 
-        // Codemode tool pair merged by callID with inTok + outTok tracked
-        const cm = usage.buckets.find((b) => b.id === "codemode")!
-        expect(cm.count).toBe(1)
-        expect(cm.inTok).toBeGreaterThan(0)
-        expect(cm.outTok).toBeGreaterThan(0)
-        expect((cm.inTok ?? 0) + (cm.outTok ?? 0)).toBe(cm.tokens)
-        const cmRef = cm.items[0]!.ref!
-        expect(cmRef).toEqual({ kind: "part", messageID: mid("a1"), partID: "call_cm1", toolName: "execute" })
-        expect(raw.parts.filter((p) => p.ref?.kind === "part" && p.ref.partID === "call_cm1")).toHaveLength(2)
 
         // Final reply after lastStep appears in raw() but keeps sequential offsetTokens
         expect(raw.parts.some((p) => p.ref?.kind === "part" && p.ref.messageID === mid("a2"))).toBe(true)
@@ -283,11 +271,11 @@ describe("SessionContextUsage", () => {
             id: mid("sys1"),
             type: "system",
             text: "<system-update>x</system-update>",
-            metadata: { instructionSources: ["core/mcp-guidance"] },
+            metadata: { instructionSources: ["core/instructions"] },
             time: { created: DateTime.makeUnsafe(t0) },
           }),
         )
-        expect(spans[0]?.cat).toBe("mcp")
+        expect(spans[0]?.cat).toBe("agents_local")
       }),
   )
 
@@ -390,7 +378,7 @@ describe("SessionContextUsage", () => {
           key: Instructions.Key.make("core/instructions"),
           codec: Schema.toCodecJson(Schema.String),
           read: Effect.succeed(
-            "Instructions from: /home/dev/.config/zonecode/AGENTS.md\nGlobal\n\nInstructions from: /project/AGENTS.md\nLocal",
+            "Instructions from: /home/dev/.config/zonecode/README.md\nGlobal\n\nInstructions from: /project/README.md\nLocal",
           ),
           render: { initial: (v) => v, changed: (_p, v) => v },
         })
@@ -406,15 +394,16 @@ describe("SessionContextUsage", () => {
               instructions: instrSource,
               tools: {
                 definitions: [
-                  { type: "tool", name: "execute", description: "Run JS", inputSchema: { type: "object" } },
-                  { type: "tool", name: "skill", description: "Load skill", inputSchema: { type: "object" } },
+                  { type: "tool", name: "read", description: "Read files", inputSchema: { type: "object" } },
+                  { type: "tool", name: "grep", description: "Search files", inputSchema: { type: "object" } },
                 ],
               } as unknown as Tool.Snapshot,
+              readOnly: false,
             }),
         })
         const env = Layer.mergeAll(
           mockCtx,
-          Layer.succeed(Location.Service, Location.Service.of({ directory, project })),
+          Layer.succeed(Location.Service, Location.Service.of({ zone: undefined as never, directory, project })),
           mockGlobal,
         )
 

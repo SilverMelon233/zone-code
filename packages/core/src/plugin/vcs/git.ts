@@ -10,8 +10,8 @@ import { ChildProcess } from "effect/process"
 import { FileDiff } from "@zonecode/schema/file-diff"
 import { Base, BranchList, FileStatus, Info, Mode } from "@zonecode/schema/vcs"
 import { AppProcess } from "@zonecode/util/process"
-import { Environment } from "../../environment/index.js"
 import { Location } from "../../location.js"
+import { Environment } from "../../environment/index.js"
 import type { Adapter, BranchOptions, DiffOptions, Untracked } from "../../vcs.js"
 import { DiffError } from "../../vcs.js"
 import { gitExecutable } from "../../util/git-executable.js"
@@ -28,9 +28,9 @@ import type { Patch } from "../../vcs/patch.js"
 export const Plugin = define({
   id: "zonecode.vcs.git",
   effect: Effect.fn("VcsGitPlugin")(function* (ctx) {
-    const environment = yield* Environment.Service
-    if (!environment.local) return
     const location = yield* Location.Service
+    const environment = yield* Environment.Service
+    if (!environment.available) return
     // Markerless locations need this definition to initialize their first repository.
     if (location.vcs && location.vcs.type !== "git") return
 

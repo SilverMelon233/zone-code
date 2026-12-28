@@ -1,7 +1,5 @@
 import { Database } from "@zonecode/core/database/database"
 import { App } from "@zonecode/core/app"
-import { CodeModeApi } from "@zonecode/core/codemode/api"
-import { CodeModeSnapshotFile } from "@zonecode/core/codemode/snapshot-file"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Node } from "@zonecode/util/effect/app-node"
 import { fetchLayer, httpClient, httpFetch } from "@zonecode/util/effect/app-node-platform"
@@ -47,10 +45,9 @@ import { Environments } from "@zonecode/core/environments"
 import { WorkspaceConnector } from "@zonecode/core/environment/workspace-connector"
 import { Watcher } from "@zonecode/core/filesystem/watcher"
 import { FileWatch } from "@zonecode/core/filesystem/file-watch"
-import { HttpEffect, HttpRouter, HttpServerRequest, HttpServerResponse, UrlParams } from "effect/http"
+import { HttpRouter, UrlParams } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
-import { Context, Effect, Layer, Option } from "effect"
-import { Base64 } from "effect/encoding"
+import { Context, Layer, Option } from "effect"
 import { Api } from "./api"
 import { ServerAuth } from "./auth"
 import { SpaceStore } from "./space-store"
@@ -70,8 +67,6 @@ import type { EmbeddedRoutesOptions, ServerOptions } from "./options"
 
 const applicationServiceNodes = [
   App.node,
-  CodeModeApi.node,
-  CodeModeSnapshotFile.node,
   Global.node,
   FSUtil.node,
   Database.node,
@@ -153,37 +148,7 @@ function makeRoutes(
   overrides: LayerNode.Replacements,
 ) {
   const auth = ServerAuth.Config.configLayer({ password })
-  // Code Mode `zonecode://` fetches go straight to this router, set once the router below is built. They carry the
-  // server's own credential, added here after the script handed the request over, so the script never sees it.
-  const credential = Option.map(password, (value) => `Basic ${Base64.encode(`zonecode:${value}`)}`)
-  let internal: ((request: Request) => Promise<Response>) | undefined
   const standard: LayerNode.Replacements = [
-    CodeModeApi.node.replace(
-      Layer.succeed(
-        CodeModeApi.Service,
-        CodeModeApi.Service.of({
-          fetch: (request) =>
-            Effect.suspend(() => {
-              const handle = internal
-              if (!handle) return Effect.fail(new Error("The ZoneCode API is not ready yet."))
-              if (Option.isSome(credential)) request.headers.set("authorization", credential.value)
-              return Effect.tryPromise({
-                try: (signal) => {
-                  const combined = AbortSignal.any([request.signal, signal])
-                  if (combined.aborted)
-                    return Promise.reject(
-                      combined.reason instanceof Error
-                        ? combined.reason
-                        : new DOMException("The operation was aborted.", "AbortError"),
-                    )
-                  return handle(new Request(request, { signal: combined }))
-                },
-                catch: (error) => (error instanceof Error ? error : new Error(String(error))),
-              })
-            }),
-        }),
-      ),
-    ),
     Database.node.replace(Database.configured(options.database)),
     WorkspaceConnector.node.replace(Workspace.connectorNode),
     // Every session runs in an agent-backed workspace: the only provider is the zone agent provider.
@@ -238,7 +203,6 @@ function makeRoutes(
         Layer.provide(authorizationLayer),
         Layer.provide(schemaErrorLayer),
         Layer.provide(auth),
-        Layer.provide(internalAllowlist.layer),
         HttpRouter.provideRequest(requestServices),
         Layer.merge(defectResponseLayer),
         Layer.merge(RemoteAccess.layer.pipe(Layer.provide(auth))),
@@ -248,45 +212,8 @@ function makeRoutes(
         ),
         // In the built context, so handlers served from it (workerd, embedders) redact credentials in logged URLs.
         Layer.provideMerge(Layer.succeed(UrlParams.CurrentRedactedNames, REDACTED_URL_PARAMS)),
-        Layer.tap((context) =>
-          Effect.sync(() => {
-            internal = Context.get(context, HttpRouter.HttpRouter)
-              .asHttpEffect()
-              .pipe(HttpEffect.toWebHandlerWith(Context.add(context, InternalRequest, true)))
-          }),
-        ),
       )
     }),
   )
 }
 
-const InternalRequest = Context.Reference<boolean>("@zonecode/server/InternalRequest", {
-  defaultValue: () => false,
-})
-
-// Authoritative gate for Code Mode `zonecode://` requests, checked against the route HttpRouter actually resolved so
-// router normalization (case folding, trailing/duplicate slashes, `;`, percent-decoding, HEAD -> GET) cannot bypass it.
-// External HTTP callers never set InternalRequest and are unaffected.
-const internalAllowlist = HttpRouter.middleware((effect) =>
-  Effect.gen(function* () {
-    if (!(yield* InternalRequest)) return yield* effect
-    const request = yield* HttpServerRequest.HttpServerRequest
-    const route = yield* HttpRouter.RouteContext
-    if (
-      CodeModeApi.allowsRoute(request.method, route.route.path) &&
-      canonicalStaticSegments(request.url, route.route.path)
-    )
-      return yield* effect
-    return HttpServerResponse.jsonUnsafe(
-      { _tag: "ForbiddenError", message: CodeModeApi.disallowed(request.method, route.route.path) },
-      { status: 403 },
-    )
-  }),
-)
-
-function canonicalStaticSegments(url: string, routePath: string) {
-  const actual = url.split("?", 1)[0]!.split("/")
-  const expected = routePath.split("/")
-  if (actual.length !== expected.length) return false
-  return expected.every((segment, i) => segment.startsWith(":") || actual[i] === segment)
-}

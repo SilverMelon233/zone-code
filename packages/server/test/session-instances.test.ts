@@ -26,7 +26,7 @@ import { HttpEffect, HttpRouter, HttpServer } from "effect/http"
 import { OpenAIChat } from "../../ai/src/protocols/openai-chat"
 import { TestLLM } from "../../ai/src/testing"
 import { tempGlobalLayer } from "../../core/test/fixture/global"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { createEmbeddedRoutes } from "../src/routes"
 import { languageModel } from "../../ai/test/lib/model"
@@ -36,7 +36,7 @@ it.live(
   () =>
     Effect.gen(function* () {
       const directory = yield* tmpdirScoped()
-      const location = Location.Ref.make({ directory: AbsolutePath.make(directory.path) })
+      const location = Location.Ref.make({ zone: directory.zone, directory: AbsolutePath.make(directory.path) })
       const first = { id: Session.ID.make("ses_instance_first"), tool: "instance_first", temperature: 0.1 }
       const second = { id: Session.ID.make("ses_instance_second"), tool: "instance_second", temperature: 0.2 }
       const configs = [first, second]
@@ -119,7 +119,6 @@ it.live(
                                 description: `Tool for ${config.id}`,
                                 input: Schema.Struct({}),
                                 output: Schema.String,
-                                options: { codemode: false },
                                 execute: () =>
                                   Effect.sync(() => {
                                     executed.push(config.id)
@@ -192,10 +191,10 @@ it.live(
           title: config.tool,
           agent: Agent.ID.make("build"),
           model: model.ref,
-          location,
+          zone: directory.zone,
         }),
       )
-      expect((yield* sessions.list()).data.map((session) => session.location)).toEqual([location, location])
+      expect((yield* sessions.list()).data.map((session) => session.zone)).toEqual([location, location])
       expect(yield* sessions.messages({ sessionID: first.id })).toEqual([])
       yield* sessions.get(second.id)
       for (const config of configs) {

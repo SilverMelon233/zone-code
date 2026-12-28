@@ -1,14 +1,15 @@
 import { expect } from "bun:test"
 import { Effect } from "effect"
 import path from "node:path"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { serveRoutes } from "./fixture/routes"
 
 const authorization = `Basic ${btoa("zonecode:secret")}`
 
 const start = Effect.fnUntraced(function* () {
-  const directory = (yield* tmpdirScoped("zonecode-shell-machine-")).path
+  const tmp = yield* tmpdirScoped("zonecode-shell-machine-")
+  const directory = tmp.path
   const server = yield* serveRoutes(
     {
       password: "secret",
@@ -26,7 +27,7 @@ const start = Effect.fnUntraced(function* () {
   const call = (pathname: string, body?: unknown) =>
     Effect.promise(async () => {
       const url = new URL(pathname, "http://zonecode.local")
-      url.searchParams.set("location[directory]", directory)
+      url.searchParams.set("zone", tmp.zone)
       const response = await server.fetch(url.toString(), {
         method: body === undefined ? "GET" : "POST",
         headers: { authorization, "content-type": "application/json" },
@@ -39,8 +40,8 @@ const start = Effect.fnUntraced(function* () {
 
 it.live("runs a command in a plain local cwd", () =>
   Effect.gen(function* () {
-    const { call } = yield* start()
-    const cwd = (yield* tmpdirScoped("zonecode-shell-cwd-")).path
+    const { directory, call } = yield* start()
+    const cwd = directory
     const created = yield* call("/api/shell", { command: "echo hi", cwd })
     expect(created.status).toBe(200)
     const id = created.body.data.id

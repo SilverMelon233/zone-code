@@ -65,7 +65,7 @@ const instances = Layer.effect(
       ),
       LocationServiceMap.node.replace(Layer.succeed(LocationServiceMap.Service, map)),
       Instance.node.replace(
-        Layer.succeed(Instance.Service, { provide: (session) => Effect.provide(map.get(session.location)) }),
+        Layer.succeed(Instance.Service, { provide: (session) => Effect.provide(map.get(session.zone)) }),
       ),
     ]
     return map
@@ -95,14 +95,14 @@ describe("PluginInternal flags", () => {
         }
       }).pipe(
         Effect.scoped,
-        Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory.path) }))),
+        Effect.provide(locations.get(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory.path) }))),
       )
 
       expect(registered).toContain("zonecode_artifact_create")
       expect(registered).toContain("shell")
       expect(registered).toContain("zonecode_session_interrupt")
       expect(registered).not.toContain(TodoTool.name)
-      expect(direct).not.toContain("shell")
+      expect(direct).toContain("shell")
     }).pipe(Effect.provideService(Flag.Overrides, undefined)),
   )
 })
@@ -131,8 +131,7 @@ describe("Flag-driven tool reloads", () => {
       yield* drain
       const initial = builds.count
       expect((yield* tools.list()).map((tool) => tool.id)).not.toContain(TodoTool.name)
-      expect((yield* tools.list()).map((tool) => tool.id)).not.toContain(CancelTool.name)
-      // Not gated on full_codemode.
+      expect((yield* tools.list()).map((tool) => tool.id)).toContain(CancelTool.name)
       expect((yield* tools.list()).map((tool) => tool.id)).toContain("zonecode_session_interrupt")
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain("websearch")
 
@@ -145,7 +144,7 @@ describe("Flag-driven tool reloads", () => {
         new Document({
           type: "document",
           info: new Info({
-            experimental: new ConfigExperimental.Info({ todo: true, artifacts: true, full_codemode: true }),
+            experimental: new ConfigExperimental.Info({ todo: true, artifacts: true }),
           }),
         }),
       ])
@@ -154,9 +153,8 @@ describe("Flag-driven tool reloads", () => {
       expect(builds.count).toBe(initial + 1)
       expect((yield* tools.list()).map((tool) => tool.id)).toContain(TodoTool.name)
       expect((yield* tools.list()).map((tool) => tool.id)).toContain("zonecode_artifact_create")
-      // A top-level tool even with full_codemode.
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain(CancelTool.name)
-      expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).not.toContain("websearch")
+      expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain("websearch")
 
       yield* config.setEntries([])
       yield* bus.publish(Event.Updated, {})

@@ -518,7 +518,7 @@ function EnabledSidebarSelectionProvider(props: ParentProps<{ mode: string }>) {
         invalidateSessionLists(target.server)
         notifySessionTabsRemoved({
           server: target.server,
-          directory: target.session.location.directory,
+          directory: target.session.zone.directory,
           sessionIDs: [target.session.id],
         })
       }),
@@ -697,7 +697,7 @@ function EnabledSidebarSelectionProvider(props: ParentProps<{ mode: string }>) {
         await ctx.data.session.remove(target.session.id)
         notifySessionTabsRemoved({
           server: target.server,
-          directory: target.session.location.directory,
+          directory: target.session.zone.directory,
           sessionIDs: ids,
         })
         invalidateSessionLists(target.server)

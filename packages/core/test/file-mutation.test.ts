@@ -11,7 +11,7 @@ import { FileAccess } from "@zonecode/core/file-access"
 import { Permission } from "@zonecode/core/permission"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { type EnvironmentFilesTransform, transformEnvironmentFiles } from "./fixture/environment"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { withTempDir } from "./fixture/tmpdir"
 import { it } from "./lib/effect"
 import { permissionLayer } from "./lib/permission"
@@ -19,13 +19,12 @@ import { permissionLayer } from "./lib/permission"
 function mutationLayer(directory: string, transformFiles: EnvironmentFilesTransform = () => ({})) {
   const activeLocation = Layer.succeed(
     Location.Service,
-    Location.Service.of(location({ directory: AbsolutePath.make(directory) })),
+    Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(directory) })),
   )
   return AppNodeBuilder.build(LayerNode.group([FileAccess.node, FileMutation.node]), [
     Location.node.replace(activeLocation),
     Permission.node.replace(permissionLayer()),
-    Environment.node.replace(transformEnvironmentFiles(transformFiles)),
-  ])
+    Environment.node.replace(transformEnvironmentFiles(transformFiles)), localWorkspaceConnector ])
 }
 
 function provide(directory: string, transformFiles: EnvironmentFilesTransform = () => ({})) {

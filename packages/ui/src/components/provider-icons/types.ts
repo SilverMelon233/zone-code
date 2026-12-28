@@ -76,7 +76,6 @@ export const iconNames = [
   "google-ai-plan",
   "google-vertex",
   "google-vertex-anthropic",
-  "gitlab",
   "github-models",
   "github-copilot",
   "friendli",

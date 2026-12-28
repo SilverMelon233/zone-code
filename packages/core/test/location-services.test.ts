@@ -24,6 +24,7 @@ import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "./lib/effect"
+import { localWorkspaceConnector } from "./fixture/location"
 
 // Counts every instance the map opens and closes, default and private alike.
 function host() {
@@ -50,7 +51,7 @@ function host() {
 
 const locationAt = Effect.fn(function* () {
   const dir = yield* tmpdirScoped()
-  return Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+  return Location.Ref.make({ zone: "test", directory: AbsolutePath.make(dir.path) })
 })
 
 const register = (locations: LocationServiceMap.Interface, build: LocationServiceMap.PrivateBuild) =>
@@ -155,7 +156,7 @@ describe("location services", () => {
       const fixture = host()
       const locations = Context.get(yield* Layer.build(fixture.layer), LocationServiceMap.Service)
       const privates = yield* register(locations, plain)
-      const trailing = Location.Ref.make({ directory: AbsolutePath.make(`${shared.directory}/`) })
+      const trailing = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(`${shared.directory}/`) })
       yield* boot(locations.get(trailing))
       yield* boot(privates.get(shared, "a"))
       yield* boot(privates.get(privateOnly, "a"))
@@ -335,8 +336,7 @@ describe("location services", () => {
                 ),
               ),
             ),
-          ),
-        ]),
+          ), localWorkspaceConnector ]),
       )
       const locations = Context.get(context, LocationServiceMap.Service)
       yield* boot(locations.get(ref)).pipe(Effect.withSpan("first-request"))

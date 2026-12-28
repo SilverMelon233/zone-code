@@ -109,7 +109,7 @@ describe("QuestionTool", () => {
         (yield* toolDefinitions(registry, [{ action: "question", resource: "*", effect: "deny" }])).map(
           (tool) => tool.name,
         ),
-      ).toEqual(["execute"])
+      ).toEqual([])
       expect(
         yield* executeTool(registry, {
           sessionID,
@@ -153,7 +153,7 @@ describe("QuestionTool", () => {
         },
       ]
 
-      expect((yield* toolDefinitions(registry)).map((definition) => definition.name)).toEqual(["question", "execute"])
+      expect((yield* toolDefinitions(registry)).map((definition) => definition.name)).toEqual(["question"])
       expect(
         yield* executeTool(registry, {
           sessionID,
@@ -258,22 +258,4 @@ describe("QuestionTool", () => {
     }),
   )
 
-  it.effect("anchors question form metadata to the execute call ID inside Code Mode", () =>
-    Effect.gen(function* () {
-      captured = undefined
-      reject = false
-      deny = false
-      const code = `return await tools.question(${JSON.stringify(questionInput)})`
-      const result = yield* executeTool(yield* Tool.Service, {
-        sessionID,
-        ...toolIdentity,
-        call: { type: "tool-call", id: "call-ex-q", name: "execute", input: { code } },
-      })
-      expect(capturedInput()?.metadata).toEqual({
-        kind: "question",
-        tool: { messageID: toolIdentity.messageID, id: "call-ex-q" },
-      })
-      expect(result).toMatchObject({ output: { output: '{"answers":[["Build"]]}' } })
-    }),
-  )
 })

@@ -76,7 +76,7 @@ export type SecretRequestPending = {
   readonly reason?: string
   readonly defaultScope: "global" | "project"
   readonly projectID?: string
-  readonly location?: { readonly directory: string; readonly workspaceID?: string }
+  readonly zone?: { readonly zone: string; readonly directory: string }
 }
 
 export type SecretRequestHost = {
@@ -88,12 +88,12 @@ export type SecretRequestHost = {
     readonly value: string
     readonly scope: "global" | "project"
     readonly projectID?: string
-    readonly location?: { readonly directory: string; readonly workspaceID?: string }
+    readonly zone?: { readonly zone: string; readonly directory: string }
   }) => Promise<void>
   readonly dismiss: (input: {
     readonly formID: string
     readonly sessionID: string
-    readonly location?: { readonly directory: string; readonly workspaceID?: string }
+    readonly zone?: { readonly zone: string; readonly directory: string }
   }) => Promise<void>
 }
 

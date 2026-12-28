@@ -18,6 +18,7 @@ export type PromptProject = {
   name?: string
   id?: string
   worktree: string
+  zone?: string
   vcs?: string
   sandboxes?: string[]
   icon?: { color?: string; url?: string; override?: string }
@@ -31,11 +32,12 @@ export type PromptProjectControls = {
   available: PromptProject[]
   /** The ready servers a project can be added to, when more than one server is listed. */
   servers?: PromptServer[]
+  zone: string
   directory: string
   projectID?: string
   server?: string
   /** Moves the draft to a project. */
-  select: (directory: string, server?: string) => void
+  select: (zone: string, directory: string, server?: string) => void
   add: (title: string, server?: string) => void
 }
 
@@ -84,7 +86,8 @@ export function createPromptProjectController(input: { controls: Accessor<Prompt
     },
     select(project: PromptProject) {
       if (matches(project, current())) return
-      input.controls().select(project.worktree, project.server?.key)
+      if (!project.zone) return
+      input.controls().select(project.zone, project.worktree, project.server?.key)
     },
   }
 }

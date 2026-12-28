@@ -122,7 +122,7 @@ export const ephemeral = Event.ephemeral
 export interface PublishOptions<E = never> {
   readonly id?: Event.ID
   readonly metadata?: Record<string, unknown>
-  readonly location?: Location.Ref
+  readonly zone?: Location.Ref
   readonly global?: boolean
   /**
    * Local operational projection committed atomically with a new durable event. Not replayed or serialized.
@@ -261,11 +261,11 @@ export function configured(options?: Options) {
             if (!isSessionEvent(event)) continue
             const id = event.data.sessionID
             if (event.type === "session.created") {
-              updates.set(id, event.data.location)
-              resolved.set(event, [event.location ?? event.data.location])
+              updates.set(id, event.data.zone)
+              resolved.set(event, [event.zone ?? event.data.zone])
               continue
             }
-            if (event.location && event.type !== "session.forked" && event.type !== "session.moved") {
+            if (event.zone && event.type !== "session.forked" && event.type !== "session.moved") {
               if (event.type === "session.deleted") updates.set(id, undefined)
               continue
             }
@@ -279,19 +279,22 @@ export function configured(options?: Options) {
                 .get()
                 .pipe(Effect.orDie)
               ref = row
-                ? { directory: AbsolutePath.make(row.directory), workspaceID: row.workspaceID ?? undefined }
+                ? {
+                    directory: AbsolutePath.make(row.directory),
+                    zone: row.workspaceID?.startsWith("zone:") ? row.workspaceID.slice(5) : (row.workspaceID ?? ""),
+                  }
                 : undefined
               updates.set(owner, ref)
             }
             if (event.type === "session.moved") {
               // Both owners need the transition, even if the producer supplied
               // an envelope location. Later events use only the destination.
-              updates.set(id, event.data.location)
-              resolved.set(event, ref ? [ref, event.data.location] : [event.data.location])
+              updates.set(id, event.data.zone)
+              resolved.set(event, ref ? [ref, event.data.zone] : [event.data.zone])
               continue
             }
             if (event.type === "session.forked") updates.set(id, ref)
-            resolved.set(event, event.location ? [event.location] : ref ? [ref] : [])
+            resolved.set(event, event.zone ? [event.zone] : ref ? [ref] : [])
             if (event.type === "session.deleted") updates.set(id, undefined)
           }
           // Apply only after the projection transaction commits. A failed move
@@ -583,16 +586,16 @@ export function configured(options?: Options) {
             const serviceLocation = Option.getOrUndefined(yield* Effect.serviceOption(Location.Service))
             const location = options?.global
               ? undefined
-              : (options?.location ??
+              : (options?.zone ??
                 (serviceLocation
-                  ? { directory: serviceLocation.directory, workspaceID: serviceLocation.workspaceID }
+                  ? { directory: serviceLocation.directory, zone: serviceLocation.zone }
                   : undefined))
             return {
               id: options?.id ?? Event.ID.create(),
               created: yield* Clock.currentTimeMillis,
               ...(options?.metadata ? { metadata: options.metadata } : {}),
               type: definition.type,
-              ...(location ? { location } : {}),
+              ...(location ? { zone: location } : {}),
               data,
             } as Event.Payload
           })
@@ -686,12 +689,12 @@ export function configured(options?: Options) {
                   onNone: () => stream,
                   onSome: (location) => {
                     const matches = (ref: Location.Ref) =>
-                      ref.directory === location.directory && ref.workspaceID === location.workspaceID
+                      ref.directory === location.directory && ref.zone === location.zone
                     return stream.pipe(
                       Stream.filter((event) => {
                         const refs = routes.get(event)
                         if (refs) return refs.some(matches)
-                        return !event.location || matches(event.location)
+                        return !event.zone || matches(event.zone)
                       }),
                     )
                   },

@@ -43,7 +43,7 @@ test("server.info decodes the readiness response", async () => {
 })
 
 test("vcs.base decodes nullable review-base metadata", async () => {
-  const location = { directory: "/repo", project: { id: "global", directory: "/repo", canonical: "/repo" } }
+  const zone = { zone: "zone001", directory: AbsolutePath.make("/home/zone001") }
   const base = {
     name: "release",
     ref: "refs/remotes/origin/release",
@@ -51,14 +51,14 @@ test("vcs.base decodes nullable review-base metadata", async () => {
   }
   for (const data of [base, null]) {
     const httpClient = HttpClient.make((request) =>
-      Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({ location, data }))),
+      Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({ zone, data }))),
     )
     const result = await Effect.gen(function* () {
       const client = yield* ZoneCode.make({ baseUrl: "http://localhost:3000" })
-      return yield* client.vcs.base({ location: { directory: AbsolutePath.make("/repo") } })
+      return yield* client.vcs.base({ zone: "zone001" })
     }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient), Effect.runPromise)
     expect(result.data).toEqual(data)
-    expect(result.location.directory).toBe("/repo")
+    expect(result.zone.directory).toBe("/home/zone001")
   }
 })
 
@@ -296,9 +296,7 @@ test("session methods retain decoded Effect inputs and outputs", async () => {
     const client = yield* ZoneCode.make({ baseUrl: "http://localhost:3000" })
     const page = yield* client.session.list({ limit: 10 })
     const active = yield* client.session.active()
-    const created = yield* client.session.create({
-      location: Location.Ref.make({ directory: AbsolutePath.make("/tmp/project") }),
-    })
+    const created = yield* client.session.create({ zone: "zone001" })
     yield* client.session.view({
       sessionID: Session.ID.make("ses_test"),
       idle: DateTime.makeUnsafe(session.data.time.idle),
@@ -390,7 +388,7 @@ const session = {
       viewed: 1_717_171_717_001,
     },
     title: "Test",
-    location: { directory: "/tmp/project" },
+    zone: { zone: "zone001", directory: "/home/zone001" },
   },
 }
 

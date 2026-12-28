@@ -92,9 +92,6 @@ import { CancelTool } from "../tool/plugin/cancel.js"
 import { SessionSearchTools } from "../tool/plugin/session-search.js"
 import { ShellTool } from "../tool/plugin/shell.js"
 import { SubagentTool } from "../tool/plugin/subagent.js"
-import { CodeModeAgentsPlugin } from "../tool/plugin/codemode-agents.js"
-import { CodeModeAgents } from "../codemode/agents.js"
-import { CodeModeRepl } from "../codemode/repl.js"
 import { TodoTool } from "../tool/plugin/todo.js"
 import { Tool } from "../tool.js"
 import { ToolOutput } from "../tool-output.js"
@@ -132,8 +129,6 @@ const nodes = [
   AppProcess.node,
   BlobStore.node,
   ClaudeWebSearch.node,
-  CodeModeAgents.node,
-  CodeModeRepl.node,
   Provider.node,
   Model.node,
   Command.node,
@@ -241,7 +236,6 @@ const pre = [
   SessionSearchTools.Plugin,
   ShellTool.Plugin,
   SubagentTool.Plugin,
-  CodeModeAgentsPlugin.Plugin,
   TodoTool.Plugin,
   WebSearchTool.Plugin,
   WriteTool.Plugin,

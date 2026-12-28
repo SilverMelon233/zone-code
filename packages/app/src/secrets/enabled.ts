@@ -7,12 +7,12 @@ import type { useData } from "@/runtime/server/current"
  */
 export function createEnvSecretsEnabled(
   data: Accessor<ReturnType<typeof useData> | undefined>,
-  directory?: Accessor<string | undefined>,
+  zone?: Accessor<string | undefined>,
 ) {
   const ref = () => {
-    const value = directory?.()
+    const value = zone?.()
 
-    return value ? { directory: value } : undefined
+    return value ? { zone: value, directory: `/home/${value}` } : undefined
   }
 
   createEffect(() => void data()?.location.flags.sync(ref()).catch(() => undefined))

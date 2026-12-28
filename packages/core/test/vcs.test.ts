@@ -20,14 +20,14 @@ import type { VcsDefinition, VcsDiffInput } from "@zonecode/plugin/effect/vcs"
 import { FileSystem } from "@zonecode/schema/filesystem"
 import { VcsEvent } from "@zonecode/schema/vcs-event"
 import { git, initGit } from "./fixture/git"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { it, testEffect } from "./lib/effect"
 import { host } from "./plugin/host"
 
 const Done = Bus.ephemeral({ type: "test.vcs.done", schema: {} })
 const here = Location.node.replace(
-  Layer.succeed(Location.Service, Location.Service.of(location({ directory: AbsolutePath.make(import.meta.dir) }))),
+  Layer.succeed(Location.Service, Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(import.meta.dir) }))),
 )
 const synthetic = testEffect(LayerNode.compile(LayerNode.group([Vcs.node, Bus.node]), { replacements: [here] }))
 
@@ -41,8 +41,7 @@ const provide = (directory: string, input: { git?: boolean; worktree?: string } 
             Layer.succeed(
               Location.Service,
               Location.Service.of(
-                location(
-                  { directory: AbsolutePath.make(directory) },
+                location({ zone: "test", directory: AbsolutePath.make(directory) },
                   {
                     projectDirectory: input.worktree ? AbsolutePath.make(input.worktree) : undefined,
                     ...(input.git
@@ -58,6 +57,7 @@ const provide = (directory: string, input: { git?: boolean; worktree?: string } 
               ),
             ),
           ),
+          localWorkspaceConnector,
         ],
       },
     ),
@@ -830,7 +830,7 @@ describe.concurrent("Vcs", () => {
         yield* bus.publish(FileSystem.Event.Changed, { file: path.join(directory, ".git", "HEAD"), event: "change" })
         expect(yield* Fiber.join(updated)).toMatchObject({
           _tag: "Some",
-          value: { location: { directory }, data: { branch: "feature" } },
+          value: { zone: { zone: "test", directory }, data: { branch: "feature" } },
         })
         expect(yield* vcs.info()).toEqual({ provider: "git", branch: { current: "feature", default: "main" } })
       }),
@@ -1446,14 +1446,14 @@ describe.concurrent("Vcs", () => {
               Layer.succeed(
                 Location.Service,
                 Location.Service.of(
-                  location(
-                    { directory: AbsolutePath.make("/remote/repo") },
+                  location({ zone: "test", directory: AbsolutePath.make("/remote/repo") },
                     { vcs: { type: "git", store: AbsolutePath.make("/remote/repo/.git") } },
                   ),
                 ),
               ),
             ),
             Environment.node.replace(Layer.succeed(Environment.Service, Environment.bare())),
+            localWorkspaceConnector,
           ],
         }),
       ),
@@ -1470,9 +1470,10 @@ describe.concurrent("Vcs", () => {
       const layer = LayerNode.compile(LayerNode.group([Vcs.node]), {
         replacements: [
           Location.node.replace(
-            Layer.succeed(Location.Service, Location.Service.of(location({ directory, workspaceID }))),
+            Layer.succeed(Location.Service, Location.Service.of(location({ zone: "test", directory }))),
           ),
           Environment.node.replace(Layer.succeed(Environment.Service, Environment.workspace(workspaceID, memory))),
+          localWorkspaceConnector,
         ],
       })
 

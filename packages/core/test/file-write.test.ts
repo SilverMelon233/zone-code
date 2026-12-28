@@ -19,7 +19,7 @@ import { Tool } from "@zonecode/schema/tool"
 import { Node } from "@zonecode/util/effect/app-node"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { type EnvironmentFilesTransform, transformEnvironmentFiles } from "./fixture/environment"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { withTempDir } from "./fixture/tmpdir"
 import { it } from "./lib/effect"
 import { permissionLayer } from "./lib/permission"
@@ -67,13 +67,14 @@ describe("FileWrite", () => {
                   Location.node.replace(
                     Layer.succeed(
                       Location.Service,
-                      Location.Service.of(location({ directory: AbsolutePath.make(tmp.path) })),
+                      Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(tmp.path) })),
                     ),
                   ),
                   Permission.node.replace(permissionLayer({ assert })),
                   Formatter.node.mock({ file: () => Effect.succeed(false) }),
-                ],
-              }),
+                    localWorkspaceConnector,
+                  ],
+                  }),
               memoMap,
               scope,
             ).pipe(Effect.map((context) => Context.get(context, FileWrite.Service)))

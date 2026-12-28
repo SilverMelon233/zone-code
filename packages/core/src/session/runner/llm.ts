@@ -5,7 +5,6 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { Cause, Effect, Exit, FiberMap, Layer } from "effect"
 import { Database } from "../../database/database.js"
 import { Bus } from "../../bus.js"
-import { CodeModeAgents } from "../../codemode/agents.js"
 import { Environment } from "../../environment/index.js"
 import { Flag } from "../../flag.js"
 import { LocationLifecycle } from "../../location-lifecycle.js"
@@ -13,7 +12,6 @@ import { Environments } from "../../environments.js"
 import { SessionCwd } from "../cwd.js"
 import { InstructionState } from "../instruction-state.js"
 import { SessionCompaction } from "../compaction.js"
-import { CodeModeRepl } from "../../codemode/repl.js"
 import { SessionContext } from "../context.js"
 import { SessionEvent } from "../event.js"
 import { SessionInbox } from "../inbox.js"
@@ -64,7 +62,6 @@ const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
     const bus = yield* Bus.Service
-    const flags = yield* Flag.Service
     const lifecycle = yield* LocationLifecycle.Service
     const store = yield* SessionStore.Service
     const context = yield* SessionContext.Service
@@ -78,7 +75,6 @@ const layer = Layer.effect(
     const title = yield* SessionTitle.Service
     const steps = yield* SessionStep.make
     const cwd = yield* SessionCwd.make
-    const repl = yield* CodeModeRepl.Service
     const mediaLimits = yield* MediaLimit.Service
     const signatures = yield* ThinkingSignature.Service
     // Title generation starts once input is visible and must not delay model execution.
@@ -175,6 +171,7 @@ const layer = Layer.effect(
                         session: selected.session,
                         agent: selected.agent,
                         tools: selected.tools,
+                        readOnly: selected.readOnly,
                         model,
                         initial: history.initial,
                         messages: history.messages,
@@ -289,17 +286,6 @@ const layer = Layer.effect(
 
     const loadContext = Effect.fn("SessionRunner.loadContext")(function* (selected: SessionContext.Selection) {
       const loaded = yield* context.load(selected)
-      if (selected.replModeKey !== undefined && CodeModeRepl.needsEmptyNotice(loaded.messages)) {
-        if (yield* repl.isEmpty(db, selected.session.id, selected.replModeKey)) {
-          yield* bus.publish(SessionEvent.Synthetic, {
-            sessionID: selected.session.id,
-            text: CodeModeRepl.EMPTY_NOTICE,
-            description: "Code Mode REPL reset",
-            metadata: { notice: CodeModeRepl.NOTICE_KIND },
-          })
-          return yield* context.load(selected)
-        }
-      }
       return loaded
     })
 
@@ -346,11 +332,7 @@ const layer = Layer.effect(
         const estimate = loaded === checked ? checkedEstimate : SessionCompaction.estimatePrompt(loaded)
         yield* compaction.precompute(Effect.succeed(loaded), estimate)
         const stepLimitReached = loaded.agent.info.steps !== undefined && step >= loaded.agent.info.steps
-        const endsTurnTool =
-          (yield* flags.enabled("codemode_agents")) &&
-          CodeModeAgents.sessionMarker(loaded.session.id, loaded.session.metadata)?.structured === true
-            ? CodeModeAgents.OUTPUT_TOOL
-            : undefined
+        const endsTurnTool = undefined
         const transcript = SessionModelRequest.baseTranscript({
           agent: loaded.agent.info,
           model: loaded.model,
@@ -365,6 +347,7 @@ const layer = Layer.effect(
             agent: loaded.agent.id,
             model: loaded.model,
             tools: loaded.tools,
+            ...(loaded.readOnly ? { readOnly: true } : {}),
             system: transcript.system,
             messages: stepLimitReached
               ? [
@@ -643,7 +626,6 @@ export const node = makeLocationNode({
     MediaLimit.node,
     ThinkingSignature.node,
     Snapshot.node,
-    CodeModeRepl.node,
     ToolOutput.node,
     Database.node,
   ],

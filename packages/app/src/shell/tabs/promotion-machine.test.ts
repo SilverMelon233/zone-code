@@ -18,7 +18,7 @@ const server = ServerKey.make("server")
 
 const other = ServerKey.make("other")
 
-const draft: DraftTab = { type: "draft", draftID: "draft", server, directory: "/project", branch: "main" }
+const draft: DraftTab = { type: "draft", draftID: "draft", server, zone: "project", directory: "/project", branch: "main" }
 
 const session: SessionTab = { type: "session", server, sessionId: "ses_pending" }
 

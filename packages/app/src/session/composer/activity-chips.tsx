@@ -41,7 +41,6 @@ export type SessionActivityItem = {
       jobs?: readonly string[]
     }
   | { type: "shell" }
-  | { type: "script" }
 )
 
 /** Reuses unchanged item references (and the previous array when every entry matches) so keyed rows stay quiet. */
@@ -129,7 +128,6 @@ export function formatElapsed(ms: number, t: (key: DurationKey, params: Record<s
 export function SessionActivityChips(props: {
   subagents: readonly SessionActivityItem[]
   shells: readonly SessionActivityItem[]
-  scripts?: readonly SessionActivityItem[]
   shell: {
     directory: string
     output: (input: ShellOutputInput) => Promise<ShellOutputOutput>
@@ -151,7 +149,6 @@ export function SessionActivityChips(props: {
     enabled: () => settings.general.backgroundActivity() !== "off",
     subagents: () => props.subagents,
     shells: () => props.shells,
-    scripts: () => props.scripts ?? [],
     stop: props.onStop,
     ended: props.shell.ended,
     focus: {
@@ -182,7 +179,7 @@ export function SessionActivityChips(props: {
 
   const counts = createMemo(() => view().counts, undefined, {
     equals: (previous, next) =>
-      previous.subagents === next.subagents && previous.scripts === next.scripts && previous.shells === next.shells,
+      previous.subagents === next.subagents && previous.shells === next.shells,
   })
 
   const active = () => view().active
@@ -190,7 +187,7 @@ export function SessionActivityChips(props: {
   const alignment = useComposerLaneAlignment()
 
   const row = (item: () => SessionActivityItem, closeOnSelect: boolean) => ({
-    // A shell opens its own panel in place; a subagent opens where it runs; a script has nowhere to open.
+    // A shell opens its own panel in place; a subagent opens where it runs.
     closeOnSelect,
     onSelect: () => {
       const current = item()
@@ -243,7 +240,6 @@ export function SessionActivityChips(props: {
     const stopLabel = language.t(
       Match.value(untrack(() => item().type)).pipe(
         Match.when("shell", () => "session.running.stop.shell" as const),
-        Match.when("script", () => "session.running.stop.script" as const),
         Match.orElse(() => "session.running.stop.subagent" as const),
       ),
     )
@@ -411,29 +407,10 @@ export function SessionActivityChips(props: {
                       }}
                     </Key>
                     <Show
-                      when={props.subagents.length > 0 && ((props.scripts?.length ?? 0) > 0 || props.shells.length > 0)}
+                      when={props.subagents.length > 0 && props.shells.length > 0}
                     >
                       <Menu.Separator />
                     </Show>
-                    <Key each={props.scripts} by="key">
-                      {(item) => {
-                        const handlers = row(item, false)
-                        const key = untrack(() => item().key)
-
-                        return (
-                          <Menu.Item {...handlers} ref={registerRow(key)}>
-                            <Icon name="code" class="shrink-0 text-v2-icon-icon-muted" />
-                            <span
-                              dir="ltr"
-                              class="min-w-0 flex-1 truncate font-mono text-[13px] tracking-[-0.04px] text-v2-text-text-base"
-                            >
-                              {item().label}
-                            </span>
-                            {end(item)}
-                          </Menu.Item>
-                        )
-                      }}
-                    </Key>
                     <Key each={props.shells} by="key">
                       {(item) => {
                         const handlers = row(item, false)

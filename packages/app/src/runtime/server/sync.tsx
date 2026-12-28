@@ -128,7 +128,7 @@ function createServerSyncContextInner(serverSDK: ServerSDK, data: Data) {
 
     if (event.type === "project.updated") applyProjectUpdate(event.data)
 
-    if (!event.location && (event.type === "config.updated" || event.type === "agent.updated")) bootstrap.refetch()
+    if (!event.zone && (event.type === "config.updated" || event.type === "agent.updated")) bootstrap.refetch()
   })
 
   onCleanup(unsub)
@@ -137,8 +137,8 @@ function createServerSyncContextInner(serverSDK: ServerSDK, data: Data) {
     update: applyProjectUpdate,
     ready: () => projectsQuery.isSuccess,
     refresh: refreshProjects,
-    meta(directory: string, patch: ProjectMeta) {
-      children.projectMeta(directory, patch)
+    meta(zone: string, patch: ProjectMeta, directory = `/home/${zone}`) {
+      children.projectMeta(zone, patch, directory)
     },
   }
 

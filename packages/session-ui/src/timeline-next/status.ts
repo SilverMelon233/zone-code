@@ -1,6 +1,5 @@
 import type { SessionMessageAssistant, SessionMessageAssistantTool } from "@zonecode/client/promise"
 import type { TimelineDetail } from "../timeline/detail"
-import { collapseExecuteCalls } from "./codemode"
 import { liveThinkingShows, toolRule } from "./rules"
 
 type Content = SessionMessageAssistant["content"][number]
@@ -8,11 +7,7 @@ type Content = SessionMessageAssistant["content"][number]
 export type TimelineStatus = "waitingApproval" | "waitingAnswer" | "waitingShell" | "working"
 
 function isWaitingShell(tool: SessionMessageAssistantTool) {
-  if (toolRule(tool).name === "shell") return true
-
-  if (tool.name !== "execute" || tool.state.status !== "running") return false
-
-  return collapseExecuteCalls(tool).some((call) => call.tool === "shell" && call.status === "running")
+  return toolRule(tool).name === "shell"
 }
 
 /**

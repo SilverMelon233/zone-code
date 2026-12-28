@@ -44,6 +44,8 @@ export interface SpawnedFileProcess {
  * `spawner`. `options` lets the driver declare target defaults such as `path`, `shell`, `home`, or `rg`.
  */
 export interface Driver {
+  /** True when this driver runs against the server host's own OS process and files. */
+  readonly local?: boolean
   readonly spawner: ChildProcessSpawner.ChildProcessSpawner["Service"]
   readonly spawnToFile?: (
     input: SpawnToFileInput,

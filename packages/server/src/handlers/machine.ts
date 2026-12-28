@@ -90,7 +90,7 @@ const baseConfigMachinesEnabled = Effect.gen(function* () {
   const global = yield* Global.Service
   const locations = yield* LocationServiceMap.Service
   return Flag.enabled("machines").pipe(
-    Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(global.config) }))),
+    Effect.provide(locations.get(Location.Ref.make({ zone: "config", directory: AbsolutePath.make(global.config) }))),
     Effect.orElseSucceed(() => false),
   )
 })
@@ -108,7 +108,7 @@ const baseConfigMachineRelays = Effect.gen(function* () {
         )?.info.experimental?.machine_relays,
     ),
   ).pipe(
-    Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(global.config) }))),
+    Effect.provide(locations.get(Location.Ref.make({ zone: "config", directory: AbsolutePath.make(global.config) }))),
     Effect.tapError((error) =>
       Effect.logWarning("Failed to read experimental.machine_relays config; using default relays", error),
     ),

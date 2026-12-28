@@ -8,29 +8,24 @@ import { FSUtil } from "@zonecode/util/fs-util"
 import { Global } from "@zonecode/util/global"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { InstructionBuiltIns } from "@zonecode/core/instructions/builtins"
-import { location } from "../fixture/location"
+import { location, localWorkspaceConnector } from "../fixture/location"
 import { testEffect } from "../lib/effect"
 import { readInitial, readUpdate } from "../lib/instructions"
 
 const directory = AbsolutePath.make(FSUtil.resolve("/repo/packages/core"))
-const projectDirectory = AbsolutePath.make(FSUtil.resolve("/repo"))
 const timestamp = Date.parse("2026-06-03T12:00:00.000Z")
 const temporary = os.tmpdir()
 const localDate = (time: number) => new Date(time).toDateString()
 const locationLayer = Layer.succeed(
   Location.Service,
   Location.Service.of(
-    location(
-      { directory },
-      { projectDirectory, vcs: { type: "git", store: AbsolutePath.make(FSUtil.resolve("/repo/.git")) } },
-    ),
+    location({ zone: "test", directory }, { vcs: { type: "git", store: AbsolutePath.make(FSUtil.resolve("/repo/.git")) } }),
   ),
 )
 const it = testEffect(
   AppNodeBuilder.build(InstructionBuiltIns.node, [
     Location.node.replace(locationLayer),
-    Global.node.replace(Global.layerWith({ config: temporary, tmp: temporary })),
-  ]),
+    Global.node.replace(Global.layerWith({ config: temporary, tmp: temporary })), localWorkspaceConnector ]),
 )
 
 describe("InstructionBuiltIns", () => {
@@ -47,7 +42,6 @@ describe("InstructionBuiltIns", () => {
           "Here is some useful information about the environment you are running in:",
           "<env>",
           `  Working directory: ${directory}`,
-          `  Workspace root folder: ${projectDirectory}`,
           "  Is directory a git repo: yes",
           `  Platform: ${process.platform}`,
           "</env>",

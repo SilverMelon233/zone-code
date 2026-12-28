@@ -75,7 +75,7 @@ export const Plugin = {
             'Search or list past sessions (titles, user and assistant messages, compaction summaries). Matches messages containing all query words; supports "exact phrase" and prefix*. Omit query to list newest first. Read hits with zonecode.session.read({ sessionID, messageID }).',
           input: SearchInput,
           output: SessionSearch.SearchOutput,
-          options: { namespace: "zonecode.session", codemode: { idempotent: true } },
+          options: { namespace: "zonecode.session" },
           execute: (input) =>
             search
               .search({ ...input, projectID: input.scope === "project" ? ctx.location.project.id : undefined })
@@ -90,7 +90,7 @@ export const Plugin = {
             'Read messages from one session, including history from before compaction. With messageID (from zonecode.session.search), returns messages around it; direction "before" or "after" reads only one side. Without messageID, reads the newest messages, or the oldest with direction "after". Tool calls are one-line summaries in calls unless full is true. To keep reading, pass older as messageID with direction "before", or newer with direction "after"; pages never repeat.',
           input: ReadInput,
           output: SessionSearch.ReadOutput,
-          options: { namespace: "zonecode.session", codemode: { idempotent: true } },
+          options: { namespace: "zonecode.session" },
           execute: (input) =>
             search.read(input).pipe(
               Effect.map((output) => ({ output })),

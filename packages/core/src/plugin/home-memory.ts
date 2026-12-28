@@ -42,7 +42,7 @@ const lockFor = (directory: string) => {
 const description = (directory: string) =>
   [
     "Your personal workspace for helping this user across all projects and sessions. It persists between conversations and nothing in it is loaded automatically, so look here before asking the user something they may have told you before, and before redoing work.",
-    `- ${path.join(directory, "memory")}: what you know about the user and want to remember: preferences, people, accounts, decisions, corrections they gave you. Notes that only apply to one project go in a folder per project, ${path.join(directory, "memory", "projects", "<name>")}, named after the project. Rules every contributor should follow belong in the project's own AGENTS.md instead.`,
+    `- ${path.join(directory, "memory")}: what you know about the user and want to remember: preferences, people, accounts, decisions, corrections they gave you. Notes that only apply to one project go in a folder per project, ${path.join(directory, "memory", "projects", "<name>")}, named after the project. Repo rules for contributors belong in the repo's DEVELOP.md instead.`,
     `- ${path.join(directory, "docs")}: documents you write or manage for the user.`,
     `- ${path.join(directory, "scripts")}: reusable scripts you build for recurring tasks.`,
     "Read, write, reorganize and delete anything in it whenever it helps. Keep files small and well named so grep finds them. Don't use it for throwaway scratch work.",
@@ -148,7 +148,7 @@ export function runMaintenance(deps: {
     }
     const created = yield* deps.session.create({
       title: "Memory maintenance",
-      location: { directory: deps.home },
+      zone: "home",
       metadata: { [MAINTENANCE_METADATA_KEY]: true },
     })
     yield* deps.session.update({ sessionID: created.id, archived: true })
@@ -169,7 +169,7 @@ export function runMaintenance(deps: {
     )
     const sections = yield* Effect.forEach(recent, (session) =>
       deps.session.context({ sessionID: session.id }).pipe(
-        Effect.map((messages) => transcript(session.title ?? session.id, session.location.directory, messages)),
+        Effect.map((messages) => transcript(session.title ?? session.id, session.zone.directory, messages)),
         Effect.orElseSucceed(() => ""),
       ),
     )

@@ -20,7 +20,6 @@ function tool(name: string, files: JsonValue[] = []): SessionMessageAssistantToo
 describe("current content default open", () => {
   test("uses the shell disclosure preference", () => {
     expect(currentContentDefaultOpen(tool("shell"), true, false)).toBe(true)
-    expect(currentContentDefaultOpen(tool("execute"), false, true)).toBe(false)
   })
 
   test("uses the file-change disclosure preference", () => {
@@ -45,7 +44,6 @@ describe("current content default open", () => {
     })
 
     expect(currentContentDefaultOpen(errored("shell"), true, true)).toBe(false)
-    expect(currentContentDefaultOpen(errored("execute"), true, true)).toBe(false)
     expect(currentContentDefaultOpen(errored("edit"), true, true)).toBe(false)
     expect(currentContentDefaultOpen(errored("patch"), false, false)).toBe(false)
   })

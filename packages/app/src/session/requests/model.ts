@@ -57,7 +57,7 @@ export function createSessionRequestModel() {
 
   createEffect(() => {
     if (!params.id || serverSDK.connection.status() !== "connected") return
-    void data.shell.sync({ directory: sdk().directory }).catch(() => undefined)
+    void data.shell.sync(sdk().ref).catch(() => undefined)
   })
 
   // Permissions and forms are per Session, so each one in the tree that may hold a request is read. Comparing by value
@@ -97,7 +97,7 @@ export function createSessionRequestModel() {
       const session = data.session.get(sessionID) ?? (await serverSDK.api.session.get({ sessionID }))
 
       const result = await serverSDK.api.websearch.providers({
-        location: { directory: session.location.directory },
+        zone: session.zone.zone,
       })
 
       return result.data.map((provider) => ({ value: provider.id, label: provider.name }))
@@ -211,14 +211,13 @@ export function createSessionRequestModel() {
     messages: data.session.message.list,
     sessions: data.session.list,
     status: data.session.status,
-    shells: () => data.shell.list({ directory: sdk().directory }),
+    shells: () => data.shell.list(sdk().ref),
     jobs: runningJobs,
   })
 
   // Moving to the background and the plugins' background list stay with the primary session's own work.
   const blocking = createMemo(() => (primary() ? running.blocking() : []))
   const tasks = createMemo(() => (primary() ? running.tasks() : []))
-  const scripts = createMemo(() => (primary() ? running.scripts() : []))
 
   const cancelJob = (id: string) => serverSDK.api.experimental.job.cancel({ id })
 
@@ -320,7 +319,6 @@ export function createSessionRequestModel() {
     background: {
       blocking,
       tasks,
-      scripts,
       cancelJob,
       move: moveToBackground,
       steer,

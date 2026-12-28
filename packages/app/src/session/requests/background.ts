@@ -24,27 +24,17 @@ type Subagent = {
 
 type Task = Subagent | { id: string; type: "shell"; label: string; started: number }
 
-type Script = { id: string; type: "script"; label: string; started: number }
-
-// The turn's foreground work. A script blocks along with the shells it is running.
+// The turn's foreground work.
 export type BlockingTask = {
   partID: string
   id?: string
   label?: string
   agent?: undefined
   started: number
-} & ({ type: "shell" } | { type: "execute"; commands: string[]; background: boolean })
+  type: "shell"
+}
 
 const decodeString = Schema.decodeUnknownOption(Schema.String)
-
-// A script's calls stream through its execute call's metadata.
-const decodeCall = Schema.decodeUnknownOption(
-  Schema.Struct({
-    tool: Schema.String,
-    status: Schema.String,
-    input: Schema.Struct({ command: Schema.String }),
-  }),
-)
 
 // Tool input and metadata are open JSON, so a field of the wrong type reads as absent.
 const text = (value: JsonValue | undefined) => Option.getOrUndefined(decodeString(value))
@@ -72,14 +62,10 @@ export function createSessionBackground(input: {
   const history = createMemo(() => {
     // The latest call for each child names it; calls never decide whether it still runs.
     const calls = new Map<string, SubagentCall>()
-    // A script moved to the background ends its execute call with the job's id; its first line names it.
-    const scripts = new Map<string, string | undefined>()
-
     const assistant = facts().reduce<SessionMessageAssistant | undefined>((latest, read) => {
       const fact = read()
 
       if (!fact) return latest
-      fact.scripts.forEach(([jobID, label]) => scripts.set(jobID, label))
       fact.calls.forEach(([sessionID, call]) => calls.set(sessionID, call))
 
       return fact.open ? fact.message : latest
@@ -87,26 +73,9 @@ export function createSessionBackground(input: {
 
     return {
       calls,
-      scripts,
       blocking:
         assistant?.content.flatMap((part): BlockingTask[] => {
           if (part.type !== "tool" || part.state.status !== "running") return []
-
-          // A script in the foreground blocks the turn, and so do the shells it is running.
-          if (part.name === "execute")
-            return [
-              {
-                type: "execute",
-                partID: part.id,
-                id: undefined,
-                label: firstLine(text(part.state.input.code)),
-                agent: undefined,
-                started: part.time.ran ?? part.time.created,
-                commands: executeShellCommands(part.state.metadata.toolCalls),
-                // Only a script running as a job can move to the background.
-                background: part.state.metadata.background === true,
-              },
-            ]
 
           if (part.name !== "shell") return []
 
@@ -124,8 +93,7 @@ export function createSessionBackground(input: {
     }
   })
 
-  // A script that can't move still covers its shells, but isn't offered to move.
-  const blocking = createMemo(() => history().blocking.filter((item) => item.type !== "execute" || item.background))
+  const blocking = createMemo(() => history().blocking)
 
   // Like the TUI, a subagent runs exactly while its session, or any session below it, is running. Subagents always run
   // in the background, so every running descendant is background work, and so is an idle one whose tree still runs a
@@ -193,23 +161,10 @@ export function createSessionBackground(input: {
     if (!id) return []
     const current = history()
 
-    // A shell whose call ended while it runs has a running job.
-    const moved = new Set(
-      (input.jobs?.() ?? []).flatMap((job) => (job.kind === "shell" && job.status === "running" ? [job.shellID] : [])),
-    )
-
     const shells = oldestFirst(input.shells(), (shell) => shell.time.started).flatMap((shell) => {
       if (shell.status !== "running" || shell.metadata.sessionID !== id) return []
 
-      if (
-        current.blocking.some((item) =>
-          item.type === "shell"
-            ? item.id === shell.id || (!!item.label && shell.command === item.label)
-            : // A script's shell names its execute call. A server that doesn't is matched by the calls the script lists.
-              (shell.metadata.callID === item.partID && !moved.has(shell.id)) ||
-              (shell.time.started >= item.started && item.commands.includes(shell.command)),
-        )
-      )
+      if (current.blocking.some((item) => item.id === shell.id || (!!item.label && shell.command === item.label)))
         return []
 
       return [{ id: shell.id, type: "shell" as const, label: shell.command, started: shell.time.started }]
@@ -218,48 +173,19 @@ export function createSessionBackground(input: {
     return [...subagents(), ...shells]
   })
 
-  // The session's own scripts moved to the background, while their job runs. Every script runs as a job, so a
-  // foreground one only counts once its execute call has ended with the job's id.
-  const scripts = createMemo((): Script[] => {
-    const id = input.sessionID()
-
-    if (!id) return []
-    const current = history()
-
-    return oldestFirst(input.jobs?.() ?? [], (job) => job.time.started).flatMap((job) => {
-      if (job.kind !== "codemode" || job.status !== "running" || job.sessionID !== id || !current.scripts.has(job.id))
-        return []
-
-      return [
-        {
-          id: job.id,
-          type: "script" as const,
-          label: current.scripts.get(job.id) ?? job.id,
-          started: job.time.started,
-        },
-      ]
-    })
-  })
-
-  return { blocking, tasks, scripts }
+  return { blocking, tasks }
 }
 
 type SubagentCall = { label: string | undefined; agent: string | undefined; started: number }
 
-// One message's part in the history: the subagents it called, the scripts it moved to the background, and whether it
-// is still open. Later parts of a message come later in each list, as later messages do in the transcript.
+// One message's part in the history: the subagents it called and whether it is still open. Later parts of a message
+// come later in each list, as later messages do in the transcript.
 function messageFacts(message: SessionMessageInfo) {
   if (message.type !== "assistant") return
 
   return {
     message,
     open: message.time.completed === undefined,
-    scripts: message.content.flatMap((part): [string, string | undefined][] => {
-      if (part.type !== "tool" || part.name !== "execute" || part.state.status !== "completed") return []
-      const jobID = text(part.state.metadata?.jobID)
-
-      return jobID ? [[jobID, firstLine(text(part.state.input.code))]] : []
-    }),
     calls: message.content.flatMap((part): [string, SubagentCall][] => {
       if (part.type !== "tool" || part.name !== "subagent" || part.state.status === "streaming") return []
       const sessionID = text(part.state.metadata?.sessionID)
@@ -284,25 +210,6 @@ function messageFacts(message: SessionMessageInfo) {
 // then by id, so two rows never trade places.
 function oldestFirst<T extends { id: string }>(items: readonly T[], created: (item: T) => number) {
   return items.toSorted((a, b) => created(a) - created(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-}
-
-function firstLine(code: string | undefined) {
-  return code
-    ?.split("\n")
-    .map((line) => line.trim())
-    .find((line) => line.length > 0)
-}
-
-// The commands of the shells a running script has started and not finished.
-function executeShellCommands(calls: JsonValue | undefined) {
-  if (!Array.isArray(calls)) return []
-
-  return calls.flatMap((call) =>
-    Option.match(decodeCall(call), {
-      onNone: () => [],
-      onSome: (item) => (item.tool === "shell" && item.status === "running" ? [item.input.command] : []),
-    }),
-  )
 }
 
 // Applies the job.updated events that arrived while the list request was in flight on top of its response, which may

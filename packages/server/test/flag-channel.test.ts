@@ -13,15 +13,13 @@ import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
 import { BlobV2Table } from "@zonecode/core/blob-store/sql"
 import { SessionMessageTable } from "@zonecode/core/session/sql"
 import { SessionStored } from "@zonecode/core/session/stored"
-import { Location } from "@zonecode/schema/location"
-import { AbsolutePath } from "@zonecode/schema/schema"
 import { Global } from "@zonecode/util/global"
 import { Context, Effect, Layer } from "effect"
 import { HttpServer } from "effect/http"
 import { OpenAIChat } from "../../ai/src/protocols/openai-chat"
 import { TestLLM } from "../../ai/src/testing"
 import { tempGlobalLayer } from "../../core/test/fixture/global"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { imagePassthrough } from "../../core/test/lib/image"
 import { createEmbeddedRoutes } from "../src/routes"
@@ -33,7 +31,6 @@ const pngHash = BlobStore.Bytes.of(Buffer.from(pngBase64, "base64")).hash
 const runChannel = (channel: "dev" | "latest") =>
   Effect.gen(function* () {
     const dir = yield* tmpdirScoped(`zonecode-flag-channel-${channel}-`)
-    const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
     const llm = yield* TestLLM.Test.pipe(Effect.provide(TestLLM.layer()))
     const model = SessionRunnerModel.resolved(
       languageModel({
@@ -80,10 +77,10 @@ const runChannel = (channel: "dev" | "latest") =>
       title: `channel-${channel}`,
       agent: Agent.ID.make("build"),
       model: model.ref,
-      location,
+      zone: dir.zone,
     })
 
-    expect(yield* App.Service.pipe(Effect.provide(locations.get(session.location)))).toEqual({
+    expect(yield* App.Service.pipe(Effect.provide(locations.get(session.zone)))).toEqual({
       name: "zonecode",
       version: "test",
       channel,

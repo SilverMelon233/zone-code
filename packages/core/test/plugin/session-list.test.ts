@@ -14,10 +14,10 @@ it.live("Effect plugins list sessions with the same pages as Core", () =>
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
     const context = yield* PluginHost.make(plugins, "test")
-    const parent = yield* context.session.create({ title: "match parent" })
+    const parent = yield* context.session.create({ zone: "workspace", title: "match parent" })
     yield* sessions.create({ parentID: parent.id, title: "match child" })
-    yield* context.session.create({ title: "match root" })
-    yield* context.session.create({ title: "different" })
+    yield* context.session.create({ zone: "workspace", title: "match root" })
+    yield* context.session.create({ zone: "workspace", title: "different" })
     const filter = { directory: context.location.directory, parentID: null, search: "match", limit: 1 }
 
     const first = yield* context.session.list(filter)
@@ -33,9 +33,9 @@ it.live("Promise plugins list sessions and follow cursors", () =>
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
     const context = yield* PluginHost.make(plugins, "test")
-    const parent = yield* context.session.create({ title: "match parent" })
+    const parent = yield* context.session.create({ zone: "workspace", title: "match parent" })
     yield* sessions.create({ parentID: parent.id, title: "match child" })
-    yield* context.session.create({ title: "match root" })
+    yield* context.session.create({ zone: "workspace", title: "match root" })
     const roots = (yield* sessions.list({ parentID: null, search: "match" })).data.map((session) => session.id)
 
     yield* PluginPromise.fromPromise({

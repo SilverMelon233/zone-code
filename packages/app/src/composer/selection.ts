@@ -28,7 +28,7 @@ export function createComposerControls(input: { model?: ModelSelection; sessionI
   const local = useLocal()
   const sdk = useWorkspaceLocation()
   const data = useData()
-  const providers = useProviders(() => sdk().directory)
+  const providers = useProviders(() => sdk().ref)
   const models = useGlobal().models
   const usage = createUsageLimits({ model: () => (input.model ?? local.model).current(), sessionID: input.sessionID })
 
@@ -43,7 +43,7 @@ export function createComposerControls(input: { model?: ModelSelection; sessionI
     const selection = input.model ?? local.model
 
     return (
-      !selection.ready() || data.location.agent.list({ directory: sdk().directory }) === undefined || !providers.ready()
+      !selection.ready() || data.location.agent.list(sdk().ref) === undefined || !providers.ready()
     )
   }
 
@@ -62,7 +62,7 @@ export function createComposerControls(input: { model?: ModelSelection; sessionI
             connected: providers.connected().map((provider) => provider.id),
           },
         ]
-      : [undefined, ...data.session.list().map((item) => item.location)].map((location) => {
+      : [undefined, ...data.session.list().map((item) => item.zone)].map((location) => {
           const provider = data.location.provider.list(location)
           const catalog = data.location.model.list(location)
 
@@ -113,7 +113,7 @@ export function createComposerControls(input: { model?: ModelSelection; sessionI
 
     return {
       agents: {
-        available: normalizeAgentList(data.location.agent.list({ directory: sdk().directory }) ?? []),
+        available: normalizeAgentList(data.location.agent.list(sdk().ref) ?? []),
         options: local.agent.list().map((agent) => agent.name),
         current: local.agent.current()?.name ?? "",
         visible: local.agent.visible(),
@@ -161,7 +161,7 @@ export function createComposerModelSelection(input: {
       },
     ),
   )
-  const providers = useProviders(() => sdk().directory)
+  const providers = useProviders(() => sdk().ref)
   const connected = createMemo(() => new Set(providers.connected().map((item) => item.id)))
 
   const valid = (model: Pick<ModelKey, "providerID" | "modelID">) => {

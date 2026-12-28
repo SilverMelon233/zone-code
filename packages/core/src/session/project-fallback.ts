@@ -325,7 +325,7 @@ export const make = Effect.gen(function* () {
   // Remote workspaces can carry a resolved Git project ID while leaving location.vcs unset.
   const directoryID = Project.ID.make(Hash.fast(`directory:${location.directory}`))
   const hasRemoteProject =
-    location.workspaceID !== undefined &&
+    location.zone !== undefined &&
     location.project.id !== Project.ID.global &&
     !location.project.id.startsWith("scratch-") &&
     location.project.id !== directoryID
@@ -333,7 +333,8 @@ export const make = Effect.gen(function* () {
     return { resolve: (_sessionID, fallback) => Effect.succeed(fallback) } satisfies Resolver
   }
 
-  const isLocal = location.workspaceID === undefined && environment?.local !== false
+  // Host-local when the environment is local (or absent in standalone unit graphs). Zone workspaces are remote.
+  const isLocal = environment === undefined || environment.local
   const rules = environment?.path ?? (isLocal ? path : path.posix)
   const caseInsensitive =
     environment?.caseInsensitive ?? (isLocal && (process.platform === "darwin" || process.platform === "win32"))

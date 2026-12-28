@@ -13,7 +13,7 @@ import {
 } from "./fork-machine"
 
 /* oxlint-disable anti-slop/require-safety-comment-for-type-assertion -- the machine passes the forked session through untouched */
-const forked = { id: "ses_fork", location: { directory: "C:/repo" } } as SessionInfo
+const forked = { id: "ses_fork", zone: { zone: "test", directory: "C:/repo" } } as SessionInfo
 
 const draft: SessionForkDraft = { prompt: [{ type: "text", content: "retry this", start: 0, end: 10 }], context: [] }
 

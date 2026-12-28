@@ -179,12 +179,12 @@ describe("home selection machine", () => {
   test("an added project is selected unless the user chose something else first", () => {
     const stored = { server: SIDECAR }
     const ready = settle(env({ stored, servers: [server(SIDECAR, { connected: false }), server(REMOTE)] }))
-    const add: HomeSelectionEvent = { type: "project.add", server: SIDECAR, directories: [API.worktree] }
+    const add: HomeSelectionEvent = { type: "project.add", server: SIDECAR, zones: [{ zone: "api", directory: API.worktree }] }
 
-    expect(transitionHomeSelection(ready, { ...add, directories: [] }).state).toBe(ready)
+    expect(transitionHomeSelection(ready, { ...add, zones: [] }).state).toBe(ready)
 
     const adding = transitionHomeSelection(ready, add)
-    expect(adding.effects).toEqual([{ type: "project.add", attempt: 1, server: SIDECAR, directories: [API.worktree] }])
+    expect(adding.effects).toEqual([{ type: "project.add", attempt: 1, server: SIDECAR, zones: [{ zone: "api", directory: API.worktree }] }])
 
     // The server reports the project before the result arrives, as the driver syncs it first.
     const listed = sync(
@@ -212,7 +212,7 @@ describe("home selection machine", () => {
     const servers = [server(SIDECAR, { connected: false, usedProjects: [API] }), server(REMOTE)]
     const first = sync(INITIAL_HOME_SELECTION_STATE, env({ stored: { server: REMOTE, directory: "/gone" }, servers }))
     expect(first.effects).toEqual([{ type: "selection.persist", selection: { server: REMOTE } }])
-    expect(sync(first.state, env({ stored: { server: REMOTE }, servers })).state).toBe(first.state)
+    expect(sync(first.state, env({ stored: { server: REMOTE }, servers })).state).toEqual(first.state)
 
     const shown = sync(first.state, env({ stored: { server: SIDECAR, directory: API.worktree }, servers }))
     expect(shown.state).toMatchObject({ status: "ready", server: SIDECAR, project: API })

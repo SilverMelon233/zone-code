@@ -41,6 +41,7 @@ const BUILTIN_SUBAGENT_COPY: Record<
 
 function RoleModelRow(rowProps: {
   directory?: string
+  zone?: string
   agentID: string
   agentModels: ReturnType<typeof createAgentModelsController>
   title: string
@@ -77,7 +78,7 @@ function RoleModelRow(rowProps: {
   const openPicker = () => {
     void dialog.show(() => (
       <SettingsServerDataScope server={server.conn} directory={rowProps.directory}>
-        <LocationProvider directory={rowProps.directory ?? ""}>
+        <LocationProvider zone={rowProps.zone ?? ""}>
           <DialogSelectModel model={selection} />
         </LocationProvider>
       </SettingsServerDataScope>
@@ -127,7 +128,7 @@ function RoleModelRow(rowProps: {
 }
 
 /** Fallback title generation row shown on Settings → Models while the Model roles experiment is off. */
-export const TitleModelPreference: Component<{ directory?: string }> = (props) => {
+export const TitleModelPreference: Component<{ directory?: string; zone?: string }> = (props) => {
   const language = useLanguage()
   const agentModels = createAgentModelsController()
 

@@ -17,7 +17,7 @@ import { Session } from "@zonecode/core/session"
 import { Tool } from "@zonecode/core/tool"
 import { PatchTool } from "@zonecode/core/tool/plugin/patch"
 import { transformEnvironmentFiles } from "./fixture/environment"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { tmpdir, withTempDir } from "./fixture/tmpdir"
 import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { testEffect } from "./lib/effect"
@@ -96,7 +96,7 @@ const withTool = <A, E, R>(
   const activeLocation = Layer.succeed(
     Location.Service,
     Location.Service.of(
-      location({ directory: AbsolutePath.make(directory) }, { projectDirectory: AbsolutePath.make(projectDirectory) }),
+      location({ zone: "test", directory: AbsolutePath.make(directory) }, { projectDirectory: AbsolutePath.make(projectDirectory) }),
     ),
   )
   return Effect.gen(function* () {
@@ -127,8 +127,7 @@ const withTool = <A, E, R>(
         Location.node.replace(activeLocation),
         Formatter.node.replace(formatter),
         Permission.node.replace(permission),
-        Config.node.replace(Config.testLayer()),
-      ]),
+        Config.node.replace(Config.testLayer()), localWorkspaceConnector ]),
     ),
   )
 }
@@ -166,7 +165,7 @@ describe("PatchTool", () => {
           withTool(tmp.path, (registry) =>
             Effect.gen(function* () {
               const definitions = yield* toolDefinitions(registry)
-              expect(definitions.map((tool) => tool.name)).toEqual(["patch", "execute"])
+              expect(definitions.map((tool) => tool.name)).toEqual(["patch"])
               expect(definitions[0]?.outputSchema).toEqual({ type: "object", additionalProperties: false })
               expect(definitions[0]?.freeform).toEqual({
                 type: "lark",

@@ -159,7 +159,7 @@ type EventPayloadFor<
 > = Omit<Event.Payload<Event.EphemeralDefinition>, "type" | "data" | "durable" | "location"> & {
   readonly type: `rpc.${D["id"]}.${Name}`
   readonly data: EventData<D["events"][Name]["schema"]>
-  readonly location: Location.Ref
+  readonly zone: Location.Ref
 }
 
 export type EventPayload<D extends Definition, Name extends keyof D["events"] & string = keyof D["events"] & string> = {

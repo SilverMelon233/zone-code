@@ -232,7 +232,7 @@ it.effect("replays cross-provider policies when shared access changes, including
     })
     expect((yield* models.available()).map((model) => model.providerID)).toEqual([premium, backup, local])
     expect(yield* models.get(local, modelID)).toMatchObject({ limit: { context: 4096 } })
-    expect((yield* Fiber.join(updated))[0]?.location).toMatchObject({ directory: location.directory })
+    expect((yield* Fiber.join(updated))[0]?.zone).toMatchObject({ directory: location.directory })
 
     const disabled = yield* State.batch(
       Effect.gen(function* () {

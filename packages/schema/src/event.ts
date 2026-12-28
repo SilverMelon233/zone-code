@@ -69,7 +69,7 @@ type PayloadBase<D extends Definition> = {
   readonly type: D["type"]
   readonly created: number
   readonly data: Data<D>
-  readonly location?: Location.Ref
+  readonly zone?: Location.Ref
   readonly metadata?: Record<string, unknown>
 }
 
@@ -111,7 +111,7 @@ export function durable<
     metadata: optional(Schema.Record(Schema.String, Schema.Unknown)),
     type: Schema.Literal(input.type),
     durable,
-    location: optional(Location.Ref),
+    zone: optional(Location.Ref),
     data,
   })
     .annotate({ identifier: input.identifier ?? input.type })
@@ -135,7 +135,7 @@ export function ephemeral<
     created: Schema.Finite,
     metadata: optional(Schema.Record(Schema.String, Schema.Unknown)),
     type: Schema.Literal(input.type),
-    location: optional(Location.Ref),
+    zone: optional(Location.Ref),
     data,
   })
     .annotate({ identifier: input.identifier ?? input.type })

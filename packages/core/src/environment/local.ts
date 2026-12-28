@@ -141,6 +141,7 @@ export const localFiles: Files = {
 }
 
 export const makeLocalDriver = (spawner: ChildProcessSpawner["Service"]): Driver => ({
+  local: true,
   spawner,
   overrides: localFiles,
 })

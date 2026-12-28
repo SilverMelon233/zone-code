@@ -20,7 +20,7 @@ describe("sessionsForWorkspace", () => {
     ({
       id,
       projectID: "p",
-      location: { directory },
+      zone: { zone: "test", directory },
       time: { created: updated, updated, ...(archived ? { archived: updated } : {}) },
       cost: 0,
       tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },

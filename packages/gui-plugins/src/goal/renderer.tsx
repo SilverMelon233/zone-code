@@ -99,7 +99,7 @@ const setup: Plugin.Setup<typeof GoalDefinition> = (ctx) => {
 
           return client
             .rpc(Goal.Definition)
-            .get({ sessionID: effect.sessionID }, { location: { directory: effect.directory }, signal })
+            .get({ sessionID: effect.sessionID }, { zone: effect.directory.replace(/^\/home\//, ""), signal })
         },
         (goal) => ({ type: "snapshot.loaded", attempt, goal }),
         () => ({ type: "snapshot.failed", attempt }),

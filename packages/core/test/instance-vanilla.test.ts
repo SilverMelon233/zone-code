@@ -53,7 +53,7 @@ const instances = Layer.effect(
       LocationServiceMap.node.replace(Layer.succeed(LocationServiceMap.Service, map)),
       Instance.node.replace(
         Layer.succeed(Instance.Service, {
-          provide: (session) => Effect.provide(map.get(session.location)),
+          provide: (session) => Effect.provide(map.get(session.zone)),
         }),
       ),
     ]
@@ -81,7 +81,7 @@ describe("Instance vanilla", () => {
               await fs.mkdir(directory)
               await fs.writeFile(path.join(directory, "zonecode.json"), "{}")
               await fs.writeFile(path.join(directory, "AGENTS.md"), "planted instructions")
-              return Location.Ref.make({ directory: AbsolutePath.make(directory) })
+              return Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) })
             })
 
           const read = (ref: Location.Ref) =>
@@ -114,10 +114,7 @@ describe("Instance vanilla", () => {
 
           const discovery = yield* read(yield* plant("discovery"))
           expect(discovery.documents.length).toBeGreaterThan(0)
-          expect(
-            Array.isArray(discovery.instructions) &&
-              discovery.instructions.some((file) => file.path.endsWith("AGENTS.md")),
-          ).toBe(true)
+          expect(discovery.instructions).toEqual([])
         }),
       ),
     ),

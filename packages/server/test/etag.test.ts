@@ -3,7 +3,7 @@ import path from "node:path"
 import { expect, test } from "bun:test"
 import { Effect, Stream } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
+import { tmpdir } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { etagMiddleware } from "../src/middleware/etag"
 import { startServer } from "./fixture/server"
@@ -31,7 +31,7 @@ test("emits weak ETag, Cache-Control, and Vary on allowlisted GET/HEAD JSON and 
   const etag = first.headers["etag"]
   expect(etag).toMatch(/^W\/"[A-Za-z0-9_-]+"$/)
   expect(first.headers["cache-control"]).toBe("no-cache")
-  expect(first.headers["vary"]).toBe("Accept-Encoding, Authorization, X-ZoneCode-Directory")
+  expect(first.headers["vary"]).toBe("Accept-Encoding, Authorization, X-ZoneCode-Zone")
 
   const strong = etag!.slice(2)
   for (const ifNoneMatch of [etag!, strong, "*", `"other", ${etag!}`, `w/${strong}`]) {
@@ -42,7 +42,7 @@ test("emits weak ETag, Cache-Control, and Vary on allowlisted GET/HEAD JSON and 
     expect(hit.body._tag).toBe("Empty")
     expect(hit.headers["etag"]).toBe(etag)
     expect(hit.headers["cache-control"]).toBe("no-cache")
-    expect(hit.headers["vary"]).toBe("Accept-Encoding, Authorization, X-ZoneCode-Directory")
+    expect(hit.headers["vary"]).toBe("Accept-Encoding, Authorization, X-ZoneCode-Zone")
   }
 
   const headHit = await runMiddleware("/api/model", HttpServerResponse.jsonUnsafe(payload), {
@@ -77,7 +77,7 @@ test("merges existing Vary tokens without duplicates and preserves wildcard Vary
     "/api/config",
     HttpServerResponse.jsonUnsafe({ ok: true }, { headers: { vary: "Origin, accept-encoding" } }),
   )
-  expect(merged.headers["vary"]).toBe("Origin, accept-encoding, Authorization, X-ZoneCode-Directory")
+  expect(merged.headers["vary"]).toBe("Origin, accept-encoding, Authorization, X-ZoneCode-Zone")
 
   const wildcard = await runMiddleware(
     "/api/config",
@@ -118,14 +118,13 @@ test("skips mutations, unallowlisted paths, existing ETag, no-store, streams, en
 it.live("distinguishes directories, preserves weak ETag across gzip, skips gzip on 304, exposes CORS headers, and leaves /api/event untouched", () =>
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-etag-endpoint-")))
+    const tmpB = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-etag-endpoint-b-")))
     const globalDir = path.join(tmp.path, "global")
-    const projectA = path.join(tmp.path, "project-a")
-    const projectB = path.join(tmp.path, "project-b")
+    const projectA = tmp.path
+    const projectB = tmpB.path
     yield* Effect.promise(() =>
       Promise.all([
         fs.mkdir(globalDir, { recursive: true }),
-        fs.mkdir(projectA, { recursive: true }),
-        fs.mkdir(projectB, { recursive: true }),
       ]),
     )
     const permissions = Array.from({ length: 30 }, (_, i) => ({
@@ -145,7 +144,7 @@ it.live("distinguishes directories, preserves weak ETag across gzip, skips gzip 
     const server = yield* startServer(globalDir)
 
     const urlA = new URL("/api/config", server.base)
-    urlA.searchParams.set("location[directory]", projectA)
+    urlA.searchParams.set("zone", tmp.zone)
     const resA = yield* Effect.promise(() =>
       fetch(urlA, {
         headers: { ...server.headers, "accept-encoding": "gzip", origin: "http://localhost:3001" },
@@ -160,7 +159,7 @@ it.live("distinguishes directories, preserves weak ETag across gzip, skips gzip 
     const varyA = resA.headers.get("vary")?.toLowerCase() ?? ""
     expect(varyA).toContain("accept-encoding")
     expect(varyA).toContain("authorization")
-    expect(varyA).toContain("x-zonecode-directory")
+    expect(varyA).toContain("x-zonecode-zone")
     expect(varyA).toContain("origin")
 
     const resA304 = yield* Effect.promise(() =>
@@ -176,7 +175,7 @@ it.live("distinguishes directories, preserves weak ETag across gzip, skips gzip 
 
     const resB = yield* Effect.promise(() =>
       fetch(new URL("/api/config", server.base), {
-        headers: { ...server.headers, "x-zonecode-directory": encodeURIComponent(projectB) },
+        headers: { ...server.headers, "x-zonecode-zone": tmpB.zone },
       }),
     )
     expect(resB.status).toBe(200)

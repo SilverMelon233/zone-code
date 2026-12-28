@@ -70,6 +70,7 @@ export type ComposerQueue = {
 export type ComposerSession = {
   id: string
   directory: string
+  zone: string
   // The timeline's optimistic prompt: shown on `set` (or `hold` while the send waits for the Location's agents and models),
   // held after `settle` until its admission echo, removed on `clear`.
   handoff: {

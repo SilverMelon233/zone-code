@@ -72,6 +72,7 @@ const NO_CONNECT = selectProviderConnectView({ status: "disposed" })
 
 export const DialogConnectProvider: Component<{
   directory?: string
+  zone?: string
   /** Connects at the server's default Location instead of the current route's directory. */
   defaultLocation?: boolean
   controller?: ReturnType<typeof useProviderConnectController>
@@ -96,7 +97,8 @@ export const DialogConnectProvider: Component<{
   )
 
   const controller = createProviderDialogController({
-    // A sign-in belongs to the Location where it began, even if the route changes underneath it.
+    // A sign-in belongs to the zone where it began, even if the route changes underneath it.
+    zone: props.defaultLocation ? undefined : (props.zone ?? props.directory?.replace(/^\/home\//, "") ?? decode64(params.dir)),
     directory: props.defaultLocation ? undefined : (props.directory ?? decode64(params.dir)),
     standalone: !!props.standalone,
     accounts: !!props.accounts,
@@ -271,6 +273,7 @@ export const DialogConnectProvider: Component<{
               fallback={
                 <ProviderPicker
                   directory={props.directory}
+                  zone={props.zone}
                   group={view().group}
                   onSelect={controller.select}
                   onPrepare={holdFocus}
@@ -313,12 +316,13 @@ const rank = (id: string) => (popularProviders.includes(id) ? popularProviders.i
 
 function ProviderPicker(props: {
   directory?: string
+  zone?: string
   /** Narrows the list to this provider's own sign-in and the providers listed under it. */
   group?: string
   onSelect: (provider: string) => void
   onPrepare?: () => void
 }) {
-  const integrations = useIntegrations(() => props.directory)
+  const integrations = useIntegrations(() => (props.zone ? { zone: props.zone, directory: props.directory ?? `/home/${props.zone}` } : undefined))
   const language = useLanguage()
 
   const [store, setStore] = createStore<{

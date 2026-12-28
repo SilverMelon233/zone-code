@@ -23,6 +23,7 @@ import { tmpdirScoped } from "./fixture/tmpdir"
 import { advance } from "./lib/clock"
 import { it } from "./lib/effect"
 import { eventually } from "./lib/eventually"
+import { localWorkspaceConnector } from "./fixture/location"
 
 const model = Model.Ref.make({ providerID: Provider.ID.make("test"), id: Model.ID.make("video") })
 
@@ -76,9 +77,7 @@ const app = (dir: string, state: State) =>
           ),
           deps: [],
         }),
-      ),
-    ],
-  )
+      ), localWorkspaceConnector ])
 
 const settled = (id: VideoID, step: Duration.Input = "5 seconds") =>
   eventually(

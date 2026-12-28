@@ -157,6 +157,7 @@ function session(input: {
     id: `session-${++sessions.count}`,
     background: input.background,
     directory: "C:/repo",
+    zone: "repo",
     handoff: input.handoff ?? { set() {}, hold() {}, settle() {}, clear() {} },
     current: input.current ?? (() => undefined),
     admitted: input.admitted ?? (() => false),

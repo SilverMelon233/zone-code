@@ -3,7 +3,7 @@ import path from "node:path"
 import { expect } from "bun:test"
 import { Flag } from "@zonecode/core/flag"
 import { Effect } from "effect"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
+import { tmpdir } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
@@ -12,9 +12,8 @@ const request = (input: { channel: "dev" | "latest"; overrides?: string; project
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-flag-endpoint-")))
     const global = path.join(tmp.path, "global")
-    const project = path.join(tmp.path, "project")
+    const project = tmp.path
     yield* Effect.promise(() => fs.mkdir(global))
-    yield* Effect.promise(() => fs.mkdir(project))
     if (input.project)
       yield* Effect.promise(() => Bun.write(path.join(project, "zonecode.json"), JSON.stringify(input.project)))
     const handler = yield* ServerFetch.make({
@@ -25,32 +24,28 @@ const request = (input: { channel: "dev" | "latest"; overrides?: string; project
       models: { fetch: false },
     }).pipe(Effect.provideService(Flag.Overrides, input.overrides))
     const url = new URL("/api/experimental/flag", "http://zonecode.local")
-    url.searchParams.set("location[directory]", project)
+    url.searchParams.set("zone", tmp.zone)
     const response = yield* Effect.promise(() => handler(new Request(url)))
     return { status: response.status, body: yield* Effect.promise(() => response.json()), project }
   })
 
-it.live("reports full_codemode on by default in dev builds", () =>
+it.live("reports sidebar_multi_select on by default in dev builds", () =>
   Effect.gen(function* () {
     const result = yield* request({ channel: "dev" })
     expect(result.status).toBe(200)
     expect(result.body).toEqual({
-      location: expect.objectContaining({ directory: result.project }),
+      zone: expect.objectContaining({ directory: result.project }),
       data: {
-        full_codemode: true,
-        mcp_apps: true,
         sidebar_multi_select: true,
       },
     })
   }),
 )
 
-it.live("reports full_codemode off by default in releases", () =>
+it.live("reports sidebar_multi_select off by default in releases", () =>
   Effect.gen(function* () {
     const result = yield* request({ channel: "latest" })
     expect(result.body.data).toEqual({
-      full_codemode: false,
-      mcp_apps: false,
       sidebar_multi_select: false,
     })
   }),
@@ -58,18 +53,10 @@ it.live("reports full_codemode off by default in releases", () =>
 
 it.live("follows the project's zonecode.json", () =>
   Effect.gen(function* () {
-    const on = yield* request({ channel: "latest", project: { experimental: { full_codemode: true } } })
-    const off = yield* request({ channel: "dev", project: { experimental: { full_codemode: false } } })
-    expect(on.body.data).toEqual({
-      full_codemode: true,
-      mcp_apps: false,
-      sidebar_multi_select: false,
-    })
-    expect(off.body.data).toEqual({
-      full_codemode: false,
-      mcp_apps: true,
-      sidebar_multi_select: true,
-    })
+    const on = yield* request({ channel: "latest", project: { experimental: { sidebar_multi_select: true } } })
+    const off = yield* request({ channel: "dev", project: { experimental: { sidebar_multi_select: false } } })
+    expect(on.body.data).toEqual({ sidebar_multi_select: true })
+    expect(off.body.data).toEqual({ sidebar_multi_select: false })
   }),
 )
 
@@ -77,26 +64,18 @@ it.live("lets ZONECODE_FLAGS override config", () =>
   Effect.gen(function* () {
     const on = yield* request({
       channel: "latest",
-      overrides: "full_codemode",
-      project: { experimental: { full_codemode: false } },
+      overrides: "sidebar_multi_select",
+      project: { experimental: { sidebar_multi_select: false } },
     })
-    const off = yield* request({ channel: "dev", overrides: "-full_codemode" })
-    expect(on.body.data).toEqual({
-      full_codemode: true,
-      mcp_apps: false,
-      sidebar_multi_select: false,
-    })
-    expect(off.body.data).toEqual({
-      full_codemode: false,
-      mcp_apps: true,
-      sidebar_multi_select: true,
-    })
+    const off = yield* request({ channel: "dev", overrides: "-sidebar_multi_select" })
+    expect(on.body.data).toEqual({ sidebar_multi_select: true })
+    expect(off.body.data).toEqual({ sidebar_multi_select: false })
   }),
 )
 
 it.live("only reports allowlisted flags", () =>
   Effect.gen(function* () {
     const result = yield* request({ channel: "dev", overrides: "all" })
-    expect(Object.keys(result.body.data)).toEqual(["full_codemode", "mcp_apps", "sidebar_multi_select"])
+    expect(Object.keys(result.body.data)).toEqual(["sidebar_multi_select"])
   }),
 )

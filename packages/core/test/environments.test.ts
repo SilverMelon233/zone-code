@@ -36,7 +36,7 @@ import { SessionMessage } from "@zonecode/schema/session-message"
 import { Tool } from "@zonecode/schema/tool"
 import { Global } from "@zonecode/util/global"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 import { eventually } from "./lib/eventually"
@@ -92,7 +92,7 @@ const buildLayer = (options: {
   readonly directory: AbsolutePath
   readonly dataDirectory?: string
   readonly workspaceID?: Workspace.ID
-  readonly driver: WorkspaceDriver.Interface
+  readonly driver?: WorkspaceDriver.Interface
   readonly drivers?: Readonly<Record<string, WorkspaceDriver.Interface>>
   readonly machinesFlag?: boolean
   readonly denyExternal?: boolean
@@ -113,16 +113,22 @@ const buildLayer = (options: {
       Workspace.node,
     ]),
     [
-      ...(options.environment
-        ? [Environment.node.replace(Layer.succeed(Environment.Service, options.environment))]
-        : []),
+      Environment.node.replace(
+        Layer.succeed(
+          Environment.Service,
+          options.environment ??
+            (options.workspaceID
+              ? Environment.workspace(options.workspaceID, makeMemoryDriver())
+              : Environment.local(hostSpawner)),
+        ),
+      ),
       ...(options.keepWarm !== undefined
         ? [Workspace.node.replace(Workspace.configured({ keepWarm: options.keepWarm, pollInterval: null }))]
         : []),
       Location.node.replace(
         Layer.succeed(
           Location.Service,
-          Location.Service.of(location({ directory: options.directory, workspaceID: options.workspaceID })),
+          Location.Service.of(location(Location.Ref.make({ zone: "test", directory: options.directory }))),
         ),
       ),
       Global.node.replace(
@@ -153,11 +159,20 @@ const buildLayer = (options: {
             ),
           ]
         : []),
-      WorkspaceConnector.node.replace(Workspace.connectorNode),
-      WorkspaceDriver.node.replace(WorkspaceDriver.registryNode({ fake: options.driver, ...options.drivers })),
-    ],
-  )
+      ...(options.driver || options.drivers
+        ? [
+            WorkspaceConnector.node.replace(Workspace.connectorNode),
+            WorkspaceDriver.node.replace(
+              WorkspaceDriver.registryNode({
+                ...(options.driver ? { fake: options.driver } : {}),
+                ...options.drivers,
+              }),
+            ),
+          ]
+        : []),
+      localWorkspaceConnector ])
 
+const hostSpawner = ChildProcessSpawner.make(() => Effect.die("unused host spawn"))
 const it = testEffect(Layer.empty)
 
 const invocation = (sessionID: SessionSchema.ID, tag: string) => ({
@@ -245,8 +260,8 @@ describe("Environments", () => {
         const environments = yield* Environments.Service
         const workspaces = yield* Workspace.Service
         const access = yield* FileAccess.Service
+        const wrkID = yield* workspaces.create({ id: Workspace.ID.make("wrk_test_zone"), provider: "fake" })
 
-        const wrkID = yield* workspaces.create({ provider: "fake" })
         const wrkEnvID = Environment.ID.make(wrkID)
         expect(yield* environments.availability(wrkEnvID)).toEqual({ _tag: "Cold" })
         const sandbox = yield* environments.get(wrkEnvID)
@@ -298,7 +313,7 @@ describe("Environments", () => {
         const environments = yield* Environments.Service
         const workspaces = yield* Workspace.Service
         const access = yield* FileAccess.Service
-        const wrkID = yield* workspaces.create({ provider: "fake" })
+        const wrkID = yield* workspaces.create({ id: Workspace.ID.make("wrk_test_zone"), provider: "fake" })
         const sandbox = yield* environments.get(Environment.ID.make(wrkID))
 
         const localTarget = yield* access.resolve({ path: `local:${tmp.path}/spill.txt`, kind: "file" }).pipe(
@@ -364,7 +379,7 @@ describe("Environments", () => {
       yield* Effect.gen(function* () {
         const workspaces = yield* Workspace.Service
         const access = yield* FileAccess.Service
-        const wrkID = yield* workspaces.create({ provider: "fake" })
+        const wrkID = yield* workspaces.create({ id: Workspace.ID.make("wrk_test_zone"), provider: "fake" })
 
         const denied = yield* access
           .authorizeRead(`${wrkID}:/workspace/secret.txt`, {
@@ -490,7 +505,7 @@ describe("Environments", () => {
     }),
   )
 
-  it.live("skips AGENTS.md probe on a cold lazy sandbox and loads it once connected", () =>
+  it.live("skips zone ZONEINFO/README/DEVELOP probe on a cold lazy sandbox and loads them once connected", () =>
     Effect.gen(function* () {
       const tmp = yield* tmpdirScoped()
       const calls: string[] = []
@@ -504,6 +519,7 @@ describe("Environments", () => {
 
         const dir = AbsolutePath.make(tmp.path)
         const sessionID = SessionSchema.ID.make("ses_lazy_sandbox_inst")
+        const wrkID = yield* workspaces.create({ id: Workspace.ID.make("wrk_test_zone"), provider: "fake" })
         yield* db
           .insert(ProjectTable)
           .values({ id: Project.ID.global, worktree: dir, sandboxes: [] })
@@ -512,14 +528,13 @@ describe("Environments", () => {
           .pipe(Effect.orDie)
         yield* db
           .insert(SessionTable)
-          .values({ id: sessionID, project_id: Project.ID.global, directory: dir, slug: "lazy", version: "test" })
+          .values({ id: sessionID, project_id: Project.ID.global, directory: dir, workspace_id: wrkID, slug: "lazy", version: "test" })
           .run()
           .pipe(Effect.orDie)
 
-        const wrkID = yield* workspaces.create({ provider: "fake" })
         const wrkEnvID = Environment.ID.make(wrkID)
         const sandbox = yield* environments.get(wrkEnvID)
-        const cwd: SessionCwd.Resolved = { absolute: AbsolutePath.make("/workspace"), environment: sandbox }
+        const cwd: SessionCwd.Resolved = { absolute: AbsolutePath.make(tmp.path), environment: sandbox }
 
         // Step 1: sandbox is cold -> instruction read returns removed without waking or provisioning.
         const coldList = yield* cwdInstructions.load(cwd, sessionID)
@@ -527,17 +542,21 @@ describe("Environments", () => {
         expect(coldObs.current["core/cwd-instructions"]).toBeUndefined()
         expect(calls).toEqual([])
 
-        // First tool wakes the sandbox and writes AGENTS.md.
-        yield* sandbox.files.mkdir("/workspace")
-        yield* sandbox.files.write("/workspace/AGENTS.md", bytes("Sandbox rules"))
+        // First tool wakes the sandbox and writes the zone instruction files.
+        yield* sandbox.files.mkdir(tmp.path)
+        yield* sandbox.files.write(`${tmp.path}/ZONEINFO.md`, bytes("Sandbox info"))
+        yield* sandbox.files.write(`${tmp.path}/README.md`, bytes("Sandbox guide"))
+        yield* sandbox.files.write(`${tmp.path}/DEVELOP.md`, bytes("Sandbox rules"))
         expect(calls).toEqual(["create", "connect"])
 
-        // Step 2: sandbox is now ready -> AGENTS.md loads automatically.
+        // Step 2: sandbox is now ready -> ZONEINFO.md, README.md and DEVELOP.md load automatically.
         const warmList = yield* cwdInstructions.load(cwd, sessionID)
         const warmObs = yield* InstructionState.observe(db, warmList, sessionID)
         expect(warmObs.current["core/cwd-instructions"]).toBeDefined()
         const rendered = yield* readInitial(warmList)
-        expect(rendered.text).toContain(`Instructions from: ${wrkID}:/workspace/AGENTS.md\nSandbox rules`)
+        expect(rendered.text).toContain("Sandbox info")
+        expect(rendered.text).toContain("Sandbox guide")
+        expect(rendered.text).toContain("Sandbox rules")
       }).pipe(Effect.provide(layer))
     }),
   )
@@ -667,7 +686,7 @@ describe("Environments", () => {
           const workspaces = yield* Workspace.Service
           const access = yield* FileAccess.Service
 
-          const wrkID = yield* workspaces.create({ provider: "fake" })
+          const wrkID = yield* workspaces.create({ id: Workspace.ID.make("wrk_test_zone"), provider: "fake" })
           const wrkEnvID = Environment.ID.make(wrkID)
           const sandbox = yield* environments.get(wrkEnvID)
 
@@ -710,7 +729,7 @@ describe("Environments", () => {
         const environments = yield* Environments.Service
         const workspaces = yield* Workspace.Service
 
-        const wrkID = yield* workspaces.create({ provider: "fake" })
+        const wrkID = yield* workspaces.create({ id: Workspace.ID.make("wrk_test_zone"), provider: "fake" })
         const sandbox = yield* environments.get(Environment.ID.make(wrkID))
 
         expect(sandbox.rg).toBeUndefined()
@@ -735,7 +754,7 @@ describe("Environments", () => {
       yield* Effect.gen(function* () {
         const workspaces = yield* Workspace.Service
         const access = yield* FileAccess.Service
-        const wrkID = yield* workspaces.create({ provider: "fake" })
+        const wrkID = yield* workspaces.create({ id: Workspace.ID.make("wrk_test_zone"), provider: "fake" })
 
         const target = yield* access.resolve({ path: `${wrkID}:/workspace/hello.txt`, kind: "file" })
         expect(target.environment.id).toBe(Environment.ID.make(wrkID))
@@ -886,7 +905,7 @@ describe("Environments", () => {
           expect(ghostAvail._tag).toBe("Unavailable")
           if (ghostAvail._tag === "Unavailable") expect(ghostAvail.error).toBeInstanceOf(Workspace.NotFound)
 
-          const wrkID = yield* workspaces.create({ provider: "fake" })
+          const wrkID = yield* workspaces.create({ id: Workspace.ID.make("wrk_test_zone"), provider: "fake" })
           const wrkEnvID = Environment.ID.make(wrkID)
           expect(yield* environments.has(wrkEnvID)).toBe(true)
           expect(yield* environments.availability(wrkEnvID)).toEqual({ _tag: "Cold" })

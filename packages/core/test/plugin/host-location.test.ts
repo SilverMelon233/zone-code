@@ -11,7 +11,6 @@ import { AbsolutePath } from "@zonecode/core/schema"
 import { WebSearch } from "@zonecode/core/websearch"
 import type { Plugin as PluginDefinition } from "@zonecode/plugin/effect"
 import { Context, Effect } from "effect"
-import { tmpdirScoped } from "../fixture/tmpdir"
 import { testEffect } from "../lib/effect"
 import { PluginTestLayer } from "./fixture"
 
@@ -24,11 +23,11 @@ const integrationID = Integration.ID.make("other-integration")
 const methodID = Integration.MethodID.make("other-method")
 const searchID = WebSearch.ID.make("other-search")
 
-type Input = { readonly location?: { readonly directory: string } }
+type Input = { readonly zone?: string }
 type Read = (
   host: PluginDefinition.Context,
   input: Input,
-) => Effect.Effect<{ readonly location: { readonly directory: string }; readonly data: unknown }, unknown>
+) => Effect.Effect<{ readonly zone: { readonly zone: string; readonly directory: string }; readonly data: unknown }, unknown>
 
 // Each read names something registered only in the other Location, when its service can hold one.
 const reads: Record<string, { readonly read: Read; readonly includes?: string }> = {
@@ -61,13 +60,13 @@ const setup = Effect.gen(function* () {
   const plugins = yield* Plugin.Service
   const location = yield* Location.Service
   const locations = yield* LocationServiceMap.Service
-  const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
-  const context = yield* locations.contextEffect(Location.Ref.make({ directory }))
+  const directory = AbsolutePath.make("/home/other")
+  const context = yield* locations.contextEffect(Location.Ref.make({ zone: "other", directory }))
   return {
     host: yield* PluginHost.make(plugins, "test"),
     other: yield* PluginHost.make(Context.get(context, Plugin.Service), "test").pipe(Effect.provide(context)),
     own: location.directory,
-    requested: { location: { directory } },
+    requested: { zone: "other" },
   }
 })
 
@@ -80,7 +79,7 @@ it.effect("reads from the requested location", () =>
     yield* other.command.transform((editor) => editor.add({ name: "other-command", execute: () => Effect.void }))
     yield* other.integration.transform((editor) => editor.update(integrationID, () => {}))
     yield* other.reference.transform((editor) =>
-      editor.add("other-reference", { type: "local", path: requested.location.directory }),
+      editor.add("other-reference", { type: "local", path: "/home/other" }),
     )
     yield* other.vcs.transform((editor) => {
       editor.add({
@@ -104,13 +103,13 @@ it.effect("reads from the requested location", () =>
 
     for (const [name, { read, includes }] of Object.entries(reads)) {
       const result = yield* read(host, requested)
-      expect({ name, directory: result.location.directory }).toEqual({ name, directory: requested.location.directory })
+      expect({ name, directory: result.zone.directory }).toEqual({ name, directory: "/home/other" })
       if (includes) expect(JSON.stringify(result.data), name).toContain(includes)
 
       // Without a location, the read stays in the plugin's own, where none of these exist.
       const current = yield* read(host, {}).pipe(Effect.option)
       if (current._tag === "None") continue
-      expect({ name, directory: current.value.location.directory }).toEqual({ name, directory: own })
+      expect({ name, directory: current.value.zone.directory }).toEqual({ name, directory: own })
       if (includes) expect(JSON.stringify(current.value.data) ?? "", name).not.toContain(includes)
     }
   }),
@@ -144,7 +143,7 @@ it.effect("connects integrations in the requested location", () =>
     const connect = host.integration.oauth.connect({ ...input, methodID })
     const cancelled = { ...input, attemptID: (yield* connect).data.attemptID }
     expect((yield* host.integration.oauth.status(cancelled)).data.status).toBe("pending")
-    expect(yield* host.integration.oauth.status({ ...cancelled, location: undefined }).pipe(Effect.isFailure)).toBe(
+    expect(yield* host.integration.oauth.status({ ...cancelled, zone: "test" }).pipe(Effect.isFailure)).toBe(
       true,
     )
     yield* host.integration.oauth.cancel(cancelled)

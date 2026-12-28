@@ -6,10 +6,10 @@ import { turn, until } from "./fixture/turn"
 
 type Listener = Parameters<CreateDataInput["event"]["listen"]>[0]
 
-/** A data store over a fake server whose flag endpoint answers with `flag(directory)`. */
+/** A data store over a fake server whose flag endpoint answers with `flag(zone)`. */
 function setup(
-  flag: (directory: string) => Response | Promise<Response>,
-  resolve: (directory: string) => string = (directory) => directory,
+  flag: (zone: string) => Response | Promise<Response>,
+  resolve: (zone: string) => string = (zone) => zone,
 ) {
   const listeners = new Set<Listener>()
   const requests: string[] = []
@@ -18,18 +18,18 @@ function setup(
     fetch: async (input, init) => {
       const request = input instanceof Request ? input : new Request(input, init)
       const url = new URL(request.url)
-      const directory = url.searchParams.get("location[directory]") ?? "/project"
-      const location = { directory: resolve(directory) }
-      requests.push(`${url.pathname} ${directory}`)
-      if (url.pathname === "/api/experimental/flag") return flag(directory)
-      if (url.pathname === "/api/location") return Response.json(location)
+      const requested = url.searchParams.get("zone") ?? "project"
+      const zoneName = resolve(requested)
+      const zone = { zone: zoneName, directory: `/home/${zoneName}` }
+      requests.push(`${url.pathname} ${requested}`)
+      if (url.pathname === "/api/experimental/flag") return flag(requested)
+      if (url.pathname === "/api/location")
+        return Response.json({ ...zone, project: { id: zoneName, directory: zone.directory, canonical: zone.directory } })
       if (url.pathname === "/api/project" || url.pathname === "/api/session/active")
         return Response.json(url.pathname === "/api/project" ? [] : {})
-      if (url.pathname === "/api/mcp/resource")
-        return Response.json({ location, data: { resources: [], templates: [] } })
-      if (url.pathname === "/api/vcs") return Response.json({ location, data: {} })
-      if (url.pathname === "/api/shell") return Response.json({ location, data: [] })
-      return Response.json({ location, data: [] })
+      if (url.pathname === "/api/vcs") return Response.json({ zone, data: {} })
+      if (url.pathname === "/api/shell") return Response.json({ zone, data: [] })
+      return Response.json({ zone, data: [] })
     },
   })
   const root = createRoot((dispose) => {
@@ -52,23 +52,24 @@ function setup(
     }
   })
   const emit = (event: ZoneCodeEvent) => listeners.forEach((listener) => listener({ name: event.type, details: event }))
-  const count = (directory?: string) =>
+  const count = (zone?: string) =>
     requests.filter((request) =>
-      directory ? request === `/api/experimental/flag ${directory}` : request.startsWith("/api/experimental/flag "),
+      zone ? request === `/api/experimental/flag ${zone}` : request.startsWith("/api/experimental/flag "),
     ).length
   return { ...root, emit, count, requests }
 }
 
-test("syncs a location's flags with the location and reads them", async () => {
+test("syncs a zone's flags with the zone and reads them", async () => {
   const state = { enabled: true }
-  const app = setup((directory) => Response.json({ location: { directory }, data: { full_codemode: state.enabled } }))
+  const app = setup((zone) => Response.json({ zone: { zone, directory: `/home/${zone}` }, data: { sidebar_multi_select: state.enabled } }))
+  const ref = { zone: "project", directory: "/home/project" }
   try {
-    expect(app.data.location.flag("full_codemode")).toBe(false)
-    await app.data.location.sync({ directory: "/project" })
+    expect(app.data.location.flag("sidebar_multi_select", ref)).toBe(false)
+    await app.data.location.sync(ref)
     expect(app.count()).toBe(1)
-    expect(app.data.location.flags.list({ directory: "/project" })).toEqual({ full_codemode: true })
-    expect(app.data.location.flag("full_codemode", { directory: "/project" })).toBe(true)
-    expect(app.data.location.flag("unknown", { directory: "/project" })).toBe(false)
+    expect(app.data.location.flags.list(ref)).toEqual({ sidebar_multi_select: true })
+    expect(app.data.location.flag("sidebar_multi_select", ref)).toBe(true)
+    expect(app.data.location.flag("unknown", ref)).toBe(false)
   } finally {
     app.dispose()
   }
@@ -76,19 +77,19 @@ test("syncs a location's flags with the location and reads them", async () => {
 
 test("refreshes flags on config.updated and reconnect", async () => {
   const state = { enabled: false }
-  const app = setup((directory) => Response.json({ location: { directory }, data: { full_codemode: state.enabled } }))
-  const location = { directory: "/project" }
+  const app = setup((zone) => Response.json({ zone: { zone, directory: `/home/${zone}` }, data: { sidebar_multi_select: state.enabled } }))
+  const location = { zone: "project", directory: "/home/project" }
   try {
     await app.data.location.flags.sync(location)
-    expect(app.data.location.flag("full_codemode", location)).toBe(false)
+    expect(app.data.location.flag("sidebar_multi_select", location)).toBe(false)
 
     state.enabled = true
-    app.emit({ id: "evt_config", created: 1, type: "config.updated", location, data: {} })
-    await until(() => app.data.location.flag("full_codemode", location))
+    app.emit({ id: "evt_config", created: 1, type: "config.updated", zone: location, data: {} })
+    await until(() => app.data.location.flag("sidebar_multi_select", location))
 
     state.enabled = false
     app.emit({ id: "evt_connected", created: 2, type: "server.connected", data: {} } as ZoneCodeEvent)
-    await until(() => !app.data.location.flag("full_codemode", location))
+    await until(() => !app.data.location.flag("sidebar_multi_select", location))
     expect(app.count()).toBe(3)
   } finally {
     app.dispose()
@@ -97,23 +98,23 @@ test("refreshes flags on config.updated and reconnect", async () => {
 
 test("location.shutdown invalidates flags without fetching, so an evicted location isn't booted again", async () => {
   const state = { enabled: true }
-  const app = setup((directory) => Response.json({ location: { directory }, data: { full_codemode: state.enabled } }))
-  const location = { directory: "/project" }
+  const app = setup((zone) => Response.json({ zone: { zone, directory: `/home/${zone}` }, data: { sidebar_multi_select: state.enabled } }))
+  const location = { zone: "project", directory: "/home/project" }
   try {
     await app.data.location.flags.sync(location)
     expect(app.count()).toBe(1)
 
     state.enabled = false
-    app.emit({ id: "evt_shutdown", created: 1, type: "location.shutdown", location, data: {} })
+    app.emit({ id: "evt_shutdown", created: 1, type: "location.shutdown", zone: location, data: {} })
     app.emit({ id: "evt_connected", created: 2, type: "server.connected", data: {} } as ZoneCodeEvent)
     await turn()
     expect(app.count()).toBe(1)
     // The last value stays until the location syncs again.
-    expect(app.data.location.flag("full_codemode", location)).toBe(true)
+    expect(app.data.location.flag("sidebar_multi_select", location)).toBe(true)
 
     await app.data.location.sync(location)
     expect(app.count()).toBe(2)
-    expect(app.data.location.flag("full_codemode", location)).toBe(false)
+    expect(app.data.location.flag("sidebar_multi_select", location)).toBe(false)
   } finally {
     app.dispose()
   }
@@ -121,18 +122,18 @@ test("location.shutdown invalidates flags without fetching, so an evicted locati
 
 test("config.updated from a location that shut down refreshes its flags again", async () => {
   const state = { enabled: true }
-  const app = setup((directory) => Response.json({ location: { directory }, data: { full_codemode: state.enabled } }))
-  const location = { directory: "/project" }
+  const app = setup((zone) => Response.json({ zone: { zone, directory: `/home/${zone}` }, data: { sidebar_multi_select: state.enabled } }))
+  const location = { zone: "project", directory: "/home/project" }
   try {
     await app.data.location.flags.sync(location)
     state.enabled = false
-    app.emit({ id: "evt_shutdown", created: 1, type: "location.shutdown", location, data: {} })
+    app.emit({ id: "evt_shutdown", created: 1, type: "location.shutdown", zone: location, data: {} })
     app.emit({ id: "evt_connected", created: 2, type: "server.connected", data: {} } as ZoneCodeEvent)
     await turn()
     expect(app.count()).toBe(1)
 
-    app.emit({ id: "evt_config", created: 3, type: "config.updated", location, data: {} })
-    await until(() => !app.data.location.flag("full_codemode", location))
+    app.emit({ id: "evt_config", created: 3, type: "config.updated", zone: location, data: {} })
+    await until(() => !app.data.location.flag("sidebar_multi_select", location))
     expect(app.count()).toBe(2)
   } finally {
     app.dispose()
@@ -142,9 +143,9 @@ test("config.updated from a location that shut down refreshes its flags again", 
 test("an older server without the endpoint reports every flag off without failing sync", async () => {
   const app = setup(() => new Response(null, { status: 404 }))
   try {
-    await app.data.location.sync({ directory: "/project" })
-    expect(app.data.location.flags.list({ directory: "/project" })).toEqual({})
-    expect(app.data.location.flag("full_codemode", { directory: "/project" })).toBe(false)
+    await app.data.location.sync({ zone: "project", directory: "/home/project" })
+    expect(app.data.location.flags.list({ zone: "project", directory: "/home/project" })).toEqual({})
+    expect(app.data.location.flag("sidebar_multi_select", { zone: "project", directory: "/home/project" })).toBe(false)
   } finally {
     app.dispose()
   }
@@ -158,9 +159,10 @@ test("a missing location still fails the flag sync", async () => {
     ),
   )
   try {
-    const error = await app.data.location.flags.sync({ directory: "/gone" }).catch((error: unknown) => error)
+    const gone = { zone: "/gone", directory: "/home/gone" }
+    const error = await app.data.location.flags.sync(gone).catch((error: unknown) => error)
     expect(error).toMatchObject({ _tag: "LocationNotFoundError" })
-    expect(app.data.location.flags.list({ directory: "/gone" })).toBeUndefined()
+    expect(app.data.location.flags.list(gone)).toBeUndefined()
   } finally {
     app.dispose()
   }
@@ -174,54 +176,54 @@ test("server errors and malformed flag responses still fail the flag sync", asyn
     const app = setup(response)
     try {
       expect(
-        await app.data.location.flags.sync({ directory: "/project" }).then(
+        await app.data.location.flags.sync({ zone: "project", directory: "/home/project" }).then(
           () => undefined,
           (error: unknown) => error,
         ),
       ).toBeDefined()
-      expect(app.data.location.flags.list({ directory: "/project" })).toBeUndefined()
+      expect(app.data.location.flags.list({ zone: "project", directory: "/home/project" })).toBeUndefined()
     } finally {
       app.dispose()
     }
   }
 })
 
-test("keeps each location's flags apart", async () => {
-  const app = setup((directory) =>
-    Response.json({ location: { directory }, data: { full_codemode: directory === "/on" } }),
+test("keeps each zone's flags apart", async () => {
+  const app = setup((zone) =>
+    Response.json({ zone: { zone, directory: `/home/${zone}` }, data: { sidebar_multi_select: zone === "on" } }),
   )
   try {
     await Promise.all([
-      app.data.location.flags.sync({ directory: "/on" }),
-      app.data.location.flags.sync({ directory: "/off" }),
+      app.data.location.flags.sync({ zone: "on", directory: "/home/on" }),
+      app.data.location.flags.sync({ zone: "off", directory: "/home/off" }),
     ])
-    expect(app.data.location.flag("full_codemode", { directory: "/on" })).toBe(true)
-    expect(app.data.location.flag("full_codemode", { directory: "/off" })).toBe(false)
+    expect(app.data.location.flag("sidebar_multi_select", { zone: "on", directory: "/home/on" })).toBe(true)
+    expect(app.data.location.flag("sidebar_multi_select", { zone: "off", directory: "/home/off" })).toBe(false)
   } finally {
     app.dispose()
   }
 })
 
-test("syncing via a non-canonical directory stores flags under the canonical key through config, shutdown, and reconnect", async () => {
+test("syncing a zone stores flags through config, shutdown, and reconnect", async () => {
   const state = { enabled: true }
-  const app = setup(
-    () => Response.json({ location: { directory: "/real" }, data: { full_codemode: state.enabled } }),
-    (directory) => (directory === "/alias" ? "/real" : directory),
+  const app = setup((zone) =>
+    Response.json({ zone: { zone, directory: `/home/${zone}` }, data: { sidebar_multi_select: state.enabled } }),
   )
+  const real = { zone: "real", directory: "/home/real" }
   try {
-    await app.data.location.sync({ directory: "/alias" })
+    await app.data.location.sync(real)
     expect(app.count()).toBe(1)
-    expect(app.requests).toContain("/api/experimental/flag /real")
-    expect(app.data.location.flags.list({ directory: "/real" })).toEqual({ full_codemode: true })
-    expect(app.data.location.flag("full_codemode", { directory: "/alias" })).toBe(true)
+    expect(app.requests).toContain("/api/experimental/flag real")
+    expect(app.data.location.flags.list(real)).toEqual({ sidebar_multi_select: true })
+    expect(app.data.location.flag("sidebar_multi_select", real)).toBe(true)
 
     state.enabled = false
-    app.emit({ id: "evt_config", created: 1, type: "config.updated", location: { directory: "/real" }, data: {} })
-    await until(() => !app.data.location.flag("full_codemode", { directory: "/real" }))
-    expect(app.data.location.flag("full_codemode", { directory: "/alias" })).toBe(false)
+    app.emit({ id: "evt_config", created: 1, type: "config.updated", zone: real, data: {} })
+    await until(() => !app.data.location.flag("sidebar_multi_select", real))
+    expect(app.data.location.flag("sidebar_multi_select", real)).toBe(false)
     expect(app.count()).toBe(2)
 
-    app.emit({ id: "evt_shutdown", created: 2, type: "location.shutdown", location: { directory: "/real" }, data: {} })
+    app.emit({ id: "evt_shutdown", created: 2, type: "location.shutdown", zone: real, data: {} })
     app.setStatus("reconnecting")
     app.setStatus("connected")
     app.emit({ id: "evt_connected", created: 3, type: "server.connected", data: {} } as ZoneCodeEvent)
@@ -235,15 +237,15 @@ test("syncing via a non-canonical directory stores flags under the canonical key
 test("location.sync does not wait on flags before starting the other location reads", async () => {
   const pending = Promise.withResolvers<Response>()
   const app = setup(() => pending.promise)
-  const location = { directory: "/project" }
+  const location = { zone: "project", directory: "/home/project" }
   try {
     await app.data.location.syncInfo(location)
     const syncing = app.data.location.sync(location)
-    await until(() => app.requests.includes("/api/vcs /project"))
-    expect(app.requests).toContain("/api/experimental/flag /project")
-    pending.resolve(Response.json({ location, data: { full_codemode: true } }))
+    await until(() => app.requests.includes("/api/vcs project"))
+    expect(app.requests).toContain("/api/experimental/flag project")
+    pending.resolve(Response.json({ zone: location, data: { sidebar_multi_select: true } }))
     await syncing
-    expect(app.data.location.flag("full_codemode", location)).toBe(true)
+    expect(app.data.location.flag("sidebar_multi_select", location)).toBe(true)
   } finally {
     app.dispose()
   }

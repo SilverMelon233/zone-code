@@ -32,7 +32,7 @@ it.live("updates session metadata through PATCH", () =>
   Effect.gen(function* () {
     const request = yield* makeRequest()
     const created = Schema.decodeUnknownSync(SessionResponse)(
-      yield* request("/api/session", "POST", { metadata: { source: "create", stale: true } }),
+      yield* request("/api/session", "POST", { metadata: { source: "create", stale: true }, zone: "zone001" }),
     )
     yield* request(`/api/session/${created.data.id}`, "PATCH", { metadata: { source: "patch" } })
     const updated = Schema.decodeUnknownSync(SessionResponse)(yield* request(`/api/session/${created.data.id}`, "GET"))
@@ -44,7 +44,7 @@ it.live("updates session metadata through PATCH", () =>
 it.live("archives and unarchives a session through PATCH", () =>
   Effect.gen(function* () {
     const request = yield* makeRequest()
-    const created = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", "POST", {}))
+    const created = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", "POST", { zone: "zone001" }))
     const get = () =>
       request(`/api/session/${created.data.id}`, "GET").pipe(
         Effect.map((body) => Schema.decodeUnknownSync(SessionResponse)(body).data),

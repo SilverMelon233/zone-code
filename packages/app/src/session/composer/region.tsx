@@ -466,9 +466,9 @@ export function ActiveSessionComposerRegion(props: {
       const ref = location().missing
       const info = props.session.data.info()
 
-      if (!ref || !info || !sameDirectory(info.location.directory, ref.directory)) return
+      if (!ref || !info || !sameDirectory(info.zone.directory, ref.directory)) return
 
-      return { directory: info.location.directory, sessionID: info.id, projectID: info.projectID }
+      return { directory: info.zone.directory, sessionID: info.id, projectID: info.projectID }
     },
     undefined,
     {
@@ -479,7 +479,7 @@ export function ActiveSessionComposerRegion(props: {
     },
   )
 
-  const providers = useProviders(() => props.session.data.info()?.location.directory)
+  const providers = useProviders(() => props.session.data.info()?.zone)
 
   const modelLabels = createMemo(() =>
     composerModelLabels(
@@ -540,20 +540,13 @@ export function ActiveSessionComposerRegion(props: {
     ),
   )
 
-  const scripts = createMemo<SessionActivityItem[]>((previous = []) =>
-    reuseActivityItems(
-      previous,
-      props.model.region.state.background.scripts().map((task) => ({ ...task, key: task.id, target: task.id })),
-    ),
-  )
-
   const alignment = useComposerLaneAlignment()
   // Matches the server: the highest-priority document that sets `experimental` decides. Migrated V1 sessions keep their
   // old `todowrite` calls, so without this check their last plan would come back.
 
   const todoEnabled = () =>
     data.location.config
-      .list({ directory: location().directory })
+      .list(location().ref)
       ?.flatMap((entry) => (entry.type === "document" && entry.info.experimental ? [entry.info.experimental] : []))
       .at(-1)?.todo === true
 
@@ -580,11 +573,10 @@ export function ActiveSessionComposerRegion(props: {
           ...(subagent.jobs ?? []).map(background.cancelJob),
         ]),
       ),
-      Match.when({ type: "script" }, (script) => background.cancelJob(script.target)),
       Match.orElse((shell) =>
         server.api.shell.remove({
           id: shell.target,
-          location: { directory: data.shell.get(shell.target)?.location.directory ?? location().directory },
+          zone: data.shell.get(shell.target)?.location.zone ?? location().zone,
         }),
       ),
     )
@@ -608,7 +600,7 @@ export function ActiveSessionComposerRegion(props: {
     },
     output: (input: ShellOutputInput) => server.api.shell.output(input),
     ended: (id: string) =>
-      server.api.shell.get({ id, location: { directory: location().directory } }).then(
+      server.api.shell.get({ id, zone: location().zone }).then(
         (response) => ({
           status: response.data.status === "running" ? ("killed" as const) : response.data.status,
           exit: response.data.exit,
@@ -670,7 +662,6 @@ export function ActiveSessionComposerRegion(props: {
             <SessionActivityChips
               subagents={subagents()}
               shells={shells()}
-              scripts={scripts()}
               shell={shell}
               onOpen={(item) => {
                 const current = props.session.identity.params.id

@@ -2,7 +2,6 @@ import fs from "fs/promises"
 import path from "path"
 import { describe, expect } from "bun:test"
 import { Effect, Layer } from "effect"
-import { CodeModeTool } from "@zonecode/core/codemode/tool"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { FSUtil } from "@zonecode/util/fs-util"
@@ -29,7 +28,8 @@ import { WriteTool } from "@zonecode/core/tool/plugin/write"
 import { elsewhere } from "./fixture/target-environment"
 import { withTempDir } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
-import { executeTool, noToolCalls, registerToolPlugin, toolIdentity } from "./lib/tool"
+import { executeTool, registerToolPlugin, toolIdentity } from "./lib/tool"
+import { localWorkspaceConnector } from "./fixture/location"
 
 const fileToolsNode = makeLocationNode({
   name: "test/file-tool-plugins",
@@ -116,65 +116,7 @@ describe("file tools", () => {
             ...other.replacements,
             Formatter.node.replace(Layer.mock(Formatter.Service, { file: () => Effect.succeed(false) })),
             Config.node.replace(Config.testLayer()),
-            Global.node.replace(Global.layerWith({ data: Global.Path.data })),
-          ]),
-        ),
-      )
-    }),
-  )
-})
-
-describe("Code Mode Bun", () => {
-  it.live("reads, writes and deletes in the resolved target's environment, not the session's", () =>
-    withTempDir((tmp) => {
-      const file = path.join(tmp.path, "notes.txt")
-      const other = elsewhere(tmp.path)
-
-      return Effect.gen(function* () {
-        yield* Effect.promise(() => fs.writeFile(file, "session\n"))
-        const result = yield* CodeModeTool.create({
-          inventory: { tools: new Map() },
-          mode: { full: true, agents: false },
-          executeTool: () => Effect.die("The program calls no tools."),
-          permission: yield* Permission.Service,
-          services: yield* CodeModeTool.services,
-        }).execute(
-          {
-            code: `const written = await Bun.write("notes.txt", "one\\n")
-              const notes = Bun.file("notes.txt")
-              const stat = await notes.stat()
-              const first = [written, notes.size, await notes.text(), await notes.exists(), stat.size, stat.isFile()]
-              await Bun.write("notes.txt", "two\\n")
-              const second = await notes.text()
-              await notes.delete()
-              return [...first, second, await notes.exists(), new Bun.Glob("notes.txt").scanSync()]`,
-          },
-          { sessionID, ...toolIdentity, id: Tool.CallID.make("call_bun"), progress: () => Effect.void, tool: noToolCalls },
-        )
-
-        expect(JSON.parse(result.output.output)).toEqual([4, 4, "one\n", true, 4, true, "two\n", false, []])
-        expect(other.assertions).toMatchObject([
-          { action: "edit", metadata: { files: [{ status: "added", patch: expect.stringContaining("+one") }] } },
-          { action: "read" },
-          {
-            action: "edit",
-            metadata: { files: [{ status: "modified", patch: expect.stringContaining("-one\n+two") }] },
-          },
-          { action: "edit" },
-          { action: "read", resources: ["notes.txt"] },
-        ])
-        expect(yield* Environment.exists(other.environment.files, file)).toBe(false)
-        expect(yield* Effect.promise(() => fs.readdir(tmp.path))).toEqual(["notes.txt"])
-        expect(yield* Effect.promise(() => fs.readFile(file, "utf8"))).toBe("session\n")
-      }).pipe(
-        Effect.provide(
-          AppNodeBuilder.build(
-            LayerNode.group([FileAccess.node, FileMutation.node, FileWrite.node, Location.node, Permission.node]),
-            [
-              ...other.replacements,
-              Formatter.node.replace(Layer.mock(Formatter.Service, { file: () => Effect.succeed(false) })),
-            ],
-          ),
+            Global.node.replace(Global.layerWith({ data: Global.Path.data })), localWorkspaceConnector ]),
         ),
       )
     }),

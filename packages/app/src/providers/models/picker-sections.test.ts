@@ -74,7 +74,7 @@ test("a favorite free model leaves the Free group, which stays last while search
   ])
 })
 
-test("the free group keeps ZoneCode's key only when ZoneCode has no paid models listed", () => {
+test("the free group keeps OpenCode's key only when OpenCode has no paid models listed", () => {
   expect(splitFreeModels(groups).free?.category).toBe(FREE_GROUP_KEY)
   expect(splitFreeModels([{ category: "opencode", items: [pickle] }])).toEqual({
     groups: [],

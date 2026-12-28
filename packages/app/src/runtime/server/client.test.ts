@@ -7,7 +7,7 @@ const permission = {
   id: "evt_permission",
   created: 1,
   type: "permission.asked",
-  location: { directory: "/repo", workspaceID: "workspace_1" },
+  zone: { zone: "test", directory: "/repo" },
   data: {
     id: "perm_1",
     sessionID: "ses_1",
@@ -44,7 +44,7 @@ describe("server event stream", () => {
     const repo: ZoneCodeEvent[] = []
     const other: ZoneCodeEvent[] = []
     const all: ZoneCodeEvent[] = []
-    let workspaceID: string | undefined
+    let zoneName: string | undefined
 
     const global = {
       id: "evt_connected",
@@ -54,7 +54,7 @@ describe("server event stream", () => {
 
     const repoEvents = server.event.location("/repo")
     repoEvents.on("permission.asked", (event) => {
-      workspaceID = event.location?.workspaceID
+      zoneName = event.zone?.zone
     })
     repoEvents.listen((event) => repo.push(event))
     server.event.location("/other").listen((event) => other.push(event))
@@ -63,7 +63,7 @@ describe("server event stream", () => {
     server.publish(global)
 
     expect(repo).toEqual([permission])
-    expect(workspaceID).toBe("workspace_1")
+    expect(zoneName).toBe("test")
     expect(other).toEqual([])
     expect(all).toEqual([permission, global])
     server.dispose()

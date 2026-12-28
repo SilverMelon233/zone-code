@@ -299,9 +299,9 @@ export function createTabStripModel(input: TabStripModelInput) {
 
     if (
       !active ||
-      server.data.location.agent.list(active.location) === undefined ||
-      server.data.location.provider.list(active.location) === undefined ||
-      server.data.location.model.list(active.location) === undefined
+      server.data.location.agent.list(active.zone) === undefined ||
+      server.data.location.provider.list(active.zone) === undefined ||
+      server.data.location.model.list(active.zone) === undefined
     )
       return current.server
 

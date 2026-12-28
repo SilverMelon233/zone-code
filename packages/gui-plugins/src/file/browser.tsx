@@ -125,7 +125,7 @@ export function SessionFileBrowserTab(props: {
     // The workspace may change while the search runs; the machine keeps only the answer of its current attempt.
     void server.client.file
       .find(
-        { location: { directory: effect.scope.root }, query: effect.query, type: "file", limit: 200 },
+        { zone: effect.scope.root.replace(/^\/home\//, ""), query: effect.query, type: "file", limit: 200 },
         { signal: AbortSignal.any([ctx.signal, request.controller.signal]) },
       )
       .then(

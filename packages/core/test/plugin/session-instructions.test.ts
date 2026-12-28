@@ -29,7 +29,7 @@ it.live("Effect plugins can put, list, and remove session instruction entries se
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
     const context = yield* PluginHost.make(plugins, "test")
-    const created = yield* context.session.create({ title: "Plugin instructions" })
+    const created = yield* context.session.create({ zone: "workspace", title: "Plugin instructions" })
 
     yield* context.session.instructions.entry.put({
       sessionID: created.id,
@@ -122,7 +122,7 @@ it.live("Promise plugins can put, list, and remove session instruction entries s
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
     const context = yield* PluginHost.make(plugins, "test")
-    const created = yield* context.session.create({ title: "Promise plugin instructions" })
+    const created = yield* context.session.create({ zone: "workspace", title: "Promise plugin instructions" })
 
     yield* PluginPromise.fromPromise({
       id: "test.session-instructions.put",

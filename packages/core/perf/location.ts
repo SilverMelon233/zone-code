@@ -66,7 +66,7 @@ const run = <A, E>(effect: Effect.Effect<A, E, LocationServiceMap.Service | Mode
   runtime.runPromise(effect)
 
 // The variant's own checkout: a real project with its config, git and instructions.
-const ref = Location.Ref.make({ directory: AbsolutePath.make(process.cwd()) })
+const ref = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(process.cwd()) })
 
 export const load = () =>
   run(
@@ -105,7 +105,7 @@ export const keepLocation = () =>
       yield* Effect.promise(() => fs.mkdir(directory, { recursive: true }))
       const locations = yield* LocationServiceMap.Service
       const context = yield* locations
-        .contextEffect(Location.Ref.make({ directory: AbsolutePath.make(directory) }))
+        .contextEffect(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) }))
         .pipe(Scope.provide(kept))
       const plugins = yield* Plugin.Service.pipe(Effect.provideContext(context))
       yield* plugins.awaitActivation
@@ -124,7 +124,7 @@ export const keepPlugin = () =>
       const context = yield* Layer.build(
         AppNodeBuilder.build(services, [
           Location.node.replace(
-            Layer.succeed(Location.Service, Location.Service.of(location(Location.Ref.make({ directory })))),
+            Layer.succeed(Location.Service, Location.Service.of(location(Location.Ref.make({ zone: "test", directory})))),
           ),
           ...replacements,
         ]),

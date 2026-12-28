@@ -147,8 +147,10 @@ export function createProjectActions() {
     if (!ctx) throw new Error(language.t("common.requestFailed"))
     const api = ctx.sdk.api.experimental.session
 
+    const zone = /^\/home\/([^/]+)$/.exec(target.worktree)?.[1]
+    if (!zone) throw new Error("Imports are only supported into a zone root.")
     // SAFETY: the import endpoint validates the transcript, including exports written by earlier releases.
-    return api.import({ ...data, location: { directory: target.worktree } } as Parameters<typeof api.import>[0])
+    return api.import({ ...data, zone } as Parameters<typeof api.import>[0])
   }
 
   onCleanup(() => dispatchImport({ type: "disposed" }))

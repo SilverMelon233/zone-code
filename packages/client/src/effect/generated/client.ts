@@ -362,7 +362,7 @@ const adaptGroupServer = (raw: RawClient["server.server"]) => ({ info: EndpointS
 
 const EndpointLocationGet = (raw: RawClient["server.location"]) => (input?: LocationGetInput) =>
   preserveEffect<LocationGetOutput>()(
-    raw["location.get"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["location.get"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointLocationReload = (raw: RawClient["server.location"]) => () =>
@@ -375,12 +375,12 @@ const adaptGroupLocation = (raw: RawClient["server.location"]) => ({
 
 const EndpointAgentList = (raw: RawClient["server.agent"]) => (input?: AgentListInput) =>
   preserveEffect<AgentListOutput>()(
-    raw["agent.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["agent.list"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointAgentGet = (raw: RawClient["server.agent"]) => (input: AgentGetInput) =>
   preserveEffect<AgentGetOutput>()(
-    raw["agent.get"]({ params: { agentID: input["agentID"] }, query: { location: input["location"] } }).pipe(
+    raw["agent.get"]({ params: { agentID: input["agentID"] }, query: { zone: input["zone"] } }).pipe(
       Effect.mapError(mapClientError),
     ),
   )
@@ -407,19 +407,18 @@ const EndpointSessionList = (raw: RawClient["server.session"]) => (input?: Sessi
     }).pipe(Effect.mapError(mapClientError)),
   )
 
-const EndpointSessionCreate = (raw: RawClient["server.session"]) => (input?: SessionCreateInput) =>
+const EndpointSessionCreate = (raw: RawClient["server.session"]) => (input: SessionCreateInput) =>
   preserveEffect<SessionCreateOutput>()(
     raw["session.create"]({
       payload: {
-        id: input?.["id"],
-        parentID: input?.["parentID"],
-        title: input?.["title"],
-        agent: input?.["agent"],
-        model: input?.["model"],
-        zone: input?.["zone"],
-        location: input?.["location"],
-        metadata: input?.["metadata"],
-        permissions: input?.["permissions"],
+        id: input["id"],
+        parentID: input["parentID"],
+        title: input["title"],
+        agent: input["agent"],
+        model: input["model"],
+        zone: input["zone"],
+        metadata: input["metadata"],
+        permissions: input["permissions"],
       },
     }).pipe(
       Effect.mapError(mapClientError),
@@ -487,7 +486,7 @@ const EndpointSessionMove = (raw: RawClient["server.session"]) => (input: Sessio
   preserveEffect<SessionMoveOutput>()(
     raw["session.move"]({
       params: { sessionID: input["sessionID"] },
-      payload: { directory: input["directory"], workspaceID: input["workspaceID"], delivery: input["delivery"] },
+      payload: { zone: input["zone"], delivery: input["delivery"] },
     }).pipe(Effect.mapError(mapClientError)),
   )
 
@@ -777,7 +776,7 @@ const EndpointExperimentalSessionImport =
   (raw: RawClient["server.session"]) => (input: ExperimentalSessionImportInput) =>
     preserveEffect<ExperimentalSessionImportOutput>()(
       raw["session.import"]({
-        payload: { info: input["info"], messages: input["messages"], location: input["location"] },
+        payload: { info: input["info"], messages: input["messages"], zone: input["zone"] },
       }).pipe(
         Effect.mapError(mapClientError),
         Effect.map((value) => value.data),
@@ -908,14 +907,14 @@ const adaptGroupMessage = (raw: RawClient["server.message"]) => ({ list: Endpoin
 
 const EndpointModelList = (raw: RawClient["server.model"]) => (input?: ModelListInput) =>
   preserveEffect<ModelListOutput>()(
-    raw["model.list"]({ query: { location: input?.["location"], types: input?.["types"] } }).pipe(
+    raw["model.list"]({ query: { zone: input?.["zone"], types: input?.["types"] } }).pipe(
       Effect.mapError(mapClientError),
     ),
   )
 
 const EndpointModelDefault = (raw: RawClient["server.model"]) => (input?: ModelDefaultInput) =>
   preserveEffect<ModelDefaultOutput>()(
-    raw["model.default"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["model.default"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const adaptGroupModel = (raw: RawClient["server.model"]) => ({
@@ -1059,12 +1058,12 @@ const adaptGroupExperimentalVoice = (raw: RawClient["server.voice"]) => ({
 
 const EndpointProviderList = (raw: RawClient["server.provider"]) => (input?: ProviderListInput) =>
   preserveEffect<ProviderListOutput>()(
-    raw["provider.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["provider.list"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointProviderGet = (raw: RawClient["server.provider"]) => (input: ProviderGetInput) =>
   preserveEffect<ProviderGetOutput>()(
-    raw["provider.get"]({ params: { providerID: input["providerID"] }, query: { location: input["location"] } }).pipe(
+    raw["provider.get"]({ params: { providerID: input["providerID"] }, query: { zone: input["zone"] } }).pipe(
       Effect.mapError(mapClientError),
     ),
   )
@@ -1076,22 +1075,21 @@ const adaptGroupProvider = (raw: RawClient["server.provider"]) => ({
 
 const EndpointIntegrationList = (raw: RawClient["server.integration"]) => (input?: IntegrationListInput) =>
   preserveEffect<IntegrationListOutput>()(
-    raw["integration.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["integration.list"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointIntegrationGet = (raw: RawClient["server.integration"]) => (input: IntegrationGetInput) =>
   preserveEffect<IntegrationGetOutput>()(
-    raw["integration.get"]({
-      params: { integrationID: input["integrationID"] },
-      query: { location: input["location"] },
-    }).pipe(Effect.mapError(mapClientError)),
+    raw["integration.get"]({ params: { integrationID: input["integrationID"] }, query: { zone: input["zone"] } }).pipe(
+      Effect.mapError(mapClientError),
+    ),
   )
 
 const EndpointIntegrationConnectKey = (raw: RawClient["server.integration"]) => (input: IntegrationConnectKeyInput) =>
   preserveEffect<IntegrationConnectKeyOutput>()(
     raw["integration.connect.key"]({
       params: { integrationID: input["integrationID"] },
-      query: { location: input["location"] },
+      query: { zone: input["zone"] },
       payload: { key: input["key"], answer: input["answer"], label: input["label"] },
     }).pipe(Effect.mapError(mapClientError)),
   )
@@ -1101,7 +1099,7 @@ const EndpointIntegrationConnectExternal =
     preserveEffect<IntegrationConnectExternalOutput>()(
       raw["integration.connect.external"]({
         params: { integrationID: input["integrationID"] },
-        query: { location: input["location"] },
+        query: { zone: input["zone"] },
         payload: { methodID: input["methodID"], answer: input["answer"], label: input["label"] },
       }).pipe(Effect.mapError(mapClientError)),
     )
@@ -1111,7 +1109,7 @@ const EndpointIntegrationOauthConnect =
     preserveEffect<IntegrationOauthConnectOutput>()(
       raw["integration.oauth.connect"]({
         params: { integrationID: input["integrationID"] },
-        query: { location: input["location"] },
+        query: { zone: input["zone"] },
         payload: { methodID: input["methodID"], answer: input["answer"], label: input["label"] },
       }).pipe(Effect.mapError(mapClientError)),
     )
@@ -1120,7 +1118,7 @@ const EndpointIntegrationOauthStatus = (raw: RawClient["server.integration"]) =>
   preserveEffect<IntegrationOauthStatusOutput>()(
     raw["integration.oauth.status"]({
       params: { integrationID: input["integrationID"], attemptID: input["attemptID"] },
-      query: { location: input["location"] },
+      query: { zone: input["zone"] },
     }).pipe(Effect.mapError(mapClientError)),
   )
 
@@ -1129,7 +1127,7 @@ const EndpointIntegrationOauthComplete =
     preserveEffect<IntegrationOauthCompleteOutput>()(
       raw["integration.oauth.complete"]({
         params: { integrationID: input["integrationID"], attemptID: input["attemptID"] },
-        query: { location: input["location"] },
+        query: { zone: input["zone"] },
         payload: { code: input["code"] },
       }).pipe(Effect.mapError(mapClientError)),
     )
@@ -1138,7 +1136,7 @@ const EndpointIntegrationOauthCancel = (raw: RawClient["server.integration"]) =>
   preserveEffect<IntegrationOauthCancelOutput>()(
     raw["integration.oauth.cancel"]({
       params: { integrationID: input["integrationID"], attemptID: input["attemptID"] },
-      query: { location: input["location"] },
+      query: { zone: input["zone"] },
     }).pipe(Effect.mapError(mapClientError)),
   )
 
@@ -1147,7 +1145,7 @@ const EndpointIntegrationCommandConnect =
     preserveEffect<IntegrationCommandConnectOutput>()(
       raw["integration.command.connect"]({
         params: { integrationID: input["integrationID"] },
-        query: { location: input["location"] },
+        query: { zone: input["zone"] },
         payload: { methodID: input["methodID"], label: input["label"] },
       }).pipe(Effect.mapError(mapClientError)),
     )
@@ -1157,7 +1155,7 @@ const EndpointIntegrationCommandStatus =
     preserveEffect<IntegrationCommandStatusOutput>()(
       raw["integration.command.status"]({
         params: { integrationID: input["integrationID"], attemptID: input["attemptID"] },
-        query: { location: input["location"] },
+        query: { zone: input["zone"] },
       }).pipe(Effect.mapError(mapClientError)),
     )
 
@@ -1166,7 +1164,7 @@ const EndpointIntegrationCommandCancel =
     preserveEffect<IntegrationCommandCancelOutput>()(
       raw["integration.command.cancel"]({
         params: { integrationID: input["integrationID"], attemptID: input["attemptID"] },
-        query: { location: input["location"] },
+        query: { zone: input["zone"] },
       }).pipe(Effect.mapError(mapClientError)),
     )
 
@@ -1190,7 +1188,7 @@ const adaptGroupIntegration = (raw: RawClient["server.integration"]) => ({
 const EndpointExperimentalIntegrationWellknownAdd =
   (raw: RawClient["server.integration"]) => (input: ExperimentalIntegrationWellknownAddInput) =>
     preserveEffect<ExperimentalIntegrationWellknownAddOutput>()(
-      raw["integration.wellknown.add"]({ query: { location: input["location"] }, payload: { url: input["url"] } }).pipe(
+      raw["integration.wellknown.add"]({ query: { zone: input["zone"] }, payload: { url: input["url"] } }).pipe(
         Effect.mapError(mapClientError),
       ),
     )
@@ -1311,14 +1309,14 @@ const adaptGroupZone = (raw: RawClient["server.zone"]) => ({
 
 const EndpointFormList = (raw: RawClient["server.form"]) => (input?: FormListInput) =>
   preserveEffect<FormListOutput>()(
-    raw["form.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["form.list"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const adaptGroupForm = (raw: RawClient["server.form"]) => ({ list: EndpointFormList(raw) })
 
 const EndpointPermissionRequestList = (raw: RawClient["server.permission"]) => (input?: PermissionRequestListInput) =>
   preserveEffect<PermissionRequestListOutput>()(
-    raw["permission.request.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["permission.request.list"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointPermissionSavedList = (raw: RawClient["server.permission"]) => (input?: PermissionSavedListInput) =>
@@ -1403,15 +1401,13 @@ const adaptGroupPermission = (raw: RawClient["server.permission"]) => ({
 
 const EndpointFileList = (raw: RawClient["server.fs"]) => (input?: FileListInput) =>
   preserveEffect<FileListOutput>()(
-    raw["fs.list"]({ query: { location: input?.["location"], path: input?.["path"] } }).pipe(
-      Effect.mapError(mapClientError),
-    ),
+    raw["fs.list"]({ query: { zone: input?.["zone"], path: input?.["path"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointFileFind = (raw: RawClient["server.fs"]) => (input: FileFindInput) =>
   preserveEffect<FileFindOutput>()(
     raw["fs.find"]({
-      query: { location: input["location"], query: input["query"], type: input["type"], limit: input["limit"] },
+      query: { zone: input["zone"], query: input["query"], type: input["type"], limit: input["limit"] },
     }).pipe(Effect.mapError(mapClientError)),
   )
 
@@ -1419,14 +1415,14 @@ const adaptGroupFile = (raw: RawClient["server.fs"]) => ({ list: EndpointFileLis
 
 const EndpointExperimentalFileWatch = (raw: RawClient["server.fs"]) => (input: ExperimentalFileWatchInput) =>
   preserveEffect<ExperimentalFileWatchOutput>()(
-    raw["fs.watch"]({ query: { location: input["location"] }, payload: { path: input["path"] } }).pipe(
+    raw["fs.watch"]({ query: { zone: input["zone"] }, payload: { path: input["path"] } }).pipe(
       Effect.mapError(mapClientError),
     ),
   )
 
 const EndpointExperimentalFileUnwatch = (raw: RawClient["server.fs"]) => (input: ExperimentalFileUnwatchInput) =>
   preserveEffect<ExperimentalFileUnwatchOutput>()(
-    raw["fs.unwatch"]({ query: { location: input["location"] }, payload: { path: input["path"] } }).pipe(
+    raw["fs.unwatch"]({ query: { zone: input["zone"] }, payload: { path: input["path"] } }).pipe(
       Effect.mapError(mapClientError),
     ),
   )
@@ -1438,7 +1434,7 @@ const adaptGroupExperimentalFile = (raw: RawClient["server.fs"]) => ({
 
 const EndpointCommandList = (raw: RawClient["server.command"]) => (input?: CommandListInput) =>
   preserveEffect<CommandListOutput>()(
-    raw["command.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["command.list"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const adaptGroupCommand = (raw: RawClient["server.command"]) => ({ list: EndpointCommandList(raw) })
@@ -1447,7 +1443,7 @@ const EndpointRpcCall = (raw: RawClient["server.rpc"]) => (input: RpcCallInput) 
   preserveEffect<RpcCallOutput>()(
     raw["rpc.call"]({
       params: { rpcID: input["rpcID"], method: input["method"] },
-      query: { location: input["location"] },
+      query: { zone: input["zone"] },
       payload: { input: input["input"] },
     }).pipe(Effect.mapError(mapClientError)),
   )
@@ -1528,14 +1524,14 @@ const EndpointExperimentalBlobRemove =
 const EndpointExperimentalArtifactsProviders =
   (raw: RawClient["server.experimental"]) => (input?: ExperimentalArtifactsProvidersInput) =>
     preserveEffect<ExperimentalArtifactsProvidersOutput>()(
-      raw["artifacts.providers"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+      raw["artifacts.providers"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
     )
 
 const EndpointExperimentalArtifactsList =
   (raw: RawClient["server.experimental"]) => (input?: ExperimentalArtifactsListInput) =>
     preserveEffect<ExperimentalArtifactsListOutput>()(
       raw["artifacts.list"]({
-        query: { location: input?.["location"], sessionID: input?.["sessionID"], provider: input?.["provider"] },
+        query: { zone: input?.["zone"], sessionID: input?.["sessionID"], provider: input?.["provider"] },
       }).pipe(Effect.mapError(mapClientError)),
     )
 
@@ -1543,7 +1539,7 @@ const EndpointExperimentalArtifactsCreate =
   (raw: RawClient["server.experimental"]) => (input: ExperimentalArtifactsCreateInput) =>
     preserveEffect<ExperimentalArtifactsCreateOutput>()(
       raw["artifacts.create"]({
-        query: { location: input["location"] },
+        query: { zone: input["zone"] },
         payload: {
           title: input["title"],
           files: input["files"],
@@ -1558,10 +1554,9 @@ const EndpointExperimentalArtifactsCreate =
 const EndpointExperimentalArtifactsGet =
   (raw: RawClient["server.experimental"]) => (input: ExperimentalArtifactsGetInput) =>
     preserveEffect<ExperimentalArtifactsGetOutput>()(
-      raw["artifacts.get"]({
-        params: { artifactID: input["artifactID"] },
-        query: { location: input["location"] },
-      }).pipe(Effect.mapError(mapClientError)),
+      raw["artifacts.get"]({ params: { artifactID: input["artifactID"] }, query: { zone: input["zone"] } }).pipe(
+        Effect.mapError(mapClientError),
+      ),
     )
 
 const EndpointExperimentalArtifactsUpdate =
@@ -1569,7 +1564,7 @@ const EndpointExperimentalArtifactsUpdate =
     preserveEffect<ExperimentalArtifactsUpdateOutput>()(
       raw["artifacts.update"]({
         params: { artifactID: input["artifactID"] },
-        query: { location: input["location"] },
+        query: { zone: input["zone"] },
         payload: { title: input["title"], files: input["files"], entry: input["entry"], sessionID: input["sessionID"] },
       }).pipe(Effect.mapError(mapClientError)),
     )
@@ -1577,10 +1572,9 @@ const EndpointExperimentalArtifactsUpdate =
 const EndpointExperimentalArtifactsDelete =
   (raw: RawClient["server.experimental"]) => (input: ExperimentalArtifactsDeleteInput) =>
     preserveEffect<ExperimentalArtifactsDeleteOutput>()(
-      raw["artifacts.delete"]({
-        params: { artifactID: input["artifactID"] },
-        query: { location: input["location"] },
-      }).pipe(Effect.mapError(mapClientError)),
+      raw["artifacts.delete"]({ params: { artifactID: input["artifactID"] }, query: { zone: input["zone"] } }).pipe(
+        Effect.mapError(mapClientError),
+      ),
     )
 
 const EndpointExperimentalSecretList =
@@ -1874,20 +1868,20 @@ const adaptGroupExperimental = (raw: RawClient["server.experimental"]) => ({
 
 const EndpointShellList = (raw: RawClient["server.shell"]) => (input?: ShellListInput) =>
   preserveEffect<ShellListOutput>()(
-    raw["shell.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["shell.list"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointShellCreate = (raw: RawClient["server.shell"]) => (input: ShellCreateInput) =>
   preserveEffect<ShellCreateOutput>()(
     raw["shell.create"]({
-      query: { location: input["location"] },
+      query: { zone: input["zone"] },
       payload: { command: input["command"], cwd: input["cwd"], timeout: input["timeout"], metadata: input["metadata"] },
     }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointShellGet = (raw: RawClient["server.shell"]) => (input: ShellGetInput) =>
   preserveEffect<ShellGetOutput>()(
-    raw["shell.get"]({ params: { id: input["id"] }, query: { location: input["location"] } }).pipe(
+    raw["shell.get"]({ params: { id: input["id"] }, query: { zone: input["zone"] } }).pipe(
       Effect.mapError(mapClientError),
     ),
   )
@@ -1896,13 +1890,13 @@ const EndpointShellOutput = (raw: RawClient["server.shell"]) => (input: ShellOut
   preserveEffect<ShellOutputOutput>()(
     raw["shell.output"]({
       params: { id: input["id"] },
-      query: { location: input["location"], cursor: input["cursor"], limit: input["limit"] },
+      query: { zone: input["zone"], cursor: input["cursor"], limit: input["limit"] },
     }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointShellRemove = (raw: RawClient["server.shell"]) => (input: ShellRemoveInput) =>
   preserveEffect<ShellRemoveOutput>()(
-    raw["shell.remove"]({ params: { id: input["id"] }, query: { location: input["location"] } }).pipe(
+    raw["shell.remove"]({ params: { id: input["id"] }, query: { zone: input["zone"] } }).pipe(
       Effect.mapError(mapClientError),
     ),
   )
@@ -1917,7 +1911,7 @@ const adaptGroupShell = (raw: RawClient["server.shell"]) => ({
 
 const EndpointReferenceList = (raw: RawClient["server.reference"]) => (input?: ReferenceListInput) =>
   preserveEffect<ReferenceListOutput>()(
-    raw["reference.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["reference.list"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const adaptGroupReference = (raw: RawClient["server.reference"]) => ({ list: EndpointReferenceList(raw) })
@@ -1961,30 +1955,30 @@ const adaptGroupWorktree = (raw: RawClient["server.worktree"]) => ({
 
 const EndpointVcsInit = (raw: RawClient["server.vcs"]) => (input?: VcsInitInput) =>
   preserveEffect<VcsInitOutput>()(
-    raw["vcs.init"]({ query: { location: input?.["location"], provider: input?.["provider"] } }).pipe(
+    raw["vcs.init"]({ query: { zone: input?.["zone"], provider: input?.["provider"] } }).pipe(
       Effect.mapError(mapClientError),
     ),
   )
 
 const EndpointVcsGet = (raw: RawClient["server.vcs"]) => (input?: VcsGetInput) =>
   preserveEffect<VcsGetOutput>()(
-    raw["vcs.get"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["vcs.get"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointVcsBase = (raw: RawClient["server.vcs"]) => (input?: VcsBaseInput) =>
   preserveEffect<VcsBaseOutput>()(
-    raw["vcs.base"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["vcs.base"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointVcsStatus = (raw: RawClient["server.vcs"]) => (input?: VcsStatusInput) =>
   preserveEffect<VcsStatusOutput>()(
-    raw["vcs.status"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["vcs.status"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointVcsBranchList = (raw: RawClient["server.vcs"]) => (input?: VcsBranchListInput) =>
   preserveEffect<VcsBranchListOutput>()(
     raw["vcs.branch.list"]({
-      query: { location: input?.["location"], search: input?.["search"], limit: input?.["limit"] },
+      query: { zone: input?.["zone"], search: input?.["search"], limit: input?.["limit"] },
     }).pipe(Effect.mapError(mapClientError)),
   )
 
@@ -1992,7 +1986,7 @@ const EndpointVcsDiff = (raw: RawClient["server.vcs"]) => (input: VcsDiffInput) 
   preserveEffect<VcsDiffOutput>()(
     raw["vcs.diff"]({
       query: {
-        location: input["location"],
+        zone: input["zone"],
         mode: input["mode"],
         base: input["base"],
         context: input["context"],
@@ -2020,7 +2014,7 @@ const EndpointDebugLocationList = (raw: RawClient["server.debug"]) => () =>
 
 const EndpointDebugLocationEvict = (raw: RawClient["server.debug"]) => (input?: DebugLocationEvictInput) =>
   preserveEffect<DebugLocationEvictOutput>()(
-    raw["debug.location.evict"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["debug.location.evict"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const adaptGroupDebug = (raw: RawClient["server.debug"]) => ({
@@ -2030,13 +2024,13 @@ const adaptGroupDebug = (raw: RawClient["server.debug"]) => ({
 
 const EndpointWebsearchProviders = (raw: RawClient["server.websearch"]) => (input?: WebsearchProvidersInput) =>
   preserveEffect<WebsearchProvidersOutput>()(
-    raw["websearch.providers"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["websearch.providers"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointWebsearchQuery = (raw: RawClient["server.websearch"]) => (input: WebsearchQueryInput) =>
   preserveEffect<WebsearchQueryOutput>()(
     raw["websearch.query"]({
-      query: { location: input["location"] },
+      query: { zone: input["zone"] },
       payload: { query: input["query"], providerID: input["providerID"] },
     }).pipe(Effect.mapError(mapClientError)),
   )
@@ -2048,7 +2042,7 @@ const adaptGroupWebsearch = (raw: RawClient["server.websearch"]) => ({
 
 const EndpointExperimentalUsageLimits = (raw: RawClient["server.usage"]) => (input?: ExperimentalUsageLimitsInput) =>
   preserveEffect<ExperimentalUsageLimitsOutput>()(
-    raw["usage.limits"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["usage.limits"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const adaptGroupExperimentalUsage = (raw: RawClient["server.usage"]) => ({
@@ -2057,14 +2051,14 @@ const adaptGroupExperimentalUsage = (raw: RawClient["server.usage"]) => ({
 
 const EndpointExperimentalFlagGet = (raw: RawClient["server.flag"]) => (input?: ExperimentalFlagGetInput) =>
   preserveEffect<ExperimentalFlagGetOutput>()(
-    raw["experimental.flag.get"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["experimental.flag.get"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const adaptGroupExperimentalFlag = (raw: RawClient["server.flag"]) => ({ get: EndpointExperimentalFlagGet(raw) })
 
 const EndpointConfigGet = (raw: RawClient["server.config"]) => (input?: ConfigGetInput) =>
   preserveEffect<ConfigGetOutput>()(
-    raw["config.get"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["config.get"]({ query: { zone: input?.["zone"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointConfigShells = (raw: RawClient["server.config"]) => () =>

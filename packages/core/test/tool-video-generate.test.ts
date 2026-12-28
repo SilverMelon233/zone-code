@@ -134,6 +134,11 @@ const setup = (providerID = "test") =>
     fixture.denyAction = undefined
     fixture.denyResource = undefined
     fixture.videos = 1
+    yield* Effect.promise(async () => {
+      const fs = await import("fs/promises")
+      await fs.rm("/home/test", { recursive: true, force: true })
+      await fs.mkdir("/home/test", { recursive: true })
+    })
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
     const location = yield* Location.Service
@@ -141,7 +146,7 @@ const setup = (providerID = "test") =>
     yield* VideoGenerateTool.Plugin.effect(host)
     yield* ZoneCodeTools.Plugin.effect(host)
     const session = yield* sessions.create({
-      location: Location.Ref.make({ directory: location.directory }),
+      zone: "test",
       model: Model.Ref.make({ providerID: Provider.ID.make(providerID), id: Model.ID.make("chat") }),
     })
     const registry = yield* Tool.Service
@@ -186,12 +191,7 @@ const configure = (video_generate: ConfigExperimental.Info["video_generate"], ma
 
 const registered = Tool.Service.use((registry) => registry.list()).pipe(
   Effect.map((tools) =>
-    tools.some(
-      (tool) =>
-        tool.name === VideoGenerateTool.name &&
-        typeof tool.options?.codemode === "object" &&
-        tool.options.codemode.pinned === true,
-    ),
+    tools.some((tool) => tool.name === VideoGenerateTool.name),
   ),
 )
 // Catalog and config changes reach the tool through events, so wait for them instead of a fixed delay.
@@ -518,7 +518,7 @@ describe("classify", () => {
       const { session } = yield* setup()
       yield* ClassifyTool.Plugin.effect(yield* PluginHost.make(yield* Plugin.Service, "test"))
       const classify = Tool.Service.use((registry) => registry.list()).pipe(
-        Effect.map((tools) => tools.some((tool) => tool.name === ClassifyTool.name && tool.options?.codemode === true)),
+        Effect.map((tools) => tools.some((tool) => tool.name === ClassifyTool.name)),
       )
       expect(yield* classify).toBe(false)
       const catalog = yield* Provider.Service

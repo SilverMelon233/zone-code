@@ -15,7 +15,7 @@ it.live("Effect plugins can admit session compaction", () =>
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
     const context = yield* PluginHost.make(plugins, "test")
-    const created = yield* context.session.create({ title: "Plugin compaction" })
+    const created = yield* context.session.create({ zone: "workspace", title: "Plugin compaction" })
     const id = SessionMessage.ID.create()
 
     const admitted = yield* context.session.compact({ sessionID: created.id, id, delivery: "queue" })
@@ -33,7 +33,7 @@ it.live("Promise plugins can admit session compaction", () =>
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
     const context = yield* PluginHost.make(plugins, "test")
-    const created = yield* context.session.create({ title: "Promise plugin compaction" })
+    const created = yield* context.session.create({ zone: "workspace", title: "Promise plugin compaction" })
     const id = SessionMessage.ID.create()
 
     yield* PluginPromise.fromPromise({

@@ -17,8 +17,6 @@ import { ProjectTable } from "@zonecode/core/project/sql"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionExecution } from "@zonecode/core/session/execution"
-import { CodeModeRepl } from "@zonecode/core/codemode/repl"
-import { CodeModeSnapshotFile } from "@zonecode/core/codemode/snapshot-file"
 import { SessionRestart } from "@zonecode/core/session/execution/restart"
 import { SessionEvent } from "@zonecode/core/session/event"
 import { SessionInbox } from "@zonecode/core/session/inbox"
@@ -42,7 +40,7 @@ import { VideoGeneration } from "@zonecode/core/video-generation"
 import { VideoID } from "@zonecode/schema/generate"
 import { FSUtil } from "@zonecode/util/fs-util"
 import { Global } from "@zonecode/util/global"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { Agent } from "@zonecode/core/agent"
 import {
@@ -60,6 +58,7 @@ import {
 } from "effect"
 import { eq } from "drizzle-orm"
 import { testEffect } from "./lib/effect"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 const it = testEffect(
   AppNodeBuilder.build(
@@ -70,11 +69,8 @@ const it = testEffect(
       SessionInbox.node,
       Job.node,
       KV.node,
-      CodeModeRepl.node,
-      CodeModeSnapshotFile.node,
       Session.node,
-    ]),
-  ),
+    ]), [memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
 )
 
 describe("SessionExecution lifecycle", () => {
@@ -889,8 +885,7 @@ describe("SessionRestart background recovery", () => {
       const directory = (yield* tmpdirScoped("zonecode-video-restart-")).path
       const storage = yield* Layer.buildWithScope(
         AppNodeBuilder.build(LayerNode.group([BlobStore.node, FSUtil.node]), [
-          Global.node.replace(Global.layerWith({ data: directory, config: directory })),
-        ]),
+          Global.node.replace(Global.layerWith({ data: directory, config: directory })), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
         scope,
       )
       const blob = yield* Context.get(storage, BlobStore.Service).write(Stream.make(Uint8Array.of(1, 2, 3)))
@@ -1020,12 +1015,10 @@ describe("SessionRestart background recovery", () => {
             Location.node.replace(
               Layer.succeed(
                 Location.Service,
-                Location.Service.of(location({ directory: AbsolutePath.make("/project") })),
+                Location.Service.of(location({ zone: "test", directory: AbsolutePath.make("/project") })),
               ),
             ),
-            Flag.node.replace(Flag.testLayer([], { overrides: "machines" })),
-          ],
-        ),
+            Flag.node.replace(Flag.testLayer([], { overrides: "machines" })), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
         scope,
       )
       const blobs = Context.get(services, BlobStore.Service)
@@ -2313,7 +2306,6 @@ function buildExecution(
   // Extra Location services, such as those a recovered video job continues with.
   extra?: Layer.Layer<never>,
   restart?: {
-    // Defaults to full_codemode on, as the locations that save durable data run.
     readonly flagOverrides?: string
   },
 ) {
@@ -2355,7 +2347,7 @@ function buildExecution(
           // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
           Layer.mergeAll(
             runner,
-            Flag.testLayer([], { overrides: restart?.flagOverrides ?? "full_codemode" }),
+            Flag.testLayer([], { overrides: restart?.flagOverrides }),
             shell ? Layer.succeed(Shell.Service, shell) : Layer.empty,
             extra ?? Layer.empty,
           ) as unknown as Layer.Layer<LocationServices, FileSystem.DirectoryNotFoundError>,
@@ -2372,7 +2364,7 @@ function buildExecution(
         Layer.provide(Layer.succeed(SessionInbox.Service, inbox)),
         // Do not reuse the outer harness's selector with its already-captured Location map.
         Layer.provide(
-          AppNodeBuilder.build(Instance.node, [LocationServiceMap.node.replace(locations)]).pipe(Layer.fresh),
+          AppNodeBuilder.build(Instance.node, [LocationServiceMap.node.replace(locations), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]).pipe(Layer.fresh),
         ),
       ),
       scope,

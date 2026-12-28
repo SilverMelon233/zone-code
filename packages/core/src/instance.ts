@@ -7,7 +7,6 @@ import { AISDK } from "./aisdk.js"
 import { Model } from "./model.js"
 import { Provider } from "./provider.js"
 import { Command } from "./command.js"
-import { CodeModeSnapshotSweep } from "./codemode/snapshot-sweep.js"
 import { Config } from "./config.js"
 import { Flag } from "./flag.js"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
@@ -27,7 +26,6 @@ import { Image } from "./image.js"
 import { LocationWatcher } from "./filesystem/location-watcher.js"
 import { Integration } from "./integration.js"
 import { Location } from "./location.js"
-import { CodeModeRepl } from "./codemode/repl.js"
 import { LocationLifecycle } from "./location-lifecycle.js"
 import { FileAccess } from "./file-access.js"
 import { ModelResolver } from "./model-resolver.js"
@@ -98,7 +96,6 @@ const nodes = [
   Formatter.node,
   Permission.node,
   Tool.node,
-  CodeModeSnapshotSweep.node,
   ToolOutput.node,
   Image.node,
   EnvSecretInstructions.node,
@@ -114,7 +111,6 @@ const nodes = [
   SessionContext.node,
   Snapshot.node,
   SessionRunnerLLM.node,
-  CodeModeRepl.node,
   // Session media are stored while admitting a prompt inside its Location.
   BlobStore.node,
   Vcs.node,
@@ -199,14 +195,13 @@ export function layer(ref: Location.Ref, options: Options = {}): Layer.Layer<Ser
     Layer.tap((context) =>
       Effect.addFinalizer(() =>
         Context.get(context, LocationLifecycle.Service).shutdown.pipe(
-          Effect.ensuring(Effect.sync(() => Context.get(context, CodeModeRepl.Service).forgetLocation(ref))),
         ),
       ),
     ),
     Layer.tap(() =>
       Effect.logInfo("location services booted", {
         directory: ref.directory,
-        workspaceID: ref.workspaceID,
+        zone: ref.zone,
         durationMs: Math.round(performance.now() - startedAt),
       }),
     ),

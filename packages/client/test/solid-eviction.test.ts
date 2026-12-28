@@ -200,9 +200,9 @@ test.each(["evict", "delete"])("a late page cannot publish or clear its replacem
   }
 })
 
-test.each(["direct", "family"])("a move replaces the whole location and survives an older %s read", async (kind) => {
+test.each(["direct", "family"])("a move replaces the whole zone and survives an older %s read", async (kind) => {
   const id = "ses_child"
-  const child = { ...info(id, "ses_parent"), location: { directory: "/old", workspaceID: "wrk_old" }, subpath: "old" }
+  const child = { ...info(id, "ses_parent"), zone: { zone: "old", directory: "/home/old" }, subpath: "old" }
   const requested = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
   const setup = fixture(async (url) => {
@@ -223,17 +223,17 @@ test.each(["direct", "family"])("a move replaces the whole location and survives
       created: 2,
       type: "session.moved",
       durable: { aggregateID: id, seq: 2, version: 1 },
-      data: { sessionID: id, location: { directory: "/new" }, projectID: "new" },
+      data: { sessionID: id, zone: { zone: "new", directory: "/home/new" }, projectID: "new" },
     })
-    expect(session.get(id)?.location).toEqual({ directory: "/new" })
+    expect(session.get(id)?.zone).toEqual({ zone: "new", directory: "/home/new" })
     release.resolve()
     await reading
-    expect(session.get(id)?.location).toEqual({ directory: "/new" })
+    expect(session.get(id)?.zone).toEqual({ zone: "new", directory: "/home/new" })
     expect(session.get(id)?.projectID).toBe("new")
     expect(session.get(id)?.subpath).toBeUndefined()
     session.invalidate(id)
     await session.sync(id)
-    expect(session.get(id)?.location).toEqual(child.location)
+    expect(session.get(id)?.zone).toEqual(child.zone)
   } finally {
     release.resolve()
     setup.dispose()
@@ -262,7 +262,7 @@ test("form hydration merges creations and cancellations that overtake the list",
     setup.emit({
       id: "evt_create",
       created: 1,
-      location: { directory: "/project" },
+      zone: { zone: "project", directory: "/home/project" },
       type: "form.created",
       data: { form: form("frm_live") },
     })
@@ -288,7 +288,7 @@ function info(id: string, parentID?: string): SessionInfo {
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 0, updated: 0 },
-    location: { directory: "/project" },
+    zone: { zone: "project", directory: "/home/project" },
   }
 }
 

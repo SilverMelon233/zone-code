@@ -15,7 +15,7 @@ function info(archived?: number): SessionInfo {
     projectID: "proj",
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-    location: { directory: "/project" },
+    zone: { zone: "test", directory: "/project" },
     title: "Linked",
     time: { created: 1, updated: 1, archived },
   }

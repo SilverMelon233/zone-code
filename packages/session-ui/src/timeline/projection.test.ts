@@ -309,7 +309,7 @@ describe("createTimelineProjection", () => {
       type: "synthetic",
       text: "Script finished",
       description: "Script",
-      metadata: { source: "codemode", state: "completed", jobID: "job" },
+      metadata: { source: "shell", shellID: "sh_1", state: "completed" },
       time: { created: 3 },
     } satisfies SessionMessageInfo
 
@@ -317,7 +317,7 @@ describe("createTimelineProjection", () => {
     // A page of history that starts at the report, before its prompt has loaded.
     expect(spacingUnderReports([report("report", 1), step("first", 2)])).toEqual(["content"])
     expect(spacingUnderReports([prompt, step("before", 1), report("report", 2), script, step("after", 4)])).toEqual([
-      "content",
+      "tool",
     ])
 
     // A divider keeps its own room: the row under it takes none.

@@ -31,8 +31,6 @@ export type Beat =
       description: string
       shellID: string
     }
-  /** A background Code Mode script reporting back. */
-  | { kind: "report"; source: "codemode"; state: "completed" | "error" | "cancelled"; jobID: string }
   | { kind: "model"; id: string; agent?: string }
   | { kind: "step" }
   | { kind: "think"; text: string }
@@ -884,7 +882,7 @@ const report = (description: string, childID: string): Beat => ({
   body: "Done.",
 })
 
-// Background reports landing between the agent's own calls, one of them beside a background script's report.
+// Background reports landing between the agent's own calls.
 const reportsBetweenTools: Beat[] = [
   { kind: "user", text: "Fix the CI trigger and split the PR reviewer into two workflows." },
   {
@@ -911,7 +909,6 @@ const reportsBetweenTools: Beat[] = [
   { kind: "idle" },
   report("PR reviewer: two-workflow split", "session_child_reviewer"),
   report("Security fix: CI trigger", "session_child_ci_again"),
-  { kind: "report", source: "codemode", state: "completed", jobID: "job_watch" },
   execute("git log -1", "a1b2c3d"),
   execute("gh run list", "2 runs"),
   execute("gh pr checks", "all checks passed"),
@@ -1036,18 +1033,6 @@ export function replayScript(script: Beat[], limit: number, start: number) {
       })
     }
 
-    if (beat.kind === "report" && beat.source === "codemode") {
-      closeStep()
-      messages.push({
-        id: id("msg_report"),
-        type: "synthetic",
-        text: `<background-result kind="codemode" jobID="${beat.jobID}" state="${beat.state}">\nDone.\n</background-result>`,
-        description: "Script",
-        metadata: { source: beat.source, state: beat.state, jobID: beat.jobID },
-        time: { created: at() },
-      })
-      state.busy = true
-    }
 
     if (beat.kind === "model") {
       closeStep()

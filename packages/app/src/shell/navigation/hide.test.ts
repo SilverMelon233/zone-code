@@ -17,6 +17,7 @@ const session = (id: string, patch: Partial<NavSession> = {}): NavSession => ({
   server: LOCAL,
   title: id,
   projectID: "app",
+  zone: "app",
   directory: "/repo/app",
   worktree: undefined,
   parentID: undefined,

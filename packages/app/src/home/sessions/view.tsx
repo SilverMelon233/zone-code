@@ -422,7 +422,7 @@ function HomeSessionLeading(props: { record: HomeSessionRecord; open: boolean; u
       </Show>
       <SessionTabAvatarView
         project={props.record.project}
-        directory={props.record.session.location.directory}
+        directory={props.record.session.zone.directory}
         unread={props.unread}
       />
     </div>

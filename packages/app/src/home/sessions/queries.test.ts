@@ -4,7 +4,7 @@ import { HOME_SESSION_SEARCH_LIMIT, searchHomeSessions } from "./queries"
 
 const session = (id: string, directory = "/repo") =>
   // SAFETY: searchHomeSessions only returns the rows the server listed.
-  ({ id, projectID: "global", title: id, location: { directory }, time: { created: 1, updated: 1 } }) as SessionInfo
+  ({ id, projectID: "global", title: id, zone: { zone: "test", directory }, time: { created: 1, updated: 1 } }) as SessionInfo
 
 function server(respond: (input: SessionListInput) => SessionInfo[] | Error) {
   const calls: SessionListInput[] = []

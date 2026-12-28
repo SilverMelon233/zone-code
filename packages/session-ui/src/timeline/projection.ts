@@ -15,15 +15,7 @@ import { goAccess } from "./go-access"
 import { TimelineRow, type PartGroup, type PartRef, type TimelineRowMap } from "./timeline-row"
 import { timelineNoticeRequired, type TimelineDetail } from "./detail"
 import { placeFactOf, type PlaceFact } from "./facts"
-import {
-  placeContent,
-  placeNotice,
-  placer,
-  placeScriptChange,
-  scriptChangeItems,
-  type Place,
-  type PlaceFactOf,
-} from "./place"
+import { placeContent, placeNotice, placer, type Place, type PlaceFactOf } from "./place"
 import {
   IDLE_TURN_PHASE,
   isInterruptedError,
@@ -159,8 +151,6 @@ export function createReactiveTimelineProjection(input: {
   queuedCompactionIDs?: Accessor<readonly string[]>
   /** Summarize each finished turn's changed files after it. */
   turnDiffs?: Accessor<boolean>
-  /** The server's `full_codemode` flag: without it, a script's changes neither show nor count. */
-  scriptDiffs?: Accessor<boolean>
 }) {
   const sessionMessageByID = createMemo(
     () => new Map(input.sessionMessages().map((message) => [message.id, message] as const)),
@@ -187,7 +177,7 @@ export function createReactiveTimelineProjection(input: {
   )
 
   const textVisible = createMemo(() => new Map<Content, Accessor<boolean>>(textParts()))
-  const factOf = placeFacts(input.sessionMessages, input.scriptDiffs)
+  const factOf = placeFacts(input.sessionMessages)
 
   const projection = createMemo(() =>
     Timeline.constructSessionMessageRows(
@@ -570,14 +560,12 @@ export namespace Timeline {
     // rendered separately. Notices end a segment so none of those rows cross it.
     const appendAssistantSegment = (messages: SessionMessageAssistant[]) => {
       const refs = messages.flatMap((message, messageIndex) =>
-        contentEntries(message).flatMap((entry) => [
-          ...(isRenderable(entry.content, showReasoning, detail) &&
+        contentEntries(message).flatMap((entry) =>
+          isRenderable(entry.content, showReasoning, detail) &&
           !(thinking?.messageID === message.id && thinking.partID === entry.id)
-            ? [{ messageID: message.id, messageIndex, partID: entry.id, content: entry.content, script: false }]
-            : []),
-          // A script's changes follow it, placed by the Edits setting even where the script itself hides.
-          ...scriptChangeItems(message.id, messageIndex, entry.content, detail, factOf),
-        ]),
+            ? [{ messageID: message.id, messageIndex, partID: entry.id, content: entry.content }]
+            : [],
+        ),
       )
 
       const interruptedAt = messages.findIndex((message) => isInterruptedError(message.error))
@@ -1022,7 +1010,7 @@ function renderable(
 }
 
 function groupContent(
-  items: { messageID: string; partID: string; content: Content; script?: boolean }[],
+  items: { messageID: string; partID: string; content: Content }[],
   shellToolDefaultOpen: boolean,
   editToolDefaultOpen: boolean,
   commentary: ReadonlySet<Content>,
@@ -1058,12 +1046,7 @@ function groupContent(
     adjacent = undefined
   }
 
-  const placed =
-    placeOf && detail
-      ? items.map((item) =>
-          item.script ? placeScriptChange(detail) : placeOf(item.content, commentary.has(item.content)),
-        )
-      : undefined
+  const placed = placeOf && detail ? items.map((item) => placeOf(item.content, commentary.has(item.content))) : undefined
 
   items.forEach((item, index) => {
     const group = placed?.[index]?.group
@@ -1126,7 +1109,7 @@ function toolGroupType(
     return undefined
 
   if (content.state.status === "error") {
-    if ((content.name === "shell" || content.name === "execute") && shellExpanded) return undefined
+    if (content.name === "shell" && shellExpanded) return undefined
 
     if ((content.name === "edit" || content.name === "write" || content.name === "patch") && editExpanded)
       return undefined
@@ -1138,7 +1121,7 @@ function toolGroupType(
     !hasContextGroup &&
     (content.state.status !== "completed" ||
       ("metadata" in content.state && content.state.metadata?.status === "running")) &&
-    (content.name === "shell" || content.name === "execute" || content.name === "subagent")
+    (content.name === "shell" || content.name === "subagent")
   )
     return undefined
 
@@ -1246,32 +1229,28 @@ function messageParts<Part>(
  * Reads what placing each call needs through a signal per call. Streamed input and progress reports change a call many
  * times a second without moving it, and a signal notifies the rows only when what they read of it changes.
  */
-export function placeFacts(
-  messages: Accessor<SessionMessageInfo[]>,
-  /** The server's `full_codemode` flag: without it, a script places no changes. */
-  scriptDiffs: Accessor<boolean> = () => true,
-): PlaceFactOf {
+export function placeFacts(messages: Accessor<SessionMessageInfo[]>): PlaceFactOf {
   const parts = mapArray(
     messageParts(messages, (message) =>
       message.type === "assistant" ? message.content.filter((content): content is Tool => content.type === "tool") : [],
     ),
     (tool) => {
       const [fact, setFact] = createSignal(
-        untrack(() => placeFactOf(tool, tool.id, scriptDiffs())),
+        untrack(() => placeFactOf(tool, tool.id)),
         { equals: samePlaceFact },
       )
 
-      createComputed(() => setFact(placeFactOf(tool, tool.id, scriptDiffs())))
+      createComputed(() => setFact(placeFactOf(tool, tool.id)))
 
       // The signal only says when the fact changes, one computation after the write that changed it, so the value
       // comes from the part itself.
-      return [tool, () => (fact(), untrack(() => placeFactOf(tool, tool.id, scriptDiffs())))] as const
+      return [tool, () => (fact(), untrack(() => placeFactOf(tool, tool.id)))] as const
     },
   )
 
   const byTool = createMemo(() => new Map<Tool, Accessor<PlaceFact>>(parts()))
 
-  return (tool) => byTool().get(tool)?.() ?? placeFactOf(tool, tool.id, scriptDiffs())
+  return (tool) => byTool().get(tool)?.() ?? placeFactOf(tool, tool.id)
 }
 
 const placeFactKeys = [
@@ -1284,7 +1263,6 @@ const placeFactKeys = [
   "called",
   "groupedRead",
   "background",
-  "changes",
 ] as const
 
 function samePlaceFact(previous: PlaceFact, next: PlaceFact) {

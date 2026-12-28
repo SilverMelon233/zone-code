@@ -49,23 +49,11 @@ import {
   SessionCompactionMessage,
   SessionCompactionQueued,
 } from "../message/message-content"
-import {
-  FileChangeRuns,
-  fileRuns,
-  runDisclosureKey,
-  ScriptChanges,
-  ScriptOutputProvider,
-  taskAgentName,
-  ToolRegistry,
-  type ContextGroupPart,
-  type ScriptOutputPlacement,
-} from "../tools/tool-renderer"
+import { taskAgentName, ToolRegistry, type ContextGroupPart } from "../tools/tool-renderer"
 import { GenericTool } from "../components/basic-tool"
 import { SessionRetry } from "../components/session-retry"
 import { SessionError } from "../components/session-error"
 import type { TimelineDetail } from "./detail"
-import { scriptFileFact, type FileFact } from "./facts"
-import { scriptOutputLayout } from "./script-output"
 import { diffOpens, placeContent } from "./place"
 import { userMessageRuns, userRunSpring } from "./user-runs"
 import { attached } from "../components/message-file"
@@ -401,29 +389,6 @@ export function createSessionTimelineRowRenderer(input: {
               },
             ]
 
-          const script =
-            message?.type === "assistant" ? scriptFileFact(message.content, ref.messageID, ref.partID) : undefined
-
-          if (script)
-            return [
-              {
-                type: "file",
-                id: ref.partID,
-                file: script,
-                render: () => (
-                  <ScriptChanges
-                    files={[script]}
-                    render={ToolRegistry.render("patch") ?? GenericTool}
-                    fileOpen={(path) =>
-                      input.disclosure.value(`patch:${path}`) ?? input.timelineDetail?.().edit.details === "expanded"
-                    }
-                    onFileOpenChange={(path, open) => input.disclosure.set(`patch:${path}`, open)}
-                    onSizeChange={onSizeChange}
-                  />
-                ),
-              },
-            ]
-
           if (ref.messageID !== ref.partID || !message) return []
 
           if (message.type === "shell")
@@ -463,7 +428,7 @@ export function createSessionTimelineRowRenderer(input: {
             reasoningOpen={(id) => input.disclosure.value(id)}
             onReasoningOpenChange={(id, open) => input.disclosure.set(id, open)}
             toolDefaultOpen={(tool) =>
-              input.timelineDetail || tool.name === "execute" ? contentDefaultOpen(tool) : false
+              input.timelineDetail ? contentDefaultOpen(tool) : false
             }
             toolOpen={(id) => input.disclosure.value(`${row().group.key}:tool:${id}`)}
             onToolOpenChange={(id, open) => input.disclosure.set(`${row().group.key}:tool:${id}`, open)}
@@ -532,95 +497,23 @@ export function createSessionTimelineRowRenderer(input: {
         return Option.getOrUndefined(decodeMetadataFile(files[0]))?.file
       })
 
-      // Direct changes and a script's changes in the order they happened.
-      const runs = createMemo(() => {
-        const group = row().group
-
-        if (group.type !== "file") return []
-        const contents = indexGroupContents(group.refs)
-
-        return fileRuns(
-          group.refs.flatMap<Extract<SessionMessageAssistant["content"][number], { type: "tool" }> | FileFact>(
-            (ref) => {
-              const content = contents.get(ref.messageID)?.get(ref.partID)
-
-              if (content?.type === "tool") return [content]
-              const message = input.projection.messageByID().get(ref.messageID)
-
-              const file =
-                message?.type === "assistant" ? scriptFileFact(message.content, ref.messageID, ref.partID) : undefined
-
-              return file ? [file] : []
-            },
-          ),
-        )
-      })
-
       return (
-        <Show
-          when={runs().some((run) => run.type === "script")}
-          fallback={
-            <SessionFileToolGroup
-              tools={tools()}
-              fileOpen={(path) => {
-                const open = input.disclosure.value(`${row().group.key}:file:${path}`)
+        <SessionFileToolGroup
+          tools={tools()}
+          fileOpen={(path) => {
+            const open = input.disclosure.value(`${row().group.key}:file:${path}`)
 
-                if (open !== undefined) return open
+            if (open !== undefined) return open
 
-                if (input.timelineDetail) return diffOpens(input.timelineDetail())
+            if (input.timelineDetail) return diffOpens(input.timelineDetail())
 
-                if (tools()[0]?.name !== "edit" || path !== firstPath()) return false
+            if (tools()[0]?.name !== "edit" || path !== firstPath()) return false
 
-                return input.disclosure.value(row().group.key) ?? input.editToolDefaultOpen()
-              }}
-              onFileOpenChange={(path, open) => input.disclosure.set(`${row().group.key}:file:${path}`, open)}
-              onSizeChange={onSizeChange}
-            />
-          }
-        >
-          <FileChangeRuns
-            runs={runs()}
-            render={ToolRegistry.render("patch") ?? GenericTool}
-            tools={(run) => (
-              <SessionFileToolGroup
-                tools={run()}
-                fileOpen={(path) => {
-                  const open = input.disclosure.value(
-                    `${runDisclosureKey(row().group.key, run(), tools()[0])}:file:${path}`,
-                  )
-
-                  if (open !== undefined) return open
-
-                  if (input.timelineDetail) return diffOpens(input.timelineDetail())
-
-                  if (run()[0]?.name !== "edit" || path !== firstPath()) return false
-
-                  return (
-                    input.disclosure.value(runDisclosureKey(row().group.key, run(), tools()[0])) ??
-                    input.editToolDefaultOpen()
-                  )
-                }}
-                onFileOpenChange={(path, open) =>
-                  input.disclosure.set(`${runDisclosureKey(row().group.key, run(), tools()[0])}:file:${path}`, open)
-                }
-                onSizeChange={onSizeChange}
-              />
-            )}
-            fileOpen={(path) => {
-              const open = input.disclosure.value(`${row().group.key}:file:${path}`)
-
-              if (open !== undefined) return open
-
-              if (input.timelineDetail) return diffOpens(input.timelineDetail())
-
-              if (tools()[0]?.name !== "edit" || path !== firstPath()) return false
-
-              return input.disclosure.value(row().group.key) ?? input.editToolDefaultOpen()
-            }}
-            onFileOpenChange={(path, open) => input.disclosure.set(`${row().group.key}:file:${path}`, open)}
-            onSizeChange={onSizeChange}
-          />
-        </Show>
+            return input.disclosure.value(row().group.key) ?? input.editToolDefaultOpen()
+          }}
+          onFileOpenChange={(path, open) => input.disclosure.set(`${row().group.key}:file:${path}`, open)}
+          onSizeChange={onSizeChange}
+        />
       )
     }
 
@@ -732,7 +625,6 @@ export function createSessionTimelineRowRenderer(input: {
   }
 
   function contentDefaultOpen(item: SessionMessageAssistant["content"][number]) {
-    if (item.type === "tool" && item.name === "execute") return true
 
     if (input.timelineDetail) return placeContent(item, input.timelineDetail(), "current").opens
 
@@ -805,19 +697,6 @@ export function createSessionTimelineRowRenderer(input: {
       }
     }
 
-    if (source === "codemode") {
-      const state = message.metadata?.state
-      const outcome: Outcome = state === "error" || state === "cancelled" ? state : "completed"
-      const jobID = message.metadata?.jobID
-
-      return {
-        label: i18n.t(outcomeNoticeKey(outcome), { actor: "Script" }),
-        data: Predicate.isString(jobID) ? jobID : undefined,
-        outcome,
-        icon: outcomeNoticeIcon(outcome),
-      }
-    }
-
     return { label: message.description ?? message.text }
   }
 
@@ -833,14 +712,9 @@ export function createSessionTimelineRowRenderer(input: {
       classList={{
         "min-w-0 w-full max-w-full": true,
         "md:max-w-session md:mx-auto": input.centered?.(),
-        // Blocks stand a step further apart than a script stands from its own changes.
-        "pt-2":
-          Predicate.isTagged(props.row, "AssistantPart") &&
-          props.row.spacing === "tool" &&
-          TimelineRow.scriptChanges(props.row),
         "pt-4":
           Predicate.isTagged(props.row, "AssistantPart") &&
-          (props.row.spacing === "content" || (props.row.spacing === "tool" && !TimelineRow.scriptChanges(props.row))),
+          (props.row.spacing === "content" || props.row.spacing === "tool"),
         "pt-6": Predicate.isTagged(props.row, "Error"),
       }}
     >
@@ -1070,7 +944,7 @@ export function createSessionTimelineRowRenderer(input: {
             <div data-slot="session-timeline-notice" data-type="location-switched" class={`w-full py-2 ${inset()}`}>
               <TimelineSeparator
                 label={i18n.t("ui.sessionTimeline.notice.movedTo")}
-                value={message().location.directory}
+                value={message().zone.directory}
                 tooltip={i18n.t("ui.sessionTimeline.notice.movedTooltip")}
               />
             </div>
@@ -1650,11 +1524,6 @@ export function createSessionTimelineRowRenderer(input: {
     )
   }
 
-  // Where each script's Output row goes, from the rows: after its changes when they are drawn right after it.
-  const scriptOutput = createMemo(() =>
-    scriptOutputLayout(input.projection.rows(), input.projection.messageByID(), data.flag("full_codemode")),
-  )
-
   // Whether a tool call's row is on screen, so the images under it count as shown.
   const toolShows = (content: SessionMessageAssistant["content"][number]) =>
     !input.timelineDetail || placeContent(content, input.timelineDetail(), "current").placement !== "hidden"
@@ -1665,22 +1534,15 @@ export function createSessionTimelineRowRenderer(input: {
     toolShows,
   )
 
-  const scriptPlacement: ScriptOutputPlacement = {
-    afterChanges: (partID) => scriptOutput().afterChanges.has(partID),
-    outputAfter: (fileID) => scriptOutput().outputAfter.get(fileID),
-  }
-
   function Row(props: { row: Accessor<TimelineRow.TimelineRow>; onSizeChange?: () => void }) {
     // A file a tool call shows and a reply names stays with one of the two.
     const shown = turnShownMedia(() => props.row().userMessageID)
 
     return (
       <TurnShownMediaProvider value={shown}>
-        <ScriptOutputProvider value={scriptPlacement}>
-          <Show when={TimelineRow.key(props.row())} keyed>
-            {(_key) => render(props.row, props.onSizeChange)}
-          </Show>
-        </ScriptOutputProvider>
+        <Show when={TimelineRow.key(props.row())} keyed>
+          {(_key) => render(props.row, props.onSizeChange)}
+        </Show>
       </TurnShownMediaProvider>
     )
   }

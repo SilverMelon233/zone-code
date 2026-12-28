@@ -39,6 +39,7 @@ export interface Time extends Schema.Schema.Type<typeof Time> {}
 
 export const Info = Schema.Struct({
   id: ID,
+  zone: optional(Schema.String.annotate({ description: "Zone name when this project is a zone root (/home/<zone>)." })),
   canonical: AbsolutePath,
   vcs: optional(Vcs),
   name: optional(Schema.String),

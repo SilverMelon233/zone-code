@@ -32,7 +32,7 @@ const session = (id: string, title: string, extra: Partial<SessionInfo> = {}) =>
   ({
     id,
     title,
-    location: { directory: `/home/alex/code/${title.toLowerCase()}` },
+    zone: { zone: `${title.toLowerCase()}`, directory: `/home/alex/code/${title.toLowerCase()}` },
     time: { created: 1, updated: 1 },
     ...extra,
   }) as SessionInfo

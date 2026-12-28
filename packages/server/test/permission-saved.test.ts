@@ -23,7 +23,7 @@ it.live("edits saved permissions through PATCH", () =>
         const response = await handler(
           new Request(`http://zonecode.local${path}`, {
             method,
-            headers: { "content-type": "application/json" },
+            headers: { "content-type": "application/json", "x-zonecode-zone": "zone001" },
             body: body === undefined ? undefined : JSON.stringify(body),
           }),
         )
@@ -31,7 +31,7 @@ it.live("edits saved permissions through PATCH", () =>
       })
 
     const session = Schema.decodeUnknownSync(SessionResponse)(
-      (yield* request("/api/session", "POST", {
+      (yield* request("/api/session", "POST", { zone: "zone001",
         permissions: [{ action: "deploy", resource: "*", effect: "ask" }],
       })).body,
     )

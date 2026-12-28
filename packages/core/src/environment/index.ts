@@ -1,7 +1,6 @@
 export * as Environment from "./index.js"
 
 import { ID, localID, Place } from "@zonecode/schema/environment"
-import type { Workspace } from "@zonecode/schema/workspace"
 import { CrossSpawnSpawner } from "@zonecode/util/cross-spawn-spawner"
 import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { Global } from "@zonecode/util/global"
@@ -31,6 +30,7 @@ import { EnvironmentHost } from "./host.js"
 import { localFiles, makeLocalDriver } from "./local.js"
 import { makeMemoryDriver, type MemoryDriver } from "./memory.js"
 import { WorkspaceConnector } from "./workspace-connector.js"
+import { Workspace } from "../workspace.js"
 
 export {
   type DirEntry,
@@ -134,6 +134,7 @@ export const local = (spawner: ChildProcessSpawner.ChildProcessSpawner["Service"
 /** A workspace sandbox environment; runs ripgrep through its own spawner and uses POSIX path rules and `sh`. */
 export const workspace = (id: Workspace.ID, driver: Driver) =>
   make(ID.make(id), driver, {
+    local: driver.local === true,
     shell: driver.options?.shell ?? "sh",
     ...(driver.options && "rg" in driver.options ? {} : { rg: Effect.succeed("rg") }),
   })
@@ -175,9 +176,10 @@ const layer = Layer.effect(
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     const location = yield* Location.Service
     const connector = yield* WorkspaceConnector.Service
-    if (!location.workspaceID) return Service.of(host.available ? local(spawner) : bare(spawner))
+    if (!location.zone) return Service.of(host.available ? local(spawner) : bare(spawner))
     // An unknown or destroyed placement surfaces on each operation, not here.
-    return Service.of(workspace(location.workspaceID, yield* connector.connect(location.workspaceID)))
+    const workspaceID = Workspace.ID.make(`zone:${location.zone}`)
+    return Service.of(workspace(workspaceID, yield* connector.connect(workspaceID)))
   }),
 )
 

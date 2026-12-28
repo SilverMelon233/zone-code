@@ -35,6 +35,7 @@ const image: ImageAttachmentPart = {
 const session: ComposerSession = {
   id: "session-1",
   directory: "C:/repo",
+  zone: "repo",
   handoff: { set() {}, hold() {}, settle() {}, clear() {} },
   api: {
     command: async () => undefined,

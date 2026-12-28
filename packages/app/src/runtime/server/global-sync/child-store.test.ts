@@ -35,9 +35,9 @@ describe("createChildStoreManager", () => {
       })
 
       try {
-        const [store] = manager.child("/project")
+        const [store] = manager.child("project")
 
-        expect(store.path.directory).toBe("/project")
+        expect(store.path.directory).toBe("/home/project")
         expect(store.path.worktree).toBe("")
       } finally {
         dispose()

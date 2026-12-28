@@ -2142,17 +2142,17 @@ describe("ModelResolver", () => {
         ).pipe(Effect.map((resolved) => resolved.options?.http?.timeout))
 
       expect(yield* timeout("google-vertex", "gemini")).toMatchObject({ headers: 600_000 })
-      expect(yield* timeout("zonecode", "gemini-pro")).toMatchObject({ headers: 600_000 })
+      expect(yield* timeout("opencode", "gemini-pro")).toMatchObject({ headers: 600_000 })
       expect(yield* timeout("deepseek", "deepseek-flash")).toMatchObject({ headers: 600_000 })
       expect(yield* timeout("opencode-go", "deepseek-pro")).toMatchObject({ headers: 600_000 })
-      expect(yield* timeout("zonecode", "claude-sonnet")).toMatchObject({ headers: 300_000 })
-      expect(yield* timeout("zonecode", undefined)).toMatchObject({ headers: 300_000 })
+      expect(yield* timeout("opencode", "claude-sonnet")).toMatchObject({ headers: 300_000 })
+      expect(yield* timeout("opencode", undefined)).toMatchObject({ headers: 300_000 })
       expect(yield* timeout("google-vertex", "gemini", { headerTimeout: 120_000 })).toMatchObject({ headers: 120_000 })
       expect(yield* timeout("deepseek", "deepseek-flash", { headerTimeout: false })).toMatchObject({ headers: false })
     }),
   )
 
-  it.effect("defaults zonecode and opencode-go models on https zonecode.ai hosts to gzip", () =>
+  it.effect("defaults opencode and opencode-go models on https opencode.ai hosts to gzip", () =>
     withEnv({ ZONECODE_DISABLE_GZIP: undefined }, () =>
       Effect.gen(function* () {
         const go = Provider.ID.make("opencode-go")
@@ -2160,14 +2160,14 @@ describe("ModelResolver", () => {
           model("@zonecode/ai/providers/openai-compatible", {
             providerID: Provider.ID.opencode,
             modelID: "chat",
-            settings: { baseURL: "https://zonecode.ai/inference/openai/v1", apiKey: "secret" },
+            settings: { baseURL: "https://opencode.ai/inference/openai/v1", apiKey: "secret" },
           }),
         )
         const goHosted = yield* ModelResolver.fromCatalogModel(
           model("@zonecode/ai/providers/openai-compatible", {
             providerID: go,
             modelID: "go-chat",
-            settings: { baseURL: "https://dev.zonecode.ai/inference/go/openai/v1", apiKey: "secret" },
+            settings: { baseURL: "https://dev.opencode.ai/inference/go/openai/v1", apiKey: "secret" },
           }),
         )
         expect(hosted.options?.http?.encoding).toBe("gzip")
@@ -2176,7 +2176,7 @@ describe("ModelResolver", () => {
     ),
   )
 
-  it.effect("skips default gzip for non-zonecode hosts, variant proxies, and other providers", () =>
+  it.effect("skips default gzip for non-opencode hosts, variant proxies, and other providers", () =>
     withEnv({ ZONECODE_DISABLE_GZIP: undefined }, () =>
       Effect.gen(function* () {
         const localModel = yield* ModelResolver.fromCatalogModel(
@@ -2188,13 +2188,13 @@ describe("ModelResolver", () => {
         const insecureHost = yield* ModelResolver.fromCatalogModel(
           model("@zonecode/ai/providers/openai-compatible", {
             providerID: Provider.ID.opencode,
-            settings: { baseURL: "http://zonecode.ai/inference/openai/v1", apiKey: "secret" },
+            settings: { baseURL: "http://opencode.ai/inference/openai/v1", apiKey: "secret" },
           }),
         )
         const variantProxy = yield* ModelResolver.resolveModel(
           model("@zonecode/ai/providers/openai-compatible", {
             providerID: Provider.ID.opencode,
-            settings: { baseURL: "https://zonecode.ai/inference/openai/v1", apiKey: "secret" },
+            settings: { baseURL: "https://opencode.ai/inference/openai/v1", apiKey: "secret" },
             variants: [
               {
                 id: VariantID.make("local"),
@@ -2210,7 +2210,7 @@ describe("ModelResolver", () => {
           model("@zonecode/ai/providers/openai-compatible", {
             providerID: Provider.ID.make("my-zen"),
             canonical: Provider.ID.opencode,
-            settings: { baseURL: "https://zonecode.ai/inference/openai/v1", apiKey: "secret" },
+            settings: { baseURL: "https://opencode.ai/inference/openai/v1", apiKey: "secret" },
           }),
         )
         const canonicalProxy = yield* ModelResolver.fromCatalogModel(
@@ -2249,7 +2249,7 @@ describe("ModelResolver", () => {
         const variantDisabled = yield* ModelResolver.resolveModel(
           model("@zonecode/ai/providers/openai-compatible", {
             providerID: Provider.ID.opencode,
-            settings: { baseURL: "https://zonecode.ai/inference/openai/v1", apiKey: "secret" },
+            settings: { baseURL: "https://opencode.ai/inference/openai/v1", apiKey: "secret" },
             variants: [
               {
                 id: VariantID.make("plain"),

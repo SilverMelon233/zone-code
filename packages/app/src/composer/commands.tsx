@@ -39,7 +39,7 @@ export const useComposerCommands = (input: { model?: ModelSelection } = {}) => {
 
   const envSecrets = createEnvSecretsEnabled(
     () => data,
-    () => workspace().directory,
+    () => workspace().zone,
   )
 
   const model = input.model ?? local.model

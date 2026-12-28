@@ -3,7 +3,6 @@ import { Context, Deferred, Effect, Exit, Fiber, Layer, Schema, Scope, Stream } 
 import { AIError, StreamEvent } from "@zonecode/ai/effect"
 import { ChatCompletions } from "@zonecode/ai/apis"
 import { TestLLM } from "@zonecode/ai/testing"
-import path from "path"
 import { Money } from "@zonecode/schema/money"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { LayerNodePlatform } from "@zonecode/core/effect/app-node-platform"
@@ -19,7 +18,6 @@ import { Model } from "@zonecode/core/model"
 import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Agent } from "@zonecode/core/agent"
-import { CodeModeAgents } from "@zonecode/core/codemode/agents"
 import { Job } from "@zonecode/core/job"
 import { JobTable } from "@zonecode/core/job/sql"
 import { KV } from "@zonecode/core/kv"
@@ -45,6 +43,7 @@ import { offlineModels } from "./fixture/models"
 import { testEffect } from "./lib/effect"
 import { executeTool, registerToolPlugin, toolIdentity } from "./lib/tool"
 import { languageModel } from "../../ai/test/lib/model"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "./fixture/location"
 
 const childText = "child final response"
 const childModel = Model.Ref.make({ id: Model.ID.make("child"), providerID: Provider.ID.make("test") })
@@ -155,9 +154,11 @@ const replacements = [
   Global.node.replace(tempGlobalLayer),
   offlineModels,
 ] satisfies LayerNode.Replacements
-const productionIt = testEffect(AppNodeBuilder.build(nodes, replacements))
+const productionIt = testEffect(
+  AppNodeBuilder.build(nodes, [...replacements, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector]),
+)
 const it = testEffect(
-  AppNodeBuilder.build(nodes, [...replacements, PluginSupervisor.node.replace(subagentPluginSupervisor)]),
+  AppNodeBuilder.build(nodes, [...replacements, PluginSupervisor.node.replace(subagentPluginSupervisor), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
 )
 const completionLLM = TestLLM.layer({ fallback: TestLLM.text(childText, "completion") })
 const completionIt = testEffect(
@@ -187,8 +188,7 @@ const completionIt = testEffect(
               ),
             ),
         }),
-      ),
-    ]),
+      ), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
   ),
 )
 
@@ -249,15 +249,16 @@ describe("SubagentTool", () => {
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") })
           const sessions = yield* Session.Service
           const parent = yield* sessions.create({
-            location: Location.Ref.make({ directory: AbsolutePath.make(dir.path) }),
+            zone: "test",
             model: parentModel,
             title: "Completion recipient",
           })
-          yield* withSubagent(parent.location)
+          yield* withSubagent(location)
           const locations = yield* LocationServiceMap.Service
-          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(location)))
           const jobs = yield* Job.Service
           const bus = yield* Bus.Service
           const admitted = yield* Deferred.make<Job.Background>()
@@ -335,13 +336,13 @@ describe("SubagentTool", () => {
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") })
           const session = yield* Session.Service
-          const parent = yield* session.create({ location })
-          yield* withSubagent(parent.location)
+          const parent = yield* session.create({ zone: "test" })
+          yield* withSubagent(location)
 
           const locations = yield* LocationServiceMap.Service
-          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(location)))
           expect((yield* registry.snapshot()).definitions.map((tool) => tool.name)).toContain(SubagentTool.name)
           expect(
             yield* executeTool(registry, {
@@ -365,18 +366,19 @@ describe("SubagentTool", () => {
 
   it.live("refuses subagents beyond the configured depth", () =>
     tmpdirScoped().pipe(
-      Effect.flatMap((dir) =>
+      Effect.flatMap(() =>
         Effect.gen(function* () {
           yield* Effect.promise(() =>
-            Bun.write(path.join(dir.path, "zonecode.json"), JSON.stringify({ experimental: { subagent_depth: 1 } })),
+            Bun.write("/home/test/zonecode.json", JSON.stringify({ experimental: { subagent_depth: 1 } })),
           )
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          yield* Effect.addFinalizer(() => Effect.promise(() => import("fs/promises").then((fs) => fs.rm("/home/test/zonecode.json", { force: true }))))
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") })
           const sessions = yield* Session.Service
-          const root = yield* sessions.create({ location })
+          const root = yield* sessions.create({ zone: "test" })
           const parent = yield* sessions.create({ parentID: root.id, title: "parent" })
-          yield* withSubagent(parent.location)
+          yield* withSubagent(location)
           const locations = yield* LocationServiceMap.Service
-          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(location)))
 
           expect(
             yield* executeTool(registry, {
@@ -406,14 +408,14 @@ describe("SubagentTool", () => {
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") })
           const sessions = yield* Session.Service
-          const root = yield* sessions.create({ location })
+          const root = yield* sessions.create({ zone: "test" })
           const parent = yield* sessions.create({ parentID: root.id, title: "parent", model: parentModel })
           const deepest = yield* sessions.create({ parentID: parent.id, title: "deepest", model: parentModel })
-          yield* withSubagent(parent.location)
+          yield* withSubagent(location)
           const locations = yield* LocationServiceMap.Service
-          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(location)))
           const launch = (sessionID: Session.ID) =>
             executeTool(registry, {
               sessionID,
@@ -456,15 +458,15 @@ describe("SubagentTool", () => {
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") })
           const sessions = yield* Session.Service
           const agent = Agent.ID.make("general")
-          const root = yield* sessions.create({ location, model: parentModel })
+          const root = yield* sessions.create({ zone: "test", model: parentModel })
           const child = yield* sessions.create({ parentID: root.id, agent, model: parentModel })
           const grandchild = yield* sessions.create({ parentID: child.id, agent, model: parentModel })
-          yield* withSubagent(root.location)
+          yield* withSubagent(location)
           const locations = yield* LocationServiceMap.Service
-          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(root.location)))
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(location)))
           const launch = (sessionID: Session.ID) =>
             executeTool(registry, {
               sessionID,
@@ -499,12 +501,12 @@ describe("SubagentTool", () => {
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") })
           const sessions = yield* Session.Service
-          const parent = yield* sessions.create({ location, model: parentModel })
-          yield* withSubagent(parent.location)
+          const parent = yield* sessions.create({ zone: "test", model: parentModel })
+          yield* withSubagent(location)
           const locations = yield* LocationServiceMap.Service
-          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(location)))
           const progress: Tool.Metadata[] = []
 
           const settled = yield* executeTool(registry, {
@@ -532,7 +534,7 @@ describe("SubagentTool", () => {
           expect(progress[0]).toEqual({ sessionID: child.id, status: "running" })
           expect(child).toMatchObject({
             parentID: parent.id,
-            location: parent.location,
+            zone: { zone: "test", directory: "/home/test" },
             agent: "reviewer",
             model: childModel,
           })
@@ -561,12 +563,12 @@ describe("SubagentTool", () => {
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") })
           const sessions = yield* Session.Service
-          const parent = yield* sessions.create({ location, model: parentModel })
-          yield* withSubagent(parent.location)
+          const parent = yield* sessions.create({ zone: "test", model: parentModel })
+          yield* withSubagent(location)
           const locations = yield* LocationServiceMap.Service
-          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(location)))
 
           const first = yield* executeTool(registry, {
             sessionID: parent.id,
@@ -618,18 +620,18 @@ describe("SubagentTool", () => {
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") })
           const sessions = yield* Session.Service
-          const parent = yield* sessions.create({ location, model: parentModel })
+          const parent = yield* sessions.create({ zone: "test", model: parentModel })
           const child = yield* sessions.create({
             parentID: parent.id,
             title: "review",
             agent: Agent.ID.make("reviewer"),
             model: childModel,
           })
-          yield* withSubagent(parent.location)
+          yield* withSubagent(location)
           const locations = yield* LocationServiceMap.Service
-          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(location)))
           const jobs = yield* Job.Service
           yield* jobs.start({ id: child.id, type: SubagentTool.name, run: Effect.never })
 
@@ -668,12 +670,12 @@ describe("SubagentTool", () => {
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") })
           const sessions = yield* Session.Service
-          const parent = yield* sessions.create({ location, model: parentModel })
-          yield* withSubagent(parent.location)
+          const parent = yield* sessions.create({ zone: "test", model: parentModel })
+          yield* withSubagent(location)
           const locations = yield* LocationServiceMap.Service
-          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(location)))
           const jobs = yield* Job.Service
           const bus = yield* Bus.Service
           const llm = yield* TestLLM.Test
@@ -725,10 +727,10 @@ describe("SubagentTool", () => {
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") })
           const sessions = yield* Session.Service
-          const parent = yield* sessions.create({ location, model: parentModel })
-          const otherParent = yield* sessions.create({ location, model: parentModel })
+          const parent = yield* sessions.create({ zone: "test", model: parentModel })
+          const otherParent = yield* sessions.create({ zone: "test", model: parentModel })
           const unrelated = yield* sessions.create({
             parentID: otherParent.id,
             title: "other review",
@@ -740,9 +742,9 @@ describe("SubagentTool", () => {
             agent: Agent.ID.make("fallback"),
             model: parentModel,
           })
-          yield* withSubagent(parent.location)
+          yield* withSubagent(location)
           const locations = yield* LocationServiceMap.Service
-          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(location)))
           const call = (sessionID: Session.ID, id: string, agent = "reviewer") =>
             executeTool(registry, {
               sessionID: parent.id,
@@ -792,25 +794,6 @@ describe("SubagentTool", () => {
               message: `Session ${unrelated.id} is not a child of the current session`,
             },
           })
-          // A closed Code Mode agent() child is refused before it is switched or prompted.
-          const closed = yield* sessions.create({
-            parentID: parent.id,
-            title: "closed review",
-            agent: Agent.ID.make("fallback"),
-            model: parentModel,
-          })
-          yield* sessions.setMetadata({
-            sessionID: closed.id,
-            metadata: CodeModeAgents.closedMetadata(closed.id, closed.metadata),
-          })
-          expect(yield* call(closed.id, "call-closed-child")).toEqual({
-            status: "error",
-            error: {
-              type: "tool.execution",
-              message: `Session ${closed.id} is a closed Code Mode agent() child and can't be continued. Start a new subagent instead (omit sessionID).`,
-            },
-          })
-          expect(yield* sessions.get(closed.id)).toMatchObject({ agent: "fallback", model: parentModel })
           expect(yield* call(switched.id, "call-switched-child")).toMatchObject({
             status: "completed",
             output: { status: "running" },
@@ -839,12 +822,12 @@ describe("SubagentTool", () => {
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") })
           const sessions = yield* Session.Service
-          const parent = yield* sessions.create({ location, model: parentModel })
-          yield* withSubagent(parent.location)
+          const parent = yield* sessions.create({ zone: "test", model: parentModel })
+          yield* withSubagent(location)
           const locations = yield* LocationServiceMap.Service
-          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(location)))
           const call = (id: string, input: Record<string, unknown>) =>
             executeTool(registry, {
               sessionID: parent.id,
@@ -909,12 +892,12 @@ describe("SubagentTool", () => {
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") })
           const sessions = yield* Session.Service
-          const parent = yield* sessions.create({ location })
-          yield* withSubagent(parent.location)
+          const parent = yield* sessions.create({ zone: "test" })
+          yield* withSubagent(location)
           const locations = yield* LocationServiceMap.Service
-          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(location)))
           const jobs = yield* Job.Service
           const bus = yield* Bus.Service
           const admitted = yield* bus.subscribe(SessionEvent.InboxEnqueued).pipe(
@@ -980,13 +963,12 @@ describe("SubagentTool", () => {
 /** A parent with the subagent tool registered, its child calls, and every synthetic notice it received. */
 const reportingFixture = () =>
   Effect.gen(function* () {
-    const dir = yield* tmpdirScoped()
-    const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+    const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") })
     const sessions = yield* Session.Service
-    const parent = yield* sessions.create({ location, model: parentModel })
-    yield* withSubagent(parent.location)
+    const parent = yield* sessions.create({ zone: "test", model: parentModel })
+    yield* withSubagent(location)
     const locations = yield* LocationServiceMap.Service
-    const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+    const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(location)))
     const call = (id: string, input: Record<string, unknown> = {}) =>
       executeTool(registry, {
         sessionID: parent.id,
@@ -1145,9 +1127,9 @@ describe("SubagentJob cancellation", () => {
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
           const sessions = yield* Session.Service
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") })
           const persistentParent = yield* sessions.create({
-            location,
+            zone: location.zone,
             model: Model.Ref.make({
               providerID: Provider.ID.openai,
               id: Model.ID.make("gpt-6.3-astra"),
@@ -1156,7 +1138,7 @@ describe("SubagentJob cancellation", () => {
             title: "Persistent parent",
           })
           const highParent = yield* sessions.create({
-            location,
+            zone: location.zone,
             model: Model.Ref.make({
               providerID: Provider.ID.openai,
               id: Model.ID.make("gpt-6.3-astra"),

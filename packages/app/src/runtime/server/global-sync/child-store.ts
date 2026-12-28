@@ -35,16 +35,16 @@ export function createChildStoreManager(input: {
 
     result.effects.forEach((effect) => {
       if (effect.type === "evict") return handles.delete(effect.key)
-      handles.set(effect.key, createHandle(effect.key, effect.directory))
+      handles.set(effect.key, createHandle(effect.key, effect.key, effect.directory))
     })
     // Committed after the effects, so a store that failed to build is built again on the next access.
     cache = result.state
   }
 
-  function access(directory: string, pin: boolean) {
-    const key = directoryKey(directory)
+  function access(zone: string, pin: boolean, directory = `/home/${zone}`) {
+    const key = directoryKey(zone)
 
-    if (!key) console.error("No directory provided")
+    if (!key) console.error("No zone provided")
     dispatch({ type: "accessed", key, directory, pin, at: Date.now() })
     const handle = handles.get(key)
 
@@ -82,7 +82,7 @@ export function createChildStoreManager(input: {
     return true
   }
 
-  function createHandle(key: DirectoryKey, directory: string): ChildHandle {
+  function createHandle(key: DirectoryKey, zone: string, directory: string): ChildHandle {
     const vcs = runWithOwner(input.owner, () =>
       input.persist(Persist.serverWorkspace(input.scope, directory, "vcs"), VcsState, { value: undefined }),
     )
@@ -102,13 +102,13 @@ export function createChildStoreManager(input: {
       projectMeta: initialMeta,
       get provider_ready() {
         return (
-          input.data.location.provider.list({ directory }) !== undefined &&
-          input.data.location.model.list({ directory }) !== undefined
+          input.data.location.provider.list({ zone, directory }) !== undefined &&
+          input.data.location.model.list({ zone, directory }) !== undefined
         )
       },
       get provider() {
-        const provider = input.data.location.provider.list({ directory })
-        const model = input.data.location.model.list({ directory })
+        const provider = input.data.location.provider.list({ zone, directory })
+        const model = input.data.location.model.list({ zone, directory })
 
         if (!provider || !model) return { all: new Map(), connected: [], default: {} }
 
@@ -116,7 +116,7 @@ export function createChildStoreManager(input: {
       },
       config: {},
       get path() {
-        const location = input.data.location.info({ directory })
+        const location = input.data.location.info({ zone, directory })
 
         return {
           state: "",
@@ -127,16 +127,16 @@ export function createChildStoreManager(input: {
         }
       },
       get agent() {
-        return normalizeAgentList(input.data.location.agent.list({ directory }) ?? [])
+        return normalizeAgentList(input.data.location.agent.list({ zone, directory }) ?? [])
       },
       get command() {
-        return input.data.location.command.list({ directory }) ?? []
+        return input.data.location.command.list({ zone, directory }) ?? []
       },
       get reference() {
-        return input.data.location.reference.list({ directory }) ?? []
+        return input.data.location.reference.list({ zone, directory }) ?? []
       },
       get vcs() {
-        const vcs = input.data.location.vcs.info({ directory })
+        const vcs = input.data.location.vcs.info({ zone, directory })
 
         if (!vcs) return vcsStore.value
 
@@ -167,12 +167,12 @@ export function createChildStoreManager(input: {
     return { store: child, setMeta: meta[1] }
   }
 
-  function child(directory: string) {
-    return access(directory, claimForOwner(directoryKey(directory))).store
+  function child(zone: string, directory = `/home/${zone}`) {
+    return access(zone, claimForOwner(directoryKey(zone)), directory).store
   }
 
-  function projectMeta(directory: string, patch: ProjectMeta) {
-    const handle = access(directory, false)
+  function projectMeta(zone: string, patch: ProjectMeta, directory = `/home/${zone}`) {
+    const handle = access(zone, false, directory)
     const previous = handle.store[0].projectMeta ?? {}
     const icon = patch.icon ? { ...previous.icon, ...patch.icon } : previous.icon
     const commands = patch.commands ? { ...previous.commands, ...patch.commands } : previous.commands

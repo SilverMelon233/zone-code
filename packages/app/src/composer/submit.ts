@@ -1108,7 +1108,7 @@ async function existingMentions(session: ComposerSession, mentions: string[]) {
       const parent = /[\\/]/.test(target) ? getDirectory(target) : undefined
 
       const found = await session.file
-        .list({ path: parent, location: { directory: session.directory } })
+        .list({ path: parent, zone: session.zone })
         .then((result) => result.data.some((entry) => getFilename(entry.path) === getFilename(target)))
         .catch(() => false)
 

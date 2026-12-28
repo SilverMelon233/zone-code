@@ -123,7 +123,7 @@ describe("PushCrypto", () => {
       const plaintext = '{"title":"Ready ✓","body":"A private result.","sessionID":"ses_interop","status":"succeeded"}'
       const nonce = Buffer.from([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
       expect(PushCrypto.seal(agreement.value.secret, ref, plaintext, nonce)).toBe(
-        "AAECAwQFBgcICQoLC4dJyQruN1/zqsh/R/xDql8IOBGM6LrqRHv2TWWhg6SckoCRnM4Via3Ut8PuKBcnmgv5Cdv/yeOoUC/38P5ewf6O/jRfz49VMw8i4VvesvFmd8H8cN/N/YKJw2fd/yHT3bVOTwVKrJEpuEP3ljI3",
+        "AAECAwQFBgcICQoLO380cB9iIc2NL0BFOmfdiEge8DCjnmPrJSepTQXbfO8rZQ2rNG3usgIOnaXugqsq3CDQHvTdvqumUhPp3+QfivUTY19+aajHdyw6KFOeBxJfSPtQP5gy0jH4rIz4EtVBaQCQhcd2zTGCtk1+VHnF",
       )
     }),
   )

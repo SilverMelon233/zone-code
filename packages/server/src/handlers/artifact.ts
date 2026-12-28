@@ -24,43 +24,24 @@ export const makeArtifact = Effect.gen(function* () {
   const sessions = yield* Session.Service
   const database = yield* Database.Service
 
-  const explicitDirectory = (
-    request: HttpServerRequest.HttpServerRequest,
-    location?: { readonly directory?: string; readonly workspace?: string },
-  ) => {
-    if (location?.directory !== undefined) return location.directory
-    const query = new URL(request.url, "http://localhost").searchParams.get("location[directory]")
-    if (query) return query
-    const header = request.headers["x-zonecode-directory"]
-    if (!header) return undefined
-    try {
-      return decodeURIComponent(header)
-    } catch {
-      return header
-    }
-  }
-
   const resolveLocation = (
     request: HttpServerRequest.HttpServerRequest,
     options: {
-      readonly location?: { readonly directory?: string; readonly workspace?: string }
+      readonly zone?: string
       readonly sessionID?: Session.ID
       readonly artifactID?: Artifact.ID
     },
   ) =>
     Effect.gen(function* () {
-      const requestedDir = explicitDirectory(request, options.location)
-      if (requestedDir !== undefined) {
-        return Location.Ref.make({ directory: AbsolutePath.make(requestedDir) })
-      }
       if (options.sessionID !== undefined) {
         const session = yield* sessions.get(options.sessionID).pipe(Effect.mapError(missingSession))
-        return session.location
+        return session.zone
       }
+      if (options.zone !== undefined) return requestRef(request)
       if (options.artifactID !== undefined) {
         const directory = yield* Artifact.locate(database, options.artifactID)
         if (directory !== undefined) {
-          return Location.Ref.make({ directory: AbsolutePath.make(directory) })
+          return Location.Ref.make({ zone: "config", directory: AbsolutePath.make(directory) })
         }
       }
       return requestRef(request)
@@ -69,7 +50,7 @@ export const makeArtifact = Effect.gen(function* () {
   const inLocation = <A, E>(
     request: HttpServerRequest.HttpServerRequest,
     options: {
-      readonly location?: { readonly directory?: string; readonly workspace?: string }
+      readonly zone?: string
       readonly sessionID?: Session.ID
       readonly artifactID?: Artifact.ID
     },
@@ -101,12 +82,12 @@ export const makeArtifact = Effect.gen(function* () {
 
   return {
     providers: (
-      query: { readonly location?: { readonly directory?: string } },
+      query: { readonly zone?: string },
       request: HttpServerRequest.HttpServerRequest,
     ) =>
       inLocation(
         request,
-        { location: query.location },
+        { zone: query.zone },
         Effect.gen(function* () {
           const artifacts = yield* Artifact.Service
           return yield* response(artifacts.providers())
@@ -115,7 +96,7 @@ export const makeArtifact = Effect.gen(function* () {
 
     list: (
       query: {
-        readonly location?: { readonly directory?: string }
+        readonly zone?: string
         readonly sessionID?: Session.ID
         readonly provider?: Artifact.ProviderID
       },
@@ -123,7 +104,7 @@ export const makeArtifact = Effect.gen(function* () {
     ) =>
       inLocation(
         request,
-        { location: query.location, sessionID: query.sessionID },
+        { zone: query.zone, sessionID: query.sessionID },
         Effect.gen(function* () {
           const artifacts = yield* Artifact.Service
           return yield* response(artifacts.list({ sessionID: query.sessionID, provider: query.provider }))
@@ -131,13 +112,13 @@ export const makeArtifact = Effect.gen(function* () {
       ).pipe(mapCommon),
 
     create: (
-      query: { readonly location?: { readonly directory?: string } },
+      query: { readonly zone?: string },
       payload: Artifact.CreateInput,
       request: HttpServerRequest.HttpServerRequest,
     ) =>
       inLocation(
         request,
-        { location: query.location, sessionID: payload.sessionID },
+        { zone: query.zone, sessionID: payload.sessionID },
         Effect.gen(function* () {
           const artifacts = yield* Artifact.Service
           return yield* response(artifacts.create(payload))
@@ -146,12 +127,12 @@ export const makeArtifact = Effect.gen(function* () {
 
     get: (
       artifactID: Artifact.ID,
-      query: { readonly location?: { readonly directory?: string } },
+      query: { readonly zone?: string },
       request: HttpServerRequest.HttpServerRequest,
     ) =>
       inLocation(
         request,
-        { location: query.location, artifactID },
+        { zone: query.zone, artifactID },
         Effect.gen(function* () {
           const artifacts = yield* Artifact.Service
           return yield* response(artifacts.get(artifactID))
@@ -160,13 +141,13 @@ export const makeArtifact = Effect.gen(function* () {
 
     update: (
       artifactID: Artifact.ID,
-      query: { readonly location?: { readonly directory?: string } },
+      query: { readonly zone?: string },
       payload: Artifact.UpdateInput,
       request: HttpServerRequest.HttpServerRequest,
     ) =>
       inLocation(
         request,
-        { location: query.location, sessionID: payload.sessionID, artifactID },
+        { zone: query.zone, sessionID: payload.sessionID, artifactID },
         Effect.gen(function* () {
           const artifacts = yield* Artifact.Service
           return yield* response(artifacts.update(artifactID, payload))
@@ -175,12 +156,12 @@ export const makeArtifact = Effect.gen(function* () {
 
     remove: (
       artifactID: Artifact.ID,
-      query: { readonly location?: { readonly directory?: string } },
+      query: { readonly zone?: string },
       request: HttpServerRequest.HttpServerRequest,
     ) =>
       inLocation(
         request,
-        { location: query.location, artifactID },
+        { zone: query.zone, artifactID },
         Effect.gen(function* () {
           const artifacts = yield* Artifact.Service
           yield* artifacts.remove(artifactID)
@@ -190,12 +171,12 @@ export const makeArtifact = Effect.gen(function* () {
 
     view: (
       artifactID: Artifact.ID,
-      query: { readonly location?: { readonly directory?: string } },
+      query: { readonly zone?: string },
       request: HttpServerRequest.HttpServerRequest,
     ) =>
       inLocation(
         request,
-        { location: query.location, artifactID },
+        { zone: query.zone, artifactID },
         Effect.gen(function* () {
           const artifacts = yield* Artifact.Service
           const parsed = new URL(request.url, "http://localhost")

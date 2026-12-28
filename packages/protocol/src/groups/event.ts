@@ -9,7 +9,7 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/ht
 const fields = {
   id: Event.ID,
   metadata: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
-  location: Schema.optional(Location.PublicRef),
+  zone: Schema.optional(Location.PublicRef),
 }
 
 const rpcEvent = Schema.Struct({
@@ -17,7 +17,7 @@ const rpcEvent = Schema.Struct({
   created: Schema.Finite,
   metadata: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
   type: Schema.TemplateLiteral(["rpc.", Schema.String]),
-  location: Location.PublicRef,
+  zone: Location.PublicRef,
   data: Schema.Record(Schema.String, Schema.Unknown),
 }).annotate({ identifier: "V2Event.rpc" })
 

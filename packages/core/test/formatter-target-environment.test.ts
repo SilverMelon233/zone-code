@@ -25,6 +25,7 @@ import { elsewhere } from "./fixture/target-environment"
 import { withTempDir } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 import { executeTool, registerToolPlugin, toolIdentity } from "./lib/tool"
+import { localWorkspaceConnector } from "./fixture/location"
 
 const fileToolsNode = makeLocationNode({
   name: "test/formatter-target-environment-plugins",
@@ -100,8 +101,7 @@ const run = (other: ReturnType<typeof elsewhere>) => {
             }),
           ).pipe(Layer.provide(LayerNode.compile(AppProcess.node))),
         ),
-        Config.node.replace(Config.testLayer()),
-      ]),
+        Config.node.replace(Config.testLayer()), localWorkspaceConnector ]),
     ),
   )
 }

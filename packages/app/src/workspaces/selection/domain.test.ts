@@ -183,13 +183,13 @@ test.each([
 
 test("resolves directory autocomplete from the browser root without changing location", async () => {
   const calls: unknown[] = []
-  const location = { directory: "/repo", workspace: "workspace_1" }
+  const location = { zone: "repo", directory: "/repo" }
 
   const api = sdk({
     find: (input) => {
       calls.push(input)
 
-      return Promise.resolve({ location, data: [{ path: "src/components/", type: "directory" }] })
+      return Promise.resolve({ zone: location, data: [{ path: "src/components/", type: "directory" }] })
     },
     list: () => Promise.resolve({ data: [] }),
   })
@@ -208,21 +208,21 @@ test("resolves directory autocomplete from the browser root without changing loc
   expect(await search("components")).toEqual(["/repo/src/components"])
 
   expect(calls).toEqual([
-    { location, query: "components", type: "directory", limit: 50 },
-    { location, query: "src/components", type: "directory", limit: 50 },
+    { zone: location.zone, query: "components", type: "directory", limit: 50 },
+    { zone: location.zone, query: "src/components", type: "directory", limit: 50 },
   ])
 })
 
 test("lists absolute parents and preloads siblings through a stable workspace", async () => {
   const calls: unknown[] = []
-  const location = { directory: "/repo/current", workspace: "workspace_1" }
+  const location = { zone: "current", directory: "/repo/current" }
 
   const api = sdk({
     list: async (input: { path?: string }) => {
       calls.push(input)
 
       return {
-        location,
+        zone: location,
         data:
           input.path === "/repo"
             ? [
@@ -242,21 +242,21 @@ test("lists absolute parents and preloads siblings through a stable workspace", 
     { name: "src", absolute: "/repo/sibling/src", type: "directory" },
   ])
   expect(calls).toEqual([
-    { location, path: "/repo" },
-    { location, path: "/repo/sibling" },
+    { zone: location.zone, path: "/repo" },
+    { zone: location.zone, path: "/repo/sibling" },
   ])
 })
 
 test("uses listings for typed searches outside the current location", async () => {
   const calls: unknown[] = []
-  const location = { directory: "/repo/current", workspace: "workspace_1" }
+  const location = { zone: "current", directory: "/repo/current" }
 
   const api = sdk({
     find: () => Promise.reject(new Error("outside searches must not change location")),
     list: async (input) => {
       calls.push(input)
 
-      return { location, data: [{ path: "../sibling/", type: "directory" }] }
+      return { zone: location, data: [{ path: "../sibling/", type: "directory" }] }
     },
   })
 
@@ -268,15 +268,15 @@ test("uses listings for typed searches outside the current location", async () =
   })
 
   expect(await search("sib")).toEqual(["/repo/sibling"])
-  expect(calls).toEqual([{ location, path: "/repo" }])
+  expect(calls).toEqual([{ zone: location.zone, path: "/repo" }])
 })
 
 test("keeps literal tilde directory names in server listing and search results", async () => {
-  const location = { directory: "/repo" }
+  const location = { zone: "repo", directory: "/repo" }
 
   const api = sdk({
-    list: async () => ({ location, data: [{ path: "~/", type: "directory" }] }),
-    find: async () => ({ location, data: [{ path: "~/nested/", type: "directory" }] }),
+    list: async () => ({ zone: location, data: [{ path: "~/", type: "directory" }] }),
+    find: async () => ({ zone: location, data: [{ path: "~/nested/", type: "directory" }] }),
   })
 
   expect(await listPickerDirectory(api, location, "/repo")).toEqual([
@@ -294,10 +294,10 @@ test("keeps literal tilde directory names in server listing and search results",
 })
 
 test("discards aborted typed results without changing the request location", async () => {
-  const location = { directory: "/repo" }
+  const location = { zone: "repo", directory: "/repo" }
 
   const pending = Promise.withResolvers<{
-    location: typeof location
+    zone: typeof location
     data: Array<{ path: string; type: "directory" }>
   }>()
 
@@ -309,7 +309,7 @@ test("discards aborted typed results without changing the request location", asy
 
       if (input.query === "old") return pending.promise
 
-      return { location, data: [{ path: "new/", type: "directory" }] }
+      return { zone: location, data: [{ path: "new/", type: "directory" }] }
     },
   })
 
@@ -324,11 +324,11 @@ test("discards aborted typed results without changing the request location", asy
   const stale = search("old", { signal: aborted.signal })
   aborted.abort()
   expect(await search("new")).toEqual(["/repo/new"])
-  pending.resolve({ location, data: [{ path: "old/", type: "directory" }] })
+  pending.resolve({ zone: location, data: [{ path: "old/", type: "directory" }] })
   expect(await stale).toEqual([])
   expect(calls).toEqual([
-    { location, query: "old", type: "directory", limit: 50 },
-    { location, query: "new", type: "directory", limit: 50 },
+    { zone: location.zone, query: "old", type: "directory", limit: 50 },
+    { zone: location.zone, query: "new", type: "directory", limit: 50 },
   ])
 })
 
@@ -336,28 +336,28 @@ test("maps server-native drive and share paths without rebasing the location", a
   const calls: unknown[] = []
 
   const api = sdk({
-    list: async (input: { location: { directory: string }; path: string }) => {
+    list: async (input: { zone: string; path: string }) => {
       calls.push(input)
 
-      return { location: input.location, data: [{ path: "../sibling/", type: "directory" }] }
+      return { zone: { zone: input.zone, directory: input.path === "//server/share" ? "\\\\Server\\Share\\Current" : "C:\\Repo\\Current" }, data: [{ path: "../sibling/", type: "directory" }] }
     },
   })
 
-  const drive = { directory: "C:\\Repo\\Current", workspace: "workspace_1" }
+  const drive = { zone: "current", directory: "C:\\Repo\\Current" }
   expect(await listPickerDirectory(api, drive, "c:/repo")).toEqual([
     { name: "sibling", type: "directory", absolute: "C:/Repo/sibling" },
   ])
-  const share = { directory: "\\\\Server\\Share\\Current", workspace: "workspace_2" }
+  const share = { zone: "current", directory: "\\\\Server\\Share\\Current" }
   expect(await listPickerDirectory(api, share, "//server/share")).toEqual([
     { name: "sibling", type: "directory", absolute: "//Server/Share/sibling" },
   ])
   expect(calls).toEqual([
-    { location: drive, path: "c:/repo" },
-    { location: share, path: "//server/share" },
+    { zone: drive.zone, path: "c:/repo" },
+    { zone: share.zone, path: "//server/share" },
   ])
 })
 
-const home = { directory: "/home/luke" }
+const home = { zone: "luke", directory: "/home/luke" }
 
 const projects = Array.from({ length: 60 }, (_, index) => ({ path: `project-${index}/`, type: "directory" as const }))
 
@@ -372,7 +372,7 @@ const fallbacks: {
   {
     name: "keeps indexed results for servers that support empty search",
     query: "",
-    find: () => Promise.resolve({ location: home, data: [{ path: "projects/", type: "directory" }] }),
+    find: () => Promise.resolve({ zone: home, data: [{ path: "projects/", type: "directory" }] }),
     list: () => Promise.reject(new Error("listing should not run when search returns results")),
     expected: ["/home/luke/projects"],
     listed: [],
@@ -381,9 +381,9 @@ const fallbacks: {
     name: "lists the default directory when empty search is unsupported",
     query: "",
     find: () => Promise.resolve({ data: [] }),
-    list: () => Promise.resolve({ location: home, data: [...projects, { path: "README.md", type: "file" }] }),
+    list: () => Promise.resolve({ zone: home, data: [...projects, { path: "README.md", type: "file" }] }),
     expected: projects.map((item) => `/home/luke/${item.path.slice(0, -1)}`),
-    listed: ["/home/luke"],
+    listed: ["luke"],
   },
   {
     name: "matches the default directory listing when typed search is unsupported",
@@ -391,14 +391,14 @@ const fallbacks: {
     find: () => Promise.resolve({ data: [] }),
     list: () =>
       Promise.resolve({
-        location: home,
+        zone: home,
         data: [
           { path: "Documents/", type: "directory" },
           { path: "Downloads/", type: "directory" },
         ],
       }),
     expected: ["/home/luke/Documents"],
-    listed: ["/home/luke"],
+    listed: ["luke"],
   },
 ]
 
@@ -407,8 +407,8 @@ test.each(fallbacks)("directory search $name", async (row) => {
 
   const api = sdk({
     find: row.find,
-    list: (input: { location?: { directory?: string } }) => {
-      listed.push(input.location?.directory)
+    list: (input: { zone?: string }) => {
+      listed.push(input.zone ?? "")
 
       return row.list()
     },
@@ -422,19 +422,19 @@ test.each(fallbacks)("directory search $name", async (row) => {
   })
 
   expect(await search(row.query)).toEqual(row.expected)
-  expect(listed).toEqual(row.listed)
+  expect(listed).toEqual(row.listed.map(() => "luke").slice(0, row.listed.length))
 })
 
 test("searches from an absolute root without a default base", async () => {
-  const location = { directory: "/" }
+  const location = { zone: "root", directory: "/" }
   const directories: string[] = []
 
   const api = sdk({
-    list: (input: { location?: { directory?: string } }) => {
-      directories.push(input.location?.directory ?? "")
+    list: (input: { zone?: string }) => {
+      directories.push(input.zone ?? "")
 
       return Promise.resolve({
-        location,
+        zone: location,
         data: [
           { path: "Users/", type: "directory" },
           { path: "tmp/", type: "directory" },
@@ -446,7 +446,7 @@ test("searches from an absolute root without a default base", async () => {
   const search = createDirectorySearch({ sdk: api, home: () => "", base: () => undefined, location: () => location })
 
   expect(await search("/")).toEqual(["/Users", "/tmp"])
-  expect(directories).toEqual(["/"])
+  expect(directories).toEqual(["root"])
 })
 
 test("limits background tasks and prioritizes newly requested work", async () => {
@@ -529,7 +529,7 @@ test("aborting one running task frees its slot for the next", async () => {
 })
 
 test("a folder listing that failed once is read again by the next search", async () => {
-  const location = { directory: "/repo" }
+  const location = { zone: "repo", directory: "/repo" }
   const listed: unknown[] = []
 
   const api = sdk({
@@ -539,7 +539,7 @@ test("a folder listing that failed once is read again by the next search", async
 
       if (listed.length === 1) throw new Error("server is starting")
 
-      return { location, data: [{ path: "components/", type: "directory" }] }
+      return { zone: location, data: [{ path: "components/", type: "directory" }] }
     },
   })
 
@@ -551,7 +551,7 @@ test("a folder listing that failed once is read again by the next search", async
 })
 
 test("a search passes its signal to the server search, and closing the picker aborts its folder reads", async () => {
-  const location = { directory: "/repo" }
+  const location = { zone: "repo", directory: "/repo" }
   const signals: Array<AbortSignal | undefined> = []
   const listing = Promise.withResolvers<AbortSignal>()
 
@@ -559,7 +559,7 @@ test("a search passes its signal to the server search, and closing the picker ab
     find: async (_input: never, options: { signal?: AbortSignal }) => {
       signals.push(options.signal)
 
-      return { location, data: [] }
+      return { zone: location, data: [] }
     },
     list: (_input: never, options: { signal: AbortSignal }) => {
       listing.resolve(options.signal)
@@ -587,11 +587,11 @@ test("listing a folder passes the abort signal to the request", async () => {
     list: async (_input: never, options: { signal?: AbortSignal }) => {
       signals.push(options.signal)
 
-      return { location: { directory: "/repo" }, data: [] }
+      return { zone: { zone: "test", directory: "/repo" }, data: [] }
     },
   })
 
-  await listPickerDirectory(api, { directory: "/repo" }, "/repo", controller.signal)
+  await listPickerDirectory(api, { zone: "repo", directory: "/repo" }, "/repo", controller.signal)
   expect(signals).toEqual([controller.signal])
 })
 

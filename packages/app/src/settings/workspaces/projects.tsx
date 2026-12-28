@@ -85,7 +85,7 @@ export const SettingsProjects: Component<{
       server: props.server,
       title: language.t("workspace.zone.create.title"),
       onCreated: (zone) => {
-        void addProjects(context, [zone.home]).then((project) => {
+        void addProjects(context, [{ zone: zone.name, directory: zone.home }]).then((project) => {
           if (project) props.onOpenProject(project)
         })
       },

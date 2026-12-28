@@ -1,6 +1,6 @@
 import { expect } from "bun:test"
 import { Effect } from "effect"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 import { makeRequest, options, untilEmpty, waitForAskPermission } from "./fixture/interactions"
@@ -15,10 +15,10 @@ it.live(
       const directory = yield* tmpdirScoped()
       const handler = yield* ServerFetch.make(options)
       const request = makeRequest(handler)
-      const headers = { "x-zonecode-directory": encodeURIComponent(directory.path) }
+      const headers = { "x-zonecode-zone": directory.zone }
       yield* waitForAskPermission(request, headers)
 
-      const created = yield* request("/api/session", { body: { location: { directory: directory.path } } })
+      const created = yield* request("/api/session", { body: { zone: directory.zone } })
       const sessionID = (created.body as { data: { id: string } }).data.id
       const form = yield* request(`/api/session/${sessionID}/form`, {
         body: { title: "Pick one", fields: [{ key: "answer", type: "string" }] },

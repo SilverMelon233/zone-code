@@ -154,8 +154,6 @@ const generalSchema = Persistence.struct({
   modelPresets: Persistence.optional(Schema.Literals(MODEL_PRESET_STYLES)),
   // The redesigned session timeline, off until it ships.
   newTimeline: Persistence.optional(Schema.Boolean),
-  // Flatten Code Mode scripts into native rows in the New timeline, off until it ships.
-  newCodeModeTimeline: Persistence.optional(Schema.Boolean),
   // Dedicated Settings → Roles page for assigning models to subagents and background tasks.
   modelRoles: Persistence.optional(Schema.Boolean),
   // Browser-style session tab grouping across vertical and horizontal tabs.
@@ -568,10 +566,6 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         newTimeline: withFallback(() => store.general?.newTimeline, false),
         setNewTimeline(value: boolean) {
           setStore("general", "newTimeline", value)
-        },
-        newCodeModeTimeline: withFallback(() => store.general?.newCodeModeTimeline, false),
-        setNewCodeModeTimeline(value: boolean) {
-          setStore("general", "newCodeModeTimeline", value)
         },
         modelRoles: withFallback(() => store.general?.modelRoles, false),
         setModelRoles(value: boolean) {

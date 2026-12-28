@@ -432,7 +432,7 @@ describe("Shell unified lifecycle and remote output capture", () => {
               Layer.succeed(
                 Location.Service,
                 Location.Service.of(
-                  location(Location.Ref.make({ directory: AbsolutePath.make(tmp.path), workspaceID })),
+                  location(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(tmp.path) })),
                 ),
               ),
             ),

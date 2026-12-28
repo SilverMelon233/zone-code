@@ -32,13 +32,13 @@ export function createZoneCodeEventSource() {
     return {
       on(type, handler) {
         return emitter.on(type, (event) => {
-          if (directory !== undefined && event.location?.directory !== directory) return
+          if (directory !== undefined && event.zone?.directory !== directory) return
           handler(event)
         })
       },
       listen(handler) {
         return emitter.listen((event) => {
-          if (directory !== undefined && event.details.location?.directory !== directory) return
+          if (directory !== undefined && event.details.zone?.directory !== directory) return
           handler(event.details)
         })
       },
@@ -276,14 +276,18 @@ export function createServerTransport(input: {
 }
 
 export type ServerSDK = ServerSDKBase & {
-  ensureDirSdkContext: (directory: string) => ReturnType<typeof createDirSdkContext>
+  ensureDirSdkContext: (input: { readonly zone: string; readonly directory: string }) => ReturnType<typeof createDirSdkContext>
 }
 
 export function createServerSdkContext(server: ServerConnection.Any, scope: ServerScope): ServerSDK {
   const sdk = createServerSdkContextBase(server, scope)
 
   return Object.assign(sdk, {
-    ensureDirSdkContext: createRefCountMap((dir) => createDirSdkContext(dir, sdk)),
+    ensureDirSdkContext: createRefCountMap(
+      (input: { readonly zone: string; readonly directory: string }) => createDirSdkContext(input, sdk),
+      undefined,
+      (input) => input.zone,
+    ),
   })
 }
 
@@ -294,14 +298,16 @@ export const useServerSDK = () => {
 }
 
 export type LocationContext = {
+  zone: string
   directory: string
   event: ZoneCodeEventStream
 }
 
-function createDirSdkContext(directory: string, serverSDK: ServerSDKBase): LocationContext {
+function createDirSdkContext(input: { readonly zone: string; readonly directory: string }, serverSDK: ServerSDKBase): LocationContext {
   return {
-    directory,
-    event: serverSDK.event.location(directory),
+    zone: input.zone,
+    directory: input.directory,
+    event: serverSDK.event.location(input.directory),
   }
 }
 

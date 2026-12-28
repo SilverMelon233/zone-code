@@ -61,7 +61,11 @@ export type HomeSelectionEvent =
   | { readonly type: "env.synced"; readonly env: HomeEnvSnapshot }
   | { readonly type: "server.focused"; readonly server: ServerConnection.Key }
   | { readonly type: "project.toggled"; readonly server: ServerConnection.Key; readonly directory: string }
-  | { readonly type: "project.add"; readonly server: ServerConnection.Key; readonly directories: readonly string[] }
+  | {
+      readonly type: "project.add"
+      readonly server: ServerConnection.Key
+      readonly zones: readonly { readonly zone: string; readonly directory: string }[]
+    }
   | { readonly type: "project.added"; readonly attempt: number; readonly project: HomeProjectItem | undefined }
   | { readonly type: "disposed" }
 
@@ -71,7 +75,7 @@ export type HomeSelectionEffect =
       readonly type: "project.add"
       readonly attempt: number
       readonly server: ServerConnection.Key
-      readonly directories: readonly string[]
+      readonly zones: readonly { readonly zone: string; readonly directory: string }[]
     }
 
 export type HomeSelectionTransition = {
@@ -113,12 +117,12 @@ export function transitionHomeSelection(state: HomeSelectionState, event: HomeSe
   }
 
   if (event.type === "project.add") {
-    if (event.directories.length === 0) return { state, effects: NONE }
+    if (event.zones.length === 0) return { state, effects: NONE }
     const attempt = state.issued + 1
 
     return {
       state: { ...state, issued: attempt, adding: { attempt, server: event.server } },
-      effects: [{ type: "project.add", attempt, server: event.server, directories: event.directories }],
+      effects: [{ type: "project.add", attempt, server: event.server, zones: event.zones }],
     }
   }
 

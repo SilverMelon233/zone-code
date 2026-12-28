@@ -6,9 +6,7 @@ import { Database } from "@zonecode/core/database/database"
 import { Bus } from "@zonecode/core/bus"
 import { Form } from "@zonecode/core/form"
 import { Instance } from "@zonecode/core/instance/service"
-import { Location } from "@zonecode/core/location"
 import { Project } from "@zonecode/core/project"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionExecution } from "@zonecode/core/session/execution"
 import { SessionModelTransport } from "@zonecode/core/session/model-transport"
@@ -19,7 +17,7 @@ import { LocationServiceMap } from "@zonecode/core/location-services"
 import { testEffect } from "./lib/effect"
 import { globalProjectNode } from "./lib/project"
 import { offlineModels } from "./fixture/models"
-import { tmpdirScoped } from "./fixture/tmpdir"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "./fixture/location"
 
 const closed: Session.ID[] = []
 const transportScopes = new Set<Scope.Scope>()
@@ -52,18 +50,15 @@ const it = testEffect(
       Project.node.replace(globalProjectNode),
       SessionExecution.node.replace(SessionExecution.noopLayer),
       SessionModelTransport.node.replace(transport),
-      offlineModels,
-    ],
-  ),
+      offlineModels, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
 )
 
 describe("Session.remove", () => {
   it.effect("removes a session and its children", () =>
     Effect.gen(function* () {
-      const temporary = yield* tmpdirScoped()
-      const location = Location.Ref.make({ directory: AbsolutePath.make(temporary.path) })
       const session = yield* Session.Service
-      const parent = yield* session.create({ location })
+      const parent = yield* session.create({ zone: "test" })
+      const location = parent.zone
       const child = yield* session.create({ parentID: parent.id })
       yield* session.environment({ sessionID: parent.id, variables: { SESSION_ENV: "parent" } })
       yield* session.environment({ sessionID: child.id, variables: { SESSION_ENV: "child" } })
@@ -85,11 +80,10 @@ describe("Session.remove", () => {
 
   it.live("removes unloaded sessions and children without initializing an instance", () =>
     Effect.gen(function* () {
-      const temporary = yield* tmpdirScoped()
       const sessions = yield* Session.Service
       const locations = yield* LocationServiceMap.Service
       const parent = yield* sessions.create({
-        location: Location.Ref.make({ directory: AbsolutePath.make(temporary.path) }),
+        zone: "test",
       })
       const child = yield* sessions.create({ parentID: parent.id })
       closed.length = 0
@@ -106,10 +100,9 @@ describe("Session.remove", () => {
 
   it.effect("clears the pending forms a removed session owned", () =>
     Effect.gen(function* () {
-      const temporary = yield* tmpdirScoped()
-      const location = Location.Ref.make({ directory: AbsolutePath.make(temporary.path) })
       const session = yield* Session.Service
-      const parent = yield* session.create({ location })
+      const parent = yield* session.create({ zone: "test" })
+      const location = parent.zone
       const locations = yield* LocationServiceMap.Service
       const context = yield* Effect.acquireRelease(locations.contextEffect(location), () =>
         locations.invalidate(location),
@@ -142,11 +135,9 @@ describe("Session.remove", () => {
 
   it.effect("returns NotFoundError instead of a foreign-key defect when prompt races remove", () =>
     Effect.gen(function* () {
-      const temporary = yield* tmpdirScoped()
-      const location = Location.Ref.make({ directory: AbsolutePath.make(temporary.path) })
       const sessions = yield* Session.Service
       for (let i = 0; i < 10; i += 1) {
-        const created = yield* sessions.create({ location })
+        const created = yield* sessions.create({ zone: "test" })
         const [removeRes, promptRes] = yield* Effect.all(
           [
             Effect.result(sessions.remove(created.id)),

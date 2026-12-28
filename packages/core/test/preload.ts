@@ -40,4 +40,12 @@ if (!process.env.ZONECODE_TEST_HOME) {
   })
 }
 
+// Core zone sessions are rooted at /home/<zone>; tests use these fixed zone names without a zone daemon.
+for (const zone of ["test", "zone001", "zone002", "workspace", "other", "remote", "home", "movetest", "shelltest", "hometest", "zone", "cwdtest", "revertest", "reverttwo", "difftest", "mediatest", "plaintest", "brokentest", "sublife", "imgtest", "vidtest"]) {
+  try {
+    fs.rmSync(`/home/${zone}`, { recursive: true, force: true })
+    fs.mkdirSync(`/home/${zone}`, { recursive: true })
+  } catch {}
+}
+
 process.env.NPM_CONFIG_AUDIT = "false"

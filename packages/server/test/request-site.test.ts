@@ -4,7 +4,7 @@ import { expect, test } from "bun:test"
 import { Effect } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { RequestSite } from "../src/request-site"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { startServer } from "./fixture/server"
 
@@ -14,7 +14,7 @@ it.live("rejects API navigations and calls from other sites while other clients 
     yield* Effect.promise(() => fs.writeFile(path.join(tmp.path, "page.html"), "<p>hi</p>"))
     const server = yield* startServer(path.join(tmp.path, "config"))
     const read = new URL("/api/fs/read/page.html", server.base)
-    read.searchParams.set("location[directory]", tmp.path)
+    read.searchParams.set("zone", tmp.zone)
     const status = (url: URL | string, headers: Record<string, string>, method = "GET") =>
       Effect.promise(async () => {
         const response = await fetch(new URL(url, server.base), {
@@ -61,7 +61,7 @@ it.live("rejects API navigations and calls from other sites while other clients 
 
     // Artifact pages are opened from elsewhere on purpose.
     const artifact = new URL("/api/experimental/artifacts/art_missing/view/", server.base)
-    artifact.searchParams.set("location[directory]", tmp.path)
+    artifact.searchParams.set("zone", tmp.zone)
     const opened = yield* Effect.promise(() =>
       fetch(artifact, { headers: { ...server.headers, ...navigate("cross-site") } }).then((response) =>
         response.json(),

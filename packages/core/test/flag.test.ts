@@ -15,7 +15,7 @@ import { testEffect } from "./lib/effect"
 
 const typeGuards = () => {
   // @ts-expect-error Flag.enabled requires Flag.Service in context
-  Flag.enabled("full_codemode") satisfies Effect.Effect<boolean, never, never>
+  Flag.enabled("sqlite_fts") satisfies Effect.Effect<boolean, never, never>
   // @ts-expect-error Flag.all requires Flag.Service in context
   Flag.all satisfies Effect.Effect<Record<Flag.Key, Flag.State>, never, never>
   // @ts-expect-error A location node using App.Service must declare App.node in deps
@@ -31,15 +31,14 @@ const document = (experimental?: ConstructorParameters<typeof ConfigExperimental
   })
 
 // Build defaults and both wildcards leave opt-in flags off.
-const every = (
-  state: Flag.State,
-  local: Flag.State = { enabled: false, source: "default" },
-): Record<Flag.Key, Flag.State> => ({
-  ...Record.map(ConfigFlag.registry, () => state),
-  todo: { enabled: false, source: "default" },
-  model_speeds: { enabled: false, source: "default" },
-  zonecode_api: local,
-})
+const every = (state: Flag.State, off: readonly string[] = []): Record<Flag.Key, Flag.State> => ({
+  ...Object.fromEntries(
+    Object.keys(ConfigFlag.registry).map((key) => [
+      key,
+      off.includes(key) ? { enabled: false, source: "default" } : state,
+    ]),
+  ),
+}) as Record<Flag.Key, Flag.State>
 
 describe("Flag.resolve", () => {
   test.each([
@@ -49,7 +48,7 @@ describe("Flag.resolve", () => {
     ["unknown", false],
   ] as const)("applies %s build defaults", (channel, enabled) => {
     expect(Flag.resolve({ entries: [], channel })).toEqual(
-      every({ enabled, source: "default" }, { enabled, source: "default" }),
+      every({ enabled, source: "default" }, ["todo", "env_secrets", "model_speeds"]),
     )
   })
 
@@ -71,27 +70,7 @@ describe("Flag.resolve", () => {
     },
   )
 
-  test("zonecode_api defaults to on in local and dev builds and stays unavailable in releases", () => {
-    const resolve = (channel: string, overrides?: string, experimental?: { zonecode_api?: boolean }) =>
-      Flag.resolve({ entries: experimental ? [document(experimental)] : [], channel, overrides }).zonecode_api
-    expect(resolve("local")).toEqual({ enabled: true, source: "default" })
-    expect(resolve("dev")).toEqual({ enabled: true, source: "default" })
-    expect(resolve("dev", "all")).toEqual({ enabled: true, source: "env" })
-    expect(resolve("dev", "-zonecode_api")).toEqual({ enabled: false, source: "env" })
-    expect(resolve("dev", undefined, { zonecode_api: false })).toEqual({ enabled: false, source: "config" })
-    for (const channel of ["beta", "latest", "my-branch", "unknown"])
-      expect([
-        resolve(channel),
-        resolve(channel, "zonecode_api"),
-        resolve(channel, undefined, { zonecode_api: true }),
-      ]).toEqual([
-        { enabled: false, source: "default" },
-        { enabled: false, source: "default" },
-        { enabled: false, source: "default" },
-      ])
-  })
-
-  test.each(["full_codemode", "codemode_repl", "sqlite_fts", "codemode_agents"] as const)(
+  test.each(["sqlite_fts"] as const)(
     "%s defaults to on in local and dev builds, off in releases, and follows overrides and wildcards",
     (key) => {
       expect(Flag.resolve({ entries: [], channel: "local" })[key]).toEqual({
@@ -133,10 +112,10 @@ describe("Flag.resolve", () => {
   )
 
   test("config overrides the default and ZONECODE_FLAGS overrides config", () => {
-    const entries = [document({ full_codemode: true, machines: false })]
-    const flags = Flag.resolve({ entries, channel: "dev", overrides: " media_blob , -full_codemode,unknown_flag" })
+    const entries = [document({ sqlite_fts: true, machines: false })]
+    const flags = Flag.resolve({ entries, channel: "dev", overrides: " media_blob , -sqlite_fts,unknown_flag" })
     expect(
-      [flags.full_codemode, flags.machines, flags.media_blob, flags.artifacts].map((flag) => [
+      [flags.sqlite_fts, flags.machines, flags.media_blob, flags.artifacts].map((flag) => [
         flag.enabled,
         flag.source,
       ]),
@@ -151,14 +130,14 @@ describe("Flag.resolve", () => {
   test("reads each experimental flag from the highest-priority document that sets that key", () => {
     const flags = Flag.resolve({
       entries: [
-        document({ full_codemode: true, machines: false, artifacts: true }),
+        document({ sqlite_fts: true, machines: false, artifacts: true }),
         document({ subagent_depth: 2, todo: true, artifacts: false }),
         document({}),
         document(),
       ],
       channel: "latest",
     })
-    expect(flags.full_codemode).toEqual({ enabled: true, source: "config" })
+    expect(flags.sqlite_fts).toEqual({ enabled: true, source: "config" })
     expect(flags.machines).toEqual({ enabled: false, source: "config" })
     expect(flags.todo).toEqual({ enabled: true, source: "config" })
     expect(flags.artifacts).toEqual({ enabled: false, source: "config" })
@@ -175,10 +154,10 @@ describe("Flag.resolve", () => {
   test("ZONECODE_FLAGS=all turns every flag on, and a -key in the same list still wins", () => {
     const entries = [document({ media_blob: false })]
     expect(Flag.resolve({ entries, channel: "latest", overrides: "all" })).toEqual(
-      every({ enabled: true, source: "env" }),
+      every({ enabled: true, source: "env" }, ["todo", "env_secrets", "model_speeds"]),
     )
     expect(Flag.resolve({ entries: [], channel: "latest", overrides: " -media_blob , all, " })).toEqual({
-      ...every({ enabled: true, source: "env" }),
+      ...every({ enabled: true, source: "env" }, ["todo", "env_secrets", "model_speeds"]),
       media_blob: { enabled: false, source: "env" },
     })
     expect(Flag.resolve({ entries, channel: "latest", overrides: "-all" })).toEqual(
@@ -189,7 +168,7 @@ describe("Flag.resolve", () => {
   test("experimental.all_flags turns every flag on below ZONECODE_FLAGS and below a per-flag setting", () => {
     const entries = [document({ all_flags: true, media_blob: false })]
     expect(Flag.resolve({ entries, channel: "latest", overrides: "-artifacts" })).toEqual({
-      ...every({ enabled: true, source: "config" }),
+      ...every({ enabled: true, source: "config" }, ["todo", "env_secrets", "model_speeds"]),
       media_blob: { enabled: false, source: "config" },
       artifacts: { enabled: false, source: "env" },
     })
@@ -197,7 +176,7 @@ describe("Flag.resolve", () => {
 
   test("experimental.all_flags: false is not a kill switch, and all_flags in ZONECODE_FLAGS does nothing", () => {
     expect(Flag.resolve({ entries: [document({ all_flags: false })], channel: "dev" })).toEqual(
-      every({ enabled: true, source: "default" }, { enabled: true, source: "default" }),
+      every({ enabled: true, source: "default" }, ["todo", "env_secrets", "model_speeds"]),
     )
     expect(Flag.resolve({ entries: [], channel: "latest", overrides: "all_flags" })).toEqual(
       Flag.resolve({ entries: [], channel: "latest" }),
@@ -207,14 +186,20 @@ describe("Flag.resolve", () => {
   test("a global all_flags survives a project experimental block, and a project all_flags: false stops it", () => {
     const global = document({ all_flags: true })
     expect(
-      Flag.resolve({ entries: [global, document({ subagent_depth: 2, full_codemode: false })], channel: "latest" }),
-    ).toEqual({ ...every({ enabled: true, source: "config" }), full_codemode: { enabled: false, source: "config" } })
+      Flag.resolve({ entries: [global, document({ subagent_depth: 2, sqlite_fts: false })], channel: "latest" }),
+    ).toEqual({
+      ...every({ enabled: true, source: "config" }, ["todo", "env_secrets", "model_speeds"]),
+      sqlite_fts: { enabled: false, source: "config" },
+    })
     expect(Flag.resolve({ entries: [global, document({ all_flags: false })], channel: "latest" })).toEqual(
       every({ enabled: false, source: "default" }),
     )
     expect(
-      Flag.resolve({ entries: [document({ full_codemode: false }), document({ all_flags: true })], channel: "latest" }),
-    ).toEqual({ ...every({ enabled: true, source: "config" }), full_codemode: { enabled: false, source: "config" } })
+      Flag.resolve({ entries: [document({ sqlite_fts: false }), document({ all_flags: true })], channel: "latest" }),
+    ).toEqual({
+      ...every({ enabled: true, source: "config" }, ["todo", "env_secrets", "model_speeds"]),
+      sqlite_fts: { enabled: false, source: "config" },
+    })
   })
 })
 
@@ -238,17 +223,17 @@ describe("Flag.enabled", () => {
         Effect.forkScoped({ startImmediately: true }),
       )
       expect(flags.current().artifacts.enabled).toBe(true)
-      yield* config.setEntries([document({ artifacts: true, full_codemode: false, subagent_depth: 2 })])
+      yield* config.setEntries([document({ artifacts: true, sqlite_fts: false, subagent_depth: 2 })])
       yield* bus.publish(Event.Updated, {})
       yield* drain
       expect(changes).toEqual([])
-      expect(flags.current().full_codemode).toEqual({ enabled: false, source: "config" })
+      expect(flags.current().sqlite_fts).toEqual({ enabled: false, source: "config" })
 
-      yield* config.setEntries([document({ artifacts: false, full_codemode: true })])
+      yield* config.setEntries([document({ artifacts: false, sqlite_fts: true })])
       yield* bus.publish(Event.Updated, {})
       yield* drain
-      expect(changes).toEqual([new Set(["artifacts", "full_codemode"])])
-      expect(flags.current().full_codemode.enabled).toBe(true)
+      expect(changes).toEqual([new Set(["artifacts", "sqlite_fts"])])
+      expect(flags.current().sqlite_fts.enabled).toBe(true)
       yield* bus.publish(Event.Updated, {})
       yield* drain
       expect(changes).toHaveLength(1)
@@ -261,14 +246,14 @@ describe("Flag.enabled", () => {
       const bus = yield* Bus.Service
       expect(yield* Flag.enabled("artifacts")).toBe(true)
       expect(yield* Flag.enabled("media_blob")).toBe(true)
-      expect(yield* Flag.enabled("full_codemode")).toBe(false)
+      expect(yield* Flag.enabled("sqlite_fts")).toBe(false)
       expect((yield* Flag.all).media_blob).toEqual({ enabled: true, source: "env" })
 
-      yield* config.setEntries([document({ artifacts: false, full_codemode: true })])
+      yield* config.setEntries([document({ artifacts: false, sqlite_fts: true })])
       yield* bus.publish(Event.Updated, {})
       yield* drain
       expect(yield* Flag.enabled("artifacts")).toBe(false)
-      expect(yield* Flag.enabled("full_codemode")).toBe(true)
+      expect(yield* Flag.enabled("sqlite_fts")).toBe(true)
     }),
   )
 })

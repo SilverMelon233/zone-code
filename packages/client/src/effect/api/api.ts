@@ -9,7 +9,6 @@ import type { RelativePath } from "@zonecode/schema/schema"
 import type { Model } from "@zonecode/schema/model"
 import type { Permission } from "@zonecode/schema/permission"
 import type { SessionMessage } from "@zonecode/schema/session-message"
-import type { Workspace } from "@zonecode/schema/workspace"
 import type { SessionInbox } from "@zonecode/schema/session-inbox"
 import type { PromptInput } from "@zonecode/schema/prompt-input"
 import type { AgentAttachment } from "@zonecode/schema/prompt"
@@ -59,9 +58,7 @@ export interface ServerApi<E = never> {
   readonly info: ServerInfoOperation<E>
 }
 
-export type LocationGetInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type LocationGetInput = { readonly zone?: string | undefined }
 export type LocationGetOutput = Location.PublicInfo
 export type LocationGetOperation<E = never> = (input?: LocationGetInput) => Effect.Effect<LocationGetOutput, E>
 
@@ -73,17 +70,12 @@ export interface LocationApi<E = never> {
   readonly reload: LocationReloadOperation<E>
 }
 
-export type AgentListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type AgentListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Agent.Info> }
+export type AgentListInput = { readonly zone?: string | undefined }
+export type AgentListOutput = { readonly zone: Location.PublicRef; readonly data: ReadonlyArray<Agent.Info> }
 export type AgentListOperation<E = never> = (input?: AgentListInput) => Effect.Effect<AgentListOutput, E>
 
-export type AgentGetInput = {
-  readonly agentID: Agent.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type AgentGetOutput = { readonly location: Location.PublicRef; readonly data: Agent.Info }
+export type AgentGetInput = { readonly agentID: Agent.ID; readonly zone?: string | undefined }
+export type AgentGetOutput = { readonly zone: Location.PublicRef; readonly data: Agent.Info }
 export type AgentGetOperation<E = never> = (input: AgentGetInput) => Effect.Effect<AgentGetOutput, E>
 
 export interface AgentApi<E = never> {
@@ -117,13 +109,12 @@ export type SessionCreateInput = {
   readonly title?: string | undefined
   readonly agent?: Agent.ID | undefined
   readonly model?: Model.Ref | undefined
-  readonly zone?: string | undefined
-  readonly location?: Location.PublicRef | undefined
+  readonly zone: string
   readonly metadata?: Session.Metadata | undefined
   readonly permissions?: Permission.Ruleset | undefined
 }
 export type SessionCreateOutput = Session.Info
-export type SessionCreateOperation<E = never> = (input?: SessionCreateInput) => Effect.Effect<SessionCreateOutput, E>
+export type SessionCreateOperation<E = never> = (input: SessionCreateInput) => Effect.Effect<SessionCreateOutput, E>
 
 export type SessionActiveOutput = { readonly [x: Session.ID]: { readonly type: "running" } }
 export type SessionActiveOperation<E = never> = () => Effect.Effect<SessionActiveOutput, E>
@@ -164,8 +155,7 @@ export type SessionUpdateOperation<E = never> = (input: SessionUpdateInput) => E
 
 export type SessionMoveInput = {
   readonly sessionID: Session.ID
-  readonly directory: AbsolutePath
-  readonly workspaceID?: Workspace.ID | undefined
+  readonly zone: Location.PublicRef
   readonly delivery?: SessionInbox.Delivery | undefined
 }
 export type SessionMoveOutput = void
@@ -517,7 +507,7 @@ export type ExperimentalSessionStatsOperation<E = never> = (
 export type ExperimentalSessionImportInput = {
   readonly info: Session.Info
   readonly messages: ReadonlyArray<SessionMessage.Info>
-  readonly location?: Location.PublicRef | undefined
+  readonly zone: string
 }
 export type ExperimentalSessionImportOutput = Session.Info
 export type ExperimentalSessionImportOperation<E = never> = (
@@ -616,13 +606,11 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.created"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly projectID: Project.ID
-            readonly location: { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
+            readonly zone: Location.PublicRef
             readonly subpath?: RelativePath | undefined
             readonly parentID?: Session.ID | undefined
             readonly slug: string
@@ -640,9 +628,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.agent.selected"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly agent: Agent.ID
@@ -655,9 +641,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.model.selected"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly model: Model.Ref
@@ -670,12 +654,10 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.moved"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
-            readonly location: { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
+            readonly zone: Location.PublicRef
             readonly projectID: Project.ID
             readonly subpath?: RelativePath | undefined
           }
@@ -686,9 +668,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.renamed"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID; readonly title: string }
         }
       | {
@@ -697,9 +677,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.metadata.updated"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID; readonly metadata: Session.Metadata }
         }
       | {
@@ -708,9 +686,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.permissions"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID; readonly permissions: Permission.Ruleset }
         }
       | {
@@ -719,9 +695,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.viewed"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID; readonly idle: number }
         }
       | {
@@ -730,9 +704,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.archived"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID }
         }
       | {
@@ -741,9 +713,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.unarchived"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID }
         }
       | {
@@ -752,9 +722,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.deleted"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID }
         }
       | {
@@ -763,9 +731,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.forked"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly parentID: Session.ID
@@ -780,9 +746,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.inbox.delivered"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID; readonly inboxID: SessionMessage.ID }
         }
       | {
@@ -791,9 +755,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.inbox.enqueued"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly inboxID: SessionMessage.ID
@@ -806,9 +768,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.inbox.cancelled"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID; readonly inboxID: SessionMessage.ID }
         }
       | {
@@ -817,9 +777,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.inbox.delivery.changed"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly inboxID: SessionMessage.ID
@@ -832,9 +790,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.execution.started"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID }
         }
       | {
@@ -843,9 +799,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.execution.succeeded"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID }
         }
       | {
@@ -854,9 +808,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.execution.failed"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly error: {
@@ -874,9 +826,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.execution.interrupted"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly reason: "user" | "shutdown" | "superseded" | "inactivity"
@@ -888,9 +838,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.instructions.updated"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly delta: { readonly [x: string]: Instruction.Hash | "removed" }
@@ -903,9 +851,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.synthetic"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly text: string
@@ -919,9 +865,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.shell.started"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID; readonly shell: Shell.Info }
         }
       | {
@@ -930,9 +874,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.shell.ended"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly shell: Shell.Info
@@ -950,9 +892,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.step.started"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly assistantMessageID: SessionMessage.ID
@@ -969,9 +909,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.step.first-token"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID; readonly assistantMessageID: SessionMessage.ID }
         }
       | {
@@ -980,9 +918,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.step.streamed"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID; readonly assistantMessageID: SessionMessage.ID }
         }
       | {
@@ -991,9 +927,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.step.ended"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly assistantMessageID: SessionMessage.ID
@@ -1017,9 +951,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.step.failed"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly assistantMessageID: SessionMessage.ID
@@ -1052,9 +984,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.text.started"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly assistantMessageID: SessionMessage.ID
@@ -1067,9 +997,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.text.ended"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly assistantMessageID: SessionMessage.ID
@@ -1084,9 +1012,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.reasoning.started"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly assistantMessageID: SessionMessage.ID
@@ -1100,9 +1026,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.reasoning.ended"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly assistantMessageID: SessionMessage.ID
@@ -1117,9 +1041,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.tool.input.started"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly assistantMessageID: SessionMessage.ID
@@ -1133,9 +1055,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.tool.input.ended"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly assistantMessageID: SessionMessage.ID
@@ -1149,9 +1069,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.tool.called"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly assistantMessageID: SessionMessage.ID
@@ -1167,9 +1085,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.tool.durable"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly assistantMessageID: SessionMessage.ID
@@ -1183,9 +1099,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.tool.success"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly assistantMessageID: SessionMessage.ID
@@ -1221,9 +1135,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.tool.failed"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly assistantMessageID: SessionMessage.ID
@@ -1268,9 +1180,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.retry.scheduled"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly assistantMessageID: SessionMessage.ID
@@ -1291,9 +1201,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.compaction.started"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly reason: "auto" | "manual"
@@ -1306,9 +1214,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.compaction.ended"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly reason: "auto" | "manual"
@@ -1333,9 +1239,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.compaction.failed"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly reason: "auto" | "manual"
@@ -1364,9 +1268,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.revert.staged"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID; readonly revert: Session.Revert }
         }
       | {
@@ -1375,9 +1277,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.revert.cleared"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID }
         }
       | {
@@ -1386,9 +1286,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.revert.committed"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: { readonly sessionID: Session.ID; readonly to: SessionMessage.ID }
         }
       | {
@@ -1397,9 +1295,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.usage.recorded"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly source: "title" | "compaction" | "generate"
@@ -1418,9 +1314,7 @@ export type ExperimentalSessionLogOutput =
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.message.content.updated"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
+          readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
             readonly messageID: SessionMessage.ID
@@ -1480,16 +1374,14 @@ export interface MessageApi<E = never> {
 }
 
 export type ModelListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly types?: ReadonlyArray<Model.Type> | undefined
 }
-export type ModelListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Model.Info> }
+export type ModelListOutput = { readonly zone: Location.PublicRef; readonly data: ReadonlyArray<Model.Info> }
 export type ModelListOperation<E = never> = (input?: ModelListInput) => Effect.Effect<ModelListOutput, E>
 
-export type ModelDefaultInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type ModelDefaultOutput = { readonly location: Location.PublicRef; readonly data: Model.Info | undefined }
+export type ModelDefaultInput = { readonly zone?: string | undefined }
+export type ModelDefaultOutput = { readonly zone: Location.PublicRef; readonly data: Model.Info | undefined }
 export type ModelDefaultOperation<E = never> = (input?: ModelDefaultInput) => Effect.Effect<ModelDefaultOutput, E>
 
 export interface ModelApi<E = never> {
@@ -1621,17 +1513,12 @@ export interface ExperimentalVoiceApi<E = never> {
   readonly session: ExperimentalVoiceSessionOperation<E>
 }
 
-export type ProviderListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type ProviderListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Provider.Info> }
+export type ProviderListInput = { readonly zone?: string | undefined }
+export type ProviderListOutput = { readonly zone: Location.PublicRef; readonly data: ReadonlyArray<Provider.Info> }
 export type ProviderListOperation<E = never> = (input?: ProviderListInput) => Effect.Effect<ProviderListOutput, E>
 
-export type ProviderGetInput = {
-  readonly providerID: Provider.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type ProviderGetOutput = { readonly location: Location.PublicRef; readonly data: Provider.Info }
+export type ProviderGetInput = { readonly providerID: Provider.ID; readonly zone?: string | undefined }
+export type ProviderGetOutput = { readonly zone: Location.PublicRef; readonly data: Provider.Info }
 export type ProviderGetOperation<E = never> = (input: ProviderGetInput) => Effect.Effect<ProviderGetOutput, E>
 
 export interface ProviderApi<E = never> {
@@ -1639,27 +1526,22 @@ export interface ProviderApi<E = never> {
   readonly get: ProviderGetOperation<E>
 }
 
-export type IntegrationListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type IntegrationListInput = { readonly zone?: string | undefined }
 export type IntegrationListOutput = {
-  readonly location: Location.PublicRef
+  readonly zone: Location.PublicRef
   readonly data: ReadonlyArray<Integration.Info>
 }
 export type IntegrationListOperation<E = never> = (
   input?: IntegrationListInput,
 ) => Effect.Effect<IntegrationListOutput, E>
 
-export type IntegrationGetInput = {
-  readonly integrationID: Integration.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type IntegrationGetOutput = { readonly location: Location.PublicRef; readonly data: Integration.Info }
+export type IntegrationGetInput = { readonly integrationID: Integration.ID; readonly zone?: string | undefined }
+export type IntegrationGetOutput = { readonly zone: Location.PublicRef; readonly data: Integration.Info }
 export type IntegrationGetOperation<E = never> = (input: IntegrationGetInput) => Effect.Effect<IntegrationGetOutput, E>
 
 export type IntegrationConnectKeyInput = {
   readonly integrationID: Integration.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly key: string
   readonly answer?: Form.Answer | undefined
   readonly label?: string | undefined
@@ -1671,7 +1553,7 @@ export type IntegrationConnectKeyOperation<E = never> = (
 
 export type IntegrationConnectExternalInput = {
   readonly integrationID: Integration.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly methodID: Integration.MethodID
   readonly answer?: Form.Answer | undefined
   readonly label?: string | undefined
@@ -1683,15 +1565,12 @@ export type IntegrationConnectExternalOperation<E = never> = (
 
 export type IntegrationOauthConnectInput = {
   readonly integrationID: Integration.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly methodID: Integration.MethodID
   readonly answer?: Form.Answer | undefined
   readonly label?: string | undefined
 }
-export type IntegrationOauthConnectOutput = {
-  readonly location: Location.PublicRef
-  readonly data: Integration.Attempt
-}
+export type IntegrationOauthConnectOutput = { readonly zone: Location.PublicRef; readonly data: Integration.Attempt }
 export type IntegrationOauthConnectOperation<E = never> = (
   input: IntegrationOauthConnectInput,
 ) => Effect.Effect<IntegrationOauthConnectOutput, E>
@@ -1699,10 +1578,10 @@ export type IntegrationOauthConnectOperation<E = never> = (
 export type IntegrationOauthStatusInput = {
   readonly integrationID: Integration.ID
   readonly attemptID: Integration.AttemptID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
 }
 export type IntegrationOauthStatusOutput = {
-  readonly location: Location.PublicRef
+  readonly zone: Location.PublicRef
   readonly data: Integration.AttemptStatus
 }
 export type IntegrationOauthStatusOperation<E = never> = (
@@ -1712,7 +1591,7 @@ export type IntegrationOauthStatusOperation<E = never> = (
 export type IntegrationOauthCompleteInput = {
   readonly integrationID: Integration.ID
   readonly attemptID: Integration.AttemptID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly code?: string | undefined
 }
 export type IntegrationOauthCompleteOutput = void
@@ -1723,7 +1602,7 @@ export type IntegrationOauthCompleteOperation<E = never> = (
 export type IntegrationOauthCancelInput = {
   readonly integrationID: Integration.ID
   readonly attemptID: Integration.AttemptID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
 }
 export type IntegrationOauthCancelOutput = void
 export type IntegrationOauthCancelOperation<E = never> = (
@@ -1732,12 +1611,12 @@ export type IntegrationOauthCancelOperation<E = never> = (
 
 export type IntegrationCommandConnectInput = {
   readonly integrationID: Integration.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly methodID: Integration.MethodID
   readonly label?: string | undefined
 }
 export type IntegrationCommandConnectOutput = {
-  readonly location: Location.PublicRef
+  readonly zone: Location.PublicRef
   readonly data: Integration.CommandAttempt
 }
 export type IntegrationCommandConnectOperation<E = never> = (
@@ -1747,10 +1626,10 @@ export type IntegrationCommandConnectOperation<E = never> = (
 export type IntegrationCommandStatusInput = {
   readonly integrationID: Integration.ID
   readonly attemptID: Integration.AttemptID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
 }
 export type IntegrationCommandStatusOutput = {
-  readonly location: Location.PublicRef
+  readonly zone: Location.PublicRef
   readonly data: Integration.CommandAttemptStatus
 }
 export type IntegrationCommandStatusOperation<E = never> = (
@@ -1760,7 +1639,7 @@ export type IntegrationCommandStatusOperation<E = never> = (
 export type IntegrationCommandCancelInput = {
   readonly integrationID: Integration.ID
   readonly attemptID: Integration.AttemptID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
 }
 export type IntegrationCommandCancelOutput = void
 export type IntegrationCommandCancelOperation<E = never> = (
@@ -1793,10 +1672,7 @@ export interface IntegrationApi<E = never> {
   }
 }
 
-export type ExperimentalIntegrationWellknownAddInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly url: string
-}
+export type ExperimentalIntegrationWellknownAddInput = { readonly zone?: string | undefined; readonly url: string }
 export type ExperimentalIntegrationWellknownAddOutput = void
 export type ExperimentalIntegrationWellknownAddOperation<E = never> = (
   input: ExperimentalIntegrationWellknownAddInput,
@@ -1916,21 +1792,17 @@ export interface ZoneApi<E = never> {
   readonly updateLimits: ZoneUpdateLimitsOperation<E>
 }
 
-export type FormListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type FormListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Form.Info> }
+export type FormListInput = { readonly zone?: string | undefined }
+export type FormListOutput = { readonly zone: Location.PublicRef; readonly data: ReadonlyArray<Form.Info> }
 export type FormListOperation<E = never> = (input?: FormListInput) => Effect.Effect<FormListOutput, E>
 
 export interface FormApi<E = never> {
   readonly list: FormListOperation<E>
 }
 
-export type PermissionRequestListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type PermissionRequestListInput = { readonly zone?: string | undefined }
 export type PermissionRequestListOutput = {
-  readonly location: Location.PublicRef
+  readonly zone: Location.PublicRef
   readonly data: ReadonlyArray<Permission.Request>
 }
 export type PermissionRequestListOperation<E = never> = (
@@ -2006,20 +1878,17 @@ export interface PermissionApi<E = never> {
   readonly reply: PermissionReplyOperation<E>
 }
 
-export type FileListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly path?: string | undefined
-}
-export type FileListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<FileSystem.Entry> }
+export type FileListInput = { readonly zone?: string | undefined; readonly path?: string | undefined }
+export type FileListOutput = { readonly zone: Location.PublicRef; readonly data: ReadonlyArray<FileSystem.Entry> }
 export type FileListOperation<E = never> = (input?: FileListInput) => Effect.Effect<FileListOutput, E>
 
 export type FileFindInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly query: string
   readonly type?: "file" | "directory" | undefined
   readonly limit?: number | undefined
 }
-export type FileFindOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<FileSystem.Entry> }
+export type FileFindOutput = { readonly zone: Location.PublicRef; readonly data: ReadonlyArray<FileSystem.Entry> }
 export type FileFindOperation<E = never> = (input: FileFindInput) => Effect.Effect<FileFindOutput, E>
 
 export interface FileApi<E = never> {
@@ -2033,19 +1902,13 @@ export interface FileApi<E = never> {
   readonly unwatch: ExperimentalFileUnwatchOperation<E>
 }
 
-export type ExperimentalFileWatchInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly path: string
-}
+export type ExperimentalFileWatchInput = { readonly zone?: string | undefined; readonly path: string }
 export type ExperimentalFileWatchOutput = void
 export type ExperimentalFileWatchOperation<E = never> = (
   input: ExperimentalFileWatchInput,
 ) => Effect.Effect<ExperimentalFileWatchOutput, E>
 
-export type ExperimentalFileUnwatchInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly path: string
-}
+export type ExperimentalFileUnwatchInput = { readonly zone?: string | undefined; readonly path: string }
 export type ExperimentalFileUnwatchOutput = void
 export type ExperimentalFileUnwatchOperation<E = never> = (
   input: ExperimentalFileUnwatchInput,
@@ -2056,10 +1919,8 @@ export interface ExperimentalFileApi<E = never> {
   readonly unwatch: ExperimentalFileUnwatchOperation<E>
 }
 
-export type CommandListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type CommandListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Command.Info> }
+export type CommandListInput = { readonly zone?: string | undefined }
+export type CommandListOutput = { readonly zone: Location.PublicRef; readonly data: ReadonlyArray<Command.Info> }
 export type CommandListOperation<E = never> = (input?: CommandListInput) => Effect.Effect<CommandListOutput, E>
 
 export interface CommandApi<E = never> {
@@ -2069,7 +1930,7 @@ export interface CommandApi<E = never> {
 export type RpcCallInput = {
   readonly rpcID: string
   readonly method: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly input?: unknown | undefined
 }
 export type RpcCallOutput = { readonly output?: unknown }
@@ -2236,11 +2097,9 @@ export type ExperimentalBlobRemoveOperation<E = never> = (
   input: ExperimentalBlobRemoveInput,
 ) => Effect.Effect<ExperimentalBlobRemoveOutput, E>
 
-export type ExperimentalArtifactsProvidersInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ExperimentalArtifactsProvidersInput = { readonly zone?: string | undefined }
 export type ExperimentalArtifactsProvidersOutput = {
-  readonly location: Location.PublicRef
+  readonly zone: Location.PublicRef
   readonly data: ReadonlyArray<Artifact.Provider>
 }
 export type ExperimentalArtifactsProvidersOperation<E = never> = (
@@ -2248,12 +2107,12 @@ export type ExperimentalArtifactsProvidersOperation<E = never> = (
 ) => Effect.Effect<ExperimentalArtifactsProvidersOutput, E>
 
 export type ExperimentalArtifactsListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly sessionID?: Session.ID | undefined
   readonly provider?: Artifact.ProviderID | undefined
 }
 export type ExperimentalArtifactsListOutput = {
-  readonly location: Location.PublicRef
+  readonly zone: Location.PublicRef
   readonly data: ReadonlyArray<Artifact.Info>
 }
 export type ExperimentalArtifactsListOperation<E = never> = (
@@ -2261,7 +2120,7 @@ export type ExperimentalArtifactsListOperation<E = never> = (
 ) => Effect.Effect<ExperimentalArtifactsListOutput, E>
 
 export type ExperimentalArtifactsCreateInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly title: string
   readonly files: { readonly [x: string]: string }
   readonly entry?: string | undefined
@@ -2269,37 +2128,31 @@ export type ExperimentalArtifactsCreateInput = {
   readonly visibility?: Artifact.Visibility | undefined
   readonly sessionID?: Session.ID | undefined
 }
-export type ExperimentalArtifactsCreateOutput = { readonly location: Location.PublicRef; readonly data: Artifact.Info }
+export type ExperimentalArtifactsCreateOutput = { readonly zone: Location.PublicRef; readonly data: Artifact.Info }
 export type ExperimentalArtifactsCreateOperation<E = never> = (
   input: ExperimentalArtifactsCreateInput,
 ) => Effect.Effect<ExperimentalArtifactsCreateOutput, E>
 
-export type ExperimentalArtifactsGetInput = {
-  readonly artifactID: Artifact.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type ExperimentalArtifactsGetOutput = { readonly location: Location.PublicRef; readonly data: Artifact.Content }
+export type ExperimentalArtifactsGetInput = { readonly artifactID: Artifact.ID; readonly zone?: string | undefined }
+export type ExperimentalArtifactsGetOutput = { readonly zone: Location.PublicRef; readonly data: Artifact.Content }
 export type ExperimentalArtifactsGetOperation<E = never> = (
   input: ExperimentalArtifactsGetInput,
 ) => Effect.Effect<ExperimentalArtifactsGetOutput, E>
 
 export type ExperimentalArtifactsUpdateInput = {
   readonly artifactID: Artifact.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly title?: string | undefined
   readonly files: { readonly [x: string]: string }
   readonly entry?: string | undefined
   readonly sessionID?: Session.ID | undefined
 }
-export type ExperimentalArtifactsUpdateOutput = { readonly location: Location.PublicRef; readonly data: Artifact.Info }
+export type ExperimentalArtifactsUpdateOutput = { readonly zone: Location.PublicRef; readonly data: Artifact.Info }
 export type ExperimentalArtifactsUpdateOperation<E = never> = (
   input: ExperimentalArtifactsUpdateInput,
 ) => Effect.Effect<ExperimentalArtifactsUpdateOutput, E>
 
-export type ExperimentalArtifactsDeleteInput = {
-  readonly artifactID: Artifact.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ExperimentalArtifactsDeleteInput = { readonly artifactID: Artifact.ID; readonly zone?: string | undefined }
 export type ExperimentalArtifactsDeleteOutput = void
 export type ExperimentalArtifactsDeleteOperation<E = never> = (
   input: ExperimentalArtifactsDeleteInput,
@@ -2628,37 +2481,32 @@ export interface ExperimentalApi<E = never> {
   }
 }
 
-export type ShellListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type ShellListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Shell.Info> }
+export type ShellListInput = { readonly zone?: string | undefined }
+export type ShellListOutput = { readonly zone: Location.PublicRef; readonly data: ReadonlyArray<Shell.Info> }
 export type ShellListOperation<E = never> = (input?: ShellListInput) => Effect.Effect<ShellListOutput, E>
 
 export type ShellCreateInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly command: string
   readonly cwd?: string | undefined
   readonly timeout?: number | undefined
   readonly metadata?: { readonly [x: string]: unknown } | undefined
 }
-export type ShellCreateOutput = { readonly location: Location.PublicRef; readonly data: Shell.Info }
+export type ShellCreateOutput = { readonly zone: Location.PublicRef; readonly data: Shell.Info }
 export type ShellCreateOperation<E = never> = (input: ShellCreateInput) => Effect.Effect<ShellCreateOutput, E>
 
-export type ShellGetInput = {
-  readonly id: Shell.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type ShellGetOutput = { readonly location: Location.PublicRef; readonly data: Shell.Info }
+export type ShellGetInput = { readonly id: Shell.ID; readonly zone?: string | undefined }
+export type ShellGetOutput = { readonly zone: Location.PublicRef; readonly data: Shell.Info }
 export type ShellGetOperation<E = never> = (input: ShellGetInput) => Effect.Effect<ShellGetOutput, E>
 
 export type ShellOutputInput = {
   readonly id: Shell.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly cursor?: number | undefined
   readonly limit?: number | undefined
 }
 export type ShellOutputOutput = {
-  readonly location: Location.PublicRef
+  readonly zone: Location.PublicRef
   readonly data: {
     readonly output: string
     readonly cursor: number
@@ -2668,10 +2516,7 @@ export type ShellOutputOutput = {
 }
 export type ShellOutputOperation<E = never> = (input: ShellOutputInput) => Effect.Effect<ShellOutputOutput, E>
 
-export type ShellRemoveInput = {
-  readonly id: Shell.ID
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ShellRemoveInput = { readonly id: Shell.ID; readonly zone?: string | undefined }
 export type ShellRemoveOutput = void
 export type ShellRemoveOperation<E = never> = (input: ShellRemoveInput) => Effect.Effect<ShellRemoveOutput, E>
 
@@ -2683,13 +2528,8 @@ export interface ShellApi<E = never> {
   readonly remove: ShellRemoveOperation<E>
 }
 
-export type ReferenceListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type ReferenceListOutput = {
-  readonly location: Location.PublicRef
-  readonly data: ReadonlyArray<Reference.Info>
-}
+export type ReferenceListInput = { readonly zone?: string | undefined }
+export type ReferenceListOutput = { readonly zone: Location.PublicRef; readonly data: ReadonlyArray<Reference.Info> }
 export type ReferenceListOperation<E = never> = (input?: ReferenceListInput) => Effect.Effect<ReferenceListOutput, E>
 
 export interface ReferenceApi<E = never> {
@@ -2731,47 +2571,38 @@ export interface WorktreeApi<E = never> {
   readonly refresh: WorktreeRefreshOperation<E>
 }
 
-export type VcsInitInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly provider?: string | undefined
-}
+export type VcsInitInput = { readonly zone?: string | undefined; readonly provider?: string | undefined }
 export type VcsInitOutput = void
 export type VcsInitOperation<E = never> = (input?: VcsInitInput) => Effect.Effect<VcsInitOutput, E>
 
-export type VcsGetInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type VcsGetOutput = { readonly location: Location.PublicRef; readonly data: Vcs.Info }
+export type VcsGetInput = { readonly zone?: string | undefined }
+export type VcsGetOutput = { readonly zone: Location.PublicRef; readonly data: Vcs.Info }
 export type VcsGetOperation<E = never> = (input?: VcsGetInput) => Effect.Effect<VcsGetOutput, E>
 
-export type VcsBaseInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type VcsBaseOutput = { readonly location: Location.PublicRef; readonly data: Vcs.Base | null }
+export type VcsBaseInput = { readonly zone?: string | undefined }
+export type VcsBaseOutput = { readonly zone: Location.PublicRef; readonly data: Vcs.Base | null }
 export type VcsBaseOperation<E = never> = (input?: VcsBaseInput) => Effect.Effect<VcsBaseOutput, E>
 
-export type VcsStatusInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
-export type VcsStatusOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Vcs.FileStatus> }
+export type VcsStatusInput = { readonly zone?: string | undefined }
+export type VcsStatusOutput = { readonly zone: Location.PublicRef; readonly data: ReadonlyArray<Vcs.FileStatus> }
 export type VcsStatusOperation<E = never> = (input?: VcsStatusInput) => Effect.Effect<VcsStatusOutput, E>
 
 export type VcsBranchListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly search?: string | undefined
   readonly limit?: number | undefined
 }
-export type VcsBranchListOutput = { readonly location: Location.PublicRef; readonly data: Vcs.BranchList }
+export type VcsBranchListOutput = { readonly zone: Location.PublicRef; readonly data: Vcs.BranchList }
 export type VcsBranchListOperation<E = never> = (input?: VcsBranchListInput) => Effect.Effect<VcsBranchListOutput, E>
 
 export type VcsDiffInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly mode: Vcs.Mode
   readonly base?: string | undefined
   readonly context?: number | undefined
   readonly untracked?: Vcs.Untracked | undefined
 }
-export type VcsDiffOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<FileDiff.Info> }
+export type VcsDiffOutput = { readonly zone: Location.PublicRef; readonly data: ReadonlyArray<FileDiff.Info> }
 export type VcsDiffOperation<E = never> = (input: VcsDiffInput) => Effect.Effect<VcsDiffOutput, E>
 
 export interface VcsApi<E = never> {
@@ -2800,9 +2631,7 @@ export type DebugHeapDumpOperation<E = never> = (input?: DebugHeapDumpInput) => 
 export type DebugLocationListOutput = ReadonlyArray<Location.PublicRef>
 export type DebugLocationListOperation<E = never> = () => Effect.Effect<DebugLocationListOutput, E>
 
-export type DebugLocationEvictInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type DebugLocationEvictInput = { readonly zone?: string | undefined }
 export type DebugLocationEvictOutput = void
 export type DebugLocationEvictOperation<E = never> = (
   input?: DebugLocationEvictInput,
@@ -2813,11 +2642,9 @@ export interface DebugApi<E = never> {
   readonly location: { readonly list: DebugLocationListOperation<E>; readonly evict: DebugLocationEvictOperation<E> }
 }
 
-export type WebsearchProvidersInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type WebsearchProvidersInput = { readonly zone?: string | undefined }
 export type WebsearchProvidersOutput = {
-  readonly location: Location.PublicRef
+  readonly zone: Location.PublicRef
   readonly data: ReadonlyArray<WebSearch.Provider>
 }
 export type WebsearchProvidersOperation<E = never> = (
@@ -2825,11 +2652,11 @@ export type WebsearchProvidersOperation<E = never> = (
 ) => Effect.Effect<WebsearchProvidersOutput, E>
 
 export type WebsearchQueryInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly query: string
   readonly providerID?: WebSearch.ID | undefined
 }
-export type WebsearchQueryOutput = { readonly location: Location.PublicRef; readonly data: WebSearch.Response }
+export type WebsearchQueryOutput = { readonly zone: Location.PublicRef; readonly data: WebSearch.Response }
 export type WebsearchQueryOperation<E = never> = (input: WebsearchQueryInput) => Effect.Effect<WebsearchQueryOutput, E>
 
 export interface WebsearchApi<E = never> {
@@ -2837,11 +2664,9 @@ export interface WebsearchApi<E = never> {
   readonly query: WebsearchQueryOperation<E>
 }
 
-export type ExperimentalUsageLimitsInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ExperimentalUsageLimitsInput = { readonly zone?: string | undefined }
 export type ExperimentalUsageLimitsOutput = {
-  readonly location: Location.PublicRef
+  readonly zone: Location.PublicRef
   readonly data: UsageLimits.Info | null
 }
 export type ExperimentalUsageLimitsOperation<E = never> = (
@@ -2852,11 +2677,9 @@ export interface ExperimentalUsageApi<E = never> {
   readonly limits: ExperimentalUsageLimitsOperation<E>
 }
 
-export type ExperimentalFlagGetInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ExperimentalFlagGetInput = { readonly zone?: string | undefined }
 export type ExperimentalFlagGetOutput = {
-  readonly location: Location.PublicRef
+  readonly zone: Location.PublicRef
   readonly data: { readonly [x: string]: boolean }
 }
 export type ExperimentalFlagGetOperation<E = never> = (
@@ -2867,9 +2690,7 @@ export interface ExperimentalFlagApi<E = never> {
   readonly get: ExperimentalFlagGetOperation<E>
 }
 
-export type ConfigGetInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ConfigGetInput = { readonly zone?: string | undefined }
 export type ConfigGetOutput = ReadonlyArray<Config.Entry>
 export type ConfigGetOperation<E = never> = (input?: ConfigGetInput) => Effect.Effect<ConfigGetOutput, E>
 

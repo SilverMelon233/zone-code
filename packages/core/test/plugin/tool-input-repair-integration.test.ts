@@ -1,12 +1,10 @@
 import { expect } from "bun:test"
-import { Context, Effect, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { Agent } from "@zonecode/core/agent"
-import { CodeModeJob } from "@zonecode/core/codemode/job"
 import { Plugin } from "@zonecode/core/plugin"
 import { ToolInputRepairPlugin } from "@zonecode/core/plugin/tool-input-repair"
 import { Session } from "@zonecode/core/session"
 import { SessionMessage } from "@zonecode/core/session/message"
-import { toSessionError } from "@zonecode/core/session/to-session-error"
 import { Tool } from "@zonecode/core/tool"
 import { testEffect } from "../lib/effect"
 import { PluginTestLayer } from "./fixture"
@@ -32,7 +30,6 @@ it.effect("repairs tool input before validating its original schema", () =>
           ctx.tool.transform((draft) =>
             draft.add({
               name: "repairable",
-              options: { codemode: false },
               description: "Repairable",
               input: Schema.Struct({ count: Schema.Int, enabled: Schema.Boolean }),
               execute: (input) => Effect.sync(() => executed.push(input)).pipe(Effect.as({ content: "ok" })),
@@ -85,41 +82,6 @@ it.effect("repairs tool input before validating its original schema", () =>
   }),
 )
 
-it.effect("runs a call to another harness's tool name as the matching Code Mode tool", () =>
-  Effect.gen(function* () {
-    const plugins = yield* Plugin.Service
-    const registry = yield* Tool.Service
-    const executed: unknown[] = []
-    yield* plugins.activate([
-      { ...ToolInputRepairPlugin.Plugin, revision: "1" },
-      {
-        id: "shell-tool",
-        revision: "1",
-        effect: (ctx) =>
-          ctx.tool.transform((draft) =>
-            draft.add({
-              name: "shell",
-              description: "Shell",
-              input: Schema.Struct({ command: Schema.String, timeout: Schema.optionalKey(Schema.Int) }),
-              execute: (input) => Effect.sync(() => executed.push(input)).pipe(Effect.as({ content: "done" })),
-            }),
-          ),
-      },
-    ])
-    // shell is only offered inside Code Mode, so the renamed call runs as the program that calls it.
-    const snapshot = yield* registry.snapshot()
-    const result = yield* snapshot.execute({
-      ...identity,
-      call: { type: "tool-call", id: "call-bash", name: "bash", input: { command: "ls", timeout: "5000" } },
-    })
-    expect(executed).toEqual([{ command: "ls", timeout: 5000 }])
-    expect(result.content[0]).toEqual({
-      type: "text",
-      text: '<tool-repair>\nThere is no "bash" tool, so this ran inside execute as tools.shell(input). Call it there next time.\n</tool-repair>',
-    })
-  }),
-)
-
 it.effect("runs a call to another harness's tool name as the matching tool and says so", () =>
   Effect.gen(function* () {
     const plugins = yield* Plugin.Service
@@ -134,7 +96,6 @@ it.effect("runs a call to another harness's tool name as the matching tool and s
           ctx.tool.transform((draft) =>
             draft.add({
               name: "shell",
-              options: { codemode: false },
               description: "Shell",
               input: Schema.Struct({ command: Schema.String, timeout: Schema.optionalKey(Schema.Int) }),
               execute: (input) => Effect.sync(() => executed.push(input)).pipe(Effect.as({ content: "done" })),
@@ -178,199 +139,6 @@ it.effect("runs a call to another harness's tool name as the matching tool and s
   }),
 )
 
-it.effect("runs a top-level call to a Code Mode tool and says to call it inside execute", () =>
-  Effect.gen(function* () {
-    const plugins = yield* Plugin.Service
-    const registry = yield* Tool.Service
-    yield* plugins.activate([
-      { ...ToolInputRepairPlugin.Plugin, revision: "1" },
-      {
-        id: "acme-tools",
-        revision: "1",
-        effect: (ctx) =>
-          ctx.tool.transform((draft) => {
-            draft.add({
-              name: "echo",
-              options: { namespace: "acme" },
-              description: "Echo",
-              input: Schema.Struct({ text: Schema.String }),
-              execute: ({ text }) => Effect.succeed({ content: text }),
-            })
-            draft.add({
-              name: "fails",
-              options: { namespace: "acme" },
-              description: "Fails",
-              input: Schema.Struct({}),
-              execute: () =>
-                Effect.fail(
-                  new Tool.Error({ message: "Command failed", error: new Error("boom"), metadata: { exitCode: 1 } }),
-                ),
-            })
-          }),
-      },
-    ])
-    const snapshot = yield* registry.snapshot()
-    const note = (path: string) =>
-      `<tool-repair>\nacme.${path} is a Code Mode tool, so this ran inside execute as tools.acme.${path}(input). Call it there next time.\n</tool-repair>`
-    const result = yield* snapshot.execute({
-      ...identity,
-      call: { type: "tool-call", id: "call-echo", name: "acme.echo", input: { text: "hi" } },
-    })
-    expect(result.content[0]).toEqual({ type: "text", text: note("echo") })
-    // A failing program fails the call, with the note first.
-    const failed = yield* snapshot
-      .execute({ ...identity, call: { type: "tool-call", id: "call-fails", name: "acme.fails", input: {} } })
-      .pipe(Effect.flip)
-    expect(failed.message.startsWith(note("fails"))).toBe(true)
-    expect(toSessionError(failed).message).toBe(`${note("fails")}\n\nboom`)
-    expect(failed.metadata).toEqual({ exitCode: 1 })
-  }),
-)
-
-it.effect("repairs namespaced inner tool input called from Code Mode", () =>
-  Effect.gen(function* () {
-    const plugins = yield* Plugin.Service
-    const registry = yield* Tool.Service
-    const executed: unknown[] = []
-    yield* plugins.activate([{ ...ToolInputRepairPlugin.Plugin, revision: "1" }])
-    yield* registry.transform((draft) =>
-      draft.add({
-        name: "count",
-        options: { namespace: "example" },
-        description: "Record a count",
-        input: Schema.Struct({ count: Schema.Int }),
-        execute: (input) => Effect.sync(() => executed.push(input)).pipe(Effect.as({ content: "ok" })),
-      }),
-    )
-
-    const snapshot = yield* registry.snapshot()
-    yield* snapshot.execute({
-      ...identity,
-      call: {
-        type: "tool-call",
-        id: "call-codemode-repair",
-        name: "execute",
-        input: { code: 'return await tools.example.count({ count: "3" })' },
-      },
-    })
-    expect(executed).toEqual([{ count: 3 }])
-  }),
-)
-
-it.effect("repairs nested Code Mode calls against the Code Mode input schema", () =>
-  Effect.gen(function* () {
-    const plugins = yield* Plugin.Service
-    const registry = yield* Tool.Service
-    const executed: unknown[] = []
-    yield* plugins.activate([{ ...ToolInputRepairPlugin.Plugin, revision: "1" }])
-    yield* registry.transform((draft) =>
-      draft.add({
-        name: "inspect",
-        description: "Inspect",
-        input: Schema.Struct({ count: Schema.Int }),
-        options: {
-          codemode: {
-            input: Schema.Struct({ count: Schema.Int, detail: Schema.optionalKey(Schema.Boolean) }),
-          },
-        },
-        execute: (input) => Effect.sync(() => executed.push(input)).pipe(Effect.as({ content: "ok" })),
-      }),
-    )
-
-    const inCodeMode = yield* registry.snapshot()
-    yield* inCodeMode.execute({
-      ...identity,
-      call: {
-        type: "tool-call",
-        id: "call-codemode-dynamic",
-        name: "execute",
-        input: { code: 'return await tools.inspect({ count: "3", detail: "true", extra: true })' },
-      },
-    })
-    const direct = yield* registry.snapshot(undefined, { tools: { direct: new Set(["inspect"]) } })
-    yield* direct.execute({
-      ...identity,
-      call: {
-        type: "tool-call",
-        id: "call-direct-dynamic",
-        name: "inspect",
-        input: { count: "4", detail: true },
-      },
-    })
-    expect(executed).toEqual([{ count: 3, detail: true }, { count: 4 }])
-  }),
-)
-
-it.effect("repairs a top-level call to a Code Mode tool against its Code Mode input schema", () =>
-  Effect.gen(function* () {
-    const plugins = yield* Plugin.Service
-    const registry = yield* Tool.Service
-    const executed: unknown[] = []
-    yield* plugins.activate([{ ...ToolInputRepairPlugin.Plugin, revision: "1" }])
-    yield* registry.transform((draft) =>
-      draft.add({
-        name: "inspect",
-        description: "Inspect",
-        input: Schema.Struct({ count: Schema.Int }),
-        options: {
-          codemode: {
-            input: Schema.Struct({ count: Schema.Int, detail: Schema.optionalKey(Schema.Boolean) }),
-          },
-        },
-        execute: (input) => Effect.sync(() => executed.push(input)).pipe(Effect.as({ content: "ok" })),
-      }),
-    )
-
-    const snapshot = yield* registry.snapshot()
-    yield* snapshot.execute({
-      ...identity,
-      call: {
-        type: "tool-call",
-        id: "call-top-level-codemode-repair",
-        name: "inspect",
-        input: { count: "3", detail: "true", extra: true },
-      },
-    })
-    expect(executed).toEqual([{ count: 3, detail: true }])
-  }),
-)
-
-it.effect("forwards background: true for a top-level shell or aliased bash call in full Code Mode", () =>
-  Effect.gen(function* () {
-    const plugins = yield* Plugin.Service
-    const registry = yield* Tool.Service
-    const executed: unknown[] = []
-    const handoffs: Array<CodeModeJob.Options | undefined> = []
-    yield* plugins.activate([{ ...ToolInputRepairPlugin.Plugin, revision: "1" }])
-    yield* registry.transform((draft) =>
-      draft.add({
-        name: "shell",
-        description: "Shell",
-        input: Schema.Struct({ command: Schema.String, background: Schema.optionalKey(Schema.Boolean) }),
-        options: { codemode: { input: Schema.Struct({ command: Schema.String }) } },
-        execute: (input) => Effect.sync(() => executed.push(input)).pipe(Effect.as({ content: "done" })),
-      }),
-    )
-    const snapshot = yield* registry.snapshot(undefined, {
-      mode: { full: true, agents: false },
-      services: Context.empty() as never,
-    })
-    const run = (name: string, input: Record<string, unknown>) =>
-      snapshot
-        .execute({ ...identity, call: { type: "tool-call", id: `call-${name}`, name, input } })
-        .pipe(
-          Effect.provideService(CodeModeJob.Current, (context, execute, options) =>
-            Effect.sync(() => handoffs.push(options)).pipe(Effect.andThen(execute(context))),
-          ),
-        )
-    yield* run("shell", { command: "sleep 1", background: true })
-    yield* run("bash", { command: "sleep 2", background: true })
-    yield* run("shell", { command: "ls" })
-    expect(handoffs).toEqual([{ background: true }, { background: true }, undefined])
-    expect(executed).toEqual([{ command: "sleep 1" }, { command: "sleep 2" }, { command: "ls" }])
-  }),
-)
-
 it.effect("keeps undeclared keys when a required key is missing so the error shows them", () =>
   Effect.gen(function* () {
     const plugins = yield* Plugin.Service
@@ -385,7 +153,6 @@ it.effect("keeps undeclared keys when a required key is missing so the error sho
           ctx.tool.transform((draft) =>
             draft.add({
               name: "edit",
-              options: { codemode: false },
               description: "Edit",
               input: Schema.Struct({ path: Schema.String, oldString: Schema.String, newString: Schema.String }),
               execute: (input) => Effect.sync(() => executed.push(input)).pipe(Effect.as({ content: "ok" })),

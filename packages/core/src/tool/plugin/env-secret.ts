@@ -96,7 +96,6 @@ export const Plugin = {
         if (!flags.current().env_secrets.enabled) return
         editor.add({
           name,
-          options: { codemode: false },
           description,
           input: Input,
           output: Output,

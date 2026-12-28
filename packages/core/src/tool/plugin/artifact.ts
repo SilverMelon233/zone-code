@@ -179,7 +179,7 @@ export const Plugin = {
     const realFolder = Effect.fnUntraced(function* (folder: FileAccess.Target, context: FileAccess.Invocation) {
       const real = yield* fsutil.resolve(folder.absolute)
       if (real === folder.absolute) return real
-      const worktree = location.project.directory
+      const worktree = location.directory
       const roots = yield* Effect.forEach(
         [(yield* currentWorkingDirectory).absolute, ...(worktree === path.parse(worktree).root ? [] : [worktree])],
         fsutil.resolve,
@@ -209,7 +209,7 @@ export const Plugin = {
           description: promptSnapshot.text,
           input: CreateToolInput,
           output: Artifact.Info,
-          options: { namespace: "zonecode", codemode: true },
+          options: { namespace: "zonecode" },
           execute: (input, context) =>
             source(input, context)
               .pipe(
@@ -242,7 +242,7 @@ export const Plugin = {
             "Read an artifact's metadata and file contents so you can inspect or update it. Binary files and text past 64 KiB a file or 256 KiB in all are listed in omitted with their byte size instead.",
           input: ReadToolInput,
           output: Artifact.Content,
-          options: { namespace: "zonecode", codemode: { idempotent: true } },
+          options: { namespace: "zonecode" },
           execute: (input) =>
             artifacts.get(input.id).pipe(
               Effect.map((content) => {
@@ -264,7 +264,7 @@ export const Plugin = {
             "Replace an existing artifact's files at the same ID and URL. Files a read listed in omitted are kept unless you send that path, and can be overwritten but not deleted; text files you were shown and leave out are removed. A directory is the whole artifact, so a file it no longer has is removed.",
           input: UpdateToolInput,
           output: Artifact.Info,
-          options: { namespace: "zonecode", codemode: true },
+          options: { namespace: "zonecode" },
           execute: (input, context) =>
             source(input, context)
               .pipe(
@@ -290,7 +290,7 @@ export const Plugin = {
           description: "Delete an artifact and remove its stored copy.",
           input: DeleteToolInput,
           output: DeleteToolOutput,
-          options: { namespace: "zonecode", codemode: true },
+          options: { namespace: "zonecode" },
           execute: (input) =>
             artifacts.remove(input.id).pipe(
               Effect.map(() => ({

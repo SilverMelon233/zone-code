@@ -17,7 +17,6 @@ import { Database } from "@zonecode/core/database/database"
 import { Environment } from "@zonecode/core/environment/index"
 import { Integration } from "@zonecode/core/integration"
 import { KV } from "@zonecode/core/kv"
-import { Location } from "@zonecode/core/location"
 import { Model } from "@zonecode/core/model"
 import { Money } from "@zonecode/schema/money"
 import { Plugin } from "@zonecode/core/plugin"
@@ -477,9 +476,8 @@ describe("ClaudeAgentPlugin deleted sessions", () => {
         { probes: true },
       )
       yield* addPlugin(FakeIO.make({ claude }))
-      const location = yield* Location.Service
       const sessions = yield* Session.Service
-      const session = yield* sessions.create({ location: { directory: location.directory } })
+      const session = yield* sessions.create({ zone: "test" })
       const aisdk = yield* AISDK.Service
       const sdk = yield* aisdk.runSDK({
         model: Model.Info.make({
@@ -522,10 +520,9 @@ describe("ClaudeAgentPlugin idle subagents", () => {
         { probes: true },
       )
       yield* addPlugin(FakeIO.make({ claude }))
-      const location = yield* Location.Service
       const sessions = yield* Session.Service
       const hooks = yield* PluginHooks.Service
-      const parent = yield* sessions.create({ location: { directory: location.directory } })
+      const parent = yield* sessions.create({ zone: "test" })
       const child = yield* sessions.create({ parentID: parent.id })
       const aisdk = yield* AISDK.Service
       const sdk = yield* aisdk.runSDK({
@@ -614,9 +611,8 @@ describe("ClaudeAgentPlugin session hooks", () => {
   })
 
   const newSession = Effect.gen(function* () {
-    const location = yield* Location.Service
     const sessions = yield* Session.Service
-    return yield* sessions.create({ location: { directory: location.directory } })
+    return yield* sessions.create({ zone: "test" })
   })
 
   const addAgents = Effect.gen(function* () {

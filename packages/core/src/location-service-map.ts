@@ -66,7 +66,7 @@ export const settle = Effect.fnUntraced(function* <E>(builds: readonly Effect.Ef
 /** Stable key for equivalent placements after canonicalization. */
 export function key(ref: Location.Ref) {
   const normalized = canonical(ref)
-  return `${normalized.directory}\0${normalized.workspaceID ?? ""}`
+  return `${normalized.directory}\0${normalized.zone ?? ""}`
 }
 
 /** Whether two refs name the same canonical Location. */
@@ -82,7 +82,7 @@ export function canonical(ref: Location.Ref) {
   const trailing = normalized.endsWith(flavor.sep) && normalized.length > flavor.parse(normalized).root.length
   return Location.Ref.make({
     directory: AbsolutePath.make(trailing ? normalized.slice(0, -1) : normalized),
-    workspaceID: ref.workspaceID,
+    zone: ref.zone,
   })
 }
 

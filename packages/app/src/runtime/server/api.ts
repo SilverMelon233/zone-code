@@ -44,7 +44,7 @@ export function createApiForServer(input: { server: ServerConnection.HttpBase; f
  * never goes in a DOM URL, so a server that needs a password has none: its media downloads through the API instead.
  * A machine file has a ticketed URL for that (see `machineFileStreamUrl`).
  */
-export function fileStreamUrl(server: ServerConnection.HttpBase, input: { path: string; directory: string }) {
+export function fileStreamUrl(server: ServerConnection.HttpBase, input: { path: string; directory: string; zone?: string }) {
   if (server.password) return
 
   const url = new URL(
@@ -52,7 +52,7 @@ export function fileStreamUrl(server: ServerConnection.HttpBase, input: { path: 
     server.url.endsWith("/") ? server.url : `${server.url}/`,
   )
 
-  url.searchParams.set("location[directory]", input.directory)
+  url.searchParams.set("zone", input.zone ?? input.directory.replace(/^\/home\//, ""))
 
   return url.href
 }

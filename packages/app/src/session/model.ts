@@ -81,7 +81,7 @@ export function useSessionModel() {
     project,
     isDesktop,
     workspace: {
-      directory: createMemo(() => info()?.location.directory ?? location().directory),
+      directory: createMemo(() => info()?.zone.directory ?? location().directory),
       current: createMemo(() => sessionInWorkspace(server.ctx.sync.data.project, info(), location().directory)),
     },
     identity: {

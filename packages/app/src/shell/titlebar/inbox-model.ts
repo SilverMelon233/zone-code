@@ -423,8 +423,8 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
       const location = entry.ctx.data.location
 
       return (
-        location.info(entry.session.location) ? Promise.resolve() : location.syncInfo(entry.session.location)
-      ).then(() => location.vcs.sync(entry.session.location))
+        location.info(entry.session.zone) ? Promise.resolve() : location.syncInfo(entry.session.zone)
+      ).then(() => location.vcs.sync(entry.session.zone))
     }).then(
       () => dispatchBranch({ type: "load.succeeded", key: effect.key, attempt: effect.attempt }),
       () => dispatchBranch({ type: "load.failed", key: effect.key, attempt: effect.attempt }),
@@ -451,7 +451,7 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
   }
 
   const open = (entry: InboxEntry) => {
-    const directory = entry.ctx.projects.forSession(entry.session)?.worktree ?? entry.session.location.directory
+    const directory = entry.ctx.projects.forSession(entry.session)?.worktree ?? entry.session.zone.directory
     void entry.ctx.data.session.message.sync(entry.session.id).catch((error) => {
       if (isSessionNotFoundError(error)) forget(entry.conn, entry.session.id)
     })
@@ -487,10 +487,10 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
     open,
     loadBranches,
     branchLoading: (entry: InboxEntry) =>
-      !entry.ctx.data.location.vcs.info(entry.session.location) &&
+      !entry.ctx.data.location.vcs.info(entry.session.zone) &&
       selectBranchLoading(branchState(), locationKey(entry)),
     branch: (entry: InboxEntry) =>
-      entry.ctx.data.location.vcs.info(entry.session.location)?.branch.current ?? undefined,
+      entry.ctx.data.location.vcs.info(entry.session.zone)?.branch.current ?? undefined,
     inWorktree: inboxInWorktree,
     permission: (entry: InboxEntry) =>
       sessionPermissionRequest(family(entry), entry.ctx.data.session.permission.list, entry.session.id),
@@ -519,7 +519,7 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
           moveSession(entry.conn, entry.session.id, existing?.time.archived ?? Date.now(), entry.session)
           notifySessionTabsRemoved({
             server: entry.server,
-            directory: entry.session.location.directory,
+            directory: entry.session.zone.directory,
             sessionIDs: [entry.session.id],
           })
 
@@ -553,7 +553,7 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
           forget(entry.conn, entry.session.id)
           notifySessionTabsRemoved({
             server: entry.server,
-            directory: entry.session.location.directory,
+            directory: entry.session.zone.directory,
             sessionIDs: ids,
           })
         })
@@ -583,11 +583,11 @@ export function inboxBusy(status: InboxStatus) {
 }
 
 function locationKey(entry: InboxEntry) {
-  return `${entry.server}\0${pathKey(entry.session.location.directory)}`
+  return `${entry.server}\0${pathKey(entry.session.zone.directory)}`
 }
 
 export function inboxInWorktree(entry: InboxEntry) {
   const root = entry.ctx.projects.forSession(entry.session)?.worktree
 
-  return !!root && pathKey(root) !== pathKey(entry.session.location.directory)
+  return !!root && pathKey(root) !== pathKey(entry.session.zone.directory)
 }

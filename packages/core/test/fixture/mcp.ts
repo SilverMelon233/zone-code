@@ -8,5 +8,5 @@ export const emptyConfigLayer = Config.testLayer()
 
 export const testLocationLayer = Layer.succeed(
   Location.Service,
-  Location.Service.of(location({ directory: AbsolutePath.make(process.cwd()) })),
+  Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(process.cwd()) })),
 )

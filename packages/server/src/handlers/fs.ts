@@ -67,12 +67,6 @@ export const FileSystemHandler = HttpApiBuilder.group(Api, "server.fs", (handler
       )
       .handle("fs.watch", (ctx) =>
         Effect.gen(function* () {
-          const environment = yield* Environment.Service
-          if (!environment.local)
-            return yield* new ServiceUnavailableError({
-              service: "filewatcher",
-              message: "File watching is not available for this location",
-            })
           const fs = yield* FileSystem.Service
           const location = yield* Location.Service
           // Same confinement as read: the file must exist inside the location.
@@ -83,9 +77,15 @@ export const FileSystemHandler = HttpApiBuilder.group(Api, "server.fs", (handler
               "FileSystem.UnavailableError": (error) => Effect.fail(serviceUnavailable(error)),
             }),
           )
+          const environment = yield* Environment.Service
+          if (!environment.local)
+            return yield* new ServiceUnavailableError({
+              service: "filewatcher",
+              message: "File watching is not available for this location",
+            })
           yield* fileWatch
             .watch({
-              location: { directory: location.directory, workspaceID: location.workspaceID },
+              zone: { zone: location.zone, directory: location.directory },
               file: path.resolve(location.directory, ctx.payload.path),
             })
             .pipe(
@@ -101,7 +101,7 @@ export const FileSystemHandler = HttpApiBuilder.group(Api, "server.fs", (handler
           if (!environment.local) return
           const location = yield* Location.Service
           yield* fileWatch.unwatch({
-            location: { directory: location.directory, workspaceID: location.workspaceID },
+            zone: { zone: location.zone, directory: location.directory },
             file: path.resolve(location.directory, ctx.payload.path),
           })
         }),

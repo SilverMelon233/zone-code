@@ -32,7 +32,11 @@ export const layer = Layer.effectDiscard(
       if (settled) yield* settled
     })
 
-    yield* activate().pipe(Effect.catchCause((cause) => Effect.logError("failed to load plugins", { cause })))
+    // Activation runs in the background so Location boot and early catalog reads never wait on a slow plugin.
+    yield* activate().pipe(
+      Effect.catchCause((cause) => Effect.logError("failed to load plugins", { cause })),
+      Effect.forkScoped({ startImmediately: true }),
+    )
     yield* bus.subscribe([Event.Updated, SdkPlugins.Updated]).pipe(
       Stream.debounce("100 millis"),
       Stream.runForEach(() =>

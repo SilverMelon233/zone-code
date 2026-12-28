@@ -152,7 +152,7 @@ const layer = Layer.effect(
     // Checks `id === Environment.localID` rather than `environment.local` so bare server Locations on runtimes without
     // a host OS (such as workerd) can still address remote workspaces and paired machines, while sandboxed workspace
     // Locations (`wrk_...`) stay confined to their own environment.
-    const isServerLocation = environment.id === Environment.localID
+    const isServerLocation = environment.local || environment.id === Environment.localID
 
     // Nothing on an offline machine is resolved or asked for: its files wait on its worker, and its path rules on the
     // worker's next hello. A cold workspace sandbox is not offline, it wakes on its first operation.
@@ -193,11 +193,11 @@ const layer = Layer.effect(
       const id = parsed?.environment ?? from.environment.id
       const sameEnvironment = id === environment.id
       const written = parsed?.path ?? text
-      const origin = sameEnvironment && parsed ? location.directory : from.absolute
+      const origin = parsed ? (sameEnvironment ? location.directory : undefined) : from.absolute
       if (sameEnvironment && environment.local) {
         return {
           place: {
-            absolute: AbsolutePath.make(resolvePath(origin, written)),
+            absolute: AbsolutePath.make(resolvePath(origin!, written)),
             environment: { id },
           },
           target: environment,

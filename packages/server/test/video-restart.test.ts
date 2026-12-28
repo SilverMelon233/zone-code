@@ -17,7 +17,7 @@ import { VideoGeneration } from "@zonecode/core/video-generation"
 import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { Context, Effect, Layer, Stream } from "effect"
 import { HttpServer } from "effect/http"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { eventually } from "../../core/test/lib/eventually"
 import { ServerFetch } from "../src/fetch"
@@ -50,7 +50,8 @@ const generate = makeLocationNode({
 
 it.live("resumes a running video job in ServerProcess.start with the route services", () =>
   Effect.gen(function* () {
-    const root = (yield* tmpdirScoped("zonecode-server-video-restart-")).path
+    const rootDir = yield* tmpdirScoped("zonecode-server-video-restart-")
+    const root = rootDir.path
     const directory = path.join(root, "project")
     const output = path.join(root, "output")
     const file = path.join(output, "restored.mp4")
@@ -77,7 +78,7 @@ it.live("resumes a running video job in ServerProcess.start with the route servi
             { preconnect: fetch.preconnect },
           ),
         })
-        const session = yield* Effect.promise(() => client.session.create({ location: { directory } }))
+        const session = yield* Effect.promise(() => client.session.create({ zone: rootDir.zone }))
         const sessionID = Session.ID.make(session.id)
         const videos = Context.get(context, VideoGeneration.Service)
         const started = yield* videos.start(
@@ -86,7 +87,7 @@ it.live("resumes a running video job in ServerProcess.start with the route servi
             prompt: "a cat",
           },
           {
-            location: Location.Ref.make({ directory: AbsolutePath.make(directory) }),
+            zone: Location.Ref.make({ zone: rootDir.zone, directory: AbsolutePath.make(directory) }),
             sessionID,
             name: path.basename(file),
           },

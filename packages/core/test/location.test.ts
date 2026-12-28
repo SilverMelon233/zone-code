@@ -7,12 +7,10 @@ import { WorkspaceConnector } from "@zonecode/core/environment/workspace-connect
 import { Location } from "@zonecode/core/location"
 import { Project } from "@zonecode/core/project"
 import { AbsolutePath } from "@zonecode/core/schema"
-import { Workspace } from "@zonecode/core/workspace"
 import { Hash } from "@zonecode/util/hash"
 import { testEffect } from "./lib/effect"
 
-const workspaceID = Workspace.ID.make("wrk_test")
-const ref = { directory: AbsolutePath.make("/repo/packages/app"), workspaceID }
+const ref = { zone: "test", directory: AbsolutePath.make("/repo/packages/app") }
 const projectLayer = Layer.succeed(
   Project.Service,
   Project.Service.of({
@@ -37,7 +35,7 @@ describe("Location", () => {
       const location = yield* Location.Service
 
       expect(location.directory).toBe(AbsolutePath.make("/repo/packages/app"))
-      expect(location.workspaceID).toBe(workspaceID)
+      expect(location.zone).toBe("test")
       expect(location.project.id).toBe(Project.ID.make("project"))
       expect(location.project.directory).toBe(AbsolutePath.make("/repo"))
       expect(location.project.canonical).toBe(AbsolutePath.make("/main/repo"))
@@ -50,11 +48,11 @@ describe("Location", () => {
 
   it.effect("does not probe host git metadata when binding a remote workspace location", () =>
     Effect.gen(function* () {
-      const remoteRef = { directory: AbsolutePath.make(import.meta.dir), workspaceID }
+      const remoteRef = { zone: "test", directory: AbsolutePath.make(import.meta.dir) }
       const location = yield* Location.Service.pipe(Effect.provide(AppNodeBuilder.build(Location.boundNode(remoteRef))))
 
       expect(location.directory).toBe(remoteRef.directory)
-      expect(location.workspaceID).toBe(workspaceID)
+      expect(location.zone).toBe("test")
       expect(location.project.directory).toBe(remoteRef.directory)
       expect(location.project.canonical).toBe(remoteRef.directory)
       expect(location.vcs).toBeUndefined()
@@ -63,7 +61,7 @@ describe("Location", () => {
 
   it.effect("resolves git project identity inside a connected remote workspace", () =>
     Effect.gen(function* () {
-      const remoteRef = { directory: AbsolutePath.make("/workspace/repo/packages/app"), workspaceID }
+      const remoteRef = { zone: "test", directory: AbsolutePath.make("/workspace/repo/packages/app") }
       const spawner = ChildProcessSpawner.make((command) => {
         if (command._tag !== "StandardCommand") {
           return Effect.fail(PlatformError.systemError({ _tag: "Unknown", module: "Test", method: "spawn" }))
@@ -105,13 +103,13 @@ describe("Location", () => {
       )
 
       expect(location.directory).toBe(remoteRef.directory)
-      expect(location.workspaceID).toBe(workspaceID)
+      expect(location.zone).toBe("test")
       expect(location.project).toEqual({
         id: Project.ID.make(Hash.fast("git-remote:github.com/owner/repo")),
         directory: AbsolutePath.make("/workspace/repo"),
         canonical: AbsolutePath.make("/workspace/repo"),
       })
-      expect(location.vcs).toBeUndefined()
+      expect(location.vcs).toEqual({ type: "git", store: AbsolutePath.make("/workspace/repo/.git") })
     }),
   )
 })

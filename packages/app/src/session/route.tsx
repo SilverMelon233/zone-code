@@ -61,7 +61,12 @@ export function TargetSessionRouteContent() {
   const directory = createMemo((previous: string) => {
     const current = view()
 
-    return current.type === "ready" ? current.session.location.directory : previous
+    return current.type === "ready" ? current.session.zone.directory : previous
+  }, "")
+  const zone = createMemo((previous: string) => {
+    const current = view()
+
+    return current.type === "ready" ? current.session.zone.zone : previous
   }, "")
 
   // Health updates rebuild the view; the preparing screen and its composer stay mounted through them.
@@ -102,8 +107,8 @@ export function TargetSessionRouteContent() {
               </Match>
               {/* Not keyed: the session providers stay mounted while tabs switch between resolved sessions. */}
               <Match when={view().type === "ready"}>
-                <LocationProvider directory={directory()}>
-                  <SessionUIProvider directory={directory()} server={server.key}>
+                <LocationProvider zone={zone()}>
+                  <SessionUIProvider zone={zone()} directory={directory()} server={server.key}>
                     <TargetSessionPage />
                   </SessionUIProvider>
                 </LocationProvider>
@@ -143,7 +148,7 @@ export function TargetSessionRouteContent() {
 
 function PreparingSession(props: { sessionID: string; pending: PendingSession }) {
   const language = useLanguage()
-  const providers = useProviders(() => props.pending.draft.directory)
+  const providers = useProviders(() => ({ zone: props.pending.draft.zone, directory: props.pending.draft.directory }))
   const settings = useSettings()
 
   return (

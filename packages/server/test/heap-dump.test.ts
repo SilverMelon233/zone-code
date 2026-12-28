@@ -3,7 +3,7 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { Global } from "@zonecode/util/global"
 import { Effect } from "effect"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
+import { tmpdir } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 

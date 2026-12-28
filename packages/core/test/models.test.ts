@@ -1700,7 +1700,7 @@ describe("ModelsDev Service", () => {
               Stream.runCollect,
               Effect.provideService(
                 Location.Service,
-                Location.Service.of(location({ directory: AbsolutePath.make("/other-location") })),
+                Location.Service.of(location({ zone: "test", directory: AbsolutePath.make("/other-location") })),
               ),
               Effect.forkScoped,
             )
@@ -1713,7 +1713,7 @@ describe("ModelsDev Service", () => {
                     .pipe(
                       Effect.provideService(
                         Location.Service,
-                        Location.Service.of(location({ directory: AbsolutePath.make("/initial-location") })),
+                        Location.Service.of(location({ zone: "test", directory: AbsolutePath.make("/initial-location") })),
                       ),
                     )
                   return yield* Fiber.join(fiber)
@@ -1721,7 +1721,7 @@ describe("ModelsDev Service", () => {
               ),
             )
           expect(refreshed.length).toBe(1)
-          expect(refreshed[0]?.location).toBeUndefined()
+          expect(refreshed[0]?.zone).toBeUndefined()
         }),
       )
     }),

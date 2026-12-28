@@ -14,8 +14,8 @@ import { FileSystemSearch } from "@zonecode/core/filesystem/search"
 import { Location } from "@zonecode/core/location"
 import { Ripgrep } from "@zonecode/core/ripgrep"
 import { AbsolutePath, RelativePath } from "@zonecode/core/schema"
-import { Workspace } from "@zonecode/core/workspace"
-import { location } from "../fixture/location"
+import { hostEnvironmentLayer } from "../fixture/environment"
+import { location, localWorkspaceConnector } from "../fixture/location"
 import { tmpdir } from "../fixture/tmpdir"
 import { it } from "../lib/effect"
 
@@ -61,7 +61,7 @@ const fakeFff = () => {
     Layer.provide(
       Layer.succeed(
         Location.Service,
-        Location.Service.of(location({ directory: AbsolutePath.make(path.join(os.tmpdir(), "zonecode-fff-fake")) })),
+        Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(path.join(os.tmpdir(), "zonecode-fff-fake")) })),
       ),
     ),
   )
@@ -154,7 +154,7 @@ describe("FileSystemSearch", () => {
       yield* Effect.promise(() => Bun.write(path.join(directory, "rust/target/debug/deps/ignored.rs"), "ignored"))
       expect(Bun.spawnSync(["git", "init", "-q"], { cwd: directory }).exitCode).toBe(0)
 
-      const ref = Location.Ref.make({ directory: AbsolutePath.make(directory) })
+      const ref = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) })
       const layer = FileSystemSearch.fffLayer.pipe(
         Layer.provide(
           Layer.succeed(
@@ -182,7 +182,7 @@ describe("FileSystemSearch", () => {
       yield* Effect.promise(() => Bun.write(path.join(directory, "src/nested\\existing-alpha.ts"), "nested"))
       expect(Bun.spawnSync(["git", "init", "-q"], { cwd: directory }).exitCode).toBe(0)
 
-      const ref = Location.Ref.make({ directory: AbsolutePath.make(directory) })
+      const ref = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) })
       const layer = FileSystemSearch.fffLayer.pipe(
         Layer.provide(
           Layer.succeed(
@@ -215,10 +215,7 @@ describe("FileSystemSearch", () => {
       // true; elsewhere the layer choice already falls back to ripgrep.
       yield* Effect.promise(() => Bun.write(path.join(directory, "server-local.ts"), "server local"))
       let observed: Ripgrep.FindInput | undefined
-      const ref = Location.Ref.make({
-        directory: AbsolutePath.make(directory),
-        workspaceID: Workspace.ID.make("wrk_test"),
-      })
+      const ref = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) })
       const layer = AppNodeBuilder.build(FileSystemSearch.node, [
         Location.node.replace(
           Layer.succeed(
@@ -228,8 +225,7 @@ describe("FileSystemSearch", () => {
             ),
           ),
         ),
-        Ripgrep.node.replace(ripgrepStub("remote.ts", (input) => (observed = input))),
-      ])
+        Ripgrep.node.replace(ripgrepStub("remote.ts", (input) => (observed = input))) ])
 
       yield* Effect.gen(function* () {
         const search = yield* FileSystemSearch.Service
@@ -248,12 +244,11 @@ describe("FileSystemSearch", () => {
           Layer.succeed(
             Location.Service,
             Location.Service.of(
-              location({ directory: AbsolutePath.make(path.join(os.tmpdir(), "zonecode-search-empty")) }),
+              location({ zone: "test", directory: AbsolutePath.make(path.join(os.tmpdir(), "zonecode-search-empty")) }),
             ),
           ),
         ),
-        Ripgrep.node.replace(ripgrepStub("sub/b.txt", () => {})),
-      ])
+        Ripgrep.node.replace(ripgrepStub("sub/b.txt", () => {})), localWorkspaceConnector ])
       yield* Effect.gen(function* () {
         const search = yield* FileSystemSearch.Service
         const entries = yield* search.find({ query: "" })
@@ -271,7 +266,7 @@ describe("FileSystemSearch", () => {
         Location.node.replace(
           Layer.succeed(
             Location.Service,
-            Location.Service.of(location({ directory: AbsolutePath.make("/workspace") })),
+            Location.Service.of(location({ zone: "test", directory: AbsolutePath.make("/workspace") })),
           ),
         ),
         Environment.node.replace(
@@ -289,8 +284,7 @@ describe("FileSystemSearch", () => {
               grep: () => Effect.succeed([]),
             }),
           ),
-        ),
-      ])
+        ), localWorkspaceConnector ])
       yield* Effect.gen(function* () {
         const search = yield* FileSystemSearch.Service
         expect(yield* search.find({ query: "a" }).pipe(Effect.flip)).toEqual(
@@ -309,15 +303,14 @@ describe("FileSystemSearch", () => {
           Layer.succeed(
             Location.Service,
             Location.Service.of(
-              location(
-                { directory: home },
+              location({ zone: "test", directory: home },
                 { vcs: { type: "git", store: AbsolutePath.make(path.join(home, ".git")) } },
               ),
             ),
           ),
         ),
-        Ripgrep.node.replace(ripgrepStub("src/index.ts", (input) => (observed = input))),
-      ])
+        Environment.node.replace(hostEnvironmentLayer),
+        Ripgrep.node.replace(ripgrepStub("src/index.ts", (input) => (observed = input))), localWorkspaceConnector ])
       yield* Effect.gen(function* () {
         const search = yield* FileSystemSearch.Service
         yield* Effect.sleep("10 millis")
@@ -342,7 +335,7 @@ describe("FileSystemSearch", () => {
           Layer.succeed(
             Location.Service,
             Location.Service.of(
-              location({ directory: AbsolutePath.make(path.join(os.tmpdir(), "zonecode-search-atomic")) }),
+              location({ zone: "test", directory: AbsolutePath.make(path.join(os.tmpdir(), "zonecode-search-atomic")) }),
             ),
           ),
         ),
@@ -368,8 +361,7 @@ describe("FileSystemSearch", () => {
               grep: () => Effect.succeed([]),
             }),
           ),
-        ),
-      ])
+        ), localWorkspaceConnector ])
 
       yield* Effect.gen(function* () {
         const search = yield* FileSystemSearch.Service
@@ -411,7 +403,7 @@ describe("FileSystemSearch", () => {
           Layer.succeed(
             Location.Service,
             Location.Service.of(
-              location({ directory: AbsolutePath.make(path.join(os.tmpdir(), "zonecode-search-cache")) }),
+              location({ zone: "test", directory: AbsolutePath.make(path.join(os.tmpdir(), "zonecode-search-cache")) }),
             ),
           ),
         ),
@@ -431,8 +423,7 @@ describe("FileSystemSearch", () => {
               grep: () => Effect.succeed([]),
             }),
           ),
-        ),
-      ])
+        ), localWorkspaceConnector ])
 
       yield* Effect.gen(function* () {
         const search = yield* FileSystemSearch.Service

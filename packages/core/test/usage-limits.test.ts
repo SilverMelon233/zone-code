@@ -177,7 +177,7 @@ it.effect("reads the member's Go allowance and budgets from the Console they sig
       ],
     })
     // A Go allowance is what the provider config may still lack, so the read asks for a reload.
-    expect(refreshes).toEqual(["zonecode"])
+    expect(refreshes).toEqual(["opencode"])
     // Console reads the workspace from x-org-id; inference, which serves Go, from x-zonecode-org-id.
     expect(
       requests
@@ -214,13 +214,13 @@ it.effect("asks for a config reload once a minute while Console reports Go", () 
           yield* limits.get()
           yield* TestClock.adjust("30 seconds")
           yield* limits.get()
-          expect(refreshes).toEqual(["zonecode"])
+          expect(refreshes).toEqual(["opencode"])
           yield* TestClock.adjust("31 seconds")
           yield* limits.get()
         }),
     )
 
-    expect(refreshes).toEqual(["zonecode", "zonecode"])
+    expect(refreshes).toEqual(["opencode", "opencode"])
   }),
 )
 

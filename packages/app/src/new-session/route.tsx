@@ -89,8 +89,8 @@ function ResolvedDraftContent(props: { draft: DraftTab }) {
         )}
       >
         <ModelsProvider directory={props.draft.directory}>
-          <LocationProvider directory={props.draft.directory}>
-            <SessionUIProvider directory={props.draft.directory} server={props.draft.server}>
+          <LocationProvider zone={props.draft.zone}>
+            <SessionUIProvider zone={props.draft.zone} directory={props.draft.directory} server={props.draft.server}>
               <DraftProviders>
                 <NewSession draftId={props.draft.draftID} />
               </DraftProviders>

@@ -63,7 +63,7 @@ test("activation matches both server and session and ignores the child route", (
   expect(
     transitionPreview(routed, {
       type: "activate",
-      tab: { type: "draft", server: first.server, draftID: "draft", directory: "/project" },
+      tab: { type: "draft", server: first.server, draftID: "draft", zone: "project", directory: "/project" },
     }),
   ).toBe(INITIAL_PREVIEW_STATE)
 })

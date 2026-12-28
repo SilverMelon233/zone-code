@@ -204,7 +204,7 @@ export const Plugin = {
             "List the machines: each one's name (`id`) and `status`: `online` with its system, chip and worker version (`os`, `arch`, `version`), `offline`, `unpaired` while it is still waiting to join, or `incompatible` with the `reason` its worker was refused.",
           input: Schema.Struct({}),
           output: ListOutput,
-          options: { namespace: "machine", codemode: { idempotent: true } },
+          options: { namespace: "machine" },
           execute: () => Effect.map(machines.list(), (list) => ({ output: { machines: list } })),
         })
         editor.add({
@@ -213,7 +213,7 @@ export const Plugin = {
             "Copy one file between two machines, or between a machine and this server. A path names a machine (`gpu:~/data.bin`) or this server (`/tmp/data.bin`, `local:~/data.bin`); two machines transfer directly, while a transfer with this server streams through the server. Only single files, not directories.",
           input: FileInput,
           output: FileOutput,
-          options: { namespace: "machine", codemode: true },
+          options: { namespace: "machine" },
           execute: (input, context) => transfer(input, context, false),
         })
         editor.add({
@@ -222,7 +222,7 @@ export const Plugin = {
             "Move one file between two machines, or between a machine and this server. A path names a machine (`gpu:~/data.bin`) or this server (`/tmp/data.bin`, `local:~/data.bin`); two machines transfer directly, while a transfer with this server streams through the server. The source is removed once the copy is written. Only single files, not directories.",
           input: FileInput,
           output: FileOutput,
-          options: { namespace: "machine", codemode: true },
+          options: { namespace: "machine" },
           execute: (input, context) => transfer(input, context, true),
         })
         editor.add({
@@ -231,7 +231,7 @@ export const Plugin = {
             "Map a loopback port on one machine to a loopback port on another: each connection to `from` reaches `to`, directly between the two machines, until `machine.unforward` or either machine disconnects. Returns the forward's id.",
           input: ForwardInput,
           output: ForwardOutput,
-          options: { namespace: "machine", codemode: true },
+          options: { namespace: "machine" },
           execute: (input, context) =>
             Effect.gen(function* () {
               const from = `${input.from.machine}:${input.from.port}`
@@ -254,7 +254,7 @@ export const Plugin = {
           description: "End a forward `machine.forward` started.",
           input: UnforwardInput,
           output: UnforwardOutput,
-          options: { namespace: "machine", codemode: true },
+          options: { namespace: "machine" },
           execute: (input) => Effect.map(machines.unforward(input.id), (removed) => ({ output: { removed } })),
         })
       })

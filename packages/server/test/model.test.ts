@@ -2,7 +2,7 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { expect } from "bun:test"
 import { Effect } from "effect"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
+import { tmpdir } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { serveRoutes } from "./fixture/routes"
 
@@ -31,7 +31,7 @@ it.live("lists configured models filtered by type", () =>
     })
     yield* server.pluginsLoaded(tmp.path)
     const url = new URL("/api/model", "http://zonecode.local")
-    url.searchParams.set("location[directory]", tmp.path)
+    url.searchParams.set("zone", tmp.zone)
     const response = yield* Effect.promise(() => server.fetch(url))
 
     expect(response.status).toBe(200)

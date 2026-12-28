@@ -1,10 +1,9 @@
 import { Context, Effect, Layer } from "effect"
 import { Info, Ref, response } from "@zonecode/schema/location"
-import { FSUtil } from "@zonecode/util/fs-util"
-import { EnvironmentHost } from "./environment/host.js"
 import { Project } from "./project.js"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { makeLocationNode, tags } from "@zonecode/util/effect/app-node"
+import { Workspace } from "./workspace.js"
 
 export * as Location from "./location.js"
 
@@ -22,17 +21,15 @@ const layer = (ref: Ref) =>
   Layer.effect(
     Service,
     Effect.gen(function* () {
-      const fs = yield* FSUtil.Service
       const project = yield* Project.Service
-      const host = yield* EnvironmentHost.Service
-      const local = ref.workspaceID === undefined && host.available
+      const local = false
       // Location.node builds alongside FileSystem.node, so avoid creating or unarchiving
       // a Project row for a local path that FileSystem.node is about to reject.
-      const persist = ref.workspaceID !== undefined || (local && (yield* fs.isDir(ref.directory)))
-      const resolved = yield* project.resolve(ref.directory, { persist, local, workspaceID: ref.workspaceID })
+      const persist = true
+      const resolved = yield* project.resolve(ref.directory, { persist, local, workspaceID: Workspace.ID.make(`zone:${ref.zone}`) })
       return Service.of({
         directory: ref.directory,
-        workspaceID: ref.workspaceID,
+        zone: ref.zone,
         project: { id: resolved.id, directory: resolved.directory, canonical: resolved.canonical },
         vcs: resolved.vcs,
       })
@@ -40,7 +37,7 @@ const layer = (ref: Ref) =>
   )
 
 // What every bound Location stands on, whatever its directory.
-export const dependencies = [EnvironmentHost.node, FSUtil.node, Project.node] as const
+export const dependencies = [Project.node] as const
 
 export const boundNode = (ref: Ref) =>
   makeLocationNode({

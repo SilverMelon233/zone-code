@@ -33,7 +33,7 @@ export const elsewhere = (
       }),
     ),
     Location.node.replace(
-      Layer.succeed(Location.Service, Location.Service.of(location({ directory: AbsolutePath.make(directory) }))),
+      Layer.succeed(Location.Service, Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(directory) }))),
     ),
   ]
   // Resolves and authorizes exactly as the session does, then places each target in the other environment, on that

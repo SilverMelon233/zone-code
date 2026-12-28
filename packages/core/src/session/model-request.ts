@@ -98,6 +98,7 @@ export interface Input {
   readonly agent: Agent.ID
   readonly model: SessionRunnerModel.Resolved
   readonly tools?: Tool.Snapshot
+  readonly readOnly?: boolean
   readonly system: Array<SystemPart>
   readonly messages: Array<SessionHookMessage.RequestMessage>
   /** Only the durable runner may use a stateful WebSocket. */
@@ -468,21 +469,12 @@ export interface Interface {
 
 export class Service extends Context.Service<Service, Interface>()("@zonecode/SessionModelRequest") {}
 
-const replaceCodeModeParallel = (system: Array<SystemPart>): Array<SystemPart> => {
-  const first = system[0]
-  if (first === undefined) return system
-  const text = first.text.replace(SessionSystemPrompt.PARALLEL_TOOLS_LINE, SessionSystemPrompt.CODEMODE_PARALLEL_LINE)
-  if (text === first.text) return system
-  return [{ ...first, text }, ...system.slice(1)]
-}
-
 export const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
     const hooks = yield* PluginHooks.Service
     const transport = yield* SessionModelTransport.Service
     const app = yield* App.Service
-    const flags = Option.getOrUndefined(yield* Effect.serviceOption(Flag.Service))
     const mediaLimits = Option.getOrUndefined(yield* Effect.serviceOption(MediaLimit.Service))
     const projectFallback = yield* SessionProjectFallback.make
     const prepare = Effect.fn("SessionModelRequest.prepare")(function* <
@@ -532,11 +524,7 @@ export const layer = Layer.effect(
           return t ? [[name, { ...t, description: d.description, inputSchema: d.input }] as const] : []
         }),
       )
-      const fullCodeMode = flags !== undefined && (yield* flags.enabled("full_codemode"))
-      const system =
-        fullCodeMode && Array.from(hooked.values()).some((t) => t.name === "execute")
-          ? replaceCodeModeParallel(shaped.system)
-          : shaped.system
+      const system = shaped.system
       const entries = Object.entries(shaped.options)
       const generation = Object.fromEntries(
         entries.filter(([k]) => Object.hasOwn(GenerationOptions.fields, k)),
@@ -624,7 +612,7 @@ export const layer = Layer.effect(
         // Permission and question tools raise interaction errors as defects. Promise plugins
         // can also rethrow them wrapped in a Tool.Error.
         executeTool: (call: Parameters<Prepared["executeTool"]>[0]) =>
-          tools.execute({ ...call, definitions: hooked }).pipe(
+          tools.execute({ ...call, definitions: hooked, ...(input.readOnly ? { readOnly: true } : {}) }).pipe(
             Effect.catchCauseFilter(
               (cause) => {
                 const interaction = cause.reasons

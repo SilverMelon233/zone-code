@@ -49,12 +49,14 @@ import { Deferred, Effect, Fiber, Layer } from "effect"
 import { TestClock } from "effect/testing"
 import type { ChildProcess } from "effect/process"
 import { makeWorker } from "./fixture/machine-worker"
+import { hostEnvironmentLayer } from "./fixture/environment"
 import { location } from "./fixture/location"
 import { tempGlobalLayer } from "./fixture/global"
 import { withTempDir } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 import { permissionLayer } from "./lib/permission"
 import { executeTool, registerToolPlugin, toolIdentity } from "./lib/tool"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 const sessionID = Session.ID.make("ses_machine_path_test")
 
@@ -136,9 +138,10 @@ const graph = (fixture: Fixture, realPermissions = false) =>
       Location.node.replace(
         Layer.succeed(
           Location.Service,
-          Location.Service.of(location({ directory: AbsolutePath.make(fixture.directory) })),
+          Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(fixture.directory) })),
         ),
       ),
+      Environment.node.replace(hostEnvironmentLayer),
       AppProcess.node.replace(
         Layer.effect(
           AppProcess.Service,
@@ -165,9 +168,7 @@ const graph = (fixture: Fixture, realPermissions = false) =>
           ]),
       Session.node.replace(Layer.mock(Session.Service, { revert })),
       Config.node.replace(Config.testLayer()),
-      Global.node.replace(tempGlobalLayer),
-    ],
-  )
+      Global.node.replace(tempGlobalLayer), memoryWorkspaceNode, memoryWorkspaceProviderNode])
 
 const fixture = (directory: string): Fixture => ({ directory, assertions: [], processes: [] })
 

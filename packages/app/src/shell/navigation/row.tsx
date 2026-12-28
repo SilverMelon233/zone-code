@@ -129,7 +129,7 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
       id: current.id,
       parentID: current.parentID,
       projectID: current.projectID ?? "global",
-      location: { directory: current.directory },
+      zone: { zone: current.zone ?? "", directory: current.directory },
       title: current.title,
       outcome: current.status === "failed" ? "failed" : undefined,
       time: {

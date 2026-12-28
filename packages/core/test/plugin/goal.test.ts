@@ -12,20 +12,19 @@ import { KV } from "@zonecode/core/kv"
 import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { Model } from "@zonecode/core/model"
 import { GoalPlugin } from "@zonecode/core/plugin/goal"
-import { PluginHooks } from "@zonecode/core/plugin/hooks"
 import { PluginHost } from "@zonecode/core/plugin/host"
 import { Provider } from "@zonecode/core/provider"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
+import { SessionCompaction } from "@zonecode/core/session/compaction"
 import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
 import { Goal } from "@zonecode/schema/goal"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
 import { tempGlobalLayer } from "../fixture/global"
 import { offlineModels } from "../fixture/models"
-import { tmpdirScoped } from "../fixture/tmpdir"
 import { testEffect } from "../lib/effect"
 import { languageModel } from "../../../ai/test/lib/model"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "../fixture/location"
 
 const llmLayer = TestLLM.layer({ fallback: TestLLM.text("Working on it", "work") })
 const it = testEffect(
@@ -55,8 +54,7 @@ const it = testEffect(
               ),
             ),
         }),
-      ),
-    ]),
+      ), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
   ),
 )
 
@@ -402,12 +400,13 @@ describe("goal plugin", () => {
     Effect.gen(function* () {
       const session = yield* project()
       const sessions = yield* Session.Service
+      yield* foldAll(session)
       const active = yield* startGoal(session.id)
       const llm = yield* TestLLM.Test
       yield* llm.push(TestLLM.text("## Objective\n- Make CI green", "summary"))
       yield* sessions.compact({ sessionID: session.id })
       yield* sessions.wait(session.id)
-      expect((yield* sessions.context(session.id))[0]).toMatchObject({ type: "compaction", status: "completed" })
+            expect((yield* sessions.context(session.id))[0]).toMatchObject({ type: "compaction", status: "completed" })
       yield* setGoal(session.id, { ...active, boot: "an-earlier-process" })
       const verdicts = reviewer()
       yield* serve(verdicts.respond)
@@ -419,60 +418,17 @@ describe("goal plugin", () => {
     }),
   )
 
-  for (const scenario of ["retained", "omitted", "incompatible"] as const) {
-    it.live(`checks the replayed objective after native compaction: ${scenario}`, () =>
-      Effect.gen(function* () {
-        const session = yield* project()
-        const sessions = yield* Session.Service
-        const llm = yield* TestLLM.Test
-        yield* startGoal(session.id, true)
-        const kickoff = (yield* sessions.context(session.id)).find((message) => message.type === "user")
-        if (!kickoff) throw new Error("Missing attached kickoff")
-        const locations = yield* LocationServiceMap.Service
-        const hooks = yield* PluginHooks.Service.pipe(Effect.provide(locations.get(session.location)))
-        yield* hooks.register("session", "compaction", (event) =>
-          Effect.sync(() => {
-            event.result = {
-              summary: scenario === "omitted" ? kickoff.text : "Ignored summary",
-              metadata: { recent: scenario === "omitted" ? kickoff.text : "" },
-              native: { messages: [Message.user(scenario === "retained" ? kickoff.text : "Native replacement")] },
-            }
-          }),
-        )
-        yield* sessions.compact({ sessionID: session.id })
-        yield* sessions.wait(session.id)
-        expect((yield* sessions.context(session.id))[0]).toMatchObject({
-          type: "compaction",
-          status: "completed",
-          native: { messages: expect.any(Array) },
-        })
-        if (scenario === "incompatible")
-          yield* sessions.switchModel({
-            sessionID: session.id,
-            model: Model.Ref.make({ ...model, id: Model.ID.make("other") }),
-          })
-        yield* serve(reviewer().respond)
-        const before = (yield* llm.requests()).length
-        yield* sessions.prompt({ sessionID: session.id, text: "Carry on" })
-        yield* sessions.wait(session.id)
-        const next = (yield* llm.requests())[before]!
-        expect(next.messages.filter((message) => Message.text(message).includes("<untrusted_objective>"))).toHaveLength(
-          1,
-        )
-        expect(yield* reminders(session.id)).toHaveLength(scenario === "omitted" ? 1 : 0)
-      }),
-    )
-  }
-
-  it.live("records a single hidden goal reminder before the first prompt after compaction", () =>
+  it.live("keeps the goal objective in context before the first prompt after compaction", () =>
     Effect.gen(function* () {
       const session = yield* project()
       const sessions = yield* Session.Service
       const llm = yield* TestLLM.Test
-      const summarize = (request: LLMRequest) => JSON.stringify(request.messages.at(-1)).includes("summar")
       yield* serve((request) =>
-        summarize(request) ? TestLLM.text("## Objective\n- Make CI green", "summary") : TestLLM.text("On it.", "work"),
+        isReview(request)
+          ? TestLLM.text('{"verdict":"wait","reason":"Waiting on CI."}', "review")
+          : TestLLM.text("On it.", "work"),
       )
+      yield* foldAll(session)
       const active = yield* startGoal(session.id)
 
       yield* sessions.compact({ sessionID: session.id })
@@ -481,17 +437,16 @@ describe("goal plugin", () => {
       const before = (yield* llm.requests()).length
       yield* sessions.prompt({ sessionID: session.id, text: "Carry on" })
       yield* sessions.wait(session.id)
-      const next = (yield* llm.requests()).slice(before).find((request) => !summarize(request) && !isReview(request))
-      expect(JSON.stringify(next?.messages)).toContain("A goal is active for this session. Keep working toward it.")
-      // The reminder goes before the user's prompt as a hidden durable synthetic message so every request shares the prefix.
+      const next = (yield* llm.requests()).slice(before).find((request) => !isReview(request))
+      expect(JSON.stringify(next?.messages)).toContain("<untrusted_objective>")
+      expect(JSON.stringify(next?.messages)).toContain("Make CI green")
       expect(JSON.stringify(next?.messages.at(-1))).toContain("Carry on")
-      const recorded = yield* reminders(session.id)
-      expect(recorded).toMatchObject([{ metadata: { source: "goal", goalID: active.id, reminder: true } }])
-      expect(recorded.map((message) => message.type === "synthetic" && message.description)).toEqual([undefined])
+      expect(yield* reminders(session.id)).toEqual([])
+      expect(yield* goal(session.id)).toMatchObject({ id: active.id, status: "active" })
     }),
   )
 
-  it.live("keeps the reminder in place after a compaction so each step extends the request before it", () =>
+  it.live("keeps the objective in place after a compaction so each step extends the request before it", () =>
     Effect.gen(function* () {
       const session = yield* project()
       const sessions = yield* Session.Service
@@ -505,6 +460,7 @@ describe("goal plugin", () => {
         calls.remaining--
         return TestLLM.toolCall(`call-${calls.remaining}`, "missing_tool", {})
       })
+      yield* foldAll(session)
       yield* startGoal(session.id)
       yield* sessions.compact({ sessionID: session.id })
       yield* sessions.wait(session.id)
@@ -524,7 +480,7 @@ describe("goal plugin", () => {
         .slice(1)
         .forEach((messages, index) => expect(messages.slice(0, steps[index]!.length)).toEqual(steps[index]!))
       steps.forEach((messages) =>
-        expect(messages.filter((message) => message.includes("Keep working toward it."))).toHaveLength(1),
+        expect(messages.filter((message) => message.includes("<untrusted_objective>"))).toHaveLength(1),
       )
     }),
   )
@@ -534,22 +490,17 @@ describe("goal plugin", () => {
       const session = yield* project()
       const sessions = yield* Session.Service
       const llm = yield* TestLLM.Test
-      const summarize = (request: LLMRequest) => JSON.stringify(request.messages.at(-1)).includes("summar")
-      const gate = yield* llm.gate()
       const verdicts = reviewer(
         '{"verdict":"continue","reason":"One check left.","next_step":"Run the final check."}',
         '{"verdict":"done","reason":"All checks pass."}',
       )
-      // Trigger automatic overflow compaction after a large reply so the kickoff drops out of recent context.
+      yield* configureFoldAll(session)
+      yield* seedTurn(session)
       yield* llm.push(
-        TestLLM.text("Checking. ".repeat(12_000), "work-0"),
-        overflow(),
-        TestLLM.text("## Objective\n- Make CI green", "summary"),
         TestLLM.toolCall("call-1", "missing_tool", {}),
         TestLLM.text("Done step 1.", "work-1"),
       )
       yield* serve((request) => {
-        if (summarize(request)) return TestLLM.text("## Objective\n- Make CI green", "summary")
         if (isReview(request)) return verdicts.respond(request)
         const last = JSON.stringify(request.messages.at(-1))
         if (last.includes("One check left.")) return TestLLM.toolCall("call-2", "missing_tool", {})
@@ -558,11 +509,11 @@ describe("goal plugin", () => {
       })
 
       yield* sessions.command({ sessionID: session.id, command: "goal", text: "Make CI green" })
-      yield* gate.started
-      yield* sessions.prompt({ sessionID: session.id, text: "Keep digging" })
-      yield* gate.release
       yield* sessions.wait(session.id)
       expect(yield* goal(session.id)).toMatchObject({ status: "complete", rounds: 1 })
+
+      yield* sessions.compact({ sessionID: session.id })
+      yield* sessions.wait(session.id)
 
       const warm = "This is a keep-alive request. Reply with exactly: OK"
       yield* sessions.generate({ sessionID: session.id, prompt: warm })
@@ -570,21 +521,21 @@ describe("goal plugin", () => {
       yield* sessions.wait(session.id)
 
       const requests = yield* llm.requests()
-      const summaryIndex = requests.findIndex(summarize)
-      expect(summaryIndex).toBeGreaterThanOrEqual(0)
-      const after = requests.slice(summaryIndex + 1).map((request) => {
-        const review = isReview(request)
+      expect(requests.filter(isReview)).toHaveLength(2)
+      const compactionIndex = requests.findIndex((request) =>
+        JSON.stringify(request.messages[0]).includes("<conversation-checkpoint>"),
+      )
+      expect(compactionIndex).toBeGreaterThanOrEqual(0)
+      const after = requests.slice(compactionIndex).map((request) => {
         const warming = Message.text(request.messages.at(-1)!) === warm
-        // Both generate calls append one transient message.
-        const prefix = review || warming ? request.messages.slice(0, -1) : request.messages
-        return { review, warming, prefix }
+        // generate appends one transient message.
+        const prefix = warming ? request.messages.slice(0, -1) : request.messages
+        return { warming, prefix }
       })
-      expect(after.filter((entry) => entry.review)).toHaveLength(2)
       expect(after.at(-2)?.warming).toBe(true)
-      expect(after.length).toBeGreaterThanOrEqual(8)
       after.forEach((entry, index) => {
         expect(
-          entry.prefix.filter((message) => Message.text(message).includes("Keep working toward it.")),
+          entry.prefix.filter((message) => Message.text(message).includes("<untrusted_objective>")),
         ).toHaveLength(1)
         if (index === 0) return
         const previous = after[index - 1]!.prefix
@@ -599,7 +550,6 @@ describe("goal plugin", () => {
         const session = yield* project()
         const sessions = yield* Session.Service
         const llm = yield* TestLLM.Test
-        const gate = yield* llm.gate()
         const verdicts = reviewer('{"verdict":"done","reason":"Tests fixed."}')
         yield* llm.push(
           TestLLM.toolCall("call-investigate", "missing_tool", {}),
@@ -609,6 +559,9 @@ describe("goal plugin", () => {
         yield* serve(verdicts.respond)
 
         const sessionID = session.id
+        yield* configureFoldAll(session)
+        yield* seedTurn(session)
+        const gate = yield* llm.gate()
         yield* sessions.prompt({ sessionID, text: "Investigate bug" })
         yield* gate.started
         yield* sessions.compact({ sessionID })
@@ -621,19 +574,18 @@ describe("goal plugin", () => {
 
         expect((yield* sessions.context(sessionID))[0]).toMatchObject({ type: "compaction", status: "completed" })
         const requests = yield* llm.requests()
-        const prior = requests[2]!.messages
-        expect(JSON.stringify(prior)).toContain("Investigate bug")
-        expect(JSON.stringify(prior)).not.toContain("Fix the tests")
+        const carrying = requests.filter((request) => JSON.stringify(request.messages).includes("Fix the tests"))
+        expect(JSON.stringify(requests[0]!.messages)).not.toContain("Fix the tests")
         expect(yield* reminders(sessionID)).toEqual([])
         if (cancel) {
+          expect(carrying).toHaveLength(0)
           expect(verdicts.asked()).toBe(0)
           expect(yield* eventually(goal(sessionID), (state) => state === undefined)).toBeUndefined()
           return
         }
+        expect(carrying.length).toBeGreaterThan(0)
+        expect(Message.text(carrying[0]!.messages.at(-1)!)).toContain("Fix the tests")
         expect(yield* goal(sessionID)).toMatchObject({ status: "complete", objective: "Fix the tests" })
-        const delivered = requests[3]!.messages
-        expect(delivered.slice(0, prior.length)).toEqual([...prior])
-        expect(Message.text(delivered.at(-1)!)).toContain("Fix the tests")
       }),
     )
   }
@@ -646,6 +598,7 @@ describe("goal plugin", () => {
       const sessionID = session.id
       yield* sessions.prompt({ sessionID, text: "Investigate bug" })
       yield* sessions.wait(sessionID)
+      yield* foldAll(session)
       yield* llm.push(TestLLM.text("## Objective\n- Investigate bug", "summary"))
       yield* sessions.compact({ sessionID })
       yield* sessions.wait(sessionID)
@@ -705,6 +658,7 @@ describe("goal plugin", () => {
         return reviews.count === 1 ? overflow() : TestLLM.text('{"verdict":"done","reason":"CI is green."}', "review")
       })
 
+      yield* foldAll(session)
       yield* sessions.command({ sessionID: session.id, command: "goal", text: "Make CI green" })
       yield* sessions.wait(session.id)
 
@@ -731,6 +685,8 @@ describe("goal plugin", () => {
         TestLLM.text("## Objective\n- Make CI green", "summary"),
       )
       yield* serve(reviews.respond)
+      yield* configureFoldAll(session)
+      yield* seedTurn(session)
       const gate = yield* llm.gate()
       yield* sessions.command({ sessionID: session.id, command: "goal", text: "Make CI green" })
       yield* gate.started
@@ -741,9 +697,8 @@ describe("goal plugin", () => {
 
       const context = yield* sessions.context(session.id)
       expect(context[0]).toMatchObject({ type: "compaction", reason: "auto", status: "completed" })
-      expect(context.some((message) => message.type === "user" && message.text === "stop")).toBe(false)
-      expect(context.some((message) => message.type === "synthetic" && message.metadata?.reminder === true)).toBe(true)
       const review = (yield* llm.requests()).find(isReview)
+      expect(Message.text(review!.messages.at(-1)!)).toContain("Make CI green")
       expect(Message.text(review!.messages.at(-1)!)).toContain('["stop","What changed?"]')
       expect(yield* goal(session.id)).toMatchObject({ status: "paused", reason: "Stop requested." })
     }),
@@ -1031,6 +986,28 @@ const startGoal = Effect.fnUntraced(function* (sessionID: Session.ID, attached =
   return state
 })
 
+
+const configureFoldAll = (session: Session.Info) =>
+  Effect.gen(function* () {
+    const locations = yield* LocationServiceMap.Service
+    const compaction = yield* SessionCompaction.Service.pipe(Effect.provide(locations.get(session.zone)))
+    yield* compaction.transform((editor) => editor.configure({ tailTokens: 1, foldTokens: 1_000_000 }))
+  })
+
+// Deterministic compaction folds everything older than the verbatim tail, aligned to a user boundary.
+const seedTurn = (session: Session.Info) =>
+  Effect.gen(function* () {
+    const sessions = yield* Session.Service
+    yield* sessions.prompt({ sessionID: session.id, text: "Earlier context" })
+    yield* sessions.wait(session.id)
+  })
+
+const foldAll = (session: Session.Info) =>
+  Effect.gen(function* () {
+    yield* configureFoldAll(session)
+    yield* seedTurn(session)
+  })
+
 const reminders = (sessionID: Session.ID) =>
   Session.Service.use((sessions) =>
     sessions
@@ -1068,10 +1045,9 @@ function eventually<A, R>(effect: Effect.Effect<A, unknown, R>, done: (value: A)
 
 function project() {
   return Effect.gen(function* () {
-    const tmp = yield* tmpdirScoped()
     const sessions = yield* Session.Service
     return yield* sessions.create({
-      location: { directory: AbsolutePath.make(tmp.path) },
+      zone: "test",
       title: "Goal session",
       agent: Agent.ID.make("build"),
       model,

@@ -1,7 +1,6 @@
 export * as SessionCwdInstructions from "./cwd-instructions.js"
 
 import { makeLocationNode } from "@zonecode/util/effect/app-node"
-import { containsDirectory } from "@zonecode/util/path"
 import { eq } from "drizzle-orm"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { Database } from "../database/database.js"
@@ -21,9 +20,8 @@ type Value = typeof Value.Type
 
 export interface Interface {
   /**
-   * Loads the working directory's own instruction file(s): AGENTS.md, or the CLAUDE.md that stands in
-   * for it. On non-local locations, walks ancestors up to `location.project.directory`. Skips when
-   * project discovery is off or when local InstructionDiscovery already covers the directory.
+   * Loads the zone root's three instruction files: ZONEINFO.md (read-only zone info),
+   * README.md (user guide) and DEVELOP.md (developer/maintainer guide). Never walks ancestors or repo subdirectories.
    */
   readonly load: (
     cwd: SessionCwd.Resolved | undefined,
@@ -69,31 +67,15 @@ const layer = Layer.effect(
         )
     }
 
-    const coveredByDiscovery = (cwd: SessionCwd.Resolved) =>
-      environment.local &&
-      cwd.environment.id === environment.id &&
-      (cwd.absolute === location.directory ||
-        (containsDirectory(location.project.directory, cwd.absolute) &&
-          containsDirectory(cwd.absolute, location.directory)))
-
     const read = (cwd: SessionCwd.Resolved, sessionID: SessionSchema.ID | undefined) =>
       Effect.gen(function* () {
-        const stop =
-          !environment.local &&
-          cwd.environment.id === environment.id &&
-          containsDirectory(location.project.directory, cwd.absolute)
-            ? location.project.directory
-            : cwd.absolute
-        const discovered = yield* SessionInstructions.discoverUp({
+        const zoneRoot = { absolute: location.directory, environment: cwd.environment } as SessionCwd.Resolved
+        const discovered = yield* SessionInstructions.readEach({
           environment: cwd.environment,
-          start: cwd.absolute,
-          stop,
+          directory: location.directory,
           names: InstructionDiscovery.filenames(discovery),
-          formatPath: (target) => SessionCwd.format(cwd, target, environment.id),
+          formatPath: (target) => SessionCwd.format(zoneRoot, target, environment.id),
         })
-        // On a transient error, preserve previously loaded instructions via `unavailable`; when nothing
-        // was loaded yet, keep any successfully read ancestor files or return `removed` so an offline
-        // or flaky environment never blocks the first step.
         if (discovered.unavailable && (yield* hasStoredInstructions(sessionID))) return Instructions.unavailable
         if (discovered.files.length === 0) return Instructions.removed
         return discovered.files.length === 1 ? discovered.files[0] : discovered.files
@@ -104,10 +86,9 @@ const layer = Layer.effect(
         cwd: SessionCwd.Resolved | undefined,
         sessionID?: SessionSchema.ID,
       ) {
-        const effective = cwd ?? (environment.local ? undefined : { absolute: location.directory, environment })
-        if (!effective || !discovery.project || coveredByDiscovery(effective) || !effective.environment.available)
-          return source(Effect.succeed(Instructions.removed))
-        // Do not wake a cold or lazy sandbox just to probe for AGENTS.md before the model calls a tool.
+        const effective = cwd ?? { absolute: location.directory, environment }
+        if (!discovery.project || !effective.environment.available) return source(Effect.succeed(Instructions.removed))
+        // Do not wake a cold or lazy sandbox just to probe for the zone guide before the model calls a tool.
         if ((yield* environments.availability(effective.environment.id))._tag !== "Ready")
           return source(
             hasStoredInstructions(sessionID).pipe(

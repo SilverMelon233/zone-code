@@ -48,7 +48,7 @@ export interface Interface {
   }) => Effect.Effect<Data, Session.NotFoundError | Session.MessageDecodeError>
   readonly import: (input: {
     data: Data
-    location: Location.Ref
+    zone: Location.Ref
   }) => Effect.Effect<
     Session.Info,
     ImportConflictError | MessageConflictError | Session.NotFoundError | InvalidLocationError
@@ -66,7 +66,6 @@ const layer = Layer.effect(
     const instances = yield* Instance.Service
     const projects = yield* Project.Service
     const sessions = yield* Session.Service
-    const workspaces = yield* Workspace.Service
     const encodeMessage = Schema.encodeSync(SessionMessage.Info)
 
     return Service.of({
@@ -78,15 +77,15 @@ const layer = Layer.effect(
         return input.sanitize ? sanitize(data) : data
       }),
       import: Effect.fn("SessionTransfer.import")(function* (input) {
-        const workspaceID = input.location.workspaceID
-        if (!workspaceID)
+        const zone = input.zone.zone
+        if (!zone)
           return yield* new InvalidLocationError({
-            message: `Imported session location must be a workspace (wrk_...), got host`,
+            message: `Imported session zone is required`,
           })
-        const home = yield* workspaces.root(workspaceID).pipe(Effect.catchCause(() => Effect.undefined))
-        if (home && input.location.directory !== home && !input.location.directory.startsWith(`${home}/`))
+        const home = `/home/${zone}`
+        if (input.zone.directory !== home)
           return yield* new InvalidLocationError({
-            message: `Imported session directory ${input.location.directory} is outside workspace ${workspaceID} (${home})`,
+            message: `Imported session directory ${input.zone.directory} must be the zone root ${home}`,
           })
         const sessionID = input.data.info.id
         const recorded = yield* db
@@ -110,14 +109,14 @@ const layer = Layer.effect(
           if (taken) return yield* new MessageConflictError({ sessionID })
         }
         if (input.data.info.parentID) yield* sessions.get(input.data.info.parentID)
-        const project = yield* projects.resolve(input.location.directory, {
-          local: input.location.workspaceID === undefined,
-          workspaceID: input.location.workspaceID,
+        const project = yield* projects.resolve(input.zone.directory, {
+          local: false,
+          workspaceID: Workspace.ID.make(`zone:${zone}`),
         })
-        yield* upsertProject(db, project, input.location.workspaceID === undefined).pipe(Effect.orDie)
+        yield* upsertProject(db, project, false).pipe(Effect.orDie)
         const importedAt = yield* Clock.currentTimeMillis
         const subpath = RelativePath.make(
-          path.relative(project.directory, input.location.directory).replaceAll("\\", "/"),
+          path.relative(project.directory, input.zone.directory).replaceAll("\\", "/"),
         )
         const messages = settled.map((message, index) => {
           const encoded = encodeMessage(message)
@@ -139,7 +138,7 @@ const layer = Layer.effect(
           (yield* SessionBlob.enabledFor(instances, {
             ...input.data.info,
             projectID: project.id,
-            location: input.location,
+            zone: input.zone,
             subpath,
           }))
         // Staged before the transaction, so its write lock isn't held while every file is written.
@@ -153,7 +152,7 @@ const layer = Layer.effect(
               slug: Slug.create(),
               version: app.version,
               projectID: project.id,
-              location: input.location,
+              zone: input.zone,
               subpath,
               title: input.data.info.title,
               agent: input.data.info.agent,
@@ -162,7 +161,7 @@ const layer = Layer.effect(
               permissions: input.data.info.permissions,
             },
             {
-              location: input.location,
+              zone: input.zone,
               commit: (seq) =>
                 Effect.gen(function* () {
                   if (messages.length > 0) {
@@ -272,9 +271,9 @@ function sanitize(data: Data): Data {
         data.info.metadata && Object.keys(data.info.metadata).length > 0
           ? { redacted: `session-metadata:${data.info.id}` }
           : data.info.metadata,
-      location: {
-        ...data.info.location,
-        directory: AbsolutePath.make(`/${redact("session-directory", data.info.id, data.info.location.directory)}`),
+      zone: {
+        ...data.info.zone,
+        directory: AbsolutePath.make(`/${redact("session-directory", data.info.id, data.info.zone.directory)}`),
       },
       revert: data.info.revert
         ? {

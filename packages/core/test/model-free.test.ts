@@ -13,14 +13,13 @@ import { Session } from "@zonecode/core/session"
 import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
 import { Money } from "@zonecode/schema/money"
 import { withEnv } from "./fixture/env"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { it } from "./lib/effect"
 
-const ref = location({ directory: AbsolutePath.make("test") })
+const ref = location({ zone: "test", directory: AbsolutePath.make("test") })
 const layer = AppNodeBuilder.build(
   LayerNode.group([Provider.node, Model.node, ModelResolver.node, SessionRunnerModel.node]),
-  [Location.node.replace(Layer.succeed(Location.Service, Location.Service.of(ref)))],
-)
+  [Location.node.replace(Layer.succeed(Location.Service, Location.Service.of(ref))), localWorkspaceConnector ])
 const free = Model.ID.make("big-pickle")
 const paid = Model.ID.make("paid")
 const local = Model.ID.make("local")
@@ -71,7 +70,7 @@ for (const flag of [undefined, "1"]) {
             cost: Money.USD.zero,
             tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
             time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
-            location: ref,
+            zone: ref,
           })
           const failure = yield* runner
             .resolve(session, models.available, { kind: "primary", agent: Agent.ID.make("build") })

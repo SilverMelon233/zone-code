@@ -1,6 +1,5 @@
 import type {
   SessionMessageAssistant,
-  SessionMessageAssistantTool,
   SessionMessageInfo,
   SessionMessageUser,
   SessionStatus,
@@ -36,19 +35,10 @@ import { mediaExperiment } from "../media/experiment"
 import { sameTurnMedia, turnGalleryMedia } from "../media/turn-media"
 import { createTurnShownMediaCache, TurnShownMediaProvider } from "../media/turn-shown"
 import { SessionReadToolGroup, SessionUserMessage } from "../message/current-message"
-import {
-  FileChangeRuns,
-  fileRuns,
-  runDisclosureKey,
-  ScriptChanges,
-  ScriptOutputProvider,
-  taskAgentName,
-  type ScriptOutputPlacement,
-} from "../tools/tool-renderer"
+import { taskAgentName } from "../tools/tool-renderer"
 import { SessionRetry } from "../components/session-retry"
 import { SessionError } from "../components/session-error"
 import type { TimelineDetail } from "../timeline/detail"
-import { changesAfter, scriptOutputLayout } from "../timeline/script-output"
 import { TimelineRow, type PartRef } from "../timeline/timeline-row"
 import { userMessageRuns, userRunSpring } from "../timeline/user-runs"
 import { IDLE_TURN_PHASE, sameRef, viewTurnPhase } from "../timeline/turn-phase-machine"
@@ -61,14 +51,12 @@ import {
 } from "../timeline/steer-arrival-machine"
 import { Badge } from "@zonecode/ui/badge"
 import { attached } from "../components/message-file"
-import { findSourceExecute } from "./codemode"
 import { CompactionMessage, CompactionQueued } from "./compaction"
 import { unwrapErrorMessage } from "./errors"
 import { TimelineEventItem, TimelineEventRow } from "./event-row"
 import { noticeEvent, toolEvent } from "./events"
 import { trackNestedRails } from "./nested-rail"
 import { contentEntries, createNextTimelineProjection, resolveContent, workedDuration } from "./projection"
-import { scriptFileFact, type FileFact } from "../timeline/facts"
 import { diffOpens, placeContent } from "../timeline/place"
 import { goal as goalMessage, movedInPlace, thoughtOpens, toolRule } from "./rules"
 import { Separator } from "./separator"
@@ -118,18 +106,13 @@ export function createNextTimelineRowRenderer(input: {
   anchor?: (messageID: string) => string | undefined
   /** Scrolls to and expands the tool call named by its ID or by the shell ID a backgrounded shell call reports. */
   revealPart?: (target: string) => boolean
-  /** Flatten Code Mode scripts into native rows even when `full_codemode` is on. */
-  flattenCodeMode?: Accessor<boolean>
 }) {
   const i18n = useI18n()
   const data = useData()
   const sourcesHost = useSources()
-  const flattenCodeMode = () => input.flattenCodeMode?.() ?? false
-  const flatExecuteBlock = () => data.flag("full_codemode") && !flattenCodeMode()
   // Cached timelines retain file-change subgroup identities alongside their disclosure choices.
   const patchGroupKeys = input.disclosure.patchGroupKeys ?? new Map<string, string>()
   const patchPartKeys = new WeakMap<SessionMessageAssistant["content"][number], string>()
-  const executeSourceByTool = new WeakMap<SessionMessageAssistantTool, SessionMessageAssistantTool>()
 
   const turns = createMemo(() => {
     const messages = [...input.projection.messageByID().values()]
@@ -351,7 +334,6 @@ export function createNextTimelineRowRenderer(input: {
       result.set(ref.messageID, contents)
     })
 
-    // Also resolve synthetic flattened execute calls and script errors referenced in this group.
     refs.forEach((ref) => {
       const contents = result.get(ref.messageID)
 
@@ -378,10 +360,6 @@ export function createNextTimelineRowRenderer(input: {
 
           if (content?.type === "tool") {
             patchPartKeys.set(content, `${ref.messageID}:${ref.partID}`)
-            const message = input.projection.messageByID().get(ref.messageID)
-            const source = message?.type === "assistant" ? findSourceExecute(message.content, content) : undefined
-
-            if (source) executeSourceByTool.set(content, source)
 
             return [content]
           }
@@ -402,27 +380,6 @@ export function createNextTimelineRowRenderer(input: {
                 type: "text",
                 id: ref.partID,
                 render: () => <AssistantContent message={message} content={content} contentID={ref.partID} />,
-              },
-            ]
-
-          const script =
-            message?.type === "assistant" ? scriptFileFact(message.content, ref.messageID, ref.partID) : undefined
-
-          if (script)
-            return [
-              {
-                type: "file",
-                id: ref.partID,
-                file: script,
-                render: () => (
-                  <ScriptChanges
-                    files={[script]}
-                    render={PatchTool}
-                    fileOpen={(path) => input.disclosure.value(`patch:${path}`) ?? diffOpens(input.timelineDetail())}
-                    onFileOpenChange={(path, open) => input.disclosure.set(`patch:${path}`, open)}
-                    onSizeChange={onSizeChange}
-                  />
-                ),
               },
             ]
 
@@ -469,8 +426,6 @@ export function createNextTimelineRowRenderer(input: {
             onOpenChange={(open) => input.disclosure.set(key(), open)}
             onSizeChange={onSizeChange}
             onRevealShell={input.revealPart}
-            flattenCodeMode={flattenCodeMode()}
-            sourceExecute={(tool) => executeSourceByTool.get(tool)}
           />
         </div>
       )
@@ -596,67 +551,15 @@ export function createNextTimelineRowRenderer(input: {
         })
       })
 
-      // Direct changes and a script's changes in the order they happened.
-      const runs = createMemo(() => {
-        const group = row().group
-
-        if (group.type !== "file") return []
-        const contents = indexGroupContents(group.refs)
-
-        return fileRuns(
-          group.refs.flatMap<Extract<SessionMessageAssistant["content"][number], { type: "tool" }> | FileFact>(
-            (ref) => {
-              const content = contents.get(ref.messageID)?.get(ref.partID)
-
-              if (content?.type === "tool") return [content]
-              const message = input.projection.messageByID().get(ref.messageID)
-
-              const file =
-                message?.type === "assistant" ? scriptFileFact(message.content, ref.messageID, ref.partID) : undefined
-
-              return file ? [file] : []
-            },
-          ),
-        )
-      })
-
       return (
-        <Show
-          when={runs().some((run) => run.type === "script")}
-          fallback={
-            <FileGroup
-              tools={tools()}
-              fileOpen={(path) =>
-                input.disclosure.value(`${row().group.key}:file:${path}`) ?? diffOpens(input.timelineDetail())
-              }
-              onFileOpenChange={(path, open) => input.disclosure.set(`${row().group.key}:file:${path}`, open)}
-              onSizeChange={onSizeChange}
-            />
+        <FileGroup
+          tools={tools()}
+          fileOpen={(path) =>
+            input.disclosure.value(`${row().group.key}:file:${path}`) ?? diffOpens(input.timelineDetail())
           }
-        >
-          <FileChangeRuns
-            runs={runs()}
-            render={PatchTool}
-            tools={(run) => (
-              <FileGroup
-                tools={run()}
-                fileOpen={(path) =>
-                  input.disclosure.value(`${runDisclosureKey(row().group.key, run(), tools()[0])}:file:${path}`) ??
-                  diffOpens(input.timelineDetail())
-                }
-                onFileOpenChange={(path, open) =>
-                  input.disclosure.set(`${runDisclosureKey(row().group.key, run(), tools()[0])}:file:${path}`, open)
-                }
-                onSizeChange={onSizeChange}
-              />
-            )}
-            fileOpen={(path) =>
-              input.disclosure.value(`${row().group.key}:file:${path}`) ?? diffOpens(input.timelineDetail())
-            }
-            onFileOpenChange={(path, open) => input.disclosure.set(`${row().group.key}:file:${path}`, open)}
-            onSizeChange={onSizeChange}
-          />
-        </Show>
+          onFileOpenChange={(path, open) => input.disclosure.set(`${row().group.key}:file:${path}`, open)}
+          onSizeChange={onSizeChange}
+        />
       )
     }
 
@@ -759,7 +662,6 @@ export function createNextTimelineRowRenderer(input: {
                 toolOpen={input.disclosure.value(disclosureKey()) ?? defaultOpen()}
                 onToolOpenChange={(open) => input.disclosure.set(disclosureKey(), open)}
                 onContentRendered={onSizeChange}
-                flattenCodeMode={flattenCodeMode()}
               />
             )}
           </Show>
@@ -824,19 +726,6 @@ export function createNextTimelineRowRenderer(input: {
       }
     }
 
-    if (source === "codemode") {
-      const state = message.metadata?.state
-      const outcome: Outcome = state === "error" || state === "cancelled" ? state : "completed"
-      const jobID = message.metadata?.jobID
-
-      return {
-        label: i18n.t(outcomeNoticeKey(outcome), { actor: "Script" }),
-        data: Predicate.isString(jobID) ? jobID : undefined,
-        outcome,
-        icon: outcomeNoticeIcon(outcome),
-      }
-    }
-
     return { label: message.description ?? message.text }
   }
 
@@ -844,28 +733,11 @@ export function createNextTimelineRowRenderer(input: {
 
   // Each row's only space is the gap below it, which sets the row below apart. A message joining the user's message
   // above sits its run's 4 px below it instead, which its turn gap springs to.
-  // Scripts' rows, by key, whose own changes are drawn as cards in the row right after them (only with flat Execute).
-  const beforeChanges = createMemo(
-    () => {
-      if (!flatExecuteBlock()) return new Set<string>()
-      const rows = input.projection.rows()
-
-      return new Set(
-        rows.flatMap((row, index) => (changesAfter(row, rows[index + 1]).length > 0 ? [TimelineRow.key(row)] : [])),
-      )
-    },
-    new Set<string>(),
-    { equals: (a, b) => a.size === b.size && [...a].every((key) => b.has(key)) },
-  )
-
-  // Blocks stand a step further apart than a script stands from its own changes, which keep the small gap.
   const gap = (row: TimelineRow.TimelineRow) => {
     if (Predicate.isTagged(row, "TurnGap") && runs().get(row.userMessageID)?.above) return undefined
     const value = gaps().get(TimelineRow.key(row))
 
     if (value !== "s" || !Predicate.isTagged(row, "AssistantPart")) return value
-
-    if (row.group.type === "part" && beforeChanges().has(TimelineRow.key(row))) return value
 
     return "m"
   }
@@ -1161,7 +1033,7 @@ export function createNextTimelineRowRenderer(input: {
             <div data-slot="session-timeline-notice" data-type="location-switched" class={`w-full ${inset()}`}>
               <Separator
                 label={i18n.t("ui.sessionTimeline.notice.movedTo")}
-                value={message().location.directory}
+                value={message().zone.directory}
                 tooltip={i18n.t("ui.sessionTimeline.notice.movedTooltip")}
               />
             </div>
@@ -1767,11 +1639,6 @@ export function createNextTimelineRowRenderer(input: {
     )
   }
 
-  // Where each script's Output row goes, from the rows: after its changes when they are drawn right after it.
-  const scriptOutput = createMemo(() =>
-    scriptOutputLayout(input.projection.rows(), input.projection.messageByID(), flatExecuteBlock(), "next"),
-  )
-
   // Whether a tool call's row is on screen, so the images under it count as shown.
   const toolShows = (content: SessionMessageAssistant["content"][number]) =>
     placeContent(content, input.timelineDetail(), "next").placement !== "hidden"
@@ -1782,30 +1649,14 @@ export function createNextTimelineRowRenderer(input: {
     toolShows,
   )
 
-  const scriptPlacement: ScriptOutputPlacement = {
-    afterChanges: (partID) => scriptOutput().afterChanges.has(partID),
-    outputAfter: (fileID) => scriptOutput().outputAfter.get(fileID),
-  }
-
   function Row(props: { row: Accessor<TimelineRow.TimelineRow>; onSizeChange?: () => void }) {
     // A file a tool call shows and a reply names stays with one of the two.
     const shown = turnShownMedia(() => props.row().userMessageID)
 
     return (
       <TurnShownMediaProvider value={shown}>
-        <Show
-          when={!flattenCodeMode()}
-          fallback={
-            <Show when={TimelineRow.key(props.row())} keyed>
-              {(_key) => render(props.row, props.onSizeChange)}
-            </Show>
-          }
-        >
-          <ScriptOutputProvider value={scriptPlacement}>
-            <Show when={TimelineRow.key(props.row())} keyed>
-              {(_key) => render(props.row, props.onSizeChange)}
-            </Show>
-          </ScriptOutputProvider>
+        <Show when={TimelineRow.key(props.row())} keyed>
+          {(_key) => render(props.row, props.onSizeChange)}
         </Show>
       </TurnShownMediaProvider>
     )

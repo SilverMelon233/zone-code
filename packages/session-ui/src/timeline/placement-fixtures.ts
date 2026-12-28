@@ -83,7 +83,6 @@ export const placementMessages: SessionMessageInfo[] = [
         metadata: { sessionID: "ses_child", status: "running" },
       },
     ),
-    labTool("exec_1", "execute", "completed", { code: "1" }),
     labTool("question_1", "question", "completed", { questions: [] }),
     labTool("custom_1", "custom_tool", "completed", {}),
     labTool("custom_err", "custom_tool", "error", {}),
@@ -162,14 +161,6 @@ export const placementMessages: SessionMessageInfo[] = [
   ]),
   { id: "msg_u7", type: "user", text: "failures", time: { created: 60 } },
   assistant("msg_a7", 61, [
-    labTool("exec_err", "execute", "completed", { code: "x" }, { metadata: { error: true } }),
-    labTool(
-      "exec_calls",
-      "execute",
-      "completed",
-      { code: "y" },
-      { metadata: { toolCalls: [{ tool: "read", status: "error" }] } },
-    ),
     labTool(
       "read_loaded",
       "read",
@@ -200,8 +191,8 @@ export const placementMessages: SessionMessageInfo[] = [
   {
     id: "msg_moved",
     type: "location-switched",
-    location: { directory: "/repo-worktree" },
-    previous: { location: { directory: "/repo" } },
+    zone: { zone: "worktree", directory: "/repo-worktree" },
+    previous: { zone: { zone: "repo", directory: "/repo" } },
     time: { created: 83 },
   },
   notice("msg_goal", 84, "Ship it", { source: "goal" }),
@@ -249,7 +240,6 @@ export const placementMessages: SessionMessageInfo[] = [
       labTool("edit_stream", "edit", "streaming", {}, { raw: '{"path":"/repo/j.ts"' }),
       labTool("read_stream", "read", "streaming", {}, { raw: '{"path":"/repo/k.png"' }),
       labTool("shell_stream", "shell", "streaming", {}, { raw: '{"command":"ls","background":tr' }),
-      labTool("exec_run", "execute", "running", { code: "z" }, { metadata: { toolCalls: [] } }),
       labTool("shell_run", "shell", "running", { command: "make" }, { output: "building" }),
       labTool("sub_run", "subagent", "running", { description: "dig", agent: "explore" }, { metadata: {} }),
       labTool("question_run", "question", "running", { questions: [] }),
@@ -264,41 +254,6 @@ export const placementMessages: SessionMessageInfo[] = [
     model: { id: "model", providerID: "provider" },
     time: { created: 121, completed: 121 },
     content: [
-      labTool(
-        "exec_files",
-        "execute",
-        "completed",
-        { code: "await edit()" },
-        {
-          metadata: {
-            toolCalls: [],
-            files: [
-              {
-                file: "/repo/merged.ts",
-                status: "modified",
-                additions: 1,
-                deletions: 1,
-                patch: "--- a/repo/merged.ts\n+++ b/repo/merged.ts\n@@ -1 +1 @@\n-a\n+b\n",
-              },
-              {
-                file: "/repo/merged.ts",
-                status: "modified",
-                additions: 2,
-                deletions: 0,
-                patch: "--- a/repo/merged.ts\n+++ b/repo/merged.ts\n@@ -1 +1,3 @@\n b\n+c\n+d\n",
-              },
-              {
-                file: "/repo/created.ts",
-                status: "added",
-                additions: 1,
-                deletions: 0,
-                patch: "--- /dev/null\n+++ b/repo/created.ts\n@@ -0,0 +1 @@\n+new\n",
-              },
-              { file: "/repo/removed.bin", status: "deleted" },
-            ],
-          },
-        },
-      ),
       labTool("patch_2", "patch", "completed", {}, { metadata: { files: [{ file: "/repo/direct.ts" }] } }),
       { type: "text", text: "Script done." },
     ],
@@ -311,27 +266,6 @@ export const placementMessages: SessionMessageInfo[] = [
     model: { id: "model", providerID: "provider" },
     time: { created: 131 },
     content: [
-      labTool(
-        "exec_live",
-        "execute",
-        "running",
-        { code: "await patch(); await write()" },
-        {
-          metadata: {
-            background: true,
-            toolCalls: [{ tool: "patch", status: "completed" }],
-            files: [
-              {
-                file: "/repo/live.ts",
-                status: "modified",
-                additions: 1,
-                deletions: 1,
-                patch: "--- a/repo/live.ts\n+++ b/repo/live.ts\n@@ -1 +1 @@\n-a\n+b\n",
-              },
-            ],
-          },
-        },
-      ),
     ],
   },
 ]

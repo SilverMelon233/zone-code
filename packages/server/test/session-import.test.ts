@@ -31,12 +31,13 @@ const setup = Effect.gen(function* () {
 it.live("preserves imported parentID through HTTP import, read, and parent filter", () =>
   Effect.gen(function* () {
     const request = yield* setup
-    const parent = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", { title: "Parent" }))
+    const parent = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", { title: "Parent", zone: "zone001" }))
     const id = Session.ID.create()
     const imported = Schema.decodeUnknownSync(SessionResponse)(
       yield* request("/api/experimental/session/import", {
         info: { ...parent.data, id, parentID: parent.data.id, title: "Imported child" },
         messages: [],
+        zone: "zone001",
       }),
     )
     const read = Schema.decodeUnknownSync(SessionResponse)(yield* request(`/api/session/${id}`))
@@ -54,7 +55,7 @@ it.live("preserves imported parentID through HTTP import, read, and parent filte
 it.live("upgrades native data in transcripts exported before v2.1", () =>
   Effect.gen(function* () {
     const request = yield* setup
-    const template = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", {}))
+    const template = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", { zone: "zone001" }))
     const id = Session.ID.create()
     yield* request("/api/experimental/session/import", {
       info: { ...template.data, id },
@@ -91,8 +92,9 @@ it.live("upgrades native data in transcripts exported before v2.1", () =>
           providerState: { compaction: "kept" },
           time: { created: 3 },
         },
-        { id: "msg_moved", type: "location-switched", location: { directory: "/moved" }, time: { created: 4 } },
+        { id: "msg_moved", type: "location-switched", zone: { zone: "zone001", directory: "/moved" }, time: { created: 4 } },
       ],
+      zone: "zone001",
     })
     expect(yield* request(`/api/session/${id}/message?order=asc`)).toMatchObject({
       data: [
@@ -106,7 +108,7 @@ it.live("upgrades native data in transcripts exported before v2.1", () =>
           ],
         },
         { id: "msg_compaction", native: { compaction: "kept" }, metadata: { recent: "[User]: kept" } },
-        { id: "msg_moved", location: { directory: "/moved" } },
+        { id: "msg_moved", zone: { zone: "zone001", directory: "/moved" } },
       ],
     })
   }).pipe(Effect.scoped),
@@ -115,11 +117,12 @@ it.live("upgrades native data in transcripts exported before v2.1", () =>
 it.live("rejects an exported session imported under a new ID whose messages already exist", () =>
   Effect.gen(function* () {
     const request = yield* setup
-    const template = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", {}))
+    const template = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", { zone: "zone001" }))
     const source = Session.ID.create()
     yield* request("/api/experimental/session/import", {
       info: { ...template.data, id: source, title: "Source" },
       messages: [{ id: "msg_clone_source", type: "user", text: "Clone me", time: { created: 1 } }],
+      zone: "zone001",
     })
     const exported = (yield* request(`/api/experimental/session/${source}/export`)) as {
       data: { info: Record<string, unknown>; messages: unknown[] }
@@ -127,7 +130,7 @@ it.live("rejects an exported session imported under a new ID whose messages alre
     const clone = Session.ID.create()
     const error = yield* request(
       "/api/experimental/session/import",
-      { info: { ...exported.data.info, id: clone, title: "Clone" }, messages: exported.data.messages },
+      { info: { ...exported.data.info, id: clone, title: "Clone" }, messages: exported.data.messages, zone: "zone001" },
       409,
     )
     expect(error).toMatchObject({ _tag: "ConflictError", resource: clone })
@@ -141,12 +144,12 @@ it.live("rejects an exported session imported under a new ID whose messages alre
 it.live("rejects an import whose message IDs repeat without creating the session", () =>
   Effect.gen(function* () {
     const request = yield* setup
-    const template = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", {}))
+    const template = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", { zone: "zone001" }))
     const id = Session.ID.create()
     const message = { id: "msg_duplicate", type: "user", text: "Twice", time: { created: 1 } }
     const error = yield* request(
       "/api/experimental/session/import",
-      { info: { ...template.data, id }, messages: [message, message] },
+      { info: { ...template.data, id }, messages: [message, message], zone: "zone001" },
       409,
     )
     expect(error).toMatchObject({ _tag: "ConflictError", resource: id })
@@ -160,11 +163,11 @@ it.live("rejects an import whose message IDs repeat without creating the session
 it.live("rejects an invalid imported message without creating the session", () =>
   Effect.gen(function* () {
     const request = yield* setup
-    const template = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", {}))
+    const template = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", { zone: "zone001" }))
     const id = Session.ID.create()
     const error = yield* request(
       "/api/experimental/session/import",
-      { info: { ...template.data, id }, messages: [{ id: "msg_invalid", type: "assistant" }] },
+      { info: { ...template.data, id }, messages: [{ id: "msg_invalid", type: "assistant" }], zone: "zone001" },
       400,
     )
     expect(error).toMatchObject({
@@ -179,12 +182,12 @@ it.live("rejects an invalid imported message without creating the session", () =
   it.live(`rejects a ${parent} parent without creating the imported session`, () =>
     Effect.gen(function* () {
       const request = yield* setup
-      const template = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", {}))
+      const template = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", { zone: "zone001" }))
       const id = Session.ID.create()
       const parentID = parent === "self" ? id : Session.ID.create()
       const error = yield* request(
         "/api/experimental/session/import",
-        { info: { ...template.data, id, parentID }, messages: [] },
+        { info: { ...template.data, id, parentID }, messages: [], zone: "zone001" },
         404,
       )
       expect(error).toMatchObject({ _tag: "SessionNotFoundError", sessionID: parentID })

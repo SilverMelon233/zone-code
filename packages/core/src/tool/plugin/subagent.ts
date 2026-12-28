@@ -5,7 +5,6 @@ import type { Context } from "@zonecode/plugin/effect/plugin"
 import type { SessionHooks } from "@zonecode/plugin/effect/session"
 import { Effect, Predicate, Schema } from "effect"
 import { Agent } from "../../agent.js"
-import { CodeModeAgents } from "../../codemode/agents.js"
 import { Config } from "../../config.js"
 import { Job } from "../../job.js"
 import { Model } from "../../model.js"
@@ -14,6 +13,7 @@ import { Session } from "../../session.js"
 import { SessionSchema } from "../../session/schema.js"
 import { SubagentDepth } from "../../session/subagent-depth.js"
 import { SubagentJob } from "../../session/subagent-job.js"
+import { withReadOnlyMetadata } from "../../session/read-only.js"
 
 export const name = "subagent"
 
@@ -74,7 +74,6 @@ export const Plugin = {
       .transform((editor) =>
         editor.add({
           name,
-          options: { codemode: false },
           description,
           input: Input,
           output: Output,
@@ -124,16 +123,15 @@ export const Plugin = {
                 return yield* new ToolFailure({
                   message: `Session ${existing.id} is not a child of the current session`,
                 })
-              // A Code Mode agent() child is closed when its call returns and can't be prompted again; refuse it
-              // before switching its agent or model so a closed child is left as it was.
-              if (
-                existing !== undefined &&
-                (CodeModeAgents.isClosedWorker(existing.id, existing.metadata) ||
-                  CodeModeAgents.isStopping(existing.id))
-              )
-                return yield* new ToolFailure({
-                  message: `Session ${existing.id} is a closed Code Mode agent() child and can't be continued. Start a new subagent instead (omit sessionID).`,
-                })
+              if (existing !== undefined && context.readOnly === true && existing.metadata?.readOnly !== true)
+                yield* sessions.setMetadata({
+                  sessionID: existing.id,
+                  metadata: withReadOnlyMetadata(existing.metadata) as SessionSchema.Metadata,
+                }).pipe(
+                  Effect.mapError(
+                    (error) => new ToolFailure({ message: `Failed to mark subagent read-only: ${existing.id}`, error }),
+                  ),
+                )
               const override = input.model === undefined ? undefined : yield* resolveModel(input.model)
               // Continuing with a different agent switches the child, mirroring create semantics
               // where an explicit model wins over the agent's configured model, which wins over the inherited one.
@@ -156,6 +154,7 @@ export const Plugin = {
                   ? Model.Ref.make({ id: parent.model.id, providerID: parent.model.providerID })
                   : parent.model
               const model = override ?? agent.model ?? inherited
+              const readOnlyChild = context.readOnly === true
               const child =
                 existing ??
                 (yield* sessions
@@ -164,6 +163,7 @@ export const Plugin = {
                     title: input.description,
                     agent: agent.id,
                     model,
+                    ...(readOnlyChild ? { metadata: withReadOnlyMetadata(undefined) as NonNullable<Parameters<typeof sessions.create>[0]["metadata"]> } : {}),
                   })
                   .pipe(
                     Effect.mapError(

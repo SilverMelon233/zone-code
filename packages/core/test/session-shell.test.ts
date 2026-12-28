@@ -14,10 +14,11 @@ import { SessionExecution } from "@zonecode/core/session/execution"
 import { SessionRunCoordinator } from "@zonecode/core/session/run-coordinator"
 import { Shell } from "@zonecode/core/shell"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { offlineModels } from "./fixture/models"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 // Every test boots a real Location, so shell start waits for cold plugin activation before spawning.
 setDefaultTimeout(30_000)
@@ -64,19 +65,20 @@ const it = testEffect(
     Bus.node.replace(Bus.configured({ persist: true })),
     SessionExecution.node.replace(executionLayer.pipe(Layer.provide(controlLayer))),
     offlineModels,
-  ]).pipe(Layer.provideMerge(controlLayer)),
+    localWorkspaceConnector, memoryWorkspaceNode, memoryWorkspaceProviderNode ]).pipe(Layer.provideMerge(controlLayer)),
 )
 
 const setup = Effect.gen(function* () {
   const tmp = yield* tmpdirScoped()
+  yield* Effect.promise(() => fs.mkdir("/home/shelltest", { recursive: true }))
   const session = yield* Session.Service
-  const created = yield* session.create({ location: Location.Ref.make({ directory: AbsolutePath.make(tmp.path) }) })
+  const created = yield* session.create({ zone: "shelltest" })
   const locations = yield* LocationServiceMap.Service
   // Session.shell waits for plugin activation before spawning. Settle the cold activation here, under the test
   // timeout, so the 5-second waits below cover only the shell itself.
   const shell = yield* Plugin.awaitActivation.pipe(
     Effect.andThen(Shell.Service),
-    Effect.provide(locations.get(created.location)),
+    Effect.provide(locations.get(created.zone)),
   )
   const control = yield* ExecutionControl
   const execution = yield* SessionExecution.Service
@@ -107,7 +109,7 @@ const launch = Effect.fn(function* (fixture: Effect.Success<typeof setup>, name:
   const command =
     process.platform === "win32"
       ? `Write-Output '${name} started'; New-Item '${name}.started' -ItemType File | Out-Null; while (!(Test-Path '${name}.release') -and (Test-Path $PWD)) { Start-Sleep -Milliseconds 10 }; Write-Output '${name} finished'`
-      : `printf '${name} started\\n'; touch ${name}.started; while [ ! -f ${name}.release ] && [ -d "$PWD" ]; do sleep 0.01; done; printf '${name} finished\\n'`
+      : `printf '${name} started\\n'; touch '${fixture.tmp.path}/${name}.started'; while [ ! -f '${fixture.tmp.path}/${name}.release' ] && [ -d "$PWD" ]; do sleep 0.01; done; printf '${name} finished\\n'`
   const caller = yield* fixture.session
     .shell({ sessionID: fixture.created.id, command })
     .pipe(Effect.scoped, Effect.forkScoped)
@@ -171,12 +173,13 @@ describe("Session.shell", () => {
   it.live("routes shell completion to the moved Session while retaining output from its original Location", () =>
     Effect.gen(function* () {
       const fixture = yield* setup
-      const destination = Location.Ref.make({ directory: AbsolutePath.make((yield* tmpdirScoped()).path) })
+      const moved = yield* tmpdirScoped()
+      const destination = Location.Ref.make({ zone: "shelltest", directory: AbsolutePath.make(moved.path) })
       const command = yield* launch(fixture, "moved")
 
       const bus = yield* Bus.Service
       const Done = Bus.ephemeral({ type: "test.shell.move.done", schema: {} })
-      const readers = yield* Effect.forEach([fixture.created.location, destination], (ref) =>
+      const readers = yield* Effect.forEach([fixture.created.zone, destination], (ref) =>
         bus.subscribe([SessionEvent.Shell.Ended, SessionEvent.InboxEnqueued, Done]).pipe(
           Stream.takeUntil((event) => event.type === Done.type),
           Stream.runCollect,
@@ -187,10 +190,10 @@ describe("Session.shell", () => {
       // This fixture's runner does not drain move requests; project the actual move event instead.
       yield* bus.publish(SessionEvent.Moved, {
         sessionID: fixture.created.id,
-        location: destination,
+        zone: destination,
         projectID: fixture.created.projectID,
       })
-      expect((yield* fixture.session.get(fixture.created.id)).location).toEqual(destination)
+      expect((yield* fixture.session.get(fixture.created.id)).zone).toEqual(destination)
       yield* command.release
       yield* Fiber.join(command.caller).pipe(Effect.timeout("5 seconds"))
       yield* bus.publish(Done, {})
@@ -382,7 +385,7 @@ describe("Session.shell", () => {
     Effect.gen(function* () {
       const fixture = yield* setup
       // Keep the Location initialized, but invalidate the real child's working directory.
-      yield* Effect.promise(() => fs.rm(fixture.tmp.path, { recursive: true, force: true }))
+      yield* Effect.promise(() => fs.rm("/home/shelltest", { recursive: true, force: true }))
       const command = "echo should-not-start"
       const error = yield* fixture.session.shell({ sessionID: fixture.created.id, command }).pipe(Effect.flip)
 

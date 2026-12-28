@@ -612,7 +612,7 @@ export function createPluginAttachment(apis: HostApis) {
             return target.data.session.creating(id)
           },
           get location() {
-            return target.data.session.get(id)?.location
+            return target.data.session.get(id)?.zone
           },
         })
       })
@@ -998,8 +998,8 @@ export function createPluginAttachment(apis: HostApis) {
           title: effect.title,
           onCreated: (zone) => {
             const key = ServerConnection.key(server)
-            void global.serverCtx(key)?.projects.add(zone.home)
-            void tabs.newDraft({ server: key, directory: zone.home })
+            void global.serverCtx(key)?.projects.add(zone.name, zone.home)
+            void tabs.newDraft({ server: key, zone: zone.name, directory: zone.home })
           },
         }),
       )
@@ -1176,7 +1176,7 @@ export function createPluginAttachment(apis: HostApis) {
     draft: (input) => {
       const server = servers.list.find((conn) => ServerConnection.key(conn) === input.server)
 
-      if (server) void tabs.newDraft({ server: ServerConnection.key(server), directory: input.directory }, input.prompt)
+      if (server) void tabs.newDraft({ server: ServerConnection.key(server), zone: input.zone, directory: input.directory }, input.prompt)
     },
     command: (id) => void run(id),
     font: () => terminalFontFamily(settings.appearance.terminalFont()),

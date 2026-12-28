@@ -4,7 +4,7 @@ import { Generate } from "@zonecode/core/generate"
 import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { Global } from "@zonecode/util/global"
 import { Effect, Layer, Stream } from "effect"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { eventually } from "../../core/test/lib/eventually"
 import { ServerFetch } from "../src/fetch"
@@ -130,7 +130,8 @@ it.live("generates a video in the background and serves its blob with Range and 
 
 it.live("uploads a blob, labels it with a session and edits its metadata", () =>
   Effect.gen(function* () {
-    const dir = (yield* tmpdirScoped("zonecode-blob-route-")).path
+    const dirRoot = yield* tmpdirScoped("zonecode-blob-route-")
+    const dir = dirRoot.path
     const handler = yield* serve(dir)
     const call = (url: string, init?: RequestInit) => Effect.promise(() => handler(new Request(url, init)))
     const json = (response: Response) =>
@@ -138,7 +139,7 @@ it.live("uploads a blob, labels it with a session and edits its metadata", () =>
     const session = yield* call("http://zonecode.local/api/session", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ location: { directory: dir } }),
+      body: JSON.stringify({ zone: dirRoot.zone }),
     })
     const sessionID = (yield* json(session)).data.id
     const unknownSession = yield* call(`${base}/blob?sessionID=ses_${"0".repeat(26)}`, { method: "POST", body: video })

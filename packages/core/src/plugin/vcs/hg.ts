@@ -8,7 +8,6 @@ import { FileDiff } from "@zonecode/schema/file-diff"
 import { FileStatus, Info, Mode } from "@zonecode/schema/vcs"
 import { FSUtil } from "@zonecode/util/fs-util"
 import { AppProcess } from "@zonecode/util/process"
-import { Environment } from "../../environment/index.js"
 import { Location } from "../../location.js"
 import type { Adapter, DiffOptions } from "../../vcs.js"
 import { DiffError } from "../../vcs.js"
@@ -26,8 +25,6 @@ import {
 export const Plugin = define({
   id: "zonecode.vcs.hg",
   effect: Effect.fn("VcsHgPlugin")(function* (ctx) {
-    const environment = yield* Environment.Service
-    if (!environment.local) return
     const location = yield* Location.Service
     // Markerless locations need this definition to initialize their first repository.
     if (location.vcs && location.vcs.type !== "hg") return

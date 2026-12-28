@@ -12,7 +12,7 @@ export const Plugin = define({
     const location = yield* Location.Service
     yield* ctx.command.transform((editor) => {
       for (const [name, description, template] of [
-        ["init", "guided AGENTS.md setup", PROMPT_INITIALIZE],
+        ["init", "guided DEVELOP.md setup", PROMPT_INITIALIZE],
         ["review", "review changes [commit|branch|pr], defaults to uncommitted", PROMPT_REVIEW],
       ] as const) {
         editor.add({
@@ -23,7 +23,7 @@ export const Plugin = define({
               .prompt({
                 ...input.prompt,
                 sessionID: input.sessionID,
-                text: append(template.replace("${path}", location.project.directory), input.prompt.text),
+                text: append(template.replace("${path}", location.directory), input.prompt.text),
                 delivery: input.delivery,
               })
               .pipe(Effect.asVoid),

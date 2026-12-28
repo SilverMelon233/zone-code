@@ -1,37 +1,34 @@
 import { createSimpleContext } from "@zonecode/ui/context"
-import { isLocationNotFoundError, type LocationGetOutput, type LocationRef } from "@zonecode/client/promise"
+import { isLocationNotFoundError, type LocationGetOutput, type ZoneRef } from "@zonecode/client/promise"
 import { type Accessor, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
 import { type LocationContext, useServerSDK } from "@/runtime/server/client"
 import { useData } from "@/runtime/server/current"
 import {
   createLocationSyncState,
   missingLocation,
-  sameLocationRef,
   transitionLocationSync,
   type LocationSyncEffect,
   type LocationSyncEvent,
 } from "./location-machine"
 
 export type WorkspaceLocation = LocationContext & {
-  readonly ref: LocationRef
+  readonly ref: ZoneRef
   readonly current: LocationGetOutput | undefined
   /** Set only when the server reports that this exact Location's folder does not exist. */
-  readonly missing: LocationRef | undefined
+  readonly missing: ZoneRef | undefined
 }
 
 const context = createSimpleContext({
   name: "Location",
-  init: (props: { directory: string; workspaceID?: string }) => {
+  init: (props: { zone: string }) => {
     const serverSDK = useServerSDK()
     const data = useData()
 
-    const ref = createMemo(
+    const ref = createMemo<ZoneRef>(
       () => ({
-        directory: props.directory,
-        workspaceID: props.workspaceID,
+        zone: props.zone,
+        directory: `/home/${props.zone}`,
       }),
-      undefined,
-      { equals: sameLocationRef },
     )
 
     const current = createMemo(() => data.location.info(ref()))
@@ -83,7 +80,12 @@ const context = createSimpleContext({
     onCleanup(() => dispatch({ type: "disposed" }))
     const missing = createMemo(() => missingLocation(syncState(), ref()))
 
-    const location = createMemo(() => serverSDK.ensureDirSdkContext(current()?.directory ?? ref().directory))
+    const location = createMemo(() =>
+      serverSDK.ensureDirSdkContext({
+        zone: current()?.zone ?? ref().zone,
+        directory: current()?.directory ?? ref().directory,
+      }),
+    )
 
     return createMemo<WorkspaceLocation>(() => ({
       ...location(),

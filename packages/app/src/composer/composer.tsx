@@ -47,7 +47,7 @@ export function Composer(props: {
 
   const envSecrets = createEnvSecretsEnabled(
     () => data,
-    () => workspace().directory,
+    () => workspace().zone,
   )
 
   const layout = useSessionLayout()

@@ -79,7 +79,7 @@ export class VoiceTools {
     const row = (session: SessionInfo) => ({
       id: session.id,
       title: session.title ?? session.id,
-      project: folder(session.location.directory),
+      project: folder(session.zone.directory),
       on_screen: session.id === request.sessionID,
     })
 
@@ -145,8 +145,11 @@ export class VoiceTools {
       const source = await api.session.get({ sessionID: request.sessionID }, options)
       signal.throwIfAborted()
 
+      const zone = /^\/home\/([^/]+)$/.exec(directory)?.[1]
+      if (!zone) return { error: "Directory is not a zone root. No session was created." }
+
       const created = this.ctx.data.session.create({
-        location: { directory },
+        zone,
         title: args.title,
         model: source.model,
         agent: source.agent,
@@ -213,7 +216,7 @@ export class VoiceTools {
         text: formatHandoff({
           instruction: args.text,
           transcript: request.transcript,
-          context: `Session ${JSON.stringify(prompt.title)} in project ${JSON.stringify(folder(session.location.directory))}.`,
+          context: `Session ${JSON.stringify(prompt.title)} in project ${JSON.stringify(folder(session.zone.directory))}.`,
           full,
         }),
       }
@@ -239,7 +242,7 @@ export class VoiceTools {
 
     if (call.name === "list_models") {
       const session = await api.session.get({ sessionID }, options)
-      const catalog = await api.model.list({ location: { directory: session.location.directory } }, options)
+      const catalog = await api.model.list({ zone: session.zone.zone }, options)
       const current = session.model
 
       const models = matchModels(
@@ -270,7 +273,7 @@ export class VoiceTools {
 
       if (!wanted) throw new Error("model required")
       const session = await api.session.get({ sessionID }, options)
-      const catalog = await api.model.list({ location: { directory: session.location.directory } }, options)
+      const catalog = await api.model.list({ zone: session.zone.zone }, options)
       const enabled = catalog.data.filter((item) => item.enabled)
 
       const model =

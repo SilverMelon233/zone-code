@@ -71,7 +71,7 @@ it.live("handler spans nest under their request, not under server startup", () =
       fetch(new URL("/api/session", HttpServer.formatAddress(server.address)), {
         method: "POST",
         headers: { authorization: `Basic ${btoa("zonecode:secret")}`, "content-type": "application/json" },
-        body: JSON.stringify({ title: "Traced" }),
+        body: JSON.stringify({ title: "Traced", zone: "zone001" }),
       }),
     )
     expect(response.status).toBe(200)

@@ -13,6 +13,7 @@ import { Machines } from "@zonecode/core/machine/machines"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Workspace } from "@zonecode/core/workspace"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { hostEnvironmentLayer } from "./fixture/environment"
 import { location } from "./fixture/location"
 import { makeWorker } from "./fixture/machine-worker"
 import { it } from "./lib/effect"
@@ -23,13 +24,14 @@ const usable = (name: string) => ({ name, availability: "usable" })
 
 const flag = (overrides: string) => Flag.node.replace(Flag.testLayer([], { overrides }))
 const localLocation = Location.node.replace(
-  Layer.succeed(Location.Service, Location.Service.of(location({ directory: AbsolutePath.make("/work") }))),
+  Layer.succeed(Location.Service, Location.Service.of(location({ zone: "test", directory: AbsolutePath.make("/work") }))),
 )
 
 const layer = (overrides: string, list: () => Machines.Info[], environment?: Environment.Interface) =>
   AppNodeBuilder.build(MachineInstructions.node, [
     flag(overrides),
     environment ? Environment.node.replace(Layer.succeed(Environment.Service, environment)) : localLocation,
+    ...(environment ? [] : [Environment.node.replace(hostEnvironmentLayer)]),
     Machines.node.replace(
       Layer.mock(Machines.Service, {
         list: () => Effect.succeed(list()),
@@ -195,6 +197,7 @@ describe("MachineInstructions", () => {
         AppNodeBuilder.build(LayerNode.group([Database.node, Machines.node, MachineInstructions.node]), [
           flag("machines"),
           localLocation,
+          Environment.node.replace(hostEnvironmentLayer),
         ]),
       ),
     ),

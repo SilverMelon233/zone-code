@@ -32,7 +32,7 @@ export class DisabledError extends Schema.TaggedError<DisabledError>()("FileWatc
 }
 
 export type Input = {
-  readonly location: Location.Ref
+  readonly zone: Location.Ref
   /** Absolute path of the file to watch. */
   readonly file: string
 }
@@ -66,7 +66,7 @@ export const layer = (options?: Options) =>
       const scope = yield* Effect.scope
       const lock = yield* Semaphore.make(1)
       const locations = new Map<string, Map<string, Entry>>()
-      const locationKey = (location: Location.Ref) => JSON.stringify([location.directory, location.workspaceID])
+      const locationKey = (location: Location.Ref) => JSON.stringify([location.directory, location.zone])
 
       const remove = (key: string, file: string) => {
         const files = locations.get(key)
@@ -94,7 +94,7 @@ export const layer = (options?: Options) =>
               yield* bus.publish(
                 FileSystem.Event.Changed,
                 { file: input.file, event: exists ? "change" : "unlink" },
-                { location: input.location },
+                { zone: input.zone },
               )
             }),
           )
@@ -134,7 +134,7 @@ export const layer = (options?: Options) =>
         watch: (input) =>
           lock.withPermit(
             Effect.gen(function* () {
-              const key = locationKey(input.location)
+              const key = locationKey(input.zone)
               const expires = (yield* Clock.currentTimeMillis) + Duration.toMillis(TTL)
               const existing = locations.get(key)?.get(input.file)
               if (existing) {
@@ -152,7 +152,7 @@ export const layer = (options?: Options) =>
               locations.set(key, files)
             }),
           ),
-        unwatch: (input) => lock.withPermit(stop(locationKey(input.location), input.file)),
+        unwatch: (input) => lock.withPermit(stop(locationKey(input.zone), input.file)),
       })
     }),
   )

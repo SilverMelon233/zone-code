@@ -6,15 +6,15 @@ import { formatServerError } from "@/runtime/server/errors"
 import type { ProviderAccount } from "./accounts"
 
 // Shared by the connect dialog and Settings so both switch, rename and remove accounts the same way.
-export function useProviderAccountActions(directory: () => string | undefined) {
+export function useProviderAccountActions(zone: () => string | undefined) {
   const language = useLanguage()
   const sdk = useServerSDK()
   const data = useData()
 
   const location = () => {
-    const value = directory()
+    const value = zone()
 
-    return value ? { directory: value } : undefined
+    return value ? { zone: value, directory: `/home/${value}` } : undefined
   }
 
   const refresh = async () => {

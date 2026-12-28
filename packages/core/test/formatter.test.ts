@@ -18,12 +18,13 @@ import { Location } from "../src/location"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
 import { withTempDir } from "./fixture/tmpdir"
+import { localWorkspaceConnector } from "./fixture/location"
 import { testEffect } from "./lib/effect"
 
 const it = testEffect(
   AppNodeBuilder.build(
     LayerNode.group([Database.node, Bus.node, SdkPlugins.node, LocationServiceMap.node, Global.node]),
-    [Global.node.replace(tempGlobalLayer), offlineModels],
+    [Global.node.replace(tempGlobalLayer), offlineModels, localWorkspaceConnector],
   ),
 )
 type ConfigInput = typeof Info.Encoded
@@ -48,7 +49,7 @@ function withFormatter<A, E, R>(
         }).pipe(
           Effect.scoped,
           Effect.provide(
-            LocationServiceMap.Service.get(Location.Ref.make({ directory: AbsolutePath.make(directory) })),
+            LocationServiceMap.Service.get(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) })),
           ),
         ),
       ),
@@ -94,7 +95,7 @@ function withLayers<A, E, R>(
         return yield* body(yield* Formatter.Service, directory)
       }).pipe(
         Effect.scoped,
-        Effect.provide(LocationServiceMap.Service.get(Location.Ref.make({ directory: AbsolutePath.make(directory) }))),
+        Effect.provide(LocationServiceMap.Service.get(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) }))),
       )
     }),
   )

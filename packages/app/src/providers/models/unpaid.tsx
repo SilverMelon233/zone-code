@@ -10,7 +10,7 @@ import { createMemo, onCleanup, onMount, type Component, For, Show } from "solid
 import { useLocal, type ModelSelection } from "@/providers/models/selection"
 import { isFreeModel } from "@/providers/models/models"
 import { useIntegrations } from "@/providers/catalog/integrations"
-import { decode64 } from "@/runtime/persistence/base64"
+import { useWorkspaceLocation } from "@/workspaces/location"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ModelTooltip } from "./tooltip"
 
@@ -25,8 +25,9 @@ export const DialogSelectModelUnpaid: Component<{ model?: ModelState }> = (props
   const model = props.model ?? local.model
   const dialog = useDialog()
   const theme = useTheme()
-  const directory = () => decode64(local.slug())
-  const integrations = useIntegrations(directory)
+  const sdk = useWorkspaceLocation()
+  const directory = () => sdk().directory
+  const integrations = useIntegrations(() => sdk().ref)
   const language = useLanguage()
   const modelKey = (item: ReturnType<ModelState["list"]>[number]) => `${item.provider.id}:${item.id}`
 

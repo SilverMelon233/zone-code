@@ -379,7 +379,7 @@ function toLLMMessage(
         Message.make({
           id: message.id,
           role: "user",
-          content: `The working directory has been changed to ${message.location.directory}.`,
+          content: `The working directory has been changed to ${message.zone.directory}.`,
         }),
       ]
     case "user":

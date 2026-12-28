@@ -5,7 +5,7 @@ import { Database } from "@zonecode/core/database/database"
 import { Global } from "@zonecode/util/global"
 import { Context, Effect, Logger, References } from "effect"
 import { tempGlobalLayer } from "../../core/test/fixture/global"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { serveRoutes } from "./fixture/routes"
 
@@ -26,7 +26,7 @@ const boot = Effect.gen(function* () {
   return {
     db,
     handler: server.handler,
-    location: { directory: dir.path },
+    zone: dir.zone,
     request: (method: string, route: string, body?: unknown) =>
       Effect.promise(async () => {
         const response = await server.fetch(`http://zonecode.local${route}`, {
@@ -49,7 +49,7 @@ const boot = Effect.gen(function* () {
 it.live("a write on a full disk answers 500 with the storage reason instead of an empty body", () =>
   Effect.gen(function* () {
     const server = yield* boot
-    const session = yield* Effect.promise(() => server.api.session.create({ location: server.location }))
+    const session = yield* Effect.promise(() => server.api.session.create({ zone: server.zone }))
     // A real SQLITE_FULL: SQLite never lowers the limit below the current size, so 1 means the database may not grow
     // and a write that needs a new page fails.
     yield* server.db.run("PRAGMA max_page_count = 1").pipe(Effect.orDie)
@@ -67,7 +67,7 @@ it.live("a write on a full disk answers 500 with the storage reason instead of a
 it.live("other defects answer 500 with a ref, and unknown routes keep their 404", () =>
   Effect.gen(function* () {
     const server = yield* boot
-    const session = yield* Effect.promise(() => server.api.session.create({ location: server.location }))
+    const session = yield* Effect.promise(() => server.api.session.create({ zone: server.zone }))
     // A query that is simply wrong is a bug, not a storage failure: an empty table shadows the sessions.
     yield* server.db.run("CREATE TEMP TABLE session_v2 (shadow text)").pipe(Effect.orDie)
     const read = yield* server.request("GET", `/api/session/${session.id}`)
@@ -86,7 +86,7 @@ it.live("other defects answer 500 with a ref, and unknown routes keep their 404"
 it.live("the defect log redacts credentials in the request's query", () =>
   Effect.gen(function* () {
     const server = yield* boot
-    const session = yield* Effect.promise(() => server.api.session.create({ location: server.location }))
+    const session = yield* Effect.promise(() => server.api.session.create({ zone: server.zone }))
     const routes: unknown[] = []
     const logger = Logger.make((options) => {
       routes.push(options.fiber.getRef(References.CurrentLogAnnotations).route)

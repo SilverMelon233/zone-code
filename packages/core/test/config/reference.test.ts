@@ -101,7 +101,7 @@ function load(references: Record<string, unknown>) {
       Effect.provideService(Global.Service, Global.Service.of({ ...global, home })),
       Effect.provideService(
         Location.Service,
-        Location.Service.of(location({ directory: AbsolutePath.make(configDirectory) })),
+        Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(configDirectory) })),
       ),
       Effect.scoped,
     )

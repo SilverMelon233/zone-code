@@ -70,7 +70,7 @@ export function createHomeController() {
 
     if (!ctx) return dispatch({ type: "project.added", attempt: effect.attempt, project: undefined })
 
-    void addProjects(ctx, [...effect.directories]).then(
+    void addProjects(ctx, [...effect.zones]).then(
       (project) =>
         send({
           type: "project.added",
@@ -133,7 +133,7 @@ export function createHomeController() {
       select: (conn: ServerConnection.Any, directory: string) =>
         send({ type: "project.toggled", server: ServerConnection.key(conn), directory }),
       add: (conn: ServerConnection.Any, directories: string[]) =>
-        send({ type: "project.add", server: ServerConnection.key(conn), directories }),
+        send({ type: "project.add", server: ServerConnection.key(conn), zones: directories.map((zone) => ({ zone, directory: `/home/${zone}` })) }),
       openNewSession: () => {
         const conn = focusedServer()
         const project = newSessionProject()

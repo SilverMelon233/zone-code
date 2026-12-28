@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { rankSessionTitle } from "./session-match"
 
 test.each([
-  { title: "ZONECODE CONSOLE", query: "open con", rank: 1 },
+  { title: "ZONECODE CONSOLE", query: "zone con", rank: 1 },
   { title: "ZONECODE CONSOLE", query: "ZONECODE CONSOLE", rank: 0 },
   { title: "ZONECODE CONSOLE", query: "zonecode console", rank: 0 },
   { title: "ZONECODE CONSOLE", query: "console", rank: 2 },

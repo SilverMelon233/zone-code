@@ -82,8 +82,8 @@ export function layer(options: { readonly timeToLive?: Duration.Input; readonly 
         )
 
       const unsubscribe = yield* bus.listen((event) => {
-        if (!isSessionEvent(event) || !event.location) return Effect.void
-        const location = LocationServiceMap.canonical(event.location)
+        if (!isSessionEvent(event) || !event.zone) return Effect.void
+        const location = LocationServiceMap.canonical(event.zone)
         return locations.has(location).pipe(Effect.flatMap((active) => (active ? touch(location) : Effect.void)))
       })
       yield* Effect.addFinalizer(() => unsubscribe)
@@ -116,7 +116,7 @@ export function layer(options: { readonly timeToLive?: Duration.Input; readonly 
         ]
         const occupied = new Set(
           (yield* Effect.forEach(owners, (sessionID) => sessions.get(sessionID))).flatMap((session) =>
-            session ? [LocationServiceMap.key(session.location)] : [],
+            session ? [LocationServiceMap.key(session.zone)] : [],
           ),
         )
         yield* Effect.forEach(
@@ -128,7 +128,7 @@ export function layer(options: { readonly timeToLive?: Duration.Input; readonly 
               entries.delete(LocationServiceMap.key(entry.ref))
               yield* Effect.logInfo("location services evicted", {
                 directory: entry.ref.directory,
-                workspaceID: entry.ref.workspaceID,
+                zone: entry.ref.zone,
               })
               yield* locations.invalidate(entry.ref)
             }),

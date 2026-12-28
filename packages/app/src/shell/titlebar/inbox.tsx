@@ -378,7 +378,7 @@ export function SidebarInbox() {
               }}
               focusKey={`inbox:${key}`}
               project={entry().ctx.projects.forSession(entry().session)}
-              directory={entry().session.location.directory}
+              directory={entry().session.zone.directory}
               title={entry().session.title}
               status={entry().status}
               server={servers.tag(entry().conn)}

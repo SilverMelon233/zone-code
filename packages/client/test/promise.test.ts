@@ -8,14 +8,12 @@ test("exposes every standard HTTP API group", () => {
     "server",
     "location",
     "agent",
-    "plugin",
     "session",
     "experimental",
     "message",
     "model",
     "provider",
     "integration",
-    "mcp",
     "credential",
     "project",
     "zone",
@@ -23,7 +21,6 @@ test("exposes every standard HTTP API group", () => {
     "permission",
     "file",
     "command",
-    "skill",
     "rpc",
     "event",
     "shell",
@@ -35,7 +32,6 @@ test("exposes every standard HTTP API group", () => {
     "config",
     "generate",
     "voice",
-    "migration",
     "usage",
   ])
   expect(Object.keys(client.debug)).toEqual(["heapDump", "location"])
@@ -47,27 +43,23 @@ test("exposes every standard HTTP API group", () => {
   expect(Object.keys(client.integration.command)).toEqual(["connect", "status", "cancel"])
   expect(Object.keys(client.websearch)).toEqual(["providers", "query"])
   expect(Object.keys(client.file)).toEqual(["read", "list", "find", "write", "watch", "unwatch"])
-  expect(Object.keys(client.mcp)).toEqual(["list", "resource", "add", "remove", "connect", "disconnect", "client"])
   expect(Object.keys(client.config)).toEqual(["get", "shells", "update"])
   expect(Object.keys(client.vcs)).toEqual(["init", "get", "base", "status", "branch", "diff"])
+  expect(Object.keys(client.zone)).toEqual(["list", "create", "updateLimits"])
   expect(Object.keys(client.experimental)).toEqual([
     "session",
     "generate",
     "voice",
     "integration",
-    "mcp",
     "file",
-    "skill",
     "media",
     "blob",
-    "browser",
-    "automation",
     "artifacts",
+    "secret",
     "job",
     "machine",
     "push",
     "space",
-    "migration",
     "usage",
     "flag",
     "config",
@@ -78,7 +70,6 @@ test("exposes every standard HTTP API group", () => {
     "stats",
     "import",
     "export",
-    "skill",
     "wait",
     "contextUsage",
     "contextRaw",
@@ -88,21 +79,20 @@ test("exposes every standard HTTP API group", () => {
   ])
   expect(Object.keys(client.experimental.voice)).toEqual(["models", "session"])
   expect(Object.keys(client.experimental.usage)).toEqual(["limits"])
-  expect(Object.keys(client.experimental.mcp)).toEqual(["add", "remove", "connect", "disconnect", "app", "client"])
   expect(Object.keys(client.experimental.integration.wellknown)).toEqual(["add"])
   expect(Object.keys(client.experimental.file)).toEqual(["write", "watch", "unwatch"])
   expect(Object.keys(client.experimental.media)).toEqual(["get"])
-  expect(Object.keys(client.experimental.browser)).toEqual(["tunnel"])
-  expect(Object.keys(client.experimental.automation)).toEqual([
-    "create",
+  expect(Object.keys(client.experimental.artifacts)).toEqual([
+    "providers",
     "list",
+    "create",
     "get",
     "update",
-    "pause",
-    "resume",
-    "run",
     "delete",
+    "view",
   ])
+  expect(Object.keys(client.experimental.secret)).toEqual(["list", "set", "remove"])
+  expect(Object.keys(client.experimental.push)).toEqual(["get", "device", "session", "settings"])
 })
 
 test("nests a method under client.experimental exactly when its route is experimental", async () => {
@@ -167,18 +157,12 @@ test("nests a method under client.experimental exactly when its route is experim
     "generate.image",
     "generate.text",
     "integration.wellknown.add",
-    "mcp.add",
-    "mcp.client.token",
-    "mcp.connect",
-    "mcp.disconnect",
-    "mcp.remove",
     "session.export",
     "session.import",
     "session.instructions.entry.list",
     "session.instructions.entry.put",
     "session.instructions.entry.remove",
     "session.log",
-    "session.skill",
     "session.stats",
     "session.wait",
     "usage.limits",
@@ -212,9 +196,9 @@ test("config.get returns ordered config entries for a location", async () => {
     },
   })
 
-  expect(await client.config.get({ location: { directory: "/tmp/project" } })).toEqual(entries)
+  expect(await client.config.get({ zone: "zone001" })).toEqual(entries)
   expect(request?.method).toBe("GET")
-  expect(request?.url).toBe("http://localhost:3000/api/config?location%5Bdirectory%5D=%2Ftmp%2Fproject")
+  expect(request?.url).toBe("http://localhost:3000/api/config?zone=zone001")
 })
 
 test("requests keep a path prefix on baseUrl", async () => {
@@ -245,25 +229,25 @@ test("requests join against the base URL pathname", async () => {
   expect(request?.url).toBe("http://localhost:8888/ws/abc/api/info")
 })
 
-test("vcs.base and committed diffs preserve location and explicit base on the wire", async () => {
+test("vcs.base and committed diffs preserve zone and explicit base on the wire", async () => {
   const requests: Request[] = []
-  const location = { directory: "/repo", project: { id: "global", directory: "/repo", canonical: "/repo" } }
+  const zone = { zone: "zone001", directory: "/home/zone001" }
   const base = { name: "release", ref: "refs/remotes/origin/release", source: "reflog" }
   const client = ZoneCode.make({
     baseUrl: "http://localhost:3000",
     fetch: async (input, init) => {
       const request = input instanceof Request ? input : new Request(input, init)
       requests.push(request)
-      return Response.json({ location, data: new URL(request.url).pathname.endsWith("/base") ? base : [] })
+      return Response.json({ zone, data: new URL(request.url).pathname.endsWith("/base") ? base : [] })
     },
   })
-  expect(await client.vcs.base({ location: { directory: "/repo" } })).toEqual({ location, data: base })
+  expect(await client.vcs.base({ zone: "zone001" })).toEqual({ zone, data: base })
   expect(
-    await client.vcs.diff({ location: { directory: "/repo" }, mode: "committed", base: base.ref, context: 1 }),
-  ).toEqual({ location, data: [] })
+    await client.vcs.diff({ zone: "zone001", mode: "committed", base: base.ref, context: 1 }),
+  ).toEqual({ zone, data: [] })
   expect(new URL(requests[0].url).pathname).toBe("/api/vcs/base")
   const query = new URL(requests[1].url).searchParams
-  expect(query.get("location[directory]")).toBe("/repo")
+  expect(query.get("zone")).toBe("zone001")
   expect(query.get("mode")).toBe("committed")
   expect(query.get("base")).toBe(base.ref)
   expect(query.get("context")).toBe("1")
@@ -295,7 +279,7 @@ test("declared errors are thrown as Error instances that keep the body", async (
       ),
   })
   const error = await client.integration.oauth
-    .connect({ integrationID: "mcp_test", methodID: "oauth", location: { directory: "/repo" } })
+    .connect({ integrationID: "mcp_test", methodID: "oauth", zone: "zone001" })
     .then(
       () => undefined,
       (cause: unknown) => cause,
@@ -395,7 +379,7 @@ test("websearch.query uses the public HTTP contract", async () => {
     fetch: async (input, init) => {
       request = input instanceof Request ? input : new Request(input, init)
       return Response.json({
-        location: { directory: "/tmp/project", project: { id: "proj_test", directory: "/tmp/project" } },
+        zone: { zone: "zone001", directory: "/home/zone001" },
         data: {
           providerID: "exa",
           results: [{ url: "https://example.com", title: "Result", content: "result", time: {} }],
@@ -407,7 +391,7 @@ test("websearch.query uses the public HTTP contract", async () => {
   const result = await client.websearch.query({
     query: "zonecode",
     providerID: "exa",
-    location: { directory: "/tmp/project" },
+    zone: "zone001",
   })
 
   expect(result.data).toEqual({
@@ -415,7 +399,7 @@ test("websearch.query uses the public HTTP contract", async () => {
     results: [{ url: "https://example.com", title: "Result", content: "result", time: {} }],
   })
   expect(request?.method).toBe("POST")
-  expect(request?.url).toBe("http://localhost:3000/api/websearch?location%5Bdirectory%5D=%2Ftmp%2Fproject")
+  expect(request?.url).toBe("http://localhost:3000/api/websearch?zone=zone001")
   expect(await request?.json()).toEqual({ query: "zonecode", providerID: "exa" })
 })
 
@@ -456,13 +440,11 @@ test("experimental wellknown integration add uses the public HTTP contract", asy
 
   await client.experimental.integration.wellknown.add({
     url: "https://example.com",
-    location: { directory: "/tmp/project" },
+    zone: "zone001",
   })
 
   expect(request?.method).toBe("POST")
-  expect(request?.url).toBe(
-    "http://localhost:3000/api/experimental/integration/wellknown?location%5Bdirectory%5D=%2Ftmp%2Fproject",
-  )
+  expect(request?.url).toBe("http://localhost:3000/api/experimental/integration/wellknown?zone=zone001")
   expect(await request?.json()).toEqual({ url: "https://example.com" })
 })
 
@@ -525,29 +507,6 @@ test("integration connections optionally submit a form answer", async () => {
   expect(await requests[3].json()).toEqual({ methodID: "device" })
 })
 
-test("MCP resource catalog uses the public HTTP contract", async () => {
-  let request: Request | undefined
-  const client = ZoneCode.make({
-    baseUrl: "http://localhost:3000",
-    fetch: async (input) => {
-      request = input instanceof Request ? input : new Request(input)
-      return Response.json({
-        location: { directory: "/tmp/project", project: { id: "proj_test", directory: "/tmp/project" } },
-        data: {
-          resources: [{ server: "docs", name: "Readme", uri: "docs://readme" }],
-          templates: [{ server: "docs", name: "File", uriTemplate: "docs://{path}" }],
-        },
-      })
-    },
-  })
-
-  const result = await client.mcp.resource.catalog({ location: { directory: "/tmp/project" } })
-
-  expect(result.data.resources[0]?.uri).toBe("docs://readme")
-  expect(request?.method).toBe("GET")
-  expect(request?.url).toBe("http://localhost:3000/api/mcp/resource?location%5Bdirectory%5D=%2Ftmp%2Fproject")
-})
-
 test("file.read returns binary content from the public HTTP contract", async () => {
   let request: Request | undefined
   const client = ZoneCode.make({
@@ -560,13 +519,11 @@ test("file.read returns binary content from the public HTTP contract", async () 
 
   const content = await client.file.read({
     path: "src/a b#c.ts",
-    location: { directory: "/tmp/project" },
+    zone: "zone001",
   })
 
   expect(Array.from(content)).toEqual([104, 105])
-  expect(request?.url).toBe(
-    "http://localhost:3000/api/fs/read/src/a%20b%23c.ts?location%5Bdirectory%5D=%2Ftmp%2Fproject",
-  )
+  expect(request?.url).toBe("http://localhost:3000/api/fs/read/src/a%20b%23c.ts?zone=zone001")
 })
 
 test("all worktree operations require a project ID", async () => {
@@ -667,19 +624,19 @@ test("shell list and remove use the public HTTP contract", async () => {
       requests.push({ method: request.method, url: request.url })
       if (request.method === "DELETE") return new Response(null, { status: 204 })
       return Response.json({
-        location: { directory: "/tmp/project", project: { id: "proj_test", directory: "/tmp/project" } },
+        zone: { zone: "zone001", directory: "/home/zone001" },
         data: [shell],
       })
     },
   })
 
-  const result = await client.shell.list({ location: { directory: "/tmp/project" } })
-  await client.shell.remove({ id: shell.id })
+  const result = await client.shell.list({ zone: "zone001" })
+  await client.shell.remove({ id: shell.id, zone: "zone001" })
 
   expect(result.data).toEqual([shell])
   expect(requests).toEqual([
-    { method: "GET", url: "http://localhost:3000/api/shell?location%5Bdirectory%5D=%2Ftmp%2Fproject" },
-    { method: "DELETE", url: "http://localhost:3000/api/shell/sh_test" },
+    { method: "GET", url: "http://localhost:3000/api/shell?zone=zone001" },
+    { method: "DELETE", url: "http://localhost:3000/api/shell/sh_test?zone=zone001" },
   ])
 })
 
@@ -1118,7 +1075,7 @@ test("session methods use the public HTTP contract", async () => {
 
   const page = await client.session.list({ limit: 10, order: "desc", parentID: null })
   const active = await client.session.active()
-  const created = await client.session.create({ location: { directory: "/tmp/project" } })
+  const created = await client.session.create({ zone: "zone001" })
   await client.session.view({ sessionID: "ses_test", idle: session.data.time.idle })
   await client.session.switchAgent({ sessionID: "ses_test", agent: "build" })
   await client.session.switchModel({
@@ -1200,7 +1157,7 @@ test("middleware errors remain declared client errors", async () => {
   })
 
   try {
-    await client.session.create({})
+    await client.session.create({ zone: "zone001" })
     throw new Error("Expected request to fail")
   } catch (error) {
     expect(isUnauthorizedError(error)).toBe(true)
@@ -1243,7 +1200,7 @@ const session = {
       viewed: 1_717_171_717_001,
     },
     title: "Test",
-    location: { directory: "/tmp/project" },
+    zone: { zone: "zone001", directory: "/home/zone001" },
   },
 }
 

@@ -20,7 +20,7 @@ import { HttpRouter, HttpServer, type HttpServerRequest, type HttpServerResponse
 import { randomBytes } from "node:crypto"
 import { createServer } from "node:http"
 import { makeWorker } from "../../core/test/fixture/machine-worker"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { createRoutes } from "../src/routes"
 

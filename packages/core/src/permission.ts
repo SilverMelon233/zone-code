@@ -134,7 +134,7 @@ export const evaluateOptions = Effect.gen(function* () {
   const location = Option.getOrUndefined(yield* Effect.serviceOption(Location.Service))
   const machines = Option.getOrUndefined(yield* Effect.serviceOption(Machines.Service))
   const isServerLocation =
-    (!environment || environment.id === Environment.localID) && location?.workspaceID === undefined
+    !environment || environment.local || environment.id === Environment.localID
   const caseInsensitive = locationCaseInsensitive(environment, location)
   const machineCaseInsensitive =
     isServerLocation && machines
@@ -149,7 +149,7 @@ export const evaluateOptions = Effect.gen(function* () {
 
 function locationCaseInsensitive(environment?: Environment.Interface, location?: Location.Interface) {
   if (environment && !environment.local) return environment.caseInsensitive ?? environment.path === path.win32
-  if (location?.workspaceID !== undefined) return false
+  if (location?.zone !== undefined) return false
   return environment?.caseInsensitive
 }
 

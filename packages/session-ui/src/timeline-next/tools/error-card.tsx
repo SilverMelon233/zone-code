@@ -5,13 +5,11 @@ import { useI18n } from "@zonecode/ui/context/i18n"
 import { type ComponentProps, createMemo, type JSX, onMount, Show, splitProps } from "solid-js"
 import { createStore } from "solid-js/store"
 import { createDisclosure } from "../../components/disclosure"
-import { RepeatBadge } from "./codemode-tools"
 
 export interface ErrorCardProps extends Omit<ComponentProps<typeof Card>, "children" | "variant"> {
   tool: string
   error: string
   title?: string
-  count?: number
   defaultOpen?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
@@ -32,7 +30,6 @@ const titles = new Map([
   ["webfetch", "ui.tool.fetch"],
   ["websearch", "ui.tool.searchWeb"],
   ["shell", "ui.tool.shell"],
-  ["execute", "ui.tool.execute"],
   ["edit", "ui.messagePart.title.edit"],
   ["write", "ui.messagePart.title.write"],
   ["patch", "ui.tool.patch"],
@@ -67,7 +64,6 @@ export function ErrorCard(props: ErrorCardProps) {
     "tool",
     "error",
     "title",
-    "count",
     "defaultOpen",
     "open",
     "onOpenChange",
@@ -133,7 +129,6 @@ export function ErrorCard(props: ErrorCardProps) {
                         </a>
                       </Show>
                     </Show>
-                    <RepeatBadge count={split.count} />
                     <Badge data-slot="tool-error-card-failed" variant="danger">
                       {i18n.t("ui.toolErrorCard.failed")}
                     </Badge>

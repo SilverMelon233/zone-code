@@ -383,7 +383,7 @@ function ProjectSettings(props: { server: ServerConnection.Any; project: LocalPr
 
   return (
     <SettingsServerDataScope server={props.server} directory={props.project.worktree}>
-      <LocationProvider directory={props.project.worktree}>
+      <LocationProvider zone={props.project.zone ?? ""}>
         <SettingsNavigation
           value={surface.view().tab}
           groups={groups}
@@ -417,7 +417,7 @@ function useSettingsDirectory(server: Accessor<ServerConnection.Any | undefined>
     const route = surface.route()
 
     if (route.type === "session" && route.server === key)
-      return serverCtx()?.data.session.get(route.sessionId)?.location.directory
+      return serverCtx()?.data.session.get(route.sessionId)?.zone.directory
 
     if (route.type !== "draft") return undefined
     const draft = tabs.store.find((item) => item.type === "draft" && item.draftID === route.draftID)

@@ -17,6 +17,7 @@ import { Project } from "@zonecode/core/project"
 import { ProjectTable } from "@zonecode/core/project/sql"
 import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath, RelativePath } from "@zonecode/core/schema"
+import { Location } from "@zonecode/core/location"
 import { Session } from "@zonecode/core/session"
 import { SessionEvent } from "@zonecode/core/session/event"
 import { SessionMessage } from "@zonecode/core/session/message"
@@ -51,6 +52,7 @@ import { BlobStore } from "@zonecode/core/blob-store"
 import { BlobV2Table } from "@zonecode/core/blob-store/sql"
 import { refRows } from "./fixture/blob-refs"
 import type { FileAttachment } from "@zonecode/schema/prompt"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 const it = testEffect(
   AppNodeBuilder.build(
@@ -62,8 +64,7 @@ const it = testEffect(
       SessionStore.node,
       BlobStore.node,
     ]),
-    [Bus.node.replace(Bus.configured({ persist: true }))],
-  ),
+    [Bus.node.replace(Bus.configured({ persist: true })), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
 // Durable Object SQLite, which rejects statements that bind more than 100 parameters.
 const durableIt = testEffect(
@@ -80,11 +81,9 @@ const durableIt = testEffect(
       Bus.node.replace(Bus.configured({ persist: true })),
       Database.node.replace(
         Database.configuredClient(Layer.suspend(() => sqliteLayer({ storage: makeDurableObjectStorage() }))),
-      ),
-    ],
-  ),
+      ), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
-const sessionsLayer = AppNodeBuilder.build(Session.node, [SessionExecution.node.replace(SessionExecution.noopLayer)])
+const sessionsLayer = AppNodeBuilder.build(Session.node, [SessionExecution.node.replace(SessionExecution.noopLayer), memoryWorkspaceNode, memoryWorkspaceProviderNode ])
 const sessionID = Session.ID.make("ses_projector_test")
 const created = DateTime.makeUnsafe(0)
 const model = { id: Model.ID.make("model"), providerID: Provider.ID.make("provider") }
@@ -3100,7 +3099,7 @@ describe("SessionProjector", () => {
       const event = yield* bus.publish(SessionEvent.Created, {
         sessionID: Session.ID.make("ses_updater_noop"),
         projectID: Project.ID.global,
-        location: { directory: AbsolutePath.make("/project") },
+        zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
         slug: "updater-noop",
         version: "test",
       })

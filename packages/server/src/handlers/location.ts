@@ -14,8 +14,8 @@ export const LocationHandler = HttpApiBuilder.group(Api, "server.location", (han
         Effect.fnUntraced(function* () {
           const location = yield* Location.Service
           return new Location.Info({
+            zone: location.zone,
             directory: location.directory,
-            ...(location.workspaceID ? { workspaceID: location.workspaceID } : {}),
             project: location.project,
           })
         }),

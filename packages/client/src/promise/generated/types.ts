@@ -10,8 +10,6 @@ export type ServerInfo = {
 
 export type AbsolutePath = string
 
-export type WorkspaceID = string
-
 export type ProjectID = string
 
 export type AgentID = string
@@ -151,7 +149,6 @@ export type SessionContextUsagePromptPart = {
 }
 
 export type SessionContextUsageBucketID =
-  | "codemode"
   | "files"
   | "shell"
   | "agents"
@@ -161,7 +158,6 @@ export type SessionContextUsageBucketID =
   | "agents_global"
   | "agents_local"
   | "mcp"
-  | "cm_catalog"
   | "baseline"
   | "reasoning"
   | "chat"
@@ -283,23 +279,10 @@ export type ConnectionStatus = { status: "needs_auth"; message: string; url?: st
 export type IntegrationAttemptID = string
 
 export type IntegrationAttemptStatus =
-  | {
-      status: "pending"
-      time: { created: number | "Infinity" | "-Infinity" | "NaN"; expires: number | "Infinity" | "-Infinity" | "NaN" }
-    }
-  | {
-      status: "complete"
-      time: { created: number | "Infinity" | "-Infinity" | "NaN"; expires: number | "Infinity" | "-Infinity" | "NaN" }
-    }
-  | {
-      status: "failed"
-      message: string
-      time: { created: number | "Infinity" | "-Infinity" | "NaN"; expires: number | "Infinity" | "-Infinity" | "NaN" }
-    }
-  | {
-      status: "expired"
-      time: { created: number | "Infinity" | "-Infinity" | "NaN"; expires: number | "Infinity" | "-Infinity" | "NaN" }
-    }
+  | { status: "pending"; time: { created: number; expires: number } }
+  | { status: "complete"; time: { created: number; expires: number } }
+  | { status: "failed"; message: string; time: { created: number; expires: number } }
+  | { status: "expired"; time: { created: number; expires: number } }
 
 export type IntegrationCommandAttemptStatus =
   | {
@@ -331,7 +314,7 @@ export type ProjectCommands = { start?: string }
 
 export type ProjectTime = { created: number; updated: number; active: number; archived?: number }
 
-export type ZoneInfo = {
+export type ZoneSummary = {
   name: string
   home: string
   workspaceID: string
@@ -489,15 +472,13 @@ export type WorktreeDirectory = { directory: AbsolutePath; strategy?: string }
 
 export type WorktreeInfo = { directory: AbsolutePath }
 
-export type LocationPublicRef = { directory: AbsolutePath; workspaceID?: WorkspaceID }
-
-export type LocationRef = { directory: AbsolutePath; workspaceID?: WorkspaceID }
-
-export type LocationPublicInfo = {
+export type ZoneInfo = {
+  zone: string
   directory: AbsolutePath
-  workspaceID?: WorkspaceID
   project: { id: ProjectID; directory: AbsolutePath; canonical: AbsolutePath }
 }
+
+export type ZoneRef = { zone: string; directory: AbsolutePath }
 
 export type ModelRef = { id: string; providerID: ProviderID; variant?: string }
 
@@ -990,13 +971,21 @@ export type ConnectionCredentialInfo = {
 
 export type ConnectionEnvInfo = { type: "env"; name: string; status?: ConnectionStatus }
 
-export type IntegrationCommandAttempt = {
+export type IntegrationAttempt = {
   attemptID: IntegrationAttemptID
-  time: { created: number | "Infinity" | "-Infinity" | "NaN"; expires: number | "Infinity" | "-Infinity" | "NaN" }
+  url: string
+  instructions: string
+  mode: "auto" | "code"
+  paste?: true
+  notice?: string
+  time: { created: number; expires: number }
 }
+
+export type IntegrationCommandAttempt = { attemptID: IntegrationAttemptID; time: { created: number; expires: number } }
 
 export type Project = {
   id: ProjectID
+  zone?: string
   canonical: AbsolutePath
   vcs?: ProjectVcs
   name?: string
@@ -1072,16 +1061,6 @@ export type JobVideo = {
   time: JobTime
   progress?: JobProgress
   path: string
-}
-
-export type JobCodeMode = {
-  kind: "codemode"
-  id: string
-  sessionID: SessionID
-  status: JobStatus
-  title?: string
-  time: JobTime
-  progress?: JobProgress
 }
 
 export type FormStringField1 = {
@@ -1238,25 +1217,27 @@ export type SessionMessageLocationSwitched = {
   type: "location-switched"
   projectID?: ProjectID
   subpath?: RelativePath
-  location: LocationPublicRef
-  previous?: { location: LocationPublicRef; projectID?: ProjectID; subpath?: RelativePath } | null
+  zone: ZoneRef
+  previous?: { zone: ZoneRef; projectID?: ProjectID; subpath?: RelativePath } | null
 }
 
-export type SessionInboxMovePayload = { projectID: ProjectID; subpath?: RelativePath; location: LocationPublicRef }
+export type SessionInboxMovePayload = { projectID: ProjectID; subpath?: RelativePath; zone: ZoneRef }
+
+export type SessionInboxMovePayload1 = { zone: ZoneRef; projectID: ProjectID; subpath?: RelativePath }
 
 export type V2EventRpc = {
   id: EventID
   created: number
   metadata?: { [x: string]: any } | undefined
   type: `${"rpc."}${string}`
-  location: LocationPublicRef
+  zone: ZoneRef
   data: { [x: string]: any }
 }
 
 export type V2EventServerConnected = {
   id: EventID
   metadata?: { [x: string]: any } | undefined
-  location?: LocationPublicRef | undefined
+  zone?: ZoneRef | undefined
   type: "server.connected"
   data: { stream?: string | undefined }
 }
@@ -1267,8 +1248,18 @@ export type SessionAgentSelected = {
   metadata?: { [x: string]: any }
   type: "session.agent.selected"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; agent: AgentID; previous?: AgentID }
+}
+
+export type SessionMoved = {
+  id: EventID
+  created: number
+  metadata?: { [x: string]: any }
+  type: "session.moved"
+  durable: { aggregateID: string; seq: EventSeq; version: 1 }
+  zone?: ZoneRef
+  data: { sessionID: SessionID; zone: ZoneRef; projectID: ProjectID; subpath?: RelativePath }
 }
 
 export type SessionRenamed = {
@@ -1277,7 +1268,7 @@ export type SessionRenamed = {
   metadata?: { [x: string]: any }
   type: "session.renamed"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; title: string }
 }
 
@@ -1287,7 +1278,7 @@ export type SessionMetadataUpdated = {
   metadata?: { [x: string]: any }
   type: "session.metadata.updated"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; metadata: SessionMetadata }
 }
 
@@ -1297,7 +1288,7 @@ export type SessionViewed = {
   metadata?: { [x: string]: any }
   type: "session.viewed"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; idle: number }
 }
 
@@ -1307,7 +1298,7 @@ export type SessionArchived = {
   metadata?: { [x: string]: any }
   type: "session.archived"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID }
 }
 
@@ -1317,7 +1308,7 @@ export type SessionUnarchived = {
   metadata?: { [x: string]: any }
   type: "session.unarchived"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID }
 }
 
@@ -1327,7 +1318,7 @@ export type SessionDeleted = {
   metadata?: { [x: string]: any }
   type: "session.deleted"
   durable: { aggregateID: string; seq: EventSeq; version: 2 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID }
 }
 
@@ -1337,7 +1328,7 @@ export type SessionInboxDelivered = {
   metadata?: { [x: string]: any }
   type: "session.inbox.delivered"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; inboxID: SessionMessageID }
 }
 
@@ -1347,7 +1338,7 @@ export type SessionInboxCancelled = {
   metadata?: { [x: string]: any }
   type: "session.inbox.cancelled"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; inboxID: SessionMessageID }
 }
 
@@ -1357,7 +1348,7 @@ export type SessionInboxDeliveryChanged = {
   metadata?: { [x: string]: any }
   type: "session.inbox.delivery.changed"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; inboxID: SessionMessageID; delivery: SessionInboxDelivery }
 }
 
@@ -1367,7 +1358,7 @@ export type SessionExecutionStarted = {
   metadata?: { [x: string]: any }
   type: "session.execution.started"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID }
 }
 
@@ -1377,7 +1368,7 @@ export type SessionExecutionSucceeded = {
   metadata?: { [x: string]: any }
   type: "session.execution.succeeded"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID }
 }
 
@@ -1387,7 +1378,7 @@ export type SessionExecutionFailed = {
   metadata?: { [x: string]: any }
   type: "session.execution.failed"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; error: SessionStructuredError }
 }
 
@@ -1397,7 +1388,7 @@ export type SessionExecutionInterrupted = {
   metadata?: { [x: string]: any }
   type: "session.execution.interrupted"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; reason: "user" | "shutdown" | "superseded" | "inactivity" }
 }
 
@@ -1407,7 +1398,7 @@ export type SessionInstructionsUpdated = {
   metadata?: { [x: string]: any }
   type: "session.instructions.updated"
   durable: { aggregateID: string; seq: EventSeq; version: 2 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; delta: { [x: string]: InstructionHash | "removed" }; text?: string }
 }
 
@@ -1417,7 +1408,7 @@ export type SessionSynthetic = {
   metadata?: { [x: string]: any }
   type: "session.synthetic"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; text: string; description?: string; metadata?: { [x: string]: any } }
 }
 
@@ -1427,7 +1418,7 @@ export type SessionStepFirstToken = {
   metadata?: { [x: string]: any }
   type: "session.step.first-token"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; assistantMessageID: SessionMessageID }
 }
 
@@ -1437,7 +1428,7 @@ export type SessionStepStreamed = {
   metadata?: { [x: string]: any }
   type: "session.step.streamed"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; assistantMessageID: SessionMessageID }
 }
 
@@ -1447,7 +1438,7 @@ export type SessionStepEnded = {
   metadata?: { [x: string]: any }
   type: "session.step.ended"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     sessionID: SessionID
     assistantMessageID: SessionMessageID
@@ -1467,7 +1458,7 @@ export type SessionStepFailed = {
   metadata?: { [x: string]: any }
   type: "session.step.failed"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     sessionID: SessionID
     assistantMessageID: SessionMessageID
@@ -1488,7 +1479,7 @@ export type SessionTextStarted = {
   metadata?: { [x: string]: any }
   type: "session.text.started"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; assistantMessageID: SessionMessageID; ordinal: number }
 }
 
@@ -1498,7 +1489,7 @@ export type SessionTextEnded = {
   metadata?: { [x: string]: any }
   type: "session.text.ended"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     sessionID: SessionID
     assistantMessageID: SessionMessageID
@@ -1514,7 +1505,7 @@ export type SessionReasoningStarted = {
   metadata?: { [x: string]: any }
   type: "session.reasoning.started"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; assistantMessageID: SessionMessageID; ordinal: number; native?: SessionMessageNative1 }
 }
 
@@ -1524,7 +1515,7 @@ export type SessionReasoningEnded = {
   metadata?: { [x: string]: any }
   type: "session.reasoning.ended"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     sessionID: SessionID
     assistantMessageID: SessionMessageID
@@ -1540,7 +1531,7 @@ export type SessionToolInputStarted = {
   metadata?: { [x: string]: any }
   type: "session.tool.input.started"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; assistantMessageID: SessionMessageID; id: string; name: string }
 }
 
@@ -1550,7 +1541,7 @@ export type SessionToolInputEnded = {
   metadata?: { [x: string]: any }
   type: "session.tool.input.ended"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; assistantMessageID: SessionMessageID; id: string; text: string }
 }
 
@@ -1560,7 +1551,7 @@ export type SessionToolCalled = {
   metadata?: { [x: string]: any }
   type: "session.tool.called"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     sessionID: SessionID
     assistantMessageID: SessionMessageID
@@ -1577,7 +1568,7 @@ export type SessionToolDurable = {
   metadata?: { [x: string]: any }
   type: "session.tool.durable"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; assistantMessageID: SessionMessageID; id: string; data: JsonValue }
 }
 
@@ -1587,7 +1578,7 @@ export type SessionRetryScheduled = {
   metadata?: { [x: string]: any }
   type: "session.retry.scheduled"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     sessionID: SessionID
     assistantMessageID: SessionMessageID
@@ -1603,7 +1594,7 @@ export type SessionCompactionStarted = {
   metadata?: { [x: string]: any }
   type: "session.compaction.started"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; reason: "auto" | "manual"; inputID?: SessionMessageID }
 }
 
@@ -1613,7 +1604,7 @@ export type SessionCompactionFailed = {
   metadata?: { [x: string]: any }
   type: "session.compaction.failed"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     sessionID: SessionID
     reason: "auto" | "manual"
@@ -1630,7 +1621,7 @@ export type SessionRevertCleared = {
   metadata?: { [x: string]: any }
   type: "session.revert.cleared"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID }
 }
 
@@ -1640,7 +1631,7 @@ export type SessionRevertCommitted = {
   metadata?: { [x: string]: any }
   type: "session.revert.committed"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; to: SessionMessageID }
 }
 
@@ -1650,7 +1641,7 @@ export type SessionUsageRecorded = {
   metadata?: { [x: string]: any }
   type: "session.usage.recorded"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; source: "title" | "compaction" | "generate"; cost: MoneyUSD; tokens: TokenUsageInfo }
 }
 
@@ -1659,7 +1650,7 @@ export type LocationShutdown = {
   created: number
   metadata?: { [x: string]: any }
   type: "location.shutdown"
-  location?: LocationRef
+  zone?: ZoneRef
   data: {}
 }
 
@@ -1668,7 +1659,7 @@ export type ModelsDevRefreshed = {
   created: number
   metadata?: { [x: string]: any }
   type: "models-dev.refreshed"
-  location?: LocationRef
+  zone?: ZoneRef
   data: {}
 }
 
@@ -1677,7 +1668,7 @@ export type CredentialUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "credential.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { integrationID: IntegrationID; credentialID: CredentialID }
 }
 
@@ -1686,7 +1677,7 @@ export type CredentialSwitched = {
   created: number
   metadata?: { [x: string]: any }
   type: "credential.switched"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { integrationID: IntegrationID; credentialID: CredentialID | null }
 }
 
@@ -1695,7 +1686,7 @@ export type IntegrationUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "integration.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: {}
 }
 
@@ -1704,7 +1695,7 @@ export type ProviderUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "provider.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: {}
 }
 
@@ -1713,7 +1704,7 @@ export type ModelUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "model.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: {}
 }
 
@@ -1722,7 +1713,7 @@ export type AgentUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "agent.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: {}
 }
 
@@ -1731,7 +1722,7 @@ export type SessionUsageUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "session.usage.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; cost: MoneyUSD; tokens: TokenUsageInfo }
 }
 
@@ -1740,7 +1731,7 @@ export type SessionTextDelta = {
   created: number
   metadata?: { [x: string]: any }
   type: "session.text.delta"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; assistantMessageID: SessionMessageID; ordinal: number; delta: string }
 }
 
@@ -1749,7 +1740,7 @@ export type SessionReasoningDelta = {
   created: number
   metadata?: { [x: string]: any }
   type: "session.reasoning.delta"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; assistantMessageID: SessionMessageID; ordinal: number; delta: string }
 }
 
@@ -1758,7 +1749,7 @@ export type SessionToolInputDelta = {
   created: number
   metadata?: { [x: string]: any }
   type: "session.tool.input.delta"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; assistantMessageID: SessionMessageID; id: string; delta: string }
 }
 
@@ -1767,7 +1758,7 @@ export type SessionToolProgress = {
   created: number
   metadata?: { [x: string]: any }
   type: "session.tool.progress"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; assistantMessageID: SessionMessageID; id: string; metadata: { [x: string]: JsonValue } }
 }
 
@@ -1776,7 +1767,7 @@ export type SessionCompactionDelta = {
   created: number
   metadata?: { [x: string]: any }
   type: "session.compaction.delta"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; text: string }
 }
 
@@ -1785,7 +1776,7 @@ export type FilesystemChanged = {
   created: number
   metadata?: { [x: string]: any }
   type: "filesystem.changed"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { file: string; event: "add" | "change" | "unlink" }
 }
 
@@ -1794,7 +1785,7 @@ export type ReferenceUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "reference.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: {}
 }
 
@@ -1803,7 +1794,7 @@ export type PermissionAsked = {
   created: number
   metadata?: { [x: string]: any }
   type: "permission.asked"
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     id: PermissionID
     sessionID: SessionID
@@ -1821,7 +1812,7 @@ export type PermissionReplied = {
   created: number
   metadata?: { [x: string]: any }
   type: "permission.replied"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; requestID: PermissionID; reply: PermissionReply }
 }
 
@@ -1830,9 +1821,10 @@ export type ProjectUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "project.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     id: ProjectID
+    zone?: string
     canonical: AbsolutePath
     vcs?: ProjectVcs
     name?: string
@@ -1848,7 +1840,7 @@ export type WorktreeUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "worktree.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { projectID: ProjectID }
 }
 
@@ -1858,7 +1850,7 @@ export type WorktreeResolved = {
   metadata?: { [x: string]: any }
   type: "worktree.resolved"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { projectID: ProjectID; directory: AbsolutePath; previous: ProjectID; adopted?: Array<ProjectID> }
 }
 
@@ -1867,7 +1859,7 @@ export type CommandUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "command.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: {}
 }
 
@@ -1876,7 +1868,7 @@ export type ConfigUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "config.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: {}
 }
 
@@ -1885,7 +1877,7 @@ export type ShellExited = {
   created: number
   metadata?: { [x: string]: any }
   type: "shell.exited"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { id: ShellID; exit?: number; status: "running" | "exited" | "timeout" | "killed" }
 }
 
@@ -1894,7 +1886,7 @@ export type ShellDeleted = {
   created: number
   metadata?: { [x: string]: any }
   type: "shell.deleted"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { id: ShellID }
 }
 
@@ -1903,7 +1895,7 @@ export type FormCancelled = {
   created: number
   metadata?: { [x: string]: any }
   type: "form.cancelled"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { id: FormID; sessionID: string }
 }
 
@@ -1912,7 +1904,7 @@ export type WebsearchUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "websearch.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: {}
 }
 
@@ -1921,7 +1913,7 @@ export type ExperimentalPushUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "experimental.push.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: {}
 }
 
@@ -1930,7 +1922,7 @@ export type ArtifactUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "artifact.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: {}
 }
 
@@ -1939,7 +1931,7 @@ export type SessionAssetRemoved = {
   created: number
   metadata?: { [x: string]: any }
   type: "session.asset.removed"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; assetID: string }
 }
 
@@ -1948,7 +1940,7 @@ export type EnvSecretUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "env_secret.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { name: EnvSecretName; scope: EnvSecretScope; projectID?: ProjectID }
 }
 
@@ -1957,7 +1949,7 @@ export type SessionStatusUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "session.status"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; status: SessionStatus }
 }
 
@@ -1966,7 +1958,7 @@ export type SessionIdle = {
   created: number
   metadata?: { [x: string]: any }
   type: "session.idle"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID }
 }
 
@@ -1975,7 +1967,7 @@ export type InstallationUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "installation.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { version: string }
 }
 
@@ -1984,7 +1976,7 @@ export type InstallationUpdateAvailable = {
   created: number
   metadata?: { [x: string]: any }
   type: "installation.update-available"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { version: string }
 }
 
@@ -1993,7 +1985,7 @@ export type VcsBranchUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "vcs.branch.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { branch?: string }
 }
 
@@ -2002,7 +1994,7 @@ export type ExperimentalSpaceResync = {
   created: number
   metadata?: { [x: string]: any }
   type: "experimental.space.resync"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { space: SpaceName }
 }
 
@@ -2011,7 +2003,7 @@ export type ExperimentalSpaceUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "experimental.space.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { space: SpaceName; key: SpaceKey; value: SpaceValue; revision: SpaceRevision }
 }
 
@@ -2020,21 +2012,9 @@ export type ExperimentalSpaceDeleted = {
   created: number
   metadata?: { [x: string]: any }
   type: "experimental.space.deleted"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { space: SpaceName; key: SpaceKey; revision: SpaceRevision }
 }
-
-export type SessionMoved = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "session.moved"
-  durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
-  data: { sessionID: SessionID; location: LocationRef; projectID: ProjectID; subpath?: RelativePath }
-}
-
-export type SessionInboxMovePayload1 = { location: LocationRef; projectID: ProjectID; subpath?: RelativePath }
 
 export type SessionMessageModelSelected = {
   id: SessionMessageID
@@ -2078,7 +2058,7 @@ export type SessionModelSelected = {
   metadata?: { [x: string]: any }
   type: "session.model.selected"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; model: ModelRef; previous?: ModelRef }
 }
 
@@ -2088,7 +2068,7 @@ export type SessionStepStarted = {
   metadata?: { [x: string]: any }
   type: "session.step.started"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     sessionID: SessionID
     assistantMessageID: SessionMessageID
@@ -2106,7 +2086,7 @@ export type SessionCompactionEnded = {
   metadata?: { [x: string]: any }
   type: "session.compaction.ended"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     sessionID: SessionID
     reason: "auto" | "manual"
@@ -2181,7 +2161,7 @@ export type SessionRevertStaged = {
   metadata?: { [x: string]: any }
   type: "session.revert.staged"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; revert: SessionRevert }
 }
 
@@ -2223,7 +2203,7 @@ export type SessionShellStarted = {
   metadata?: { [x: string]: any }
   type: "session.shell.started"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; shell: ShellInfo }
 }
 
@@ -2233,7 +2213,7 @@ export type SessionShellEnded = {
   metadata?: { [x: string]: any }
   type: "session.shell.ended"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     sessionID: SessionID
     shell: ShellInfo
@@ -2246,7 +2226,7 @@ export type ShellCreated = {
   created: number
   metadata?: { [x: string]: any }
   type: "shell.created"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { info: ShellInfo }
 }
 
@@ -2314,7 +2294,7 @@ export type SessionAssetAdded = {
   created: number
   metadata?: { [x: string]: any }
   type: "session.asset.added"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; asset: SessionAssetInfo }
 }
 
@@ -2323,7 +2303,7 @@ export type SessionAssetUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "session.asset.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; asset: SessionAssetInfo }
 }
 
@@ -2333,7 +2313,7 @@ export type SessionForked = {
   metadata?: { [x: string]: any }
   type: "session.forked"
   durable: { aggregateID: string; seq: EventSeq; version: 2 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     sessionID: SessionID
     parentID: SessionID
@@ -2349,7 +2329,7 @@ export type SessionToolSuccess = {
   metadata?: { [x: string]: any }
   type: "session.tool.success"
   durable: { aggregateID: string; seq: EventSeq; version: 2 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     sessionID: SessionID
     assistantMessageID: SessionMessageID
@@ -2367,7 +2347,7 @@ export type SessionToolFailed = {
   metadata?: { [x: string]: any }
   type: "session.tool.failed"
   durable: { aggregateID: string; seq: EventSeq; version: 2 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     sessionID: SessionID
     assistantMessageID: SessionMessageID
@@ -2415,7 +2395,7 @@ export type CredentialValue = CredentialOAuth | CredentialKey | CredentialExtern
 
 export type ConnectionInfo = ConnectionCredentialInfo | ConnectionEnvInfo
 
-export type JobInfo = JobShell | JobSubagent | JobImage | JobVideo | JobCodeMode
+export type JobInfo = JobShell | JobSubagent | JobImage | JobVideo
 
 export type FormField1 =
   | FormStringField1
@@ -2430,7 +2410,7 @@ export type FormReplied = {
   created: number
   metadata?: { [x: string]: any }
   type: "form.replied"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { id: FormID; sessionID: string; answer: FormAnswer1 }
 }
 
@@ -2572,7 +2552,7 @@ export type SessionInfo = {
   metadata?: SessionMetadata
   permissions?: PermissionRuleset
   revert?: SessionRevert
-  location: LocationPublicRef
+  zone: ZoneRef
 }
 
 export type SessionCreated = {
@@ -2581,11 +2561,11 @@ export type SessionCreated = {
   metadata?: { [x: string]: any }
   type: "session.created"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: {
     sessionID: SessionID
     projectID: ProjectID
-    location: LocationRef
+    zone: ZoneRef
     subpath?: RelativePath
     parentID?: SessionID
     slug: string
@@ -2604,7 +2584,7 @@ export type SessionPermissions = {
   metadata?: { [x: string]: any }
   type: "session.permissions"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; permissions: PermissionRuleset }
 }
 
@@ -2774,7 +2754,6 @@ export type ConfigEntry =
         }
         experimental?: {
           portable_shell_scanner?: boolean
-          codemode_vm?: boolean
           session_tools?: boolean
           all_flags?: boolean
           todo?: boolean
@@ -2784,13 +2763,9 @@ export type ConfigEntry =
           console_watches?: boolean
           model_promotions?: boolean
           model_speeds?: boolean
-          full_codemode?: boolean
-          codemode_repl?: boolean
-          codemode_agents?: boolean
           machines?: boolean
           home_memory?: boolean
           project_overlay?: boolean
-          zonecode_api?: boolean
           sqlite_fts?: boolean
           portkey?: boolean
           bifrost?: boolean
@@ -2925,7 +2900,7 @@ export type ExperimentalJobUpdated = {
   created: number
   metadata?: { [x: string]: any }
   type: "experimental.job.updated"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { info: JobInfo }
 }
 
@@ -2963,7 +2938,7 @@ export type SessionInboxEnqueued = {
   metadata?: { [x: string]: any }
   type: "session.inbox.enqueued"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; inboxID: SessionMessageID; item: SessionInboxItem }
 }
 
@@ -3053,7 +3028,7 @@ export type SessionMessageContentUpdated = {
   metadata?: { [x: string]: any }
   type: "session.message.content.updated"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
-  location?: LocationRef
+  zone?: ZoneRef
   data: { sessionID: SessionID; messageID: SessionMessageID; content: Array<SessionMessageAssistantContentEncoded> }
 }
 
@@ -3064,7 +3039,7 @@ export type FormCreated = {
   created: number
   metadata?: { [x: string]: any }
   type: "form.created"
-  location?: LocationRef
+  zone?: ZoneRef
   data: { form: FormInfo1 }
 }
 
@@ -3246,7 +3221,7 @@ export const isUnauthorizedError = (value: unknown): value is UnauthorizedError 
 
 export type LocationNotFoundError = {
   readonly _tag: "LocationNotFoundError"
-  readonly location: { readonly directory: string; readonly workspaceID?: string }
+  readonly location: { readonly zone: string; readonly directory: string }
   readonly message: string
 }
 export const isLocationNotFoundError = (value: unknown): value is LocationNotFoundError =>
@@ -3537,26 +3512,19 @@ export const isVcsInitNotSupportedError = (value: unknown): value is VcsInitNotS
 
 export type ServerInfoOutput = ServerInfo
 
-export type LocationGetInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type LocationGetInput = { readonly zone?: string | undefined }
 
-export type LocationGetOutput = LocationPublicInfo
+export type LocationGetOutput = ZoneInfo
 
 export type LocationReloadOutput = void
 
-export type AgentListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type AgentListInput = { readonly zone?: string | undefined }
 
-export type AgentListOutput = { location: LocationPublicRef; data: Array<AgentInfo> }
+export type AgentListOutput = { zone: ZoneRef; data: Array<AgentInfo> }
 
-export type AgentGetInput = {
-  readonly agentID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type AgentGetInput = { readonly agentID: string; readonly zone?: string | undefined }
 
-export type AgentGetOutput = { location: LocationPublicRef; data: AgentInfo }
+export type AgentGetOutput = { zone: ZoneRef; data: AgentInfo }
 
 export type SessionListInput = {
   readonly limit?: number | undefined
@@ -3578,8 +3546,7 @@ export type SessionCreateInput = {
   readonly title?: string | null | undefined
   readonly agent?: string | null | undefined
   readonly model?: { readonly id: string; readonly providerID: string; readonly variant?: string } | null | undefined
-  readonly zone?: string | null | undefined
-  readonly location?: { readonly directory: string; readonly workspaceID?: string } | null | undefined
+  readonly zone: string
   readonly metadata?: { readonly [x: string]: JsonValue } | null | undefined
   readonly permissions?:
     | ReadonlyArray<{ readonly action: string; readonly resource: string; readonly effect: "allow" | "deny" | "ask" }>
@@ -3628,9 +3595,8 @@ export type SessionUpdateOutput = void
 
 export type SessionMoveInput = {
   readonly sessionID: string
-  readonly directory: string
-  readonly workspaceID?: string | undefined
-  readonly delivery?: ("steer" | "queue") | null | undefined
+  readonly zone: { readonly zone: string; readonly directory: string }
+  readonly delivery?: ("steer" | "queue") | undefined
 }
 
 export type SessionMoveOutput = void
@@ -4096,10 +4062,10 @@ export type ExperimentalSessionImportInput = {
         readonly more?: true
       }>
     }
-    readonly location: { readonly directory: string; readonly workspaceID?: string }
+    readonly zone: { readonly zone: string; readonly directory: string }
   }
   readonly messages: ReadonlyArray<JsonValue>
-  readonly location?: { readonly directory: string; readonly workspaceID?: string } | null | undefined
+  readonly zone: string
 }
 
 export type ExperimentalSessionImportOutput = { data: SessionInfo }["data"]
@@ -4187,7 +4153,7 @@ export type MessageListInput = {
 export type MessageListOutput = SessionMessagesResponse
 
 export type ModelListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly types?:
     | ReadonlyArray<
         "chat" | "decision" | "image" | "video" | "realtime" | "embedding" | "transcription" | "speech" | (string & {})
@@ -4195,13 +4161,11 @@ export type ModelListInput = {
     | undefined
 }
 
-export type ModelListOutput = { location: LocationPublicRef; data: Array<ModelInfo> }
+export type ModelListOutput = { zone: ZoneRef; data: Array<ModelInfo> }
 
-export type ModelDefaultInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ModelDefaultInput = { readonly zone?: string | undefined }
 
-export type ModelDefaultOutput = { location: LocationPublicRef; data: ModelInfo | null }
+export type ModelDefaultOutput = { zone: ZoneRef; data: ModelInfo | null }
 
 export type ExperimentalGenerateTextInput = {
   readonly prompt: string
@@ -4307,35 +4271,25 @@ export type ExperimentalVoiceSessionInput = {
 
 export type ExperimentalVoiceSessionOutput = VoiceSessionResponse["data"]
 
-export type ProviderListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ProviderListInput = { readonly zone?: string | undefined }
 
-export type ProviderListOutput = { location: LocationPublicRef; data: Array<ProviderInfo> }
+export type ProviderListOutput = { zone: ZoneRef; data: Array<ProviderInfo> }
 
-export type ProviderGetInput = {
-  readonly providerID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ProviderGetInput = { readonly providerID: string; readonly zone?: string | undefined }
 
-export type ProviderGetOutput = { location: LocationPublicRef; data: ProviderInfo }
+export type ProviderGetOutput = { zone: ZoneRef; data: ProviderInfo }
 
-export type IntegrationListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type IntegrationListInput = { readonly zone?: string | undefined }
 
-export type IntegrationListOutput = { location: LocationPublicRef; data: Array<IntegrationInfo> }
+export type IntegrationListOutput = { zone: ZoneRef; data: Array<IntegrationInfo> }
 
-export type IntegrationGetInput = {
-  readonly integrationID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type IntegrationGetInput = { readonly integrationID: string; readonly zone?: string | undefined }
 
-export type IntegrationGetOutput = { location: LocationPublicRef; data: IntegrationInfo }
+export type IntegrationGetOutput = { zone: ZoneRef; data: IntegrationInfo }
 
 export type IntegrationConnectKeyInput = {
   readonly integrationID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly key: string
   readonly answer?: { readonly [x: string]: string | number | boolean | ReadonlyArray<string> } | undefined
   readonly label?: string | undefined
@@ -4345,7 +4299,7 @@ export type IntegrationConnectKeyOutput = void
 
 export type IntegrationConnectExternalInput = {
   readonly integrationID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly methodID: string
   readonly answer?: { readonly [x: string]: string | number | boolean | ReadonlyArray<string> } | undefined
   readonly label?: string | undefined
@@ -4355,37 +4309,26 @@ export type IntegrationConnectExternalOutput = void
 
 export type IntegrationOauthConnectInput = {
   readonly integrationID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly methodID: string
   readonly answer?: { readonly [x: string]: string | number | boolean | ReadonlyArray<string> } | undefined
   readonly label?: string | undefined
 }
 
-export type IntegrationOauthConnectOutput = {
-  location: LocationPublicRef
-  data: {
-    attemptID: IntegrationAttemptID
-    url: string
-    instructions: string
-    mode: "auto" | "code"
-    paste?: true
-    notice?: string
-    time: { created: number | "Infinity" | "-Infinity" | "NaN"; expires: number | "Infinity" | "-Infinity" | "NaN" }
-  }
-}
+export type IntegrationOauthConnectOutput = { zone: ZoneRef; data: IntegrationAttempt }
 
 export type IntegrationOauthStatusInput = {
   readonly integrationID: string
   readonly attemptID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
 }
 
-export type IntegrationOauthStatusOutput = { location: LocationPublicRef; data: IntegrationAttemptStatus }
+export type IntegrationOauthStatusOutput = { zone: ZoneRef; data: IntegrationAttemptStatus }
 
 export type IntegrationOauthCompleteInput = {
   readonly integrationID: string
   readonly attemptID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly code?: string | undefined
 }
 
@@ -4394,40 +4337,37 @@ export type IntegrationOauthCompleteOutput = void
 export type IntegrationOauthCancelInput = {
   readonly integrationID: string
   readonly attemptID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
 }
 
 export type IntegrationOauthCancelOutput = void
 
 export type IntegrationCommandConnectInput = {
   readonly integrationID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly methodID: string
   readonly label?: string | undefined
 }
 
-export type IntegrationCommandConnectOutput = { location: LocationPublicRef; data: IntegrationCommandAttempt }
+export type IntegrationCommandConnectOutput = { zone: ZoneRef; data: IntegrationCommandAttempt }
 
 export type IntegrationCommandStatusInput = {
   readonly integrationID: string
   readonly attemptID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
 }
 
-export type IntegrationCommandStatusOutput = { location: LocationPublicRef; data: IntegrationCommandAttemptStatus }
+export type IntegrationCommandStatusOutput = { zone: ZoneRef; data: IntegrationCommandAttemptStatus }
 
 export type IntegrationCommandCancelInput = {
   readonly integrationID: string
   readonly attemptID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
 }
 
 export type IntegrationCommandCancelOutput = void
 
-export type ExperimentalIntegrationWellknownAddInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly url: string
-}
+export type ExperimentalIntegrationWellknownAddInput = { readonly zone?: string | undefined; readonly url: string }
 
 export type ExperimentalIntegrationWellknownAddOutput = void
 
@@ -4479,7 +4419,7 @@ export type ProjectUpdateInput = {
 
 export type ProjectUpdateOutput = Project
 
-export type ZoneListOutput = { data: Array<ZoneInfo> }["data"]
+export type ZoneListOutput = { data: Array<ZoneSummary> }["data"]
 
 export type ZoneCreateInput = {
   readonly name: string
@@ -4488,7 +4428,7 @@ export type ZoneCreateInput = {
   readonly pidsMax?: number | undefined
 }
 
-export type ZoneCreateOutput = { data: ZoneInfo }["data"]
+export type ZoneCreateOutput = { data: ZoneSummary }["data"]
 
 export type ZoneUpdateLimitsInput = {
   readonly name: string
@@ -4497,19 +4437,15 @@ export type ZoneUpdateLimitsInput = {
   readonly pidsMax?: number | undefined
 }
 
-export type ZoneUpdateLimitsOutput = { data: ZoneInfo }["data"]
+export type ZoneUpdateLimitsOutput = { data: ZoneSummary }["data"]
 
-export type FormListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type FormListInput = { readonly zone?: string | undefined }
 
-export type FormListOutput = { location: LocationPublicRef; data: Array<FormInfo> }
+export type FormListOutput = { zone: ZoneRef; data: Array<FormInfo> }
 
-export type PermissionRequestListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type PermissionRequestListInput = { readonly zone?: string | undefined }
 
-export type PermissionRequestListOutput = { location: LocationPublicRef; data: Array<PermissionRequest> }
+export type PermissionRequestListOutput = { zone: ZoneRef; data: Array<PermissionRequest> }
 
 export type PermissionSavedListInput = { readonly projectID?: string | undefined }
 
@@ -4557,61 +4493,47 @@ export type PermissionReplyInput = {
 
 export type PermissionReplyOutput = void
 
-export type FileReadInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly path: string
-}
+export type FileReadInput = { readonly zone?: string | undefined; readonly path: string }
 
 export type FileReadOutput = globalThis.Uint8Array
 
-export type FileListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly path?: string | undefined
-}
+export type FileListInput = { readonly zone?: string | undefined; readonly path?: string | undefined }
 
-export type FileListOutput = { location: LocationPublicRef; data: Array<FileSystemEntry> }
+export type FileListOutput = { zone: ZoneRef; data: Array<FileSystemEntry> }
 
 export type FileFindInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly query: string
   readonly type?: "file" | "directory" | undefined
   readonly limit?: number | undefined
 }
 
-export type FileFindOutput = { location: LocationPublicRef; data: Array<FileSystemEntry> }
+export type FileFindOutput = { zone: ZoneRef; data: Array<FileSystemEntry> }
 
 export type ExperimentalFileWriteInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly path: string
   readonly payload: globalThis.Uint8Array | globalThis.Blob
 }
 
-export type ExperimentalFileWriteOutput = { location: LocationPublicRef; data: FileSystemWrite }
+export type ExperimentalFileWriteOutput = { zone: ZoneRef; data: FileSystemWrite }
 
-export type ExperimentalFileWatchInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly path: string
-}
+export type ExperimentalFileWatchInput = { readonly zone?: string | undefined; readonly path: string }
 
 export type ExperimentalFileWatchOutput = void
 
-export type ExperimentalFileUnwatchInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly path: string
-}
+export type ExperimentalFileUnwatchInput = { readonly zone?: string | undefined; readonly path: string }
 
 export type ExperimentalFileUnwatchOutput = void
 
-export type CommandListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type CommandListInput = { readonly zone?: string | undefined }
 
-export type CommandListOutput = { location: LocationPublicRef; data: Array<CommandInfo> }
+export type CommandListOutput = { zone: ZoneRef; data: Array<CommandInfo> }
 
 export type RpcCallInput = {
   readonly rpcID: string
   readonly method: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly input?: JsonValue | undefined
 }
 
@@ -4756,22 +4678,20 @@ export type ExperimentalBlobRemoveInput = { readonly blobID: string }
 
 export type ExperimentalBlobRemoveOutput = void
 
-export type ExperimentalArtifactsProvidersInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ExperimentalArtifactsProvidersInput = { readonly zone?: string | undefined }
 
-export type ExperimentalArtifactsProvidersOutput = { location: LocationPublicRef; data: Array<ArtifactProvider> }
+export type ExperimentalArtifactsProvidersOutput = { zone: ZoneRef; data: Array<ArtifactProvider> }
 
 export type ExperimentalArtifactsListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly sessionID?: string | undefined
   readonly provider?: string | undefined
 }
 
-export type ExperimentalArtifactsListOutput = { location: LocationPublicRef; data: Array<ArtifactInfo> }
+export type ExperimentalArtifactsListOutput = { zone: ZoneRef; data: Array<ArtifactInfo> }
 
 export type ExperimentalArtifactsCreateInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly title: string
   readonly files: { readonly [x: string]: string }
   readonly entry?: string | undefined
@@ -4780,36 +4700,30 @@ export type ExperimentalArtifactsCreateInput = {
   readonly sessionID?: string | undefined
 }
 
-export type ExperimentalArtifactsCreateOutput = { location: LocationPublicRef; data: ArtifactInfo }
+export type ExperimentalArtifactsCreateOutput = { zone: ZoneRef; data: ArtifactInfo }
 
-export type ExperimentalArtifactsGetInput = {
-  readonly artifactID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ExperimentalArtifactsGetInput = { readonly artifactID: string; readonly zone?: string | undefined }
 
-export type ExperimentalArtifactsGetOutput = { location: LocationPublicRef; data: ArtifactContent }
+export type ExperimentalArtifactsGetOutput = { zone: ZoneRef; data: ArtifactContent }
 
 export type ExperimentalArtifactsUpdateInput = {
   readonly artifactID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly title?: string | undefined
   readonly files: { readonly [x: string]: string }
   readonly entry?: string | undefined
   readonly sessionID?: string | undefined
 }
 
-export type ExperimentalArtifactsUpdateOutput = { location: LocationPublicRef; data: ArtifactInfo }
+export type ExperimentalArtifactsUpdateOutput = { zone: ZoneRef; data: ArtifactInfo }
 
-export type ExperimentalArtifactsDeleteInput = {
-  readonly artifactID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ExperimentalArtifactsDeleteInput = { readonly artifactID: string; readonly zone?: string | undefined }
 
 export type ExperimentalArtifactsDeleteOutput = void
 
 export type ExperimentalArtifactsViewInput = {
   readonly artifactID: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly path: string
 }
 
@@ -4841,7 +4755,7 @@ export type ExperimentalSecretRemoveOutput = void
 
 export type ExperimentalJobListInput = {
   readonly sessionID?: string | undefined
-  readonly kind?: ("shell" | "subagent" | "image" | "video" | "codemode") | undefined
+  readonly kind?: ("shell" | "subagent" | "image" | "video") | undefined
   readonly status?: ("running" | "completed" | "error" | "cancelled") | undefined
   readonly descendants?: boolean | undefined
 }
@@ -4968,53 +4882,43 @@ export type ExperimentalSpaceUnsubscribeOutput = void
 
 export type ExperimentalSpaceResetOutput = void
 
-export type ShellListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ShellListInput = { readonly zone?: string | undefined }
 
-export type ShellListOutput = { location: LocationPublicRef; data: Array<ShellInfo1> }
+export type ShellListOutput = { zone: ZoneRef; data: Array<ShellInfo1> }
 
 export type ShellCreateInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly command: string
   readonly cwd?: string | undefined
   readonly timeout?: number | undefined
   readonly metadata?: { readonly [x: string]: JsonValue } | undefined
 }
 
-export type ShellCreateOutput = { location: LocationPublicRef; data: ShellInfo1 }
+export type ShellCreateOutput = { zone: ZoneRef; data: ShellInfo1 }
 
-export type ShellGetInput = {
-  readonly id: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ShellGetInput = { readonly id: string; readonly zone?: string | undefined }
 
-export type ShellGetOutput = { location: LocationPublicRef; data: ShellInfo1 }
+export type ShellGetOutput = { zone: ZoneRef; data: ShellInfo1 }
 
 export type ShellOutputInput = {
   readonly id: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly cursor?: number | undefined
   readonly limit?: number | undefined
 }
 
 export type ShellOutputOutput = {
-  location: LocationPublicRef
+  zone: ZoneRef
   data: { output: string; cursor: number; size: number; truncated: boolean }
 }
 
-export type ShellRemoveInput = {
-  readonly id: string
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ShellRemoveInput = { readonly id: string; readonly zone?: string | undefined }
 
 export type ShellRemoveOutput = void
 
-export type ReferenceListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ReferenceListInput = { readonly zone?: string | undefined }
 
-export type ReferenceListOutput = { location: LocationPublicRef; data: Array<ReferenceInfo> }
+export type ReferenceListOutput = { zone: ZoneRef; data: Array<ReferenceInfo> }
 
 export type WorktreeListInput = { readonly projectID: string }
 
@@ -5038,48 +4942,39 @@ export type WorktreeRefreshInput = { readonly projectID: string }
 
 export type WorktreeRefreshOutput = void
 
-export type VcsInitInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-  readonly provider?: string | undefined
-}
+export type VcsInitInput = { readonly zone?: string | undefined; readonly provider?: string | undefined }
 
 export type VcsInitOutput = void
 
-export type VcsGetInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type VcsGetInput = { readonly zone?: string | undefined }
 
-export type VcsGetOutput = { location: LocationPublicRef; data: VcsInfo }
+export type VcsGetOutput = { zone: ZoneRef; data: VcsInfo }
 
-export type VcsBaseInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type VcsBaseInput = { readonly zone?: string | undefined }
 
-export type VcsBaseOutput = { location: LocationPublicRef; data: VcsBase | null }
+export type VcsBaseOutput = { zone: ZoneRef; data: VcsBase | null }
 
-export type VcsStatusInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type VcsStatusInput = { readonly zone?: string | undefined }
 
-export type VcsStatusOutput = { location: LocationPublicRef; data: Array<VcsFileStatus> }
+export type VcsStatusOutput = { zone: ZoneRef; data: Array<VcsFileStatus> }
 
 export type VcsBranchListInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly search?: string | undefined
   readonly limit?: number | undefined
 }
 
-export type VcsBranchListOutput = { location: LocationPublicRef; data: VcsBranchList }
+export type VcsBranchListOutput = { zone: ZoneRef; data: VcsBranchList }
 
 export type VcsDiffInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly mode: "working" | "branch" | "committed"
   readonly base?: string | undefined
   readonly context?: number | undefined
   readonly untracked?: ("files" | "folders") | undefined
 }
 
-export type VcsDiffOutput = { location: LocationPublicRef; data: Array<FileDiffInfo> }
+export type VcsDiffOutput = { zone: ZoneRef; data: Array<FileDiffInfo> }
 
 export type DebugHeapDumpInput = { readonly directory?: string | undefined }
 
@@ -5089,46 +4984,33 @@ export type DebugHeapDumpOutput = {
   memory: { rss: number; heapTotal: number; heapUsed: number; external: number; arrayBuffers: number }
 }
 
-export type DebugLocationListOutput = Array<LocationPublicRef>
+export type DebugLocationListOutput = Array<ZoneRef>
 
-export type DebugLocationEvictInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type DebugLocationEvictInput = { readonly zone?: string | undefined }
 
 export type DebugLocationEvictOutput = void
 
-export type WebsearchProvidersInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type WebsearchProvidersInput = { readonly zone?: string | undefined }
 
-export type WebsearchProvidersOutput = { location: LocationPublicRef; data: Array<WebSearchProvider> }
+export type WebsearchProvidersOutput = { zone: ZoneRef; data: Array<WebSearchProvider> }
 
 export type WebsearchQueryInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
+  readonly zone?: string | undefined
   readonly query: string
   readonly providerID?: string | undefined
 }
 
-export type WebsearchQueryOutput = {
-  location: LocationPublicRef
-  data: { providerID: WebSearchID; results: Array<WebSearchResult> }
-}
+export type WebsearchQueryOutput = { zone: ZoneRef; data: { providerID: WebSearchID; results: Array<WebSearchResult> } }
 
-export type ExperimentalUsageLimitsInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ExperimentalUsageLimitsInput = { readonly zone?: string | undefined }
 
-export type ExperimentalUsageLimitsOutput = { location: LocationPublicRef; data: UsageLimitsInfo | null }
+export type ExperimentalUsageLimitsOutput = { zone: ZoneRef; data: UsageLimitsInfo | null }
 
-export type ExperimentalFlagGetInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ExperimentalFlagGetInput = { readonly zone?: string | undefined }
 
-export type ExperimentalFlagGetOutput = { location: LocationPublicRef; data: { [x: string]: boolean } }
+export type ExperimentalFlagGetOutput = { zone: ZoneRef; data: { [x: string]: boolean } }
 
-export type ConfigGetInput = {
-  readonly location?: { readonly directory?: string | undefined; readonly workspaceID?: string | undefined } | undefined
-}
+export type ConfigGetInput = { readonly zone?: string | undefined }
 
 export type ConfigGetOutput = Array<ConfigEntry>
 

@@ -63,11 +63,11 @@ export interface LocationSwitched extends Schema.Schema.Type<typeof LocationSwit
 export const LocationSwitched = Schema.Struct({
   ...Base,
   type: Schema.tag("location-switched"),
-  location: Location.Ref,
+  zone: Location.Ref,
   projectID: Project.ID.pipe(optional),
   subpath: RelativePath.pipe(optional),
   previous: Schema.Struct({
-    location: Location.Ref,
+    zone: Location.Ref,
     projectID: Project.ID.pipe(optional),
     subpath: RelativePath.pipe(optional),
   }).pipe(optional),
@@ -134,7 +134,6 @@ export const ToolStateRunning = Schema.Struct({
   status: Schema.tag("running"),
   input: Schema.Record(Schema.String, Schema.Unknown),
   metadata: Schema.Record(Schema.String, Schema.Json),
-  /** A durable execute's data, saved when its start returned so a restarted server can wait on the call. */
   data: Schema.Json.pipe(optional),
 }).annotate({ identifier: "Session.Message.ToolState.Running" })
 

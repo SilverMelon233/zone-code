@@ -18,7 +18,7 @@ import {
 } from "./location-missing-machine"
 import "./location-missing.css"
 
-export function SessionLocationMissing(props: { sessionID: string; projectID: string; directory: string }) {
+export function SessionLocationMissing(props: { sessionID: string; projectID: string; directory: string; zone?: string }) {
   const language = useLanguage()
   const server = useServer()
   const data = useData()
@@ -88,7 +88,8 @@ export function SessionLocationMissing(props: { sessionID: string; projectID: st
 
   const moveSession = async (directory: string | undefined) => {
     if (!directory) throw new Error(language.t("common.requestFailed"))
-    await server.ctx.sdk.api.session.move({ sessionID: props.sessionID, directory })
+    const zone = props.zone ?? data.session.get(props.sessionID)?.zone.zone ?? ""
+    await server.ctx.sdk.api.session.move({ sessionID: props.sessionID, zone: { zone, directory } })
     // Read the moved session now, so the notice gives way even when the server's event lags.
     await data.session.sync(props.sessionID).catch(() => undefined)
   }

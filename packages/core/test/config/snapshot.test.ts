@@ -17,6 +17,7 @@ import { Effect } from "effect"
 import { withTempDir } from "../fixture/tmpdir"
 import { it } from "../lib/effect"
 import { PluginTestLayer } from "../plugin/fixture"
+import { localWorkspaceConnector } from "../fixture/location"
 
 describe("ConfigObservers.snapshot", () => {
   it.live("applies availability and reloads changed config", () =>
@@ -50,9 +51,8 @@ describe("ConfigObservers.snapshot", () => {
         }).pipe(
           Effect.provide(
             AppNodeBuilder.build(Snapshot.node, [
-              Location.node.replace(Location.boundNode(Location.Ref.make({ directory: AbsolutePath.make(project) }))),
-              Global.node.replace(Global.layerWith({ data: tmp.path, config: path.join(tmp.path, "config") })),
-            ]),
+              Location.node.replace(Location.boundNode(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(project) }))),
+              Global.node.replace(Global.layerWith({ data: tmp.path, config: path.join(tmp.path, "config") })), localWorkspaceConnector ]),
           ),
         )
       }),

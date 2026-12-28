@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { useI18n } from "@zonecode/ui/context/i18n"
 import { labTool } from "../lab/current-session-scenarios"
+import { useI18n } from "@zonecode/ui/context/i18n"
 import { contextGroupLabel } from "../tools/context-group-label"
 import type { ContextGroupPart } from "../tools/tool-renderer"
 import { labelGroups } from "./group-label-fixtures"
@@ -35,43 +35,5 @@ describe("group labels", () => {
     expect(contextGroupLabel([{ type: "notice", id: "n1", render: () => null }], i18n).text).toBe("Updates")
   })
 
-  test("the current timeline counts a script's steps, without a patch for its changes, with scriptSteps", () => {
-    const step = (tool: string, input: Record<string, string>) => ({ tool, status: "completed", input })
 
-    const script = labTool(
-      "x1",
-      "execute",
-      "completed",
-      {},
-      {
-        metadata: {
-          toolCalls: [
-            step("read", { path: "/repo/a.ts" }),
-            step("shell", { command: "ls" }),
-            step("edit", { path: "/repo/b.ts" }),
-            step("Bun", { method: "write", path: "/repo/c.ts" }),
-          ],
-          files: [{ file: "/repo/b.ts" }, { file: "/repo/c.ts" }],
-        },
-      },
-    )
-
-    expect(contextGroupLabel([script], i18n, true).text).toBe("Used 4 Read, Shell, Edit")
-    expect(contextGroupLabel([script], i18n).text).toBe("Used 1 Execute")
-  })
-
-  test("counting a script's steps, unknown tools read as one Tool, last", () => {
-    const step = (tool: string) => ({ tool, status: "completed", input: {} })
-
-    const script = (tools: string[]) =>
-      labTool("x1", "execute", "completed", {}, { metadata: { toolCalls: tools.map(step) } })
-
-    const mixed = script(["anomaly_slack.slack_search_users", "shell", "anomaly_slack.slack_read_thread", "search"])
-
-    expect(contextGroupLabel([mixed], i18n, true).text).toBe("Used 4 Shell, Tool")
-    expect(contextGroupLabel([script(["search", "anomaly_slack.slack_read_thread"])], i18n, true).text).toBe(
-      "Used 2 Tool",
-    )
-    expect(contextGroupLabel([mixed], i18n).text).toBe("Used 1 Execute")
-  })
 })

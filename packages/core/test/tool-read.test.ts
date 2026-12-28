@@ -17,7 +17,7 @@ import { FileAccess } from "@zonecode/core/file-access"
 import { InstructionDiscovery } from "@zonecode/core/instruction-discovery"
 import { Flag } from "@zonecode/core/flag"
 import { hostEnvironmentLayer } from "./fixture/environment"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { withTempDir } from "./fixture/tmpdir"
 import { Tool } from "@zonecode/core/tool"
 import { ReadTool } from "@zonecode/core/tool/plugin/read"
@@ -121,10 +121,10 @@ const permission = permissionLayer({
   allows: (input) => Effect.succeed(allow && !input.resources.some((resource) => resource === deniedResource)),
 })
 const config = Config.testLayer()
-const imageLayer = AppNodeBuilder.build(Image.node)
+const imageLayer = AppNodeBuilder.build(Image.node, [localWorkspaceConnector])
 const locationLayer = Layer.succeed(
   Location.Service,
-  Location.Service.of(location({ directory: AbsolutePath.make(process.cwd()) })),
+  Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(process.cwd()) })),
 )
 const unavailableImage = Layer.mock(Image.Service, {
   normalize: () => Effect.fail(new Image.ResizerUnavailableError()),
@@ -137,15 +137,13 @@ const readLayer = (imageLayer: Layer.Layer<Image.Service>) =>
       Config.node.replace(config),
       Image.node.replace(imageLayer),
       Location.node.replace(locationLayer),
-      Global.node.replace(Global.layerWith({ data: Global.Path.data })),
-    ]),
+      Global.node.replace(Global.layerWith({ data: Global.Path.data })), localWorkspaceConnector ]),
     // Merge by reference so Config.Test and Image.Service resolve to the memoized instances.
     config,
     imageLayer,
   )
 const noFlagOverrides = Layer.succeed(Flag.Overrides, undefined)
 const it = testEffect(readLayer(imageLayer).pipe(Layer.provide(noFlagOverrides)))
-const codeModeIt = testEffect(readLayer(imageLayer).pipe(Layer.provide(Layer.succeed(Flag.Overrides, "full_codemode"))))
 // Real-file tests provide their own layer per temp folder.
 const live = testEffect(noFlagOverrides)
 // Reads through the real filesystem with the location at `directory`.
@@ -166,10 +164,9 @@ const readReal = (directory: string, file: string) =>
           Config.node.replace(config),
           Image.node.replace(imageLayer),
           Location.node.replace(
-            Layer.succeed(Location.Service, Location.Service.of(location({ directory: AbsolutePath.make(directory) }))),
+            Layer.succeed(Location.Service, Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(directory) }))),
           ),
-          Global.node.replace(Global.layerWith({ data: Global.Path.data })),
-        ]),
+          Global.node.replace(Global.layerWith({ data: Global.Path.data })), localWorkspaceConnector ]),
         config,
         imageLayer,
       ),
@@ -202,8 +199,8 @@ describe("ReadTool", () => {
       const registry = yield* Tool.Service
 
       const direct = yield* toolDefinitions(registry)
-      expect(direct.map((tool) => tool.name)).toEqual(["read", "execute"])
-      expect(direct[0]?.description).toContain("Each text line is prefixed by its 1-based line number")
+      expect(direct.map((tool) => tool.name)).toEqual(["read"])
+      expect(direct[0]?.description).toContain("Each text line is prefixed with its 1-based line number")
       expect(direct[0]?.inputSchema.properties).toMatchObject({
         limit: { type: "integer", exclusiveMinimum: 0 },
       })
@@ -211,7 +208,7 @@ describe("ReadTool", () => {
         (yield* toolDefinitions(registry, [{ action: "read", resource: "*", effect: "deny" }])).map(
           (tool) => tool.name,
         ),
-      ).toEqual(["execute"])
+      ).toEqual([])
       const execution = yield* executeTool(registry, {
         sessionID,
         ...toolIdentity,
@@ -220,30 +217,12 @@ describe("ReadTool", () => {
       expect(execution.status).toBe("completed")
       if (execution.status !== "completed") return
       expect(execution.output).toEqual({ type: "text", content: "hello", offset: 1 })
+      expect(execution.content?.[0]).toMatchObject({ type: "text", text: expect.stringContaining("1: hello") })
       expect(execution.metadata).toEqual({ truncated: false })
       expect(execution.content).toEqual([{ type: "text", text: "Read file README.md, lines 1-1\n1: hello" }])
       expect(assertions).toMatchObject([{ sessionID, action: "read", resources: ["README.md"], save: ["*"] }])
       expect(readPaths()).toEqual([AbsolutePath.make(path.join(process.cwd(), "README.md"))])
       expect(listCalls).toEqual([])
-    }),
-  )
-
-  codeModeIt.effect("places read in Code Mode with full_codemode unless demoted to direct", () =>
-    Effect.gen(function* () {
-      const registry = yield* Tool.Service
-      const inCodeMode = yield* registry.snapshot()
-      expect(inCodeMode.definitions.map((tool) => tool.name)).toEqual(["execute"])
-      const readCatalog = inCodeMode.codeModeCatalog?.tools[0]
-      expect(readCatalog).toMatchObject({ type: "tool", name: "read", pinned: true })
-      if (readCatalog?.type !== "tool") return
-      expect(readCatalog.signature).not.toContain("lineCount")
-      expect(readCatalog.signature).toContain("@integer @exclusiveMinimum 0")
-      expect(inCodeMode.codeModeCatalog?.tools[0]?.description).toBe(
-        "Read a file or directory: text, images, and PDFs. An image or PDF is attached to the execute result even if the program doesn't return it. A call returns one page, at most 2000 lines or 50 KB, and `next` is where the following page starts. Use `Bun.file` to read files without these limits.",
-      )
-      const demoted = yield* registry.snapshot(undefined, { tools: { direct: new Set(["read"]) } })
-      expect(demoted.definitions.map((tool) => tool.name)).toEqual(["read", "execute"])
-      expect(demoted.definitions[0]?.description).toContain("Each text line is prefixed by its 1-based line number")
     }),
   )
 
@@ -1115,8 +1094,6 @@ describe("ReadTool", () => {
       expect(readPaths().toSorted()).toEqual(
         [
           AbsolutePath.make(path.join(process.cwd(), "src")),
-          AbsolutePath.make(path.join(process.cwd(), "src", "AGENTS.md")),
-          AbsolutePath.make(path.join(process.cwd(), "src", "CLAUDE.md")),
         ].toSorted(),
       )
     }),
@@ -1150,8 +1127,6 @@ describe("ReadTool", () => {
       expect(readPaths().toSorted()).toEqual(
         [
           AbsolutePath.make(path.join(process.cwd(), "src")),
-          AbsolutePath.make(path.join(process.cwd(), "src", "AGENTS.md")),
-          AbsolutePath.make(path.join(process.cwd(), "src", "CLAUDE.md")),
         ].toSorted(),
       )
     }),

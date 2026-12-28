@@ -1,4 +1,4 @@
-import type { LocationRef, UsageLimitsInfo } from "@zonecode/client/promise"
+import type { ZoneRef, UsageLimitsInfo } from "@zonecode/client/promise"
 import { Button } from "@zonecode/ui/button"
 import { useDialog } from "@zonecode/ui/context/dialog"
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@zonecode/ui/dialog"
@@ -42,7 +42,7 @@ import "./dialog.css"
 
 /** The Usage dialog: the location's OpenCode Go allowance and Console budgets, refreshed when it opens. */
 export function DialogUsage(props: {
-  location: LocationRef
+  location: ZoneRef
   /** The model in use, so a per-model budget shows this model's counter. */
   model?: CurrentModel
   /** The last request was refused because the workspace is out of credits. */
@@ -51,7 +51,7 @@ export function DialogUsage(props: {
 }) {
   const data = useData()
   const language = useLanguage()
-  const key = (location: LocationRef) => JSON.stringify([location.directory, location.workspaceID ?? null])
+  const key = (location: ZoneRef) => location.zone
 
   const start = startUsageDialog({
     key: key(props.location),

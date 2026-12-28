@@ -8,14 +8,12 @@ import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { ModelsDev } from "@zonecode/core/models-dev"
 import { Session } from "@zonecode/core/session"
 import { SessionExecution } from "@zonecode/core/session/execution"
-import { Location } from "@zonecode/schema/location"
-import { AbsolutePath } from "@zonecode/schema/schema"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
 import { Context, Effect, Layer } from "effect"
 import { HttpEffect, HttpRouter, HttpServer } from "effect/http"
 import { tempGlobalLayer } from "../../core/test/fixture/global"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { createEmbeddedRoutes } from "../src/routes"
 
@@ -23,12 +21,6 @@ it.live("admits synthetic messages and compaction requests without booting or re
   Effect.gen(function* () {
     const activeDir = yield* tmpdirScoped()
     const deletedDir = yield* tmpdirScoped()
-    const activeLocation = LocationServiceMap.canonical(
-      Location.Ref.make({ directory: AbsolutePath.make(activeDir.path) }),
-    )
-    const deletedLocation = LocationServiceMap.canonical(
-      Location.Ref.make({ directory: AbsolutePath.make(deletedDir.path) }),
-    )
 
     const replacements: LayerNode.Replacements = [
       Global.node.replace(tempGlobalLayer),
@@ -60,8 +52,8 @@ it.live("admits synthetic messages and compaction requests without booting or re
         ),
       )
 
-    const coldSession = yield* sessions.create({ location: activeLocation, title: "cold" })
-    const strandedSession = yield* sessions.create({ location: deletedLocation, title: "stranded" })
+    const coldSession = yield* sessions.create({ zone: activeDir.zone, title: "cold" })
+    const strandedSession = yield* sessions.create({ zone: deletedDir.zone, title: "stranded" })
 
     // Remove the worktree directory after session creation to model a pruned worktree.
     yield* Effect.promise(() => fs.rm(deletedDir.path, { recursive: true, force: true }))

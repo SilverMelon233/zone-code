@@ -4,7 +4,7 @@ import { define } from "@zonecode/plugin/effect/plugin"
 import { Rpc } from "@zonecode/schema/rpc"
 import { Context, Effect, Layer, Schema } from "effect"
 import { HttpEffect, HttpRouter, HttpServer } from "effect/http"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { createEmbeddedRoutes } from "../src/routes"
 import { pluginsLoaded } from "./fixture/routes"
@@ -55,7 +55,7 @@ for (const method of ["handler", "schema"] as const) {
         .pipe(HttpEffect.toWebHandlerWith(context))
       yield* pluginsLoaded(context, directory.path)
       const url = new URL(`/api/rpc/broken/${method}`, "http://zonecode.local")
-      url.searchParams.set("location[directory]", directory.path)
+      url.searchParams.set("zone", directory.zone)
       const response = yield* Effect.promise(() =>
         handler(
           new Request(url, {

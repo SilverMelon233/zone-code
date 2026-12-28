@@ -432,7 +432,7 @@ describe("Identity", () => {
               cost: Money.USD.zero,
               tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
               time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
-              location: Location.Ref.make({ directory: AbsolutePath.make("/project") }),
+              zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
               model: Model.Ref.make({ providerID: Provider.ID.make(providerID), id: Model.ID.make("chat") }),
             }),
             () => Effect.succeed([]),

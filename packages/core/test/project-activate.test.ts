@@ -16,6 +16,7 @@ import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
 import { tempGlobalLayer } from "./fixture/global"
 import { testEffect } from "./lib/effect"
+import { localWorkspaceConnector } from "./fixture/location"
 
 const it = testEffect(Layer.empty)
 
@@ -41,8 +42,7 @@ describe("Project.activate throttling", () => {
       let currentNow = 100_000
       const layer = AppNodeBuilder.build(LayerNode.group([Database.node, Bus.node, Project.node]), [
         Global.node.replace(tempGlobalLayer),
-        Project.node.replace(Project.configured({ now: () => currentNow })),
-      ])
+        Project.node.replace(Project.configured({ now: () => currentNow })), localWorkspaceConnector ])
 
       yield* Effect.gen(function* () {
         const callerID = Fiber.getCurrent()?.id
@@ -94,14 +94,12 @@ describe("Project.activate throttling", () => {
     Effect.gen(function* () {
       const { tracer, activateSpans } = spanRecorder()
       let currentNow = 200_000
-      const targetRef = Location.Ref.make({ directory: AbsolutePath.make("/repo/one") })
-      const otherRef = Location.Ref.make({ directory: AbsolutePath.make("/repo/two") })
+      const targetRef = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/repo/one") })
 
       const layer = AppNodeBuilder.build(LayerNode.group([Bus.node, LocationLifecycle.node]), [
         Global.node.replace(tempGlobalLayer),
         Location.node.replace(Location.boundNode(targetRef)),
-        Project.node.replace(Project.configured({ now: () => currentNow })),
-      ])
+        Project.node.replace(Project.configured({ now: () => currentNow })), localWorkspaceConnector ])
 
       yield* Effect.gen(function* () {
         const bus = yield* Bus.Service
@@ -113,17 +111,17 @@ describe("Project.activate throttling", () => {
           yield* bus.publish(
             SessionEvent.Text.Delta,
             { sessionID, assistantMessageID: messageID, ordinal: NonNegativeInt.make(0), delta: "hi" },
-            { location: targetRef },
+            { zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/repo/one") }) },
           )
           yield* bus.publish(
             SessionEvent.AgentSelected,
             { sessionID, agent: Agent.ID.make("build") },
-            { location: otherRef },
+            { zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/repo/one") }) },
           )
           yield* bus.publish(
             SessionEvent.AgentSelected,
             { sessionID, agent: Agent.ID.make("build") },
-            { location: targetRef },
+            { zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/repo/one") }) },
           )
         }
         yield* Effect.yieldNow
@@ -133,7 +131,7 @@ describe("Project.activate throttling", () => {
         yield* bus.publish(
           SessionEvent.AgentSelected,
           { sessionID, agent: Agent.ID.make("build") },
-          { location: targetRef },
+          { zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/repo/one") }) },
         )
         yield* Effect.yieldNow
       }).pipe(Effect.provide(layer), Effect.provideService(Tracer.Tracer, tracer))

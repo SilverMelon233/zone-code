@@ -170,7 +170,7 @@ export const { use: useTabGroups, provider: TabGroupsProvider } = createSimpleCo
 
         const session = ctx?.data.session.get(tab.sessionId)
         const persistedInfo = tabs.info[key]
-        const directory = session?.location.directory ?? persistedInfo?.directory
+        const directory = session?.zone.directory ?? persistedInfo?.directory
 
         const project = session
           ? ctx?.projects.forSession(session)

@@ -41,7 +41,7 @@ export const Created = Event.durable({
   schema: {
     ...Base,
     projectID: Project.ID,
-    location: Location.Ref,
+    zone: Location.Ref,
     subpath: RelativePath.pipe(optional),
     parentID: SessionID.pipe(optional),
     slug: Schema.String,

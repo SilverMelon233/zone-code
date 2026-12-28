@@ -10,7 +10,7 @@ import {
   type PriorityQueueState,
 } from "./queue-machine"
 
-const location = { directory: "/repo" }
+const location = { zone: "repo", directory: "/repo" }
 
 const lookup = (key: string): DirectoryCacheEvent<string> => ({
   type: "lookup.requested",

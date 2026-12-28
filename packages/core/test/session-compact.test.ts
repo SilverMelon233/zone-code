@@ -8,12 +8,10 @@ import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Bus } from "@zonecode/core/bus"
-import { Location } from "@zonecode/core/location"
 import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { makeLocationServiceMap } from "./fixture/location-service-map"
 import type { LocationServices } from "@zonecode/core/location-services"
 import { Project } from "@zonecode/core/project"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionCompaction } from "@zonecode/core/session/compaction"
 import { SessionEvent } from "@zonecode/core/session/event"
@@ -26,8 +24,8 @@ import { Effect, Layer, Stream } from "effect"
 import { testEffect } from "./lib/effect"
 import { globalProjectNode } from "./lib/project"
 import { languageModel } from "../../ai/test/lib/model"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
-const location = Location.Ref.make({ directory: AbsolutePath.make("/project") })
 const model = languageModel({
   id: "summary-model",
   provider: "test",
@@ -71,9 +69,7 @@ const it = testEffect(
     [
       LocationServiceMap.node.replace(locations),
       Project.node.replace(globalProjectNode),
-      SessionExecution.node.replace(SessionExecution.noopLayer),
-    ],
-  ),
+      SessionExecution.node.replace(SessionExecution.noopLayer), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
 
 describe("Session.compact", () => {
@@ -82,7 +78,7 @@ describe("Session.compact", () => {
       requests = []
       const session = yield* Session.Service
       const bus = yield* Bus.Service
-      const created = yield* session.create({ location })
+      const created = yield* session.create({ zone: "test" })
 
       const messageID = SessionMessage.ID.create()
       yield* bus.publish(SessionEvent.InboxEnqueued, {
@@ -113,7 +109,7 @@ describe("Session.compact", () => {
       ])
       expect((yield* session.context(created.id)).find((message) => message.id === first.id)).toBeUndefined()
 
-      const queued = yield* session.create({ location })
+      const queued = yield* session.create({ zone: "test" })
       const queue = yield* session.compact({ sessionID: queued.id, delivery: "queue" })
       expect(queue).toMatchObject({ type: "compaction", delivery: "queue" })
     }),
@@ -122,7 +118,7 @@ describe("Session.compact", () => {
   it.effect("coalesces concurrent manual compaction", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
-      const created = yield* session.create({ location })
+      const created = yield* session.create({ zone: "test" })
       const admitted = yield* Effect.all(
         [SessionMessage.ID.create(), SessionMessage.ID.create()].map((id) =>
           session.compact({ id, sessionID: created.id }),
@@ -139,7 +135,7 @@ describe("Session.compact", () => {
     Effect.gen(function* () {
       const session = yield* Session.Service
       const bus = yield* Bus.Service
-      const created = yield* session.create({ location })
+      const created = yield* session.create({ zone: "test" })
       const messageID = SessionMessage.ID.create()
 
       yield* bus.publish(SessionEvent.InboxEnqueued, {

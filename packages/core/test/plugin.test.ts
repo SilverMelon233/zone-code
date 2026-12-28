@@ -278,7 +278,7 @@ it.effect("normalizes Promise plugin API inputs through JSON", () =>
         ...fromPromise({
           id: "promise-input",
           async setup(ctx) {
-            await ctx.session.create({ title: "Promise session", agent: undefined })
+            await ctx.session.create({ title: "Promise session", agent: undefined, zone: "workspace" })
             created.push(true)
           },
         }),
@@ -303,9 +303,9 @@ it.effect("creates child sessions from a plugin at the parent's location", () =>
         effect: (ctx) =>
           Effect.gen(function* () {
             const parent = yield* ctx.session
-              .create({ title: "Parent", metadata: { source: "parent" } })
+              .create({ title: "Parent", metadata: { source: "parent" }, zone: "workspace" })
               .pipe(Effect.orDie)
-            const child = yield* ctx.session.create({ parentID: parent.id, title: "Child" }).pipe(Effect.orDie)
+            const child = yield* ctx.session.create({ parentID: parent.id, title: "Child", zone: "workspace" }).pipe(Effect.orDie)
             yield* Deferred.succeed(created, { parentID: parent.id, childID: child.id })
           }),
       },
@@ -315,7 +315,7 @@ it.effect("creates child sessions from a plugin at the parent's location", () =>
     const parent = yield* sessions.get(ids.parentID)
     const child = yield* sessions.get(ids.childID)
 
-    expect(child).toMatchObject({ parentID: parent.id, location: parent.location, metadata: parent.metadata })
+    expect(child).toMatchObject({ parentID: parent.id, zone: parent.zone, metadata: parent.metadata })
   }),
 )
 

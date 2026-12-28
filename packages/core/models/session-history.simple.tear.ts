@@ -4,7 +4,6 @@ import { TestLLM } from "@zonecode/ai/testing"
 import { Agent } from "@zonecode/core/agent"
 import { BlobStore } from "@zonecode/core/blob-store"
 import { Bus } from "@zonecode/core/bus"
-import { CodeModeRepl } from "@zonecode/core/codemode/repl"
 import { Config } from "@zonecode/core/config"
 import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
@@ -68,9 +67,9 @@ export const SH_DIRS = ["sh-dir-0", "sh-dir-1"] as const
 export type ShDirSlot = (typeof SH_DIRS)[number]
 export const shSessionId = (slot: ShSlot): SessionSchema.ID => SessionSchema.ID.make(`ses_sh_${slot}`)
 export const shRef = (app: { readonly dir: (name: string) => string }, slot: ShDirSlot): Location.Ref =>
-  Location.Ref.make({ directory: AbsolutePath.make(app.dir(slot)) })
+  Location.Ref.make({ zone: "test", directory: AbsolutePath.make(app.dir(slot)) })
 export function shDirSlot(app: { readonly dir: (name: string) => string }, directory: string): ShDirSlot | null {
-  const target = LocationServiceMap.canonical(Location.Ref.make({ directory: AbsolutePath.make(directory) })).directory
+  const target = LocationServiceMap.canonical(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) })).directory
   for (const slot of SH_DIRS) if (LocationServiceMap.canonical(shRef(app, slot)).directory === target) return slot
   return null
 }
@@ -84,7 +83,6 @@ export type SessionHistoryServices =
   | Session.Service
   | SessionInbox.Service
   | SessionMove.Service
-  | CodeModeRepl.Service
   | SessionEnvironment.Service
 
 const shModel = languageModel({
@@ -152,7 +150,6 @@ export function buildSessionHistoryLayer(
       Job.node,
       SessionExecution.node,
       LocationActivity.node,
-      CodeModeRepl.node,
       SessionEnvironment.node,
     ]),
     [
@@ -260,7 +257,7 @@ export async function observeShSession(
       return {
         storePresent: info !== undefined,
         storeTitle: info?.title ?? null,
-        dirSlot: info ? shDirSlot(app, info.location.directory) : null,
+        dirSlot: info ? shDirSlot(app, info.zone.directory) : null,
         archived: info?.time.archived !== undefined,
         revertMsgId: info?.revert?.messageID ?? null,
         tableRowCount: tableRows.length,
@@ -289,7 +286,7 @@ export async function sessionHistoryAct(
       if (action.op === "sh:create") {
         const before = yield* store.get(sessionID)
         const title = app.nextId(`sh_t${action.slot}`)
-        const info = yield* sessions.create({ id: sessionID, location: shRef(app, "sh-dir-0"), title })
+        const info = yield* sessions.create({ id: sessionID, zone: "test", title })
         return {
           op: action.op,
           slot: action.slot,
@@ -297,7 +294,7 @@ export async function sessionHistoryAct(
           adopted: before !== undefined,
           reqTitle: title,
           title: info.title ?? null,
-          dirSlot: shDirSlot(app, info.location.directory),
+          dirSlot: shDirSlot(app, info.zone.directory),
         }
       }
       if (action.op === "sh:update") {

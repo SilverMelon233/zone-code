@@ -52,8 +52,8 @@ const grandchildID = Session.ID.make("ses_push_grandchild")
 const messageID = SessionMessage.ID.create()
 
 const idleID = Session.ID.make("ses_push_idle")
-const running = Location.Ref.make({ directory: AbsolutePath.make("/tmp/push") })
-const idle = Location.Ref.make({ directory: AbsolutePath.make("/tmp/push-idle") })
+const running = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/tmp/push") })
+const idle = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/tmp/push-idle") })
 
 const session = (id: Session.ID, title: string, parent?: Session.ID, location = running) =>
   Session.Info.make({
@@ -64,7 +64,7 @@ const session = (id: Session.ID, title: string, parent?: Session.ID, location = 
     cost: Money.USD.zero,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
-    location,
+    zone: location,
   })
 
 const sessions = new Map([

@@ -280,7 +280,7 @@ function createServerController(
   function withLocalMeta(project: Project): Project {
     if (project.id !== "global") return project
 
-    return { ...project, ...sync.child(project.worktree)[0].projectMeta }
+    return { ...project, ...(project.zone ? sync.child(project.zone, project.worktree)[0].projectMeta : {}) }
   }
 
   const list = createMemo(() => sync.data.project.map(withLocalMeta))
@@ -331,9 +331,8 @@ function createServerController(
 
   // Resolving a directory registers its project on the server; the list then reloads to include it, and the
   // project becomes this client's last used one.
-  function add(directory: string) {
+  function add(zone: string, directory = `/home/${zone}`) {
     // Every project must be a zone: zonecode's own filesystem is never a project.
-    const zone = /^\/home\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\/|$)/.exec(directory)?.[1]
     if (!zone) {
       showToast({
         variant: "error",
@@ -344,7 +343,7 @@ function createServerController(
       return Promise.resolve(undefined)
     }
     return sdk.api.location
-      .get({ location: { directory } })
+      .get({ zone })
       .then(async (location) => {
         await sync.project.refresh()
         projects.touch(location.project.id)

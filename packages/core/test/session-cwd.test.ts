@@ -51,7 +51,7 @@ import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { tempGlobalLayer } from "./fixture/global"
 import { makeWorker } from "./fixture/machine-worker"
 import { promptLocationNode } from "./fixture/prompt-location"
-import { location } from "./fixture/location"
+import { location, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "./fixture/location"
 import { globalProjectNode } from "./lib/project"
 import { permissionLayer } from "./lib/permission"
 import { testEffect } from "./lib/effect"
@@ -77,13 +77,12 @@ const state = testEffect(
       // Virtual directories have nothing to check on disk.
       Environments.node.replace(
         Layer.mock(Environments.Service, { availability: () => Effect.succeed({ _tag: "Cold" }) }),
-      ),
-    ],
-  ),
+      ), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
 )
 
-const local = Location.Ref.make({ directory: AbsolutePath.make("/project") })
 const gpu = Environment.ID.make("gpu")
+const cwdZone = "cwdtest"
+const cwdRoot = "/home/cwdtest"
 const gpuCwd = { absolute: AbsolutePath.make("/work/app"), environment: { id: gpu } }
 const otherGpuCwd = { absolute: AbsolutePath.make("/work/other"), environment: { id: gpu } }
 
@@ -91,7 +90,7 @@ describe("Session cwd", () => {
   state.effect("creates a session with a cwd and leaves Session.Info metadata clean", () =>
     Effect.gen(function* () {
       const sessions = yield* Session.Service
-      const created = yield* sessions.create({ location: local, cwd: gpuCwd })
+      const created = yield* sessions.create({ zone: cwdZone, cwd: gpuCwd })
 
       expect(yield* sessions.cwd(created.id)).toEqual(gpuCwd)
       expect(created.metadata).toBeUndefined()
@@ -102,7 +101,7 @@ describe("Session cwd", () => {
   state.effect("sets and clears a session's cwd", () =>
     Effect.gen(function* () {
       const sessions = yield* Session.Service
-      const created = yield* sessions.create({ location: local })
+      const created = yield* sessions.create({ zone: cwdZone })
       expect(yield* sessions.cwd(created.id)).toBeUndefined()
 
       yield* sessions.setCwd({ sessionID: created.id, cwd: gpuCwd })
@@ -116,7 +115,7 @@ describe("Session cwd", () => {
   state.effect("lets a child inherit its parent's cwd, and overrides it when given one", () =>
     Effect.gen(function* () {
       const sessions = yield* Session.Service
-      const parent = yield* sessions.create({ location: local, cwd: gpuCwd })
+      const parent = yield* sessions.create({ zone: cwdZone, cwd: gpuCwd })
       const inheriting = yield* sessions.create({ parentID: parent.id })
       const overriding = yield* sessions.create({ parentID: parent.id, cwd: otherGpuCwd })
 
@@ -131,7 +130,7 @@ describe("Session cwd", () => {
   state.effect("keeps experimental cwd isolated from caller metadata updates", () =>
     Effect.gen(function* () {
       const sessions = yield* Session.Service
-      const created = yield* sessions.create({ location: local, cwd: gpuCwd, metadata: { source: "test" } })
+      const created = yield* sessions.create({ zone: cwdZone, cwd: gpuCwd, metadata: { source: "test" } })
       expect(yield* sessions.cwd(created.id)).toEqual(gpuCwd)
       expect(created.metadata).toEqual({ source: "test" })
 
@@ -157,12 +156,12 @@ describe("Session cwd in a workspace environment", () => {
       const sessions = yield* Session.Service
       const sandbox = Environment.workspace(Workspace.ID.make("wrk_cwd_test"), Environment.makeMemoryDriver())
       const fromLocal = yield* sessions.create({
-        location: local,
+        zone: "test",
         cwd: { absolute: AbsolutePath.make("/project/src"), environment: { id: Environment.localID } },
       })
-      const fromMachine = yield* sessions.create({ location: local, cwd: gpuCwd })
+      const fromMachine = yield* sessions.create({ zone: cwdZone, cwd: gpuCwd })
       const own = yield* sessions.create({
-        location: local,
+        zone: "test",
         cwd: { absolute: AbsolutePath.make("/workspace/app"), environment: { id: sandbox.id } },
       })
       const current = (id: Session.ID) =>
@@ -251,7 +250,7 @@ const graph = (fixture: Fixture, realPermissions = false) =>
       Location.node.replace(
         Layer.succeed(
           Location.Service,
-          Location.Service.of(location({ directory: AbsolutePath.make(fixture.directory) })),
+          Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(fixture.directory) })),
         ),
       ),
       AppProcess.node.replace(
@@ -280,9 +279,7 @@ const graph = (fixture: Fixture, realPermissions = false) =>
           ]),
       Session.node.replace(Layer.mock(Session.Service, { revert })),
       Config.node.replace(Config.testLayer()),
-      Global.node.replace(tempGlobalLayer),
-    ],
-  )
+      Global.node.replace(tempGlobalLayer), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ])
 
 const fixture = (directory: string): Fixture => ({ directory, assertions: [], processes: [] })
 
@@ -305,10 +302,11 @@ const bytes = (value: string) => new TextEncoder().encode(value)
 const external = (items: Permission.AssertInput[]) => items.filter((item) => item.action === "external_directory")
 
 const withSessionRow = (
-  directory: string,
+  _directory: string,
   cwd?: { readonly absolute: AbsolutePath; readonly environment: { id: Environment.ID } },
 ) =>
   Effect.gen(function* () {
+    const directory = cwdRoot
     const database = yield* Database.Service
     yield* database.db
       .insert(ProjectTable)

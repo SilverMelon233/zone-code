@@ -12,12 +12,13 @@ import { TestLLM } from "@zonecode/ai/testing"
 import { Agent } from "@zonecode/core/agent"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { LayerNodePlatform } from "@zonecode/core/effect/app-node-platform"
+import { makeLocationNode } from "@zonecode/util/effect/app-node"
+import { Environment } from "@zonecode/core/environment/index"
 import { Watcher } from "@zonecode/core/filesystem/watcher"
 import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { Model } from "@zonecode/core/model"
 import { Plugin } from "@zonecode/core/plugin"
 import { Provider } from "@zonecode/core/provider"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
 import { gitExecutable } from "@zonecode/core/util/git-executable"
@@ -27,9 +28,10 @@ import { Global } from "@zonecode/util/global"
 import { tempGlobalLayer } from "./fixture/global"
 import { initRepo } from "./fixture/git"
 import { offlineModels } from "./fixture/models"
-import { tmpdirScoped } from "./fixture/tmpdir"
+import { localWorkspaceConnector } from "./fixture/location"
 import { testEffect } from "./lib/effect"
 import { languageModel } from "../../ai/test/lib/model"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 const counters = { catalogLookups: 0, azureModelEdits: 0, gitSpawns: [] as string[], gitLookups: 0 }
 
@@ -141,7 +143,17 @@ const it = testEffect(
       ),
       countingSpawner,
       countingModels,
-    ]),
+      localWorkspaceConnector,
+      Environment.node.replace(
+        makeLocationNode({
+          service: Environment.Service,
+          layer: Layer.effect(
+            Environment.Service,
+            Effect.map(ChildProcessSpawner.ChildProcessSpawner, (spawner) => Environment.local(spawner)),
+          ),
+          deps: [CrossSpawnSpawner.node],
+        }),
+      ), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
   ),
 )
 
@@ -163,10 +175,10 @@ const expected = {
 describe("boot work", () => {
   it.live("counts catalog lookups, Azure model edits and git spawns over a cold boot and one turn", () =>
     Effect.gen(function* () {
-      const tmp = yield* tmpdirScoped()
-      yield* Effect.promise(() => initRepo(tmp.path))
+      const root = "/home/test"
+      yield* Effect.promise(() => initRepo(root))
       yield* Effect.promise(() =>
-        Bun.write(path.join(tmp.path, "zonecode.json"), JSON.stringify({ providers: { azure: {} } })),
+        Bun.write(path.join(root, "zonecode.json"), JSON.stringify({ providers: { azure: {} } })),
       )
       const executable = gitExecutable()
       counters.gitSpawns = []
@@ -176,11 +188,11 @@ describe("boot work", () => {
       const sessions = yield* Session.Service
       const locations = yield* LocationServiceMap.Service
       const session = yield* sessions.create({
-        location: { directory: AbsolutePath.make(tmp.path) },
+        zone: "test",
         agent: Agent.ID.make("build"),
         model: Model.Ref.make({ id: Model.ID.make("boot"), providerID: Provider.ID.make("test") }),
       })
-      const location = locations.get(session.location)
+      const location = locations.get(session.zone)
       yield* Plugin.Service.use((plugins) => plugins.awaitActivation).pipe(Effect.provide(location))
       const boot = counters.gitSpawns.length
 

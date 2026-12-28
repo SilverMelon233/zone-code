@@ -4,6 +4,7 @@ import { TestClock } from "effect/testing"
 import { KV } from "@zonecode/core/kv"
 import { Bus } from "@zonecode/core/bus"
 import { WebSearch } from "@zonecode/core/websearch"
+import { Location } from "@zonecode/core/location"
 import { Session } from "@zonecode/schema/session"
 import { SessionEvent } from "@zonecode/schema/session-event"
 import { Project } from "@zonecode/schema/project"
@@ -538,7 +539,7 @@ describe("WebSearch", () => {
           ? bus.publish(SessionEvent.Deleted, { sessionID: firstSession })
           : bus.publish(SessionEvent.Moved, {
               sessionID: firstSession,
-              location: { directory: AbsolutePath.make("/moved") },
+              zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
               projectID: Project.ID.global,
             })
         yield* Effect.yieldNow

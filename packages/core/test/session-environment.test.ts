@@ -4,8 +4,9 @@ import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { Session } from "@zonecode/core/session"
 import { SessionEnvironment } from "@zonecode/core/session/environment"
 import { testEffect } from "./lib/effect"
+import { localWorkspaceConnector } from "./fixture/location"
 
-const it = testEffect(AppNodeBuilder.build(SessionEnvironment.node))
+const it = testEffect(AppNodeBuilder.build(SessionEnvironment.node, [localWorkspaceConnector]))
 
 describe("SessionEnvironment", () => {
   it.effect("stores replacement snapshots by session", () =>

@@ -112,8 +112,8 @@ serviceIt.live("refreshes changed manifests", () =>
         yield* wellknown.add(server.url.origin)
         expect(yield* wellknown.refresh()).toBe(false)
 
-        const a = Location.Service.of(location({ directory: AbsolutePath.make("/fixture/a") }))
-        const b = Location.Service.of(location({ directory: AbsolutePath.make("/fixture/b") }))
+        const a = Location.Service.of(location({ zone: "test", directory: AbsolutePath.make("/fixture/a") }))
+        const b = Location.Service.of(location({ zone: "test", directory: AbsolutePath.make("/fixture/b") }))
         const changed = yield* bus
           .subscribe(WellKnown.Event.Updated)
           .pipe(

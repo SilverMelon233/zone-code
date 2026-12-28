@@ -81,15 +81,17 @@ export function inferHomeDirectory(path: string) {
   return path.includes("\\") ? match[1]!.replaceAll("/", "\\") : match[1]!
 }
 
-export const loadPathQuery = (scope: ServerScope, directory: string | null, api: LocationApi) =>
+export const loadPathQuery = (scope: ServerScope, zone: string | null, api: LocationApi) =>
   queryOptions<Path>({
-    queryKey: [scope, directory, "path"],
-    queryFn: () =>
-      api.get(directory ? { location: { directory } } : undefined).then((location) => ({
+    queryKey: [scope, zone, "path"],
+    queryFn: () => {
+      if (!zone) return Promise.resolve({ state: "", config: "", worktree: "", directory: "", home: "" })
+      return api.get({ zone }).then((location) => ({
         state: "",
         config: "",
         worktree: location.project.directory,
         directory: location.directory,
         home: inferHomeDirectory(location.directory) || inferHomeDirectory(location.project.directory),
-      })),
+      }))
+    },
   })

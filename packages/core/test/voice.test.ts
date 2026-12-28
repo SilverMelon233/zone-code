@@ -61,7 +61,7 @@ const modelsDev = Layer.mock(ModelsDev.Service, {
         ],
         xai: [voice("grok-voice-3.0", "Grok Voice 3.0", "realtime", "2026-10-14")],
         google: [voice("gemini-3.8-live", "Gemini 3.8 Live", "bidi-generate-content", "2026-09-15")],
-        zonecode: [voice("gpt-live-1", "GPT-Live 1", "live", "2026-09-10")],
+        opencode: [voice("gpt-live-1", "GPT-Live 1", "live", "2026-09-10")],
       }).map(([id, voices]) => ({
         info: {
           id: Provider.ID.make(id),
@@ -91,7 +91,7 @@ const onModels = [
   realtime("openai", "gpt-realtime-2.1", "GPT-Realtime-2.1"),
   realtime("xai", "grok-voice-3.0", "Grok Voice 3.0"),
   realtime("google", "gemini-3.8-live", "Gemini 3.8 Live"),
-  realtime("zonecode", "gpt-live-1", "GPT-Live 1", "https://zonecode.ai/inference/openai/v1"),
+  realtime("opencode", "gpt-live-1", "GPT-Live 1", "https://opencode.ai/inference/openai/v1"),
 ]
 
 const mockModels = (models: readonly Model.Info[] = onModels) =>
@@ -213,10 +213,10 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const requests: HttpClientRequest.HttpClientRequest[] = []
-      const zonecode = { zonecode: [credential("console", "oauth")] }
+      const zonecode = { opencode: [credential("console", "oauth")] }
 
       yield* start("gpt-live-1", { openai: [credential("chatgpt", "oauth")], ...zonecode }, requests)
-      yield* start("gpt-live-1", { zonecode: [{ type: "env", name: "OPENCODE_API_KEY" }] }, requests)
+      yield* start("gpt-live-1", { opencode: [{ type: "env", name: "OPENCODE_API_KEY" }] }, requests)
       yield* start("gpt-live-1", { openai: [credential("active", "key")], ...zonecode }, requests)
       expect(
         requests.map((req): (string | undefined)[] => [
@@ -225,8 +225,8 @@ it.effect(
           req.headers["x-zonecode-org-id"],
         ]),
       ).toEqual([
-        ["https://zonecode.ai/inference/openai/v1/live/sessions", "Bearer console-access", "wrk_console"],
-        ["https://zonecode.ai/inference/openai/v1/live/sessions", "Bearer zonecode-env-key", undefined],
+        ["https://opencode.ai/inference/openai/v1/live/sessions", "Bearer console-access", "wrk_console"],
+        ["https://opencode.ai/inference/openai/v1/live/sessions", "Bearer zonecode-env-key", undefined],
         ["https://api.openai.com/v1/live/sessions", "Bearer sk-active", undefined],
       ])
 
@@ -336,10 +336,10 @@ it.effect("lists voice models with availability and default without resolving cr
     })
 
     expect(
-      yield* summary({ openai: [credential("chatgpt", "oauth")], zonecode: [credential("console", "oauth")] }),
+      yield* summary({ openai: [credential("chatgpt", "oauth")], opencode: [credential("console", "oauth")] }),
     ).toEqual({
       models: [
-        ["gpt-live-1", "zonecode", true],
+        ["gpt-live-1", "opencode", true],
         ["gpt-realtime-2.1", "openai", false],
         ["grok-voice-3.0", "xai", false],
         ["gemini-3.8-live", "google", false],
@@ -363,18 +363,18 @@ it.effect("lists voice models with availability and default without resolving cr
 it.effect("offers hosted GPT-Live only while its config leaves it on, at the URL config gives it", () =>
   Effect.gen(function* () {
     const requests: HttpClientRequest.HttpClientRequest[] = []
-    const zonecode = { zonecode: [credential("console", "oauth")] }
-    const others = onModels.filter((model) => model.providerID !== "zonecode")
+    const zonecode = { opencode: [credential("console", "oauth")] }
+    const others = onModels.filter((model) => model.providerID !== "opencode")
     const list = (models: readonly Model.Info[]) =>
       Effect.flatMap(Voice.Service, (voice) => voice.models()).pipe(
-        Effect.map((result) => result.models.filter((item) => item.provider === "zonecode").map((item) => item.model)),
+        Effect.map((result) => result.models.filter((item) => item.provider === "opencode").map((item) => item.model)),
         Effect.provide(
           Voice.layer.pipe(
             Layer.provide(
               Layer.mergeAll(
                 modelsDev,
                 mockModels(models),
-                mockIntegration((id) => (id === "zonecode" ? zonecode.zonecode : [])),
+                mockIntegration((id) => (id === "opencode" ? zonecode.opencode : [])),
                 Layer.succeed(
                   AIHttpClient,
                   HttpClient.make(() => Effect.die("Unexpected HTTP request")),
@@ -390,7 +390,7 @@ it.effect("offers hosted GPT-Live only while its config leaves it on, at the URL
     const off = yield* start("gpt-live-1", zonecode, requests, others).pipe(Effect.flip)
     expect(off).toMatchObject({ _tag: "Voice.InvalidRequestError" })
 
-    const dev = realtime("zonecode", "gpt-live-1", "GPT-Live 1", "https://console.dev.example/inference/openai/v1")
+    const dev = realtime("opencode", "gpt-live-1", "GPT-Live 1", "https://console.dev.example/inference/openai/v1")
     expect(yield* list([...others, dev])).toEqual(["gpt-live-1"])
     yield* start("gpt-live-1", zonecode, requests, [...others, dev])
     expect(requests.map((req) => req.url)).toEqual(["https://console.dev.example/inference/openai/v1/live/sessions"])
@@ -537,13 +537,13 @@ it.effect("offers and connects custom gateway and keyless local realtime models"
 
     // OAuth credentials must never be forwarded under `auth: "direct"`.
     const oauthDirectModel: Model.Info = {
-      ...Model.Info.default(Provider.ID.make("zonecode"), Model.ID.make("gpt-live-1")),
+      ...Model.Info.default(Provider.ID.make("opencode"), Model.ID.make("gpt-live-1")),
       type: "realtime",
       name: "GPT-Live 1",
       realtime: { protocol: "openai-live", transports: ["webrtc"], auth: "direct" },
-      settings: { baseURL: "https://zonecode.ai/inference/openai/v1" },
+      settings: { baseURL: "https://opencode.ai/inference/openai/v1" },
     }
-    const oauthDirectRejected = yield* start("gpt-live-1", { zonecode: [credential("console", "oauth")] }, requests, [
+    const oauthDirectRejected = yield* start("gpt-live-1", { opencode: [credential("console", "oauth")] }, requests, [
       oauthDirectModel,
     ]).pipe(Effect.flip)
     expect(oauthDirectRejected).toMatchObject({ _tag: "Voice.UnavailableError", service: "openai" })
@@ -604,7 +604,7 @@ it.effect("does not let a local OpenAI key shadow OpenCode Console realtime mode
   Effect.gen(function* () {
     const requests: HttpClientRequest.HttpClientRequest[] = []
     const consoleLive: Model.Info = {
-      ...Model.Info.default(Provider.ID.make("zonecode"), Model.ID.make("gpt-live-1.1")),
+      ...Model.Info.default(Provider.ID.make("opencode"), Model.ID.make("gpt-live-1.1")),
       type: "realtime",
       name: "Console GPT-Live 1.1",
       realtime: { protocol: "openai-live", transports: ["webrtc"] },
@@ -612,7 +612,7 @@ it.effect("does not let a local OpenAI key shadow OpenCode Console realtime mode
     }
     const connections = {
       openai: [credential("active", "key")],
-      zonecode: [credential("console", "oauth")],
+      opencode: [credential("console", "oauth")],
     }
     const layer = Voice.layer.pipe(
       Layer.provide(
@@ -638,25 +638,25 @@ it.effect("does not let a local OpenAI key shadow OpenCode Console realtime mode
     )
 
     const listed = yield* Effect.flatMap(Voice.Service, (voice) => voice.models()).pipe(Effect.provide(layer))
-    expect(listed.default).toBe("zonecode/gpt-live-1.1")
+    expect(listed.default).toBe("opencode/gpt-live-1.1")
     expect(
       listed.models
         .filter((item) => item.engine === "openai-live")
         .map((item) => [item.model, item.provider, item.available]),
     ).toEqual([
-      ["zonecode/gpt-live-1.1", "zonecode", true],
+      ["opencode/gpt-live-1.1", "opencode", true],
       ["gpt-live-1.1", "openai", true],
       ["gpt-live-1", "openai", true],
-      ["zonecode/gpt-live-1", "zonecode", true],
+      ["opencode/gpt-live-1", "opencode", true],
     ])
 
     // Console's configured realtime model connects using Console OAuth and org header even when OpenAI key is set.
     yield* Effect.flatMap(Voice.Service, (voice) =>
-      voice.session({ model: "zonecode/gpt-live-1.1", transport: { type: "webrtc", sdp: "v=0" } }),
+      voice.session({ model: "opencode/gpt-live-1.1", transport: { type: "webrtc", sdp: "v=0" } }),
     ).pipe(Effect.provide(layer))
     // Console's models.dev hosted model is also directly reachable alongside OpenAI's bare model.
     yield* Effect.flatMap(Voice.Service, (voice) =>
-      voice.session({ model: "zonecode/gpt-live-1", transport: { type: "webrtc", sdp: "v=0" } }),
+      voice.session({ model: "opencode/gpt-live-1", transport: { type: "webrtc", sdp: "v=0" } }),
     ).pipe(Effect.provide(layer))
     yield* Effect.flatMap(Voice.Service, (voice) =>
       voice.session({ model: "gpt-live-1", transport: { type: "webrtc", sdp: "v=0" } }),
@@ -669,7 +669,7 @@ it.effect("does not let a local OpenAI key shadow OpenCode Console realtime mode
       ]),
     ).toEqual([
       ["https://live.console.example/v1/live/sessions", "Bearer console-access", "wrk_console"],
-      ["https://zonecode.ai/inference/openai/v1/live/sessions", "Bearer console-access", "wrk_console"],
+      ["https://opencode.ai/inference/openai/v1/live/sessions", "Bearer console-access", "wrk_console"],
       ["https://api.openai.com/v1/live/sessions", "Bearer sk-active", undefined],
     ])
   }),

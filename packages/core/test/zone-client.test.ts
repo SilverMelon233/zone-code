@@ -12,8 +12,8 @@ describe("zone-daemon client", () => {
   })
 
   test("maps zone names back to workspace IDs", () => {
-    expect(ZoneDaemon.workspaceOfZone("zone001")).toBe("wrk_zone_zone001")
-    expect(ZoneDaemon.workspaceOfZone("web")).toBe("wrk_zone_web")
+    expect(ZoneDaemon.workspaceOfZone("zone001")).toBe("zone:zone001")
+    expect(ZoneDaemon.workspaceOfZone("web")).toBe("zone:web")
   })
 
   test("reads zone_daemon url and token from zonecode.jsonc", () => {

@@ -15,9 +15,9 @@ import {
   type SessionRouteView,
 } from "./resolution-machine"
 
-type Session = { id: string; title?: string; location: { directory: string } }
+type Session = { id: string; title?: string; zone: { zone: string; directory: string } }
 
-type Pending = { draft: { directory: string } }
+type Pending = { draft: { zone: string; directory: string } }
 
 type Event = SessionResolutionEvent<Session, string, Pending>
 
@@ -25,7 +25,7 @@ type State = SessionResolutionState<Session, string, Pending>
 
 const target = (sessionID: string, scope = "server-a") => ({ scope, sessionID })
 
-const info = (id: string, title?: string): Session => ({ id, title, location: { directory: `/work/${id}` } })
+const info = (id: string, title?: string): Session => ({ id, title, zone: { zone: id, directory: `/work/${id}` } })
 
 const timer = (attempt: number) => ({ type: "timer.start", attempt, delayMs: SESSION_RESOLUTION_TIMEOUT_MS }) as const
 
@@ -141,7 +141,7 @@ test.each<{ name: string; event: Event; effects: SessionResolutionEffect<string>
   },
   {
     name: "a pending session loads nothing while its promotion creates it",
-    event: open("ses_a", { pending: { draft: { directory: "/draft" } } }),
+    event: open("ses_a", { pending: { draft: { zone: "draft", directory: "/draft" } } }),
     effects: [],
   },
 ])("$name", ({ event, effects }) => {
@@ -190,7 +190,7 @@ test("unmounting ignores later results and stops the resolution timeout", () => 
 // The route showed the preparing screen outside the machine, so a server that turned out to be incompatible while a
 // new session was being created stayed on "Creating worktree" instead of saying so.
 test("an incompatible server wins over a session that is still being prepared", () => {
-  const pending = { draft: { directory: "/draft" } }
+  const pending = { draft: { zone: "draft", directory: "/draft" } }
   const preparing = replay([open("ses_a", { pending })])
   expect(preparing.state).toEqual({ status: "preparing", target: target("ses_a"), pending, attempt: 1 })
 
@@ -208,7 +208,7 @@ test("an incompatible server wins over a session that is still being prepared", 
 // The created session reached the cache before the promotion settled, so the route briefly had both a pending
 // session and a cached one: the model picker read neither directory, and the session counted as viewed early.
 test("a prepared session stays prepared until its promotion settles, then shows without resolving", () => {
-  const pending = { draft: { directory: "/draft" } }
+  const pending = { draft: { zone: "draft", directory: "/draft" } }
   const preparing = replay([open("ses_a", { pending })])
   const created = info("ses_a")
 
@@ -224,18 +224,18 @@ test("a prepared session stays prepared until its promotion settles, then shows 
     expect(next.state).toBe(preparing.state)
     expect(next.effects).toEqual([])
   })
-  expect(sessionModelDirectory(preparing.state)).toBe("/draft")
+  expect(sessionModelDirectory(preparing.state)).toBe("draft")
   expect(viewedSessionID(sessionRouteView(preparing.state, { type: "healthy" }))).toBeUndefined()
 
   const settled = transitionSessionResolution(preparing.state, settledPending("ses_a", { cached: created }))
   expect(settled.state).toEqual({ status: "ready", target: target("ses_a"), session: created, attempt: 2 })
   expect(types(settled.effects)).toEqual(["sync.transcript", "sync.metadata"])
-  expect(sessionModelDirectory(settled.state)).toBe("/work/ses_a")
+  expect(sessionModelDirectory(settled.state)).toBe("ses_a")
   expect(viewedSessionID(sessionRouteView(settled.state, { type: "healthy" }))).toBe("ses_a")
 })
 
 test("a promotion that settles before the session is cached resolves it", () => {
-  const preparing = replay([open("ses_a", { pending: { draft: { directory: "/draft" } } })])
+  const preparing = replay([open("ses_a", { pending: { draft: { zone: "draft", directory: "/draft" } } })])
   const settled = transitionSessionResolution(preparing.state, settledPending("ses_a"))
   expect(settled.state).toEqual({ status: "resolving", target: target("ses_a"), attempt: 2 })
   expect(settled.effects).toEqual([
@@ -346,7 +346,7 @@ test.each<{ name: string; event: Event }>([
     event: {
       type: "pending.changed",
       target: target("ses_a"),
-      pending: { draft: { directory: "/draft" } },
+      pending: { draft: { zone: "draft", directory: "/draft" } },
       cached: undefined,
       connected: true,
       refresh: true,

@@ -5,7 +5,7 @@ import { Config } from "@zonecode/core/config"
 import { Generate } from "@zonecode/core/generate"
 import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { Effect, Layer, Predicate, Stream } from "effect"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
+import { tmpdir } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
@@ -52,8 +52,8 @@ it.live("uses base configuration without depending on process.cwd()", () =>
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-generate-endpoint-")))
     const global = path.join(tmp.path, "global")
-    const project = path.join(tmp.path, "project")
-    yield* Effect.promise(() => Promise.all([fs.mkdir(global), fs.mkdir(project)]))
+    const project = tmp.path
+    yield* Effect.promise(() => Promise.all([fs.mkdir(global, { recursive: true })]))
     yield* Effect.promise(() =>
       Promise.all([
         fs.writeFile(path.join(global, "zonecode.json"), JSON.stringify({ model: "base/default" })),
@@ -76,7 +76,7 @@ it.live("uses base configuration without depending on process.cwd()", () =>
     })
 
     const legacy = new URL("http://zonecode.local/api/experimental/generate/text")
-    legacy.searchParams.set("location[directory]", project)
+    legacy.searchParams.set("zone", tmp.zone)
     expect(yield* request(handler, legacy)).toEqual({
       model: { providerID: "base", model: "default" },
     })

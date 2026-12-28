@@ -107,7 +107,7 @@ export function ProjectSessionRow(props: {
     return current.data.session
       .remove(props.session.id)
       .then(() => {
-        notifySessionTabsRemoved({ server, directory: props.session.location.directory, sessionIDs: ids })
+        notifySessionTabsRemoved({ server, directory: props.session.zone.directory, sessionIDs: ids })
       })
       .finally(() => {
         void queryClient.invalidateQueries({ queryKey: ["home-sessions", conn], exact: true })

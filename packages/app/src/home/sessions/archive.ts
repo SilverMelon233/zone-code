@@ -2,7 +2,7 @@ import { notifySessionTabsRemoved } from "@/shell/titlebar/session-events"
 import type { ServerConnection } from "@/runtime/server/registry"
 import type { SessionInfo } from "@zonecode/client/promise"
 
-type HomeSession = Pick<SessionInfo, "id" | "location">
+type HomeSession = Pick<SessionInfo, "id" | "zone">
 
 export async function archiveHomeSession(input: {
   server: ServerConnection.Key
@@ -17,7 +17,7 @@ export async function archiveHomeSession(input: {
       input.remove()
       notifySessionTabsRemoved({
         server: input.server,
-        directory: input.session.location.directory,
+        directory: input.session.zone.directory,
         sessionIDs: [input.session.id],
       })
     })

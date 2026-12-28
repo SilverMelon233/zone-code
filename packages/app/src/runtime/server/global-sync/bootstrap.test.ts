@@ -116,20 +116,20 @@ describe("query keys", () => {
       get: async (input?: LocationGetInput) => {
         calls.push(input)
 
-        return { directory: "/repo/subpath", project: { id: "project", directory: "/repo" } }
+        return { zone: "repo", directory: "/home/repo", project: { id: "project", directory: "/repo" } }
       },
     } as ServerApi["location"]
 
     // SAFETY: a remote server's scope is its origin string, which is how the app scopes it.
     const remote = "https://debian.example" as typeof ServerScope.local
 
-    expect([...loadPathQuery(ServerScope.local, "/repo", location).queryKey]).toEqual(["local", "/repo", "path"])
-    expect([...loadPathQuery(remote, "/repo", location).queryKey]).toEqual(["https://debian.example", "/repo", "path"])
+    expect([...loadPathQuery(ServerScope.local, "repo", location).queryKey]).toEqual(["local", "repo", "path"])
+    expect([...loadPathQuery(remote, "repo", location).queryKey]).toEqual(["https://debian.example", "repo", "path"])
 
-    const result = await new QueryClient().fetchQuery(loadPathQuery(ServerScope.local, "/repo/subpath", location))
+    const result = await new QueryClient().fetchQuery(loadPathQuery(ServerScope.local, "repo", location))
 
-    expect(calls).toEqual([{ location: { directory: "/repo/subpath" } }])
-    expect(result).toMatchObject({ directory: "/repo/subpath", worktree: "/repo" })
+    expect(calls).toEqual([{ zone: "repo" }])
+    expect(result).toMatchObject({ directory: "/home/repo", worktree: "/repo" })
     expect(inferHomeDirectory("/Users/kamil/Developer/zonecode")).toBe("/Users/kamil")
     expect(inferHomeDirectory("/home/ubuntu/workspace/repo")).toBe("/home/ubuntu")
     expect(inferHomeDirectory("C:\\Users\\luke\\repo")).toBe("C:\\Users\\luke")

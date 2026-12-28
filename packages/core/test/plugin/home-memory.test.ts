@@ -13,6 +13,9 @@ import { Plugin } from "@zonecode/core/plugin"
 import { PluginHost } from "@zonecode/core/plugin/host"
 import { HomeMemoryPlugin } from "@zonecode/core/plugin/home-memory"
 import { SessionMessage } from "@zonecode/core/session/message"
+import { Environment } from "@zonecode/core/environment/index"
+import { CrossSpawnSpawner } from "@zonecode/util/cross-spawn-spawner"
+import { ChildProcessSpawner } from "effect/process"
 import { SessionTable } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../../src/session/message-table.js"
 import { SessionExecution } from "@zonecode/core/session/execution"
@@ -24,7 +27,7 @@ import { SessionID } from "@zonecode/schema/session-id"
 import { SdkPlugins } from "@zonecode/core/plugin/sdk"
 import { Reference } from "@zonecode/core/reference"
 import { AbsolutePath } from "@zonecode/core/schema"
-import { makeGlobalNode } from "@zonecode/util/effect/app-node"
+import { makeGlobalNode, makeLocationNode } from "@zonecode/util/effect/app-node"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
 import { Npm } from "@zonecode/util/npm"
@@ -35,6 +38,7 @@ import { offlineModels } from "../fixture/models"
 import { tmpdirScoped } from "../fixture/tmpdir"
 import { testEffect } from "../lib/effect"
 import { makeLocationServiceMap } from "../fixture/location-service-map"
+import { localWorkspaceConnector, memoryWorkspaceNode, memoryWorkspaceProviderNode } from "../fixture/location"
 
 const unexpected = (pkg: string) =>
   Effect.fail(new Npm.InstallFailedError({ add: [pkg], dir: "", cause: new Error(`Unexpected Npm call: ${pkg}`) }))
@@ -53,6 +57,9 @@ const instances = makeGlobalNode({
         App.node.replace(App.configured({ channel: "dev" })),
         Global.node.replace(Layer.succeed(Global.Service, global)),
         offlineModels,
+        localWorkspaceConnector,
+        memoryWorkspaceNode,
+        memoryWorkspaceProviderNode,
         Npm.node.replace(
           Layer.succeed(
             Npm.Service,
@@ -68,9 +75,19 @@ const instances = makeGlobalNode({
           ),
         ),
         SessionExecution.node.replace(SessionExecution.noopLayer),
+        Environment.node.replace(
+          makeLocationNode({
+            service: Environment.Service,
+            layer: Layer.effect(
+              Environment.Service,
+              Effect.map(ChildProcessSpawner.ChildProcessSpawner, (spawner) => Environment.local(spawner)),
+            ),
+            deps: [CrossSpawnSpawner.node],
+          }),
+        ),
         LocationServiceMap.node.replace(Layer.succeed(LocationServiceMap.Service, map)),
         Instance.node.replace(
-          Layer.succeed(Instance.Service, { provide: (session) => Effect.provide(map.get(session.location)) }),
+          Layer.succeed(Instance.Service, { provide: (session) => Effect.provide(map.get(session.zone)) }),
         ),
       ]
       return map
@@ -97,7 +114,7 @@ const references = (directory: string) =>
       return { list: yield* service.list(), project: location.project.id }
     }).pipe(
       Effect.scoped,
-      Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory) }))),
+      Effect.provide(locations.get(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) }))),
     )
   })
 
@@ -110,7 +127,6 @@ describe("HomeMemoryPlugin", () => {
       const homeMemory = homeResult.list.find((reference) => reference.name === "files")
       const projectMemory = projectResult.list.find((reference) => reference.name === "files")
       const directory = homeMemory?.path ?? ""
-
       expect(directory.endsWith(path.join("data", "files"))).toBe(true)
       expect(projectMemory?.path).toBe(homeMemory?.path)
       expect(homeMemory?.description).toContain(path.join(directory, "memory", "projects"))
@@ -180,7 +196,7 @@ describe("HomeMemoryPlugin", () => {
               {
                 id: recentID,
                 title: "Recent chat",
-                location: { directory: "/project" },
+                zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
                 time: { updated: DateTime.makeUnsafe(Date.now() - 1_000) },
               },
               // Include every previously created maintenance session as unarchived & recently updated
@@ -188,7 +204,7 @@ describe("HomeMemoryPlugin", () => {
               ...[...created.entries()].map(([id, info]) => ({
                 id,
                 title: "Memory maintenance",
-                location: { directory: "/tmp/home" },
+                zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
                 metadata: info.metadata,
                 time: { updated: DateTime.makeUnsafe(Date.now()) },
               })),
@@ -326,7 +342,7 @@ describe("HomeMemoryPlugin", () => {
         )
       }).pipe(
         Effect.scoped,
-        Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(project.path) }))),
+        Effect.provide(locations.get(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(project.path) }))),
       )
 
       const session = yield* sessionStore.get(maintenanceID)

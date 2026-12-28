@@ -19,10 +19,10 @@ import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
-import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 import { executeTool, toolIdentity } from "./lib/tool"
 import { languageModel } from "../../ai/test/lib/model"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "./fixture/location"
 
 const llmLayer = TestLLM.layer({ fallback: TestLLM.text("Review complete", "review") })
 const it = testEffect(
@@ -52,8 +52,7 @@ const it = testEffect(
               ),
             ),
         }),
-      ),
-    ]),
+      ), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
   ),
 )
 
@@ -66,37 +65,35 @@ describe("subagent observer lifetime", () => {
       `notifies an idle parent exactly once after its moved child ${outcome} (evict=${evict})`,
       () =>
         Effect.gen(function* () {
-          const parentDir = yield* tmpdirScoped()
-          const childDir = yield* tmpdirScoped()
-          yield* Effect.promise(() =>
-            Bun.write(
-              `${parentDir.path}/zonecode.json`,
-              JSON.stringify({
-                agents: { reviewer: { mode: "subagent" } },
-                permissions: [{ action: "*", resource: "*", effect: "allow" }],
-              }),
-            ),
-          )
-          yield* Effect.promise(() =>
-            Bun.write(`${childDir.path}/zonecode.json`, JSON.stringify({ agents: { reviewer: { mode: "subagent" } } })),
-          )
+          const fs = yield* Effect.promise(() => import("fs/promises"))
+          const root = "/home/sublife"
+          const childPath = `${root}/child`
+          yield* Effect.promise(async () => {
+            await fs.mkdir(childPath, { recursive: true })
+            const config = JSON.stringify({
+              agents: { reviewer: { mode: "subagent" } },
+              permissions: [{ action: "*", resource: "*", effect: "allow" }],
+            })
+            await Bun.write(`${root}/zonecode.json`, config)
+            await Bun.write(`${childPath}/zonecode.json`, config)
+          })
           const sessions = yield* Session.Service
           const locations = yield* LocationServiceMap.Service
           const jobs = yield* Job.Service
           const llm = yield* TestLLM.Test
           const parent = yield* sessions.create({
-            location: { directory: AbsolutePath.make(parentDir.path) },
+            zone: "sublife",
             agent: Agent.ID.make("build"),
             model: Model.Ref.make({ id: Model.ID.make("parent"), providerID: Provider.ID.make("test") }),
           })
           const child = yield* sessions.create({ parentID: parent.id, agent: Agent.ID.make("reviewer") })
-          yield* sessions.move({ sessionID: child.id, directory: AbsolutePath.make(childDir.path) })
+          yield* sessions.move({ sessionID: child.id, directory: AbsolutePath.make(childPath) })
           yield* sessions.wait(child.id)
-          expect((yield* sessions.get(child.id)).location.directory).toBe(AbsolutePath.make(childDir.path))
+          expect((yield* sessions.get(child.id)).zone.directory).toBe(AbsolutePath.make(childPath))
           yield* Plugin.Service.use((plugins) => plugins.awaitActivation).pipe(
-            Effect.provide(locations.get(parent.location)),
+            Effect.provide(locations.get(parent.zone)),
           )
-          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.zone)))
           const gate = yield* llm.gate()
           const result = yield* executeTool(registry, {
             sessionID: parent.id,
@@ -118,12 +115,12 @@ describe("subagent observer lifetime", () => {
           yield* gate.started
           expect(yield* sessions.context(parent.id)).toEqual([])
           if (evict) {
-            yield* locations.invalidate(parent.location)
+            yield* locations.invalidate(parent.zone)
             // Rebuilding a location must not lose or duplicate its former observer.
             yield* Plugin.Service.use((plugins) => plugins.awaitActivation).pipe(
-              Effect.provide(locations.get(parent.location)),
+              Effect.provide(locations.get(parent.zone)),
             )
-            yield* locations.invalidate(parent.location)
+            yield* locations.invalidate(parent.zone)
           }
           if (outcome === "cancelled") yield* jobs.cancel(child.id)
           yield* gate.release
@@ -134,9 +131,9 @@ describe("subagent observer lifetime", () => {
           expect(notices).toHaveLength(1)
           expect(notices[0]).toMatchObject({ metadata: { source: "subagent", childID: child.id, state: outcome } })
           expect(yield* jobs.pendingBackground).toEqual([])
-          yield* locations.invalidate(parent.location)
+          yield* locations.invalidate(parent.zone)
           yield* Plugin.Service.use((plugins) => plugins.awaitActivation).pipe(
-            Effect.provide(locations.get(parent.location)),
+            Effect.provide(locations.get(parent.zone)),
           )
           expect((yield* sessions.context(parent.id)).filter((message) => message.type === "synthetic")).toEqual(
             notices,

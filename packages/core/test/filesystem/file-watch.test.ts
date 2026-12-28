@@ -24,8 +24,8 @@ const native = testEffect(
 )
 const describeNative = process.env.CI ? describe.skip : describe
 
-const location = { directory: AbsolutePath.make("/project") }
-const file = (name: string) => ({ location, file: path.join(location.directory, name) })
+const zone = { zone: "test", directory: AbsolutePath.make("/project") }
+const file = (name: string) => ({ zone, file: path.join(zone.directory, name) })
 
 const subscriptions = Effect.gen(function* () {
   const test = yield* Watcher.Test
@@ -71,7 +71,7 @@ describe("FileWatch", () => {
         (input) => fileWatch.watch(input),
         { discard: true },
       )
-      yield* fileWatch.watch({ location: { directory: AbsolutePath.make("/other") }, file: "/other/a.ts" })
+      yield* fileWatch.watch({ zone: { zone: "other", directory: AbsolutePath.make("/other") }, file: "/other/a.ts" })
       expect(yield* subscriptions).toBe(FileWatch.MAX_PER_LOCATION + 1)
       yield* fileWatch.watch(file("newest.ts"))
       yield* fileWatch.watch(file("0.ts"))
@@ -89,7 +89,7 @@ describe("FileWatch", () => {
       const tmp = yield* tmpdirScoped()
       const target = path.join(tmp.path, "a.ts")
       yield* Effect.promise(() => fs.writeFile(target, "a"))
-      const input = { location: { directory: AbsolutePath.make(tmp.path) }, file: target }
+      const input = { zone: { zone: "test", directory: AbsolutePath.make(tmp.path) }, file: target }
       const first = yield* Deferred.make<void>()
       const events = yield* bus.subscribe(FileSystem.Event.Changed).pipe(
         Stream.tap(() => Deferred.succeed(first, undefined)),
@@ -104,7 +104,7 @@ describe("FileWatch", () => {
       yield* Effect.promise(() => fs.rm(target))
       yield* test.emit({ path: target, type: "update" })
       const received = yield* Fiber.join(events)
-      expect(received.map((event) => ({ directory: event.location?.directory, ...event.data }))).toEqual([
+      expect(received.map((event) => ({ directory: event.zone?.directory, ...event.data }))).toEqual([
         { directory: AbsolutePath.make(tmp.path), file: target, event: "change" },
         { directory: AbsolutePath.make(tmp.path), file: target, event: "unlink" },
       ])
@@ -186,7 +186,7 @@ describeNative("FileWatch native", () => {
       const tmp = yield* tmpdirScoped()
       const target = path.join(tmp.path, "a.ts")
       yield* Effect.promise(() => fs.writeFile(target, "start"))
-      yield* fileWatch.watch({ location: { directory: AbsolutePath.make(tmp.path) }, file: target })
+      yield* fileWatch.watch({ zone: { zone: "test", directory: AbsolutePath.make(tmp.path) }, file: target })
 
       const changed = (write: () => Promise<void>) =>
         Effect.gen(function* () {

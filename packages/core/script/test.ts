@@ -68,7 +68,7 @@ if (singleProcess) {
     )
     .sort()
 
-  const maxShards = process.platform === "win32" ? 2 : 3
+  const maxShards = 1
   const shardCount = files.length >= 100 ? maxShards : files.length >= 8 ? 2 : 1
   const shards = Array.from({ length: shardCount }, (_, index) =>
     files.filter((_, fileIndex) => fileIndex % shardCount === index),

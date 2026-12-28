@@ -23,12 +23,15 @@ import { Global } from "@zonecode/util/global"
 import { Document, Info } from "@zonecode/schema/config"
 import { ConfigExperimental } from "@zonecode/schema/config/experimental"
 import { AbsolutePath } from "@zonecode/schema/schema"
+import { Workspace } from "@zonecode/core/workspace"
+import { localWorkspaceConnector } from "./fixture/location"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 import { ArtifactConformance } from "./lib/artifact-conformance"
 import { imagePassthrough } from "./lib/image"
 import { permissionLayer } from "./lib/permission"
-import { codeModeListings, executeTool, registerToolPlugin, toolIdentity } from "./lib/tool"
+import { executeTool, registerToolPlugin, toolIdentity } from "./lib/tool"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 const toolPaths = [
   "zonecode.artifact_create",
@@ -53,7 +56,7 @@ const buildLayer = (
         }),
       ]
     : []
-  const ref = Location.Ref.make({ directory: AbsolutePath.make(dir) })
+  const ref = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(dir) })
   return AppNodeBuilder.build(
     LayerNode.group([
       Artifact.node,
@@ -75,6 +78,10 @@ const buildLayer = (
       Global.node.replace(Global.layerWith({ data: path.join(dir, ".data") })),
       Image.node.replace(imagePassthrough),
       Location.node.replace(Location.boundNode(ref)),
+      localWorkspaceConnector,
+      Workspace.node.replace(
+        Layer.succeed(Workspace.Service, Workspace.Service.of({ root: () => Effect.succeed(dir), connected: () => Effect.succeed(true) } as never)),
+      ),
       Permission.node.replace(
         permissionLayer({
           assert: (input) =>
@@ -87,36 +94,42 @@ const buildLayer = (
                   : Effect.void,
               ),
             ),
+          allows: (input) => Effect.succeed(!deny(input)),
+          assertNotDenied: (input) =>
+            deny(input)
+              ? Effect.fail(
+                  new Permission.BlockedError({ rules: [], permission: input.action, resources: input.resources }),
+                )
+              : Effect.void,
         }),
-      ),
-    ],
-  )
+      ), memoryWorkspaceNode, memoryWorkspaceProviderNode ])
 }
 
-const runCodeMode = (registry: Tool.Interface, sessionID: Session.ID, name: string, input: unknown) =>
+const runTool = (registry: Tool.Interface, sessionID: Session.ID, name: string, input: unknown) =>
   executeTool(registry, {
     sessionID,
     ...toolIdentity,
     call: {
       type: "tool-call",
       id: `call-${name}`,
-      name: "execute",
-      input: { code: `return await tools.zonecode.${name}(${JSON.stringify(input)})` },
+      name: `zonecode_${name}`,
+      input,
     },
   })
 
 /** The text of a call that is expected to fail. */
-const failCodeMode = (registry: Tool.Interface, sessionID: Session.ID, name: string, input: unknown) =>
-  runCodeMode(registry, sessionID, name, input).pipe(
+const failTool = (registry: Tool.Interface, sessionID: Session.ID, name: string, input: unknown) =>
+  runTool(registry, sessionID, name, input).pipe(
     Effect.map((result) => JSON.stringify(result.status === "completed" ? result.content : result.error)),
   )
 
-const callCodeMode = (registry: Tool.Interface, sessionID: Session.ID, name: string, input: unknown) =>
-  runCodeMode(registry, sessionID, name, input).pipe(
+const callTool = (registry: Tool.Interface, sessionID: Session.ID, name: string, input: unknown) =>
+  runTool(registry, sessionID, name, input).pipe(
     Effect.map((result) => {
       if (result.status !== "completed") {
         throw new Error(`Tool ${name} failed: ${JSON.stringify(result.error)}`)
       }
+      if ("output" in result && result.output !== undefined) return result.output
       return JSON.parse(result.content?.[0]?.type === "text" ? result.content[0].text : "")
     }),
   )
@@ -142,9 +155,9 @@ describe("experimental.artifacts service and tools", () => {
           event: { subscribe: () => Stream.never },
         })
         const snap = yield* registry.snapshot()
-        const listed = snap.codeModeCatalog ? codeModeListings(snap.codeModeCatalog).map((item) => item.path) : []
+        const names = snap.definitions.map((item) => item.name)
         for (const name of toolPaths) {
-          expect(listed).not.toContain(name)
+          expect(names).not.toContain(name.replaceAll(".", "_"))
         }
       }).pipe(Effect.provide(buildLayer(false, dir)))
     }),
@@ -159,7 +172,7 @@ describe("experimental.artifacts service and tools", () => {
         const registry = yield* Tool.Service
         const sessions = yield* Session.Service
         const session = yield* sessions.create({
-          location: Location.Ref.make({ directory: AbsolutePath.make(dir) }),
+          zone: "test",
         })
 
         const remoteStore = new Map<Artifact.ID, Record<string, Uint8Array>>()
@@ -195,8 +208,8 @@ describe("experimental.artifacts service and tools", () => {
           event: { subscribe: () => Stream.never },
         })
         const snap = yield* registry.snapshot()
-        const listings = snap.codeModeCatalog ? codeModeListings(snap.codeModeCatalog) : []
-        expect(listings.map((item) => item.path)).toEqual(expect.arrayContaining(toolPaths))
+        const names = snap.definitions.map((item) => item.name)
+        expect(names).toEqual(expect.arrayContaining(toolPaths.map((name) => name.replaceAll(".", "_"))))
         const rawTools = yield* registry.list()
         const createTool = rawTools.find((item) => item.id === "zonecode_artifact_create")
         expect(createTool?.description).toContain(
@@ -207,7 +220,7 @@ describe("experimental.artifacts service and tools", () => {
         )
         expect(createTool?.description).toContain("With it, only the assets folder is public")
 
-        const createdInfo = (yield* callCodeMode(registry, session.id, "artifact_create", {
+        const createdInfo = (yield* callTool(registry, session.id, "artifact_create", {
           title: "Flamegraph report",
           files: {
             "index.html": "<!doctype html><script src='./assets/app.js'></script>",
@@ -223,14 +236,14 @@ describe("experimental.artifacts service and tools", () => {
           url: `https://cf.example.test/${createdInfo.id}/`,
         })
 
-        const content = (yield* callCodeMode(registry, session.id, "artifact_read", {
+        const content = (yield* callTool(registry, session.id, "artifact_read", {
           id: createdInfo.id,
         })) as Artifact.Content
         expect(Object.keys(content.files).toSorted()).toEqual(["assets/app.js", "index.html"])
         expect(content.files["assets/app.js"]).toBe("console.log('v1')")
 
         // Per-request provider override ("local") stores independently of default ("cloudflare")
-        const localInfo = (yield* callCodeMode(registry, session.id, "artifact_create", {
+        const localInfo = (yield* callTool(registry, session.id, "artifact_create", {
           title: "Local scratch",
           files: { "index.html": "<h1>Notes</h1>" },
           provider: "local",
@@ -257,13 +270,13 @@ describe("experimental.artifacts service and tools", () => {
         )
 
         // Update replaces files at the same ID and URL
-        const updatedInfo = (yield* callCodeMode(registry, session.id, "artifact_update", {
+        const updatedInfo = (yield* callTool(registry, session.id, "artifact_update", {
           id: createdInfo.id,
           files: { "index.html": "<h1>v2</h1>" },
         })) as Artifact.Info
         expect(updatedInfo.url).toBe(createdInfo.url)
 
-        yield* callCodeMode(registry, session.id, "artifact_delete", { id: createdInfo.id })
+        yield* callTool(registry, session.id, "artifact_delete", { id: createdInfo.id })
         expect(yield* artifacts.get(createdInfo.id).pipe(Effect.flip)).toBeInstanceOf(Artifact.NotFoundError)
 
         // Reject path traversal
@@ -651,13 +664,13 @@ describe("experimental.artifacts service and tools", () => {
         const artifacts = yield* Artifact.Service
         const registry = yield* Tool.Service
         const sessions = yield* Session.Service
-        const session = yield* sessions.create({ location: Location.Ref.make({ directory: AbsolutePath.make(dir) }) })
+        const session = yield* sessions.create({ zone: "test" })
         const inputs = new Array<Parameters<Artifact.ProviderImplementation["create"]>[0]>()
         yield* artifacts.transform((editor) => editor.add(cloud(inputs)))
         yield* registerToolPlugin(ArtifactTools.Plugin, { event: { subscribe: () => Stream.never } })
         const publishes = () => asserted.filter((input) => input.action === "artifact_publish")
 
-        const shared = (yield* callCodeMode(registry, session.id, "artifact_create", {
+        const shared = (yield* callTool(registry, session.id, "artifact_create", {
           title: "Folder",
           directory: "site",
           provider: "cloud",
@@ -667,17 +680,17 @@ describe("experimental.artifacts service and tools", () => {
         expect(publishes().map((input) => input.resources)).toEqual([["cloud:acct_1:public"]])
 
         // Local artifacts stay on this server, so they publish without asking.
-        yield* callCodeMode(registry, session.id, "artifact_create", { title: "Local", directory: "site" })
+        yield* callTool(registry, session.id, "artifact_create", { title: "Local", directory: "site" })
         expect(publishes()).toHaveLength(1)
 
         // A folder is the whole artifact: a file removed from it is gone, binary or not.
         yield* Effect.promise(() => fs.rm(path.join(site, "logo.png")))
-        yield* callCodeMode(registry, session.id, "artifact_update", { id: shared.id, directory: "site" })
+        yield* callTool(registry, session.id, "artifact_update", { id: shared.id, directory: "site" })
         expect(Object.keys(inputs[1]?.assets ?? {}).toSorted()).toEqual(["index.html", "sub/app.js"])
         expect(publishes()).toHaveLength(2)
 
         expect(
-          yield* failCodeMode(registry, session.id, "artifact_create", {
+          yield* failTool(registry, session.id, "artifact_create", {
             title: "Both",
             directory: "site",
             files: { "index.html": "" },
@@ -685,14 +698,14 @@ describe("experimental.artifacts service and tools", () => {
         ).toContain("Pass either files or directory")
         yield* Effect.promise(() => fs.symlink(path.join(dir, "secret.txt"), path.join(site, "link.txt")))
         expect(
-          yield* failCodeMode(registry, session.id, "artifact_create", { title: "Link", directory: "site" }),
+          yield* failTool(registry, session.id, "artifact_create", { title: "Link", directory: "site" }),
         ).toContain("Can't publish link.txt: symlinks and special files aren't published")
         yield* Effect.promise(async () => {
           await fs.rm(path.join(site, "link.txt"))
           await fs.writeFile(path.join(site, "big.bin"), new Uint8Array(25 * 1024 * 1024 + 1))
         })
         expect(
-          yield* failCodeMode(registry, session.id, "artifact_create", { title: "Big", directory: "site" }),
+          yield* failTool(registry, session.id, "artifact_create", { title: "Big", directory: "site" }),
         ).toContain("big.bin is over the 25 MiB limit for one file")
         expect(inputs).toHaveLength(2)
 
@@ -701,12 +714,12 @@ describe("experimental.artifacts service and tools", () => {
           expect.arrayContaining(["site/index.html", "site/logo.png", "site/sub/app.js"]),
         )
         expect(
-          yield* failCodeMode(registry, session.id, "artifact_create", { title: "Keys", directory: "keys" }),
+          yield* failTool(registry, session.id, "artifact_create", { title: "Keys", directory: "keys" }),
         ).toContain("Permission denied: read")
         expect(inputs).toHaveLength(2)
 
         // With artifact.json, only what it declares is read; the rest, symlinks included, stays unread.
-        yield* callCodeMode(registry, session.id, "artifact_create", {
+        yield* callTool(registry, session.id, "artifact_create", {
           title: "App",
           directory: "app",
           provider: "cloud",
@@ -718,7 +731,7 @@ describe("experimental.artifacts service and tools", () => {
         ])
 
         // A folder whose real path is elsewhere needs approval there too.
-        yield* callCodeMode(registry, session.id, "artifact_create", {
+        yield* callTool(registry, session.id, "artifact_create", {
           title: "Linked",
           directory: "linked",
           provider: "cloud",
@@ -741,7 +754,7 @@ describe("experimental.artifacts service and tools", () => {
           })
           editor.add({ ...cloud(inputs), id: Artifact.LocalProviderID })
         })
-        yield* callCodeMode(registry, session.id, "artifact_create", {
+        yield* callTool(registry, session.id, "artifact_create", {
           title: "LAN",
           files: { "index.html": "" },
           provider: "lan",

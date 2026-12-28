@@ -50,7 +50,6 @@ export const truncate = (value: string, max: number) => {
 /** One running background item as a list line, naming the session it runs in when that is not `owner`. */
 export function line(item: RunningBackgroundItem, owner: SessionSchema.ID) {
   const location = item.sessionID !== owner ? `, in ${item.sessionID}` : ""
-  if (item.kind === "codemode") return `- Code Mode script (${item.jobID}${location})`
   if (item.kind === "shell") return `- shell (${item.shellID}${location}): ${clean(item.command)}`
   if (item.kind === "image") return `- image (${item.model}${location}): ${item.path}`
   if (item.kind === "video") return `- video (${item.path}${location})`

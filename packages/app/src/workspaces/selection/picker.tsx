@@ -5,7 +5,7 @@ import { ServerProvider } from "@/runtime/server/current"
 import { useGlobal } from "@/runtime/server/runtime"
 import { usePlatform } from "@/runtime/platform/platform"
 import { createEffect, lazy, Suspense } from "solid-js"
-import type { LocationRef } from "@zonecode/client/promise"
+import type { ZoneRef } from "@zonecode/client/promise"
 import { directoryPickerKind } from "./policy"
 
 const DirectoryPickerDialog = lazy(() =>
@@ -14,7 +14,7 @@ const DirectoryPickerDialog = lazy(() =>
 
 type DirectoryPickerInput = {
   server: ServerConnection.Any
-  location?: LocationRef
+  location?: ZoneRef
   title?: string
   multiple?: boolean
   onSelect: (result: string | string[] | null) => void

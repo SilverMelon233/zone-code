@@ -213,8 +213,7 @@ describe("OpenAIPlugin", () => {
         expect(proxy.baseURL).toBe("https://proxy.example/v1?region=us")
         expect(proxy.headers).toMatchObject({ originator: "zonecode", "session-id": "ses_test" })
         const sessions = yield* Session.Service
-        const location = yield* Location.Service
-        const parent = yield* sessions.create({ location: { directory: location.directory } })
+        const parent = yield* sessions.create({ zone: "test" })
         const child = yield* sessions.create({ parentID: parent.id })
         const childRequest = yield* request(Provider.ID.openai, "https://api.openai.com/v1", child.id)
         expect(childRequest.headers).toMatchObject({ "session-id": parent.id })
@@ -456,7 +455,7 @@ describe("OpenAIPlugin", () => {
               cost: Money.USD.zero,
               tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
               time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
-              location: Location.Ref.make({ directory: AbsolutePath.make("/project") }),
+              zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
             }),
             agent: agentID,
             model,
@@ -487,7 +486,6 @@ describe("OpenAIPlugin", () => {
       const hooks = yield* PluginHooks.Service
       const bus = yield* Bus.Service
       const sessions = yield* Session.Service
-      const location = yield* Location.Service
       const entries = yield* InstructionEntry.Service
       const astra = (variant: string) =>
         Model.Ref.make({
@@ -495,7 +493,7 @@ describe("OpenAIPlugin", () => {
           id: Model.ID.make("gpt-6.3-astra"),
           variant: Model.VariantID.make(variant),
         })
-      const session = yield* sessions.create({ location, model: astra("persistent") })
+      const session = yield* sessions.create({ zone: "test", model: astra("persistent") })
       const keys = entries.list(session.id).pipe(Effect.map((items) => items.map((item) => item.key)))
       const select = (model: Model.Ref) =>
         bus.publish(SessionEvent.ModelSelected, { sessionID: session.id, model }).pipe(Effect.andThen(drain))
@@ -565,9 +563,8 @@ describe("OpenAIPlugin", () => {
       const hooks = yield* PluginHooks.Service
       const bus = yield* Bus.Service
       const sessions = yield* Session.Service
-      const location = yield* Location.Service
       const entries = yield* InstructionEntry.Service
-      const session = yield* sessions.create({ location, agent: Agent.ID.make("build") })
+      const session = yield* sessions.create({ zone: "test", agent: Agent.ID.make("build") })
       const keys = entries.list(session.id).pipe(Effect.map((items) => items.map((item) => item.key)))
 
       yield* hooks.trigger("session", "prompt", {
@@ -594,14 +591,13 @@ describe("OpenAIPlugin", () => {
       const hooks = yield* PluginHooks.Service
       const bus = yield* Bus.Service
       const sessions = yield* Session.Service
-      const location = yield* Location.Service
       const astra = (variant: string) =>
         Model.Ref.make({
           providerID: Provider.ID.openai,
           id: Model.ID.make("gpt-6.3-astra"),
           variant: Model.VariantID.make(variant),
         })
-      const session = yield* sessions.create({ location, model: astra("persistent") })
+      const session = yield* sessions.create({ zone: "test", model: astra("persistent") })
       yield* hooks.trigger("session", "prompt", {
         sessionID: session.id,
         messageID: SessionMessage.ID.create(),
@@ -677,7 +673,7 @@ describe("OpenAIPlugin", () => {
       const sessions = yield* Session.Service
       const location = yield* Location.Service
       const session = yield* sessions.create({
-        location,
+        zone: location.zone,
         model: Model.Ref.make({
           providerID: Provider.ID.openai,
           id: Model.ID.make("gpt-6.3-astra"),

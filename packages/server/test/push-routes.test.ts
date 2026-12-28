@@ -2,7 +2,7 @@ import { expect } from "bun:test"
 import { createECDH } from "node:crypto"
 import { Effect } from "effect"
 import { HttpServer } from "effect/http"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerProcess } from "../src/process"
 
@@ -143,10 +143,10 @@ it.live("updates phones and sets session bells", () =>
     })
     expect(pastUntil.status).toBe(400)
 
-    const parent = yield* request("/api/session", { method: "POST", body: JSON.stringify({ title: "Parent" }) })
+    const parent = yield* request("/api/session", { method: "POST", body: JSON.stringify({ title: "Parent", zone: "zone001" }) })
     const child = yield* request("/api/session", {
       method: "POST",
-      body: JSON.stringify({ parentID: parent.body.data.id, title: "Child" }),
+      body: JSON.stringify({ parentID: parent.body.data.id, title: "Child", zone: "zone001" }),
     })
     const subagent = { method: "PUT", body: JSON.stringify({ level: "none" }) }
     expect((yield* request(`${device}/session/${child.body.data.id}`, subagent)).status).toBe(400)

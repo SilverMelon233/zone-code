@@ -3,7 +3,7 @@ import path from "node:path"
 import { expect } from "bun:test"
 import { Config } from "@zonecode/schema/config"
 import { Effect, Schema } from "effect"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
+import { tmpdir } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { startServer } from "./fixture/server"
 import { AbsolutePath } from "@zonecode/schema/schema"
@@ -12,7 +12,7 @@ it.live("returns ordered config entries for the requested directory", () =>
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-config-endpoint-")))
     const global = path.join(tmp.path, "global")
-    const project = path.join(tmp.path, "project")
+    const project = tmp.path
     const config = path.join(project, "zonecode.json")
     yield* Effect.promise(() =>
       Promise.all([fs.mkdir(global, { recursive: true }), fs.mkdir(project, { recursive: true })]),
@@ -25,13 +25,12 @@ it.live("returns ordered config entries for the requested directory", () =>
             { action: "shell", resource: "*", effect: "ask" },
             { action: "shell", resource: "git status", effect: "allow" },
           ],
-          mcp: { servers: { docs: { type: "remote", url: "https://example.com/mcp" } } },
         }),
       ),
     )
     const server = yield* startServer(global)
     const url = new URL("/api/config", server.base)
-    url.searchParams.set("location[directory]", project)
+    url.searchParams.set("zone", tmp.zone)
     const response = yield* Effect.promise(() => fetch(url, { headers: server.headers }))
     const body: unknown = yield* Effect.promise(() => response.json())
     const entries = Schema.decodeUnknownSync(Schema.Array(Config.Entry))(body)
@@ -51,11 +50,7 @@ it.live("returns ordered config entries for the requested directory", () =>
     if (!isRecord(raw) || !isRecord(raw["info"])) throw new Error("Expected a config document")
     expect(raw["info"]).not.toHaveProperty("default_agent")
     expect(raw["info"]).not.toHaveProperty("model")
-    const mcp = raw["info"]["mcp"]
-    if (!isRecord(mcp) || !isRecord(mcp["servers"]) || !isRecord(mcp["servers"]["docs"]))
-      throw new Error("Expected an MCP server config")
-    expect(mcp["servers"]["docs"]).not.toHaveProperty("headers")
-    expect(mcp["servers"]["docs"]).not.toHaveProperty("oauth")
+    expect(raw["info"]).not.toHaveProperty("mcp")
   }),
 )
 
@@ -78,7 +73,7 @@ it.live("updates the global shell without replacing unrelated JSONC", () =>
     )
     const server = yield* startServer(global)
     const response = yield* Effect.promise(() =>
-      fetch(new URL("/api/experimental/config", server.base), {
+      fetch(new URL("/api/experimental/config?zone=zone001", server.base), {
         method: "PATCH",
         headers: { ...server.headers, "content-type": "application/json" },
         body: JSON.stringify({ shell: "/bin/zsh" }),
@@ -92,7 +87,7 @@ it.live("updates the global shell without replacing unrelated JSONC", () =>
     expect(text).toContain('"shell": "/bin/zsh"')
 
     const shells = yield* Effect.promise(() =>
-      fetch(new URL("/api/config/shell", server.base), { headers: server.headers }),
+      fetch(new URL("/api/config/shell?zone=zone001", server.base), { headers: server.headers }),
     )
     expect(shells.status).toBe(200)
     expect(Array.isArray(yield* Effect.promise(() => shells.json()))).toBe(true)
@@ -118,7 +113,7 @@ it.live("sets and clears the global env_secrets flag without replacing unrelated
     const server = yield* startServer(global)
     const patch = (env_secrets: boolean | null) =>
       Effect.promise(() =>
-        fetch(new URL("/api/experimental/config", server.base), {
+        fetch(new URL("/api/experimental/config?zone=zone001", server.base), {
           method: "PATCH",
           headers: { ...server.headers, "content-type": "application/json" },
           body: JSON.stringify({ experimental: { env_secrets } }),
@@ -157,7 +152,7 @@ it.live("updates and clears the global title agent model without replacing unrel
     const server = yield* startServer(global)
 
     const set = yield* Effect.promise(() =>
-      fetch(new URL("/api/experimental/config", server.base), {
+      fetch(new URL("/api/experimental/config?zone=zone001", server.base), {
         method: "PATCH",
         headers: { ...server.headers, "content-type": "application/json" },
         body: JSON.stringify({ agents: { title: { model: "anthropic/claude-haiku-5-5" } } }),
@@ -177,7 +172,7 @@ it.live("updates and clears the global title agent model without replacing unrel
     })
 
     const clear = yield* Effect.promise(() =>
-      fetch(new URL("/api/experimental/config", server.base), {
+      fetch(new URL("/api/experimental/config?zone=zone001", server.base), {
         method: "PATCH",
         headers: { ...server.headers, "content-type": "application/json" },
         body: JSON.stringify({ agents: { title: { model: null } } }),
@@ -219,7 +214,7 @@ it.live("preserves sibling title fields and other agents when clearing agents.ti
     const server = yield* startServer(global)
 
     const clear = yield* Effect.promise(() =>
-      fetch(new URL("/api/experimental/config", server.base), {
+      fetch(new URL("/api/experimental/config?zone=zone001", server.base), {
         method: "PATCH",
         headers: { ...server.headers, "content-type": "application/json" },
         body: JSON.stringify({ agents: { title: { model: null } } }),
@@ -255,7 +250,7 @@ it.live("overrides legacy small_model with an empty native title entry when clea
     expect(before?.info.agents?.title?.model).toMatchObject({ providerID: "legacy", model: "small" })
 
     const clear = yield* Effect.promise(() =>
-      fetch(new URL("/api/experimental/config", server.base), {
+      fetch(new URL("/api/experimental/config?zone=zone001", server.base), {
         method: "PATCH",
         headers: { ...server.headers, "content-type": "application/json" },
         body: JSON.stringify({ agents: { title: { model: null } } }),
@@ -299,7 +294,7 @@ it.live("updates and clears subagent models independently while preserving sibli
     const server = yield* startServer(global)
 
     const setGeneral = yield* Effect.promise(() =>
-      fetch(new URL("/api/experimental/config", server.base), {
+      fetch(new URL("/api/experimental/config?zone=zone001", server.base), {
         method: "PATCH",
         headers: { ...server.headers, "content-type": "application/json" },
         body: JSON.stringify({
@@ -326,7 +321,7 @@ it.live("updates and clears subagent models independently while preserving sibli
     expect(afterSet?.info.agents?.explore?.model).toMatchObject({ providerID: "legacy", model: "fast" })
 
     const clearExploreAndReviewer = yield* Effect.promise(() =>
-      fetch(new URL("/api/experimental/config", server.base), {
+      fetch(new URL("/api/experimental/config?zone=zone001", server.base), {
         method: "PATCH",
         headers: { ...server.headers, "content-type": "application/json" },
         body: JSON.stringify({
@@ -390,7 +385,7 @@ it.live("preserves V1 agent and mode sibling fields when setting or clearing the
     const server = yield* startServer(global)
 
     const patchSet = yield* Effect.promise(() =>
-      fetch(new URL("/api/experimental/config", server.base), {
+      fetch(new URL("/api/experimental/config?zone=zone001", server.base), {
         method: "PATCH",
         headers: { ...server.headers, "content-type": "application/json" },
         body: JSON.stringify({
@@ -425,7 +420,7 @@ it.live("preserves V1 agent and mode sibling fields when setting or clearing the
     expect(afterSetText).toContain('"variant": "high"')
 
     const patchClearReviewer = yield* Effect.promise(() =>
-      fetch(new URL("/api/experimental/config", server.base), {
+      fetch(new URL("/api/experimental/config?zone=zone001", server.base), {
         method: "PATCH",
         headers: { ...server.headers, "content-type": "application/json" },
         body: JSON.stringify({ agents: { reviewer: { model: null } } }),
@@ -464,7 +459,7 @@ it.live("prunes agents block back to pristine file when a newly set subagent mod
     const server = yield* startServer(global)
 
     const set = yield* Effect.promise(() =>
-      fetch(new URL("/api/experimental/config", server.base), {
+      fetch(new URL("/api/experimental/config?zone=zone001", server.base), {
         method: "PATCH",
         headers: { ...server.headers, "content-type": "application/json" },
         body: JSON.stringify({ agents: { explore: { model: "anthropic/claude-haiku-4-5#low" } } }),
@@ -473,7 +468,7 @@ it.live("prunes agents block back to pristine file when a newly set subagent mod
     expect(set.status).toBe(204)
 
     const clear = yield* Effect.promise(() =>
-      fetch(new URL("/api/experimental/config", server.base), {
+      fetch(new URL("/api/experimental/config?zone=zone001", server.base), {
         method: "PATCH",
         headers: { ...server.headers, "content-type": "application/json" },
         body: JSON.stringify({ agents: { explore: { model: null } } }),
@@ -490,7 +485,7 @@ it.live("prunes agents block back to pristine file when a newly set subagent mod
 function readConfigDoc(server: { base: string; headers: Record<string, string> }, configPath: string) {
   return Effect.gen(function* () {
     const response = yield* Effect.promise(() =>
-      fetch(new URL("/api/config", server.base), { headers: server.headers }),
+      fetch(new URL("/api/config?zone=zone001", server.base), { headers: server.headers }),
     )
     const entries = Schema.decodeUnknownSync(Schema.Array(Config.Entry))(yield* Effect.promise(() => response.json()))
     return entries.find((entry): entry is Config.Document => entry.type === "document" && entry.path === configPath)

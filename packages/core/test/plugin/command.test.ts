@@ -11,7 +11,7 @@ import { SessionInbox } from "@zonecode/schema/session-inbox"
 import { SessionMessage } from "@zonecode/schema/session-message"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { DateTime } from "effect"
-import { location } from "../fixture/location"
+import { location, localWorkspaceConnector } from "../fixture/location"
 import { testEffect } from "../lib/effect"
 import { host } from "./host"
 import PROMPT_INITIALIZE from "../../src/plugin/command/initialize.txt"
@@ -21,12 +21,11 @@ const directory = AbsolutePath.make("/repo/packages/app")
 const project = AbsolutePath.make("/repo")
 const locationLayer = Layer.succeed(
   Location.Service,
-  Location.Service.of(location({ directory }, { projectDirectory: project })),
+  Location.Service.of(location({ zone: "test", directory }, { projectDirectory: project })),
 )
 const it = testEffect(
   AppNodeBuilder.build(LayerNode.group([Command.node, Bus.node]), [
-    Location.node.replace(locationLayer),
-  ]),
+    Location.node.replace(locationLayer), localWorkspaceConnector ]),
 )
 
 describe("CommandPlugin.Plugin", () => {
@@ -63,13 +62,13 @@ describe("CommandPlugin.Plugin", () => {
       ).pipe(
         Effect.provideService(
           Location.Service,
-          Location.Service.of(location({ directory }, { projectDirectory: project })),
+          Location.Service.of(location({ zone: "test", directory }, { projectDirectory: project })),
         ),
       )
 
       expect(yield* command.get("init")).toMatchObject({
         name: "init",
-        description: "guided AGENTS.md setup",
+        description: "guided DEVELOP.md setup",
       })
       expect(yield* command.get("review")).toMatchObject({
         name: "review",
@@ -109,7 +108,7 @@ describe("CommandPlugin.Plugin", () => {
       })
       expect(prompts).toEqual([
         {
-          text: PROMPT_INITIALIZE.replace("${path}", project).replaceAll("$ARGUMENTS", "extra context"),
+          text: PROMPT_INITIALIZE.replace("${path}", directory).replaceAll("$ARGUMENTS", "extra context"),
           files: [{ uri: "file:///tmp/context.md" }],
           delivery: "queue",
         },
@@ -119,7 +118,7 @@ describe("CommandPlugin.Plugin", () => {
           delivery: "steer",
         },
         {
-          text: PROMPT_INITIALIZE.replace("${path}", project).replaceAll("$ARGUMENTS", ""),
+          text: PROMPT_INITIALIZE.replace("${path}", directory).replaceAll("$ARGUMENTS", ""),
           files: undefined,
           delivery: "steer",
         },

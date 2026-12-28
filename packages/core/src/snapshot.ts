@@ -101,11 +101,11 @@ const layer = Layer.effect(
     // Cache a scope-owned fiber so caller cancellation stops waiting without poisoning shared initialization.
     const repositoryFiber = yield* Effect.cached(
       Effect.gen(function* () {
-        const source = yield* git.repo.discover(location.project.directory)
+        const source = yield* git.repo.discover(location.directory)
         if (!source) return yield* new Error({ operation: "capture", message: "Project is not a Git repository" })
         const worktree = AbsolutePath.make(yield* fs.realPath(source.worktree).pipe(Effect.orDie))
         const gitDirectory = AbsolutePath.make(
-          path.join(global.data, "snapshot", location.project.id, Hash.fast(worktree)),
+          path.join(global.data, "snapshot", location.zone ?? "local", Hash.fast(worktree)),
         )
         const snapshotRepository = (yield* fs.existsSafe(path.join(gitDirectory, "HEAD")))
           ? new Git.Repository({ worktree, gitDirectory, commonDirectory: gitDirectory })

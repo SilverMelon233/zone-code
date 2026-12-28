@@ -19,6 +19,7 @@ import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 // LocationActivity measures idleness on this clock; only the test moves it past the TTL (see browser-idle.test.ts).
 const timeToLive = Duration.minutes(1)
@@ -48,9 +49,7 @@ const it = testEffect(
           ),
           deps: [Bus.node, Job.node, LocationServiceMap.node, SessionExecution.node, SessionStore.node],
         }),
-      ),
-    ],
-  ),
+      ), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
 
 it.live(
@@ -61,7 +60,7 @@ it.live(
       const [retained, sibling] = yield* Effect.forEach([0, 1], () =>
         tmpdirScoped().pipe(
           Effect.map((dir) =>
-            LocationServiceMap.canonical(Location.Ref.make({ directory: AbsolutePath.make(dir.path) })),
+            LocationServiceMap.canonical(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(dir.path) })),
           ),
         ),
       )

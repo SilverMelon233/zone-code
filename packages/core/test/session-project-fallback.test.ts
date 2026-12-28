@@ -66,7 +66,7 @@ const makeSession = (directory: AbsolutePath, projectID: Project.ID, id = "ses_p
     cost: Money.USD.zero,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
-    location: Location.Ref.make({ directory }),
+    zone: Location.Ref.make({ zone: "test", directory }),
   })
 
 const toolStep = (name: string, input: Record<string, unknown>, id = "call_1") => [
@@ -169,7 +169,7 @@ describe("SessionModelRequest project header fallback", () => {
       const root = AbsolutePath.make("/work/main-repo")
       const sessionProjectID = Project.ID.make("proj_main_repo")
       const spy = makeSpyProject((dir) => resolvedVcs(dir, "proj_other_repo"))
-      const loc = location(Location.Ref.make({ directory: root }), {
+      const loc = location(Location.Ref.make({ zone: "test", directory: root }), {
         vcs: { type: "git", store: AbsolutePath.make("/work/main-repo/.git") },
       })
       const requests = yield* SessionModelRequest.Service.pipe(
@@ -230,7 +230,7 @@ describe("SessionModelRequest project header fallback", () => {
 
         const homeAbs = AbsolutePath.make(home)
         const sessionProjectID = Project.ID.make(Hash.fast(`directory:${homeAbs}`))
-        const loc = location(Location.Ref.make({ directory: homeAbs }))
+        const loc = location(Location.Ref.make({ zone: "test", directory: homeAbs }))
         const requests = yield* SessionModelRequest.Service.pipe(
           Effect.provide(SessionModelRequest.layer),
           Effect.provideService(Location.Service, Location.Service.of(loc)),
@@ -319,7 +319,7 @@ describe("SessionModelRequest project header fallback", () => {
             : { stdout: "", exitCode: 128 },
         )
         const remoteLoc = {
-          ...location(Location.Ref.make({ directory: remoteRoot, workspaceID })),
+          ...location(Location.Ref.make({ zone: "test", directory: remoteRoot })),
           project: { id: remoteSessionID, directory: remoteRoot, canonical: remoteRoot },
         }
         const remoteRequests = yield* SessionModelRequest.Service.pipe(
@@ -350,7 +350,7 @@ describe("SessionModelRequest project header fallback", () => {
         return resolvedPlain(dir)
       })
 
-      const loc = location(Location.Ref.make({ directory: root }))
+      const loc = location(Location.Ref.make({ zone: "test", directory: root }))
       const requests = yield* SessionModelRequest.Service.pipe(
         Effect.provide(SessionModelRequest.layer),
         Effect.provideService(Location.Service, Location.Service.of(loc)),
@@ -433,7 +433,7 @@ describe("SessionModelRequest project header fallback", () => {
       const root = AbsolutePath.make(global.home)
       const sessionProjectID = Project.ID.make("proj_home")
       const spy = makeSpyProject((dir) => resolvedVcs(dir, "proj_should_not_be_used"))
-      const loc = location(Location.Ref.make({ directory: root }))
+      const loc = location(Location.Ref.make({ zone: "test", directory: root }))
       const requests = yield* SessionModelRequest.Service.pipe(
         Effect.provide(SessionModelRequest.layer),
         Effect.provideService(Location.Service, Location.Service.of(loc)),
@@ -482,7 +482,7 @@ describe("SessionModelRequest project header fallback", () => {
 
       const homeAbs = AbsolutePath.make(home)
       const sessionProjectID = Project.ID.make(Hash.fast(`directory:${homeAbs}`))
-      const loc = location(Location.Ref.make({ directory: homeAbs }))
+      const loc = location(Location.Ref.make({ zone: "test", directory: homeAbs }))
       const requests = yield* SessionModelRequest.Service.pipe(
         Effect.provide(SessionModelRequest.layer),
         Effect.provideService(Location.Service, Location.Service.of(loc)),
@@ -514,7 +514,7 @@ describe("SessionModelRequest project header fallback", () => {
         if (dir.startsWith(path.resolve("/work/ref-repo"))) return resolvedVcs("/work/ref-repo", "proj_ref")
         return resolvedPlain(dir)
       })
-      const loc = location(Location.Ref.make({ directory: root }))
+      const loc = location(Location.Ref.make({ zone: "test", directory: root }))
       const requests = yield* SessionModelRequest.Service.pipe(
         Effect.provide(SessionModelRequest.layer),
         Effect.provideService(Location.Service, Location.Service.of(loc)),
@@ -596,7 +596,7 @@ describe("SessionModelRequest project header fallback", () => {
         },
       })
 
-      const loc = location(Location.Ref.make({ directory: root }))
+      const loc = location(Location.Ref.make({ zone: "test", directory: root }))
       const requests = yield* SessionModelRequest.Service.pipe(
         Effect.provide(SessionModelRequest.layer),
         Effect.provideService(Location.Service, Location.Service.of(loc)),
@@ -664,7 +664,7 @@ describe("SessionModelRequest project header fallback", () => {
         )
 
         const loc = {
-          ...location(Location.Ref.make({ directory: root, workspaceID })),
+          ...location(Location.Ref.make({ zone: "test", directory: root })),
           project: { id: sessionProjectID, directory: root, canonical: root },
         }
         const requests = yield* SessionModelRequest.Service.pipe(
@@ -724,7 +724,7 @@ describe("SessionModelRequest project header fallback", () => {
           exitCode: 0,
         }))
         const resolvedLoc = {
-          ...location(Location.Ref.make({ directory: mainRoot, workspaceID: resolvedWorkspaceID })),
+          ...location(Location.Ref.make({ zone: "resolvedWorkspaceID", directory: mainRoot })),
           project: { id: mainProjectID, directory: mainRoot, canonical: mainRoot },
           vcs: undefined,
         }

@@ -1,5 +1,5 @@
 import type { Data } from "@zonecode/client/solid"
-import type { LocationRef, ZoneCodeClient, ProjectListOutput, WorktreeDirectory } from "@zonecode/client/promise"
+import type { ZoneRef, ZoneCodeClient, ProjectListOutput, WorktreeDirectory } from "@zonecode/client/promise"
 import type { Schema } from "effect"
 import type { JSX } from "solid-js"
 import type { Store } from "solid-js/store"
@@ -49,7 +49,7 @@ export interface SessionRef {
    * Where the session runs. Undefined until the server reports it, and again while it is unknown, e.g. after the
    * server re-authenticates. Layout reads return nothing meanwhile; layout writes wait for it.
    */
-  readonly location: LocationRef | undefined
+  readonly location: ZoneRef | undefined
 }
 
 /** A project as the sidebar lists it, with the worktrees found on disk and the user's local name and icon. */
@@ -770,6 +770,8 @@ export interface MountedSession extends SessionRef {
         readonly icon?: Project["icon"]
       }
     | undefined
+  /** The session's zone name. When the session moves, the next object carries the new one. */
+  readonly zone: string | undefined
   /** The session's workspace directory. When the session moves, the next object carries the new one. */
   readonly directory: string
   /** The session runs in the project root rather than a worktree. Reactive. */
@@ -1023,6 +1025,8 @@ export interface Layout {
   draft(input: {
     /** The server's `ServerRef.id`. */
     readonly server: string
+    /** The zone the new session runs in. */
+    readonly zone: string
     /** The directory the new session runs in. */
     readonly directory: string
     /** The prompt the draft starts with. */

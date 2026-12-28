@@ -1,19 +1,19 @@
 import { expect } from "bun:test"
-import { SdkPlugins } from "@zonecode/core/plugin/sdk"
-import { Plugin } from "@zonecode/plugin/effect"
-import { Context, Deferred, Effect, Layer } from "effect"
+import { Plugin } from "@zonecode/core/plugin"
+import { Context, Effect, Layer } from "effect"
+import { LocationServiceMap } from "@zonecode/core/location-service-map"
+import { Location } from "@zonecode/schema/location"
+import { AbsolutePath } from "@zonecode/schema/schema"
 import { HttpEffect, HttpRouter, HttpServer } from "effect/http"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { createRoutes } from "../src/routes"
 
 it.live(
-  "catalog reads answer while plugins are still activating",
+  "catalog reads answer while plugin activation is still pending",
   () =>
     Effect.gen(function* () {
       const tmp = yield* tmpdirScoped("zonecode-provider-endpoints-")
-      const started = yield* Deferred.make<void>()
-      const release = yield* Deferred.make<void>()
       const context = yield* Layer.build(
         createRoutes({
           password: "secret",
@@ -37,24 +37,13 @@ it.live(
           },
         }).pipe(Layer.provide(HttpServer.layerServices)),
       )
-      const sdk = Context.get(context, SdkPlugins.Service)
-      yield* sdk.register(
-        Plugin.define({
-          id: "slow-plugin",
-          effect: () =>
-            Effect.gen(function* () {
-              yield* Deferred.succeed(started, undefined)
-              yield* Deferred.await(release)
-            }),
-        }),
-      )
       const handler = Context.get(context, HttpRouter.HttpRouter)
         .asHttpEffect()
         .pipe(HttpEffect.toWebHandlerWith(context))
       const request = (method: "GET" | "POST", route: string) =>
         Effect.promise((signal) => {
           const url = new URL(route, "http://zonecode.local")
-          url.searchParams.set("location[directory]", tmp.path)
+          url.searchParams.set("zone", tmp.zone)
           return handler(
             new Request(url, {
               method,
@@ -63,17 +52,19 @@ it.live(
             }),
           )
         })
-      // Config providers and agents activate after SDK plugins. Reads return the current snapshot without waiting,
-      // and clients refresh on the matching *.updated events.
+      // Boot the Location, then hold plugin readiness as an in-flight reload would.
       yield* request("GET", "/api/provider").pipe(Effect.timeout("2 seconds"))
-      yield* Deferred.await(started)
-      for (const route of ["/api/provider", "/api/agent", "/api/model", "/api/skill", "/api/integration"]) {
+      const locations = Context.get(context, LocationServiceMap.Service)
+      const ref = Location.Ref.make({ zone: tmp.zone, directory: AbsolutePath.make(tmp.path) })
+      const release = yield* Plugin.Service.use((plugin) => plugin.hold()).pipe(Effect.provide(locations.get(ref)))
+      const list = yield* request("GET", "/api/provider").pipe(Effect.timeout("2 seconds"))
+      expect(list.status).toBe(200)
+      for (const route of ["/api/provider", "/api/agent", "/api/model", "/api/integration"]) {
         const response = yield* request("GET", route).pipe(Effect.timeout("2 seconds"))
         expect(response.status).toBe(200)
       }
-      const list = yield* request("GET", "/api/provider").pipe(Effect.timeout("2 seconds"))
       expect(yield* Effect.promise(() => list.json())).toMatchObject({
-        location: { directory: tmp.path },
+        zone: { directory: tmp.path },
         data: expect.not.arrayContaining([expect.objectContaining({ id: "custom" })]),
       })
       const get = yield* request("GET", "/api/provider/custom").pipe(Effect.timeout("2 seconds"))
@@ -82,7 +73,7 @@ it.live(
         _tag: "ProviderNotFoundError",
         providerID: "custom",
       })
-      yield* Deferred.succeed(release, undefined)
+      yield* release
     }),
   15_000,
 )

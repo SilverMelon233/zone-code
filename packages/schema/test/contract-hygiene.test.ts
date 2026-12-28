@@ -68,7 +68,7 @@ describe("contract hygiene", () => {
         viewed: undefined,
       },
       title: undefined,
-      location: { directory: AbsolutePath.make("/project") },
+      zone: { zone: "project", directory: AbsolutePath.make("/project") },
     })
     const encoded = Schema.encodeSync(Session.Info)(info)
     expect(encoded).not.toHaveProperty("title")
@@ -219,7 +219,7 @@ describe("contract hygiene", () => {
     const decode = Schema.decodeUnknownSync(SessionInbox.Info)
     const base = { id: "msg_inbox", sessionID: "ses_inbox", time: { created: 1 } }
     const move = {
-      location: { directory: "/project" },
+      zone: { zone: "project", directory: "/project" },
       projectID: "global",
     }
     for (const delivery of ["steer", "queue"] as const) {

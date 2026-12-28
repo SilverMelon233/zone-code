@@ -6,7 +6,7 @@ import type { EventSubscribeOutput, LocationGetInput, RpcCallInput } from "./gen
 type RpcEvent = Extract<EventSubscribeOutput, { type: `rpc.${string}` }>
 
 export interface RpcCallOptions extends RequestOptions {
-  readonly location?: LocationGetInput["location"]
+  readonly zone?: LocationGetInput["zone"]
 }
 
 export type RpcArguments<Input, Options> = unknown extends Input
@@ -111,7 +111,7 @@ export function makeRpc(
                   // SAFETY: The method schema defines the accepted input; this assertion bridges it to the generic JSON transport.
                   // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
                   input: input as RpcCallInput["input"],
-                  location: options?.location,
+                  zone: options?.zone,
                 },
                 { signal: options?.signal, headers: options?.headers },
               )

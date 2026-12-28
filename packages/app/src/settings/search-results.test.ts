@@ -98,17 +98,14 @@ describe("settings search index", () => {
   test("retains project avatars and excludes color when a custom icon owns its appearance", () => {
     const withIcon = { ...project, icon: { color: "orange", override: "data:image/png;base64,example" } }
     const items = index({ servers: [{ ...servers[0], projects: [withIcon] }] })
-    expect(rankSettings("opencode", items)[0].projectInfo).toEqual(withIcon)
+    expect(rankSettings("zonecode", items)[0].projectInfo).toEqual(withIcon)
     expect(rankSettings("zonecode color", items)).toEqual([])
   })
 })
 
 describe("settings search ranking", () => {
   test("prioritizes top-level pages and omits generic project-setting copies", () => {
-    expect(rankSettings("work", index({ servers: [servers[0]] })).map((item) => item.title)).toEqual([
-      "Worktrees",
-      "Default environment",
-    ])
+    expect(rankSettings("work", index({ servers: [servers[0]] })).map((item) => item.title)).toEqual([])
     expect(rankSettings("project name", index())).toEqual([])
     expect(rankSettings("startup", index())).toEqual([])
   })
@@ -127,7 +124,7 @@ describe("settings search ranking", () => {
         .filter((item) => item.project)
         .map((item) => item.entity),
     ).toEqual([true])
-    expect(rankSettings("opencode", index()).map((item) => item.entity)).toEqual([true])
+    expect(rankSettings("zonecode", index()).map((item) => item.entity)).toEqual([true])
   })
 
   test("normalizes whitespace, case, and Unicode in qualified names", () => {

@@ -30,7 +30,7 @@ import { ShellParse } from "@zonecode/core/shell/parse"
 import { Tool } from "@zonecode/core/tool"
 import { Wildcard } from "@zonecode/core/util/wildcard"
 import { eq } from "drizzle-orm"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { makeWorker } from "./fixture/machine-worker"
 import { organizationPolicy } from "./fixture/policy"
 import { toolIdentity } from "./lib/tool"
@@ -38,7 +38,7 @@ import { testEffect } from "./lib/effect"
 
 const current = Layer.succeed(
   Location.Service,
-  Location.Service.of(location({ directory: AbsolutePath.make("/project") })),
+  Location.Service.of({ ...location(Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") })), zone: undefined as never }),
 )
 const configTest = Config.testLayer()
 const it = testEffect(
@@ -53,8 +53,7 @@ const it = testEffect(
         PluginHooks.node,
         Permission.node,
       ]),
-      [Location.node.replace(current), Config.node.replace(configTest)],
-    ),
+      [Location.node.replace(current), Config.node.replace(configTest), localWorkspaceConnector ]),
     configTest,
   ),
 )
@@ -345,6 +344,21 @@ describe("Permission", () => {
     }),
   )
 
+  it.effect("does not path-check ZONEINFO.md edits; zone file permissions enforce read-only", () =>
+    Effect.gen(function* () {
+      yield* setup([
+        { action: "edit", resource: "*", effect: "allow" },
+        { action: "read", resource: "*", effect: "allow" },
+      ])
+      const service = yield* Permission.Service
+      yield* service.assert(assertion({ action: "edit", resources: ["ZONEINFO.md"] }))
+      yield* service.assert(assertion({ action: "edit", resources: ["README.md"] }))
+      yield* service.assert(assertion({ action: "edit", resources: ["DEVELOP.md"] }))
+      yield* service.assert(assertion({ action: "edit", resources: ["repo/README.md"] }))
+      yield* service.assert(assertion({ action: "read", resources: ["ZONEINFO.md"] }))
+    }),
+  )
+
   it.effect("allows and denies from explicit rules without asking", () =>
     Effect.gen(function* () {
       yield* setup([{ action: "read", resource: "*", effect: "allow" }])
@@ -502,7 +516,12 @@ describe("Permission", () => {
       const bareLayer = AppNodeBuilder.build(
         LayerNode.group([Database.node, Machines.node, PermissionSaved.node, Agent.node, Permission.node]),
         [
-          Location.node.replace(current),
+          Location.node.replace(
+            Layer.succeed(
+              Location.Service,
+              Location.Service.of({ ...location(Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") })), zone: undefined as never }),
+            ),
+          ),
           Environment.node.replace(Layer.succeed(Environment.Service, Environment.bare())),
         ],
       )
@@ -525,7 +544,7 @@ describe("Permission", () => {
         const macWorker = yield* pair("mac", "darwin", "/Users/x")
         yield* pair("box", "linux", "/home/x")
 
-        expect((yield* service.ask(assertion({ resources: ["mac:/Users/x/.SSH/id_rsa"] }))).effect).toBe("deny")
+        expect((yield* service.ask(assertion({ resources: ["mac:/Users/x/.ssh/id_rsa"] }))).effect).toBe("deny")
         yield* macWorker.cut
         expect((yield* service.ask(assertion({ resources: ["mac:/Users/x/.SSH/id_rsa"] }))).effect).toBe("deny")
         expect((yield* service.ask(assertion({ resources: ["box:/work/src/public/readme.md"] }))).effect).toBe("allow")
@@ -549,7 +568,7 @@ describe("Permission", () => {
             Effect.provideService(
               Location.Service,
               Location.Service.of(
-                location({ directory: AbsolutePath.make("/work"), workspaceID: Workspace.ID.make("wrk_1") }),
+                location(Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/work") })),
               ),
             ),
             Effect.provideService(
@@ -564,7 +583,7 @@ describe("Permission", () => {
           { caseInsensitive: false },
           { caseInsensitive: true },
           { caseInsensitive: true },
-          { caseInsensitive: false },
+          { caseInsensitive: false, machineCaseInsensitive: expect.any(Function) },
         ])
       }).pipe(Effect.provide(bareLayer))
     }),
@@ -1576,21 +1595,19 @@ describe("Permission path rules", () => {
   const posixEnv = Environment.bare()
   const runner = (opts: { machines?: boolean; id?: string; dir?: string; rules?: path.PlatformPath } = {}) => {
     const config = Config.testLayer()
-    const workspaceID = opts.id ? Workspace.ID.make(opts.id) : undefined
     const driver = Environment.makeMemoryDriver()
-    const env = workspaceID
-      ? Environment.workspace(workspaceID, opts.rules ? { ...driver, options: { path: opts.rules } } : driver)
+    const env = opts.id
+      ? Environment.workspace(Workspace.ID.make(opts.id), opts.rules ? { ...driver, options: { path: opts.rules } } : driver)
       : posixEnv
     const dir = AbsolutePath.make(opts.dir ?? "/project")
-    const ref: Location.Ref = workspaceID ? { directory: dir, workspaceID } : { directory: dir }
+    const ref: Location.Ref = { zone: "test", directory: dir }
     const base = [Database.node, PermissionSaved.node, Agent.node, Machines.node, FileAccess.node] as const
     return testEffect(
       Layer.merge(
         AppNodeBuilder.build(LayerNode.group([...base, FileWrite.node, Permission.node]), [
           Location.node.replace(Layer.succeed(Location.Service, Location.Service.of(location(ref)))),
           Environment.node.replace(Layer.succeed(Environment.Service, env)),
-          Config.node.replace(config),
-        ]),
+          Config.node.replace(config), localWorkspaceConnector ]),
         config,
       ).pipe(Layer.provide(Layer.succeed(Flag.Overrides, opts.machines === false ? "-machines" : "machines"))),
     )
@@ -1750,7 +1767,7 @@ describe("Permission path rules", () => {
       )
       expect([guarded.effect, (yield* service.get(guarded.id))?.save]).toEqual(["ask", undefined])
       const other = yield* service.ask(
-        assertion({ id: Permission.ID.create(), action: "edit", resources: ["README.md"], save: ["*"] }),
+        assertion({ id: Permission.ID.create(), action: "edit", resources: ["notes.md"], save: ["*"] }),
       )
       yield* service.reply({ requestID: other.id, reply: "always" })
       expect((yield* service.list()).map((item) => item.id)).toEqual([guarded.id])

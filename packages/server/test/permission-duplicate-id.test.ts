@@ -28,7 +28,7 @@ it.live("answers a duplicate permission request ID with 409 instead of a defect"
       })
 
     const session = Schema.decodeUnknownSync(SessionResponse)(
-      (yield* request("/api/session", "POST", {
+      (yield* request("/api/session", "POST", { zone: "zone001",
         permissions: [{ action: "deploy", resource: "*", effect: "ask" }],
       })).body,
     )

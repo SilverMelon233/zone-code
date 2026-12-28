@@ -20,7 +20,6 @@ import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionExecution } from "@zonecode/core/session/execution"
-import { SessionEvent } from "@zonecode/core/session/event"
 import { SessionRestart } from "@zonecode/core/session/execution/restart"
 import { SessionInbox } from "@zonecode/core/session/inbox"
 import { SessionMessage } from "@zonecode/core/session/message"
@@ -44,14 +43,14 @@ import { ShellSelect } from "@zonecode/core/shell/select"
 import { makeGlobalNode, makeLocationNode } from "@zonecode/util/effect/app-node"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
-import { Context, Deferred, Effect, Exit, Fiber, Layer, Logger, Ref, Schedule, Schema, Scope, Stream } from "effect"
-import { TestClock } from "effect/testing"
+import { Context, Deferred, Effect, Exit, Layer, Logger, Ref, Schedule, Schema, Scope } from "effect"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 import { executeTool, registerToolPlugin, toolIdentity } from "./lib/tool"
 import { languageModel } from "../../ai/test/lib/model"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "./fixture/location"
 
 const e2e = testEffect(Layer.empty)
 
@@ -236,8 +235,7 @@ const boot = (
         LayerNodePlatform.aiClient.replace(Layer.succeedContext(input.llm)),
         SessionRunnerModel.node.replace(modelLayer),
         ...(input.inbox ? [SessionInbox.node.replace(input.inbox)] : []),
-        ...(input.snapshotOnAck ? [Job.node.replace(snapshotOnAck(input.snapshotOnAck))] : []),
-      ]),
+        ...(input.snapshotOnAck ? [Job.node.replace(snapshotOnAck(input.snapshotOnAck))] : []), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
       scope,
     )
     return {
@@ -263,7 +261,7 @@ const setup = Effect.fnUntraced(function* (input?: HarnessInput) {
   const dir = yield* tmpdirScoped()
   if (input?.config)
     yield* Effect.promise(() => Bun.write(path.join(dir.path, "zonecode.json"), JSON.stringify(input.config)))
-  const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+  const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") })
   const global = yield* Layer.buildWithScope(tempGlobalLayer, yield* Effect.scope)
   const llmContext = yield* Layer.buildWithScope(llmLayer, yield* Effect.scope)
   return {
@@ -313,7 +311,7 @@ const harness = Effect.fnUntraced(function* (input?: HarnessInput) {
   yield* prepareLocation(app, base.location)
   const registry = yield* Tool.Service.pipe(Effect.provide(app.locations.get(base.location)))
   const parent = yield* app.sessions.create({
-    location: base.location,
+    zone: "test",
     model: Model.Ref.make({ id: Model.ID.make("parent"), providerID: Provider.ID.make("test") }),
   })
   const call = (id: string, input: Record<string, unknown> = {}, sessionID = parent.id) =>
@@ -380,102 +378,6 @@ const waitForReports = Effect.fnUntraced(function* (
     `Session ${sessionID}: expected at least ${count} reports, got ${reports.length}`,
   ).toBeGreaterThanOrEqual(count)
   yield* app.sessions.wait(sessionID)
-})
-
-describe("Code Mode session jobs", () => {
-  const launch = Effect.fnUntraced(function* (enabled: boolean) {
-    const h = yield* harness({ config: { experimental: { full_codemode: enabled } } })
-    const started = yield* Deferred.make<void>()
-    const release = yield* Deferred.make<void>()
-    yield* h.registry.transform((editor) =>
-      editor.add({
-        name: "hold",
-        description: "Wait for release",
-        input: Schema.Struct({}),
-        execute: () =>
-          Deferred.succeed(started, undefined).pipe(
-            Effect.andThen(Deferred.await(release)),
-            Effect.as({ content: "done" }),
-          ),
-      }),
-    )
-    yield* h.llm.push(
-      TestLLM.toolCall("call-execute", "execute", {
-        code: 'const prefix = "result: "; return prefix + await tools.hold({})',
-      }),
-      TestLLM.text("Finished the step", "receipt"),
-      TestLLM.text("Received the result", "ack"),
-    )
-    yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Run the script" })
-    yield* Deferred.await(started)
-    const state = h.sessions
-      .context(h.parent.id)
-      .pipe(
-        Effect.map((messages) =>
-          messages
-            .flatMap((message) => (message.type === "assistant" ? message.content : []))
-            .find((part) => part.type === "tool" && part.id === "call-execute"),
-        ),
-      )
-    return { h, state, release: Deferred.succeed(release, undefined), idle: h.sessions.wait(h.parent.id) }
-  })
-
-  for (const [name, enabled] of [
-    ["a fast script returns normally", true],
-    ["a slow script stays in the foreground with the flag off", false],
-  ] as const) {
-    e2e.effect(name, () =>
-      Effect.gen(function* () {
-        const s = yield* launch(enabled)
-        if (!enabled) {
-          yield* TestClock.adjust("121 seconds")
-          expect(yield* s.state).toMatchObject({ state: { status: "running" } })
-        }
-        yield* s.release
-        yield* s.idle
-        expect(yield* s.state).toMatchObject({
-          state: { status: "completed", content: [{ type: "text", text: "result: done" }] },
-        })
-        expect(yield* s.h.jobs.pendingBackground).toEqual([])
-      }),
-    )
-  }
-
-  e2e.effect("a slow script returns a receipt, then wakes its session with the result", () =>
-    Effect.gen(function* () {
-      const s = yield* launch(true)
-      yield* TestClock.adjust("2 minutes")
-      yield* s.idle
-      const [job] = yield* s.h.jobs.pendingBackground
-      expect(job).toMatchObject({ status: "running", recovery: { kind: "codemode", sessionID: s.h.parent.id } })
-      expect(yield* s.state).toMatchObject({
-        state: {
-          status: "completed",
-          content: [
-            {
-              type: "text",
-              text: expect.stringContaining(job.id),
-            },
-          ],
-        },
-      })
-      const delivered = yield* Context.get(s.h.context, Bus.Service)
-        .subscribe(SessionEvent.InboxDelivered)
-        .pipe(
-          Stream.filter((event) => event.data.inboxID === job.notificationID),
-          Stream.runHead,
-          Effect.forkScoped({ startImmediately: true }),
-        )
-      yield* s.release
-      yield* Fiber.join(delivered)
-      yield* s.idle
-      expect(yield* s.h.jobs.pendingBackground).toEqual([])
-      const text = `<background-result kind="codemode" id="${job.id}" state="completed">\nresult: done\n</background-result>`
-      expect((yield* s.h.llm.requests()).at(-1)?.messages).toContainEqual(
-        expect.objectContaining({ content: expect.arrayContaining([expect.objectContaining({ type: "text", text })]) }),
-      )
-    }),
-  )
 })
 
 describe("subagent idle reports end to end", () => {
@@ -626,7 +528,7 @@ describe("subagent idle reports end to end", () => {
         expect(yield* next.store.listSuspended()).toEqual([])
         // The admission rang the parent's doorbell in its own transaction, before the acknowledgement.
         expect(yield* doorbellOf(next, h.parent.id)).toBe(true)
-        const parked = yield* next.sessions.create({ location: h.location })
+        const parked = yield* next.sessions.create({ zone: "test" })
         yield* next.sessions.synthetic({
           sessionID: parked.id,
           text: "admit only",
@@ -774,7 +676,7 @@ describe("subagent idle reports end to end", () => {
         yield* prepareLocation(first, base.location)
         const registry = yield* Tool.Service.pipe(Effect.provide(first.locations.get(base.location)))
         const parent = yield* first.sessions.create({
-          location: base.location,
+          zone: "test",
           model: Model.Ref.make({ id: Model.ID.make("parent"), providerID: Provider.ID.make("test") }),
         })
         yield* base.llm.serve(

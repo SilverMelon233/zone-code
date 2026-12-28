@@ -14,7 +14,7 @@ import { Vcs } from "@zonecode/core/vcs"
 import { VcsHgPlugin } from "@zonecode/core/plugin/vcs/hg"
 import { FileSystem } from "@zonecode/schema/filesystem"
 import { VcsEvent } from "@zonecode/schema/vcs-event"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "./lib/effect"
 import { host } from "./plugin/host"
@@ -31,13 +31,13 @@ const provide = (directory: string) =>
             Layer.succeed(
               Location.Service,
               Location.Service.of(
-                location(
-                  { directory: AbsolutePath.make(directory) },
+                location({ zone: "test", directory: AbsolutePath.make(directory) },
                   { vcs: { type: "hg", store: AbsolutePath.make(path.join(directory, ".hg")) } },
                 ),
               ),
             ),
           ),
+          localWorkspaceConnector,
         ],
       },
     ),
@@ -165,7 +165,7 @@ describeHg("Vcs mercurial", () => {
         })
         expect(yield* Fiber.join(updated)).toMatchObject({
           _tag: "Some",
-          value: { location: { directory }, data: { branch: "feature" } },
+          value: { zone: { zone: "test", directory }, data: { branch: "feature" } },
         })
         expect(yield* vcs.info()).toEqual({ provider: "hg", branch: { current: "feature", default: "default" } })
       }),

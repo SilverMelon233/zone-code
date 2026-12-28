@@ -3,11 +3,11 @@ export * as SubagentJob from "./subagent-job.js"
 import { Context, Effect, Layer } from "effect"
 import { Node } from "@zonecode/util/effect/app-node"
 import type { LayerNode } from "@zonecode/util/effect/layer-node"
-import { CodeModeAgents } from "../codemode/agents.js"
 import { Job } from "../job.js"
 import { Session } from "../session.js"
 import { SessionExecution } from "./execution.js"
 import { SessionStopTree } from "./stop-tree.js"
+import { isStopping } from "./stopping.js"
 import type { SessionSchema } from "./schema.js"
 
 type Recovery = Extract<Job.Recovery, { kind: "subagent" }>
@@ -43,13 +43,13 @@ const cancelHook = (
     if (!execution.cancelIdleSubagent) return
     const info = yield* jobs.get(id)
     const quiet = info?.quiet === true
-    const caller = !quiet && (yield* jobs.isCancelled(id))
-    const stopping = CodeModeAgents.isStopping(id)
+    const stopping = isStopping(id)
     const stop = stopping
       ? Effect.void
       : stopTree
         ? stopTree(id)
         : jobs.cancelSession(id, { quiet: true }).pipe(Effect.asVoid)
+    const caller = !quiet && (yield* jobs.isCancelled(id))
     yield* execution.cancelIdleSubagent(id, stop, { report: caller })
   })
 

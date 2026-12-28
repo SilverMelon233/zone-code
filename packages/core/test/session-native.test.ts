@@ -7,6 +7,7 @@ import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { EventTable } from "@zonecode/core/event/sql"
 import { Instructions } from "@zonecode/core/instructions/index"
+import { Location } from "@zonecode/core/location"
 import { Project } from "@zonecode/core/project"
 import { ProjectTable } from "@zonecode/core/project/sql"
 import { AbsolutePath } from "@zonecode/core/schema"
@@ -118,7 +119,7 @@ const setup = Effect.gen(function* () {
   yield* bus.publish(SessionEvent.Created, {
     sessionID,
     projectID: Project.ID.global,
-    location: { directory: AbsolutePath.make("/project") },
+    zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
     slug: "native",
     version: "test",
   })
@@ -296,6 +297,7 @@ it.effect(
       expect(recorded.filter((event) => event.data.native !== undefined)).toHaveLength(1)
       yield* s.bus.remove(sessionID)
       yield* s.db.delete(SessionTable).where(eq(SessionTable.id, sessionID)).run()
+      yield* s.db.run(sql`DELETE FROM session_message WHERE session_id = ${sessionID}`)
       for (const event of recorded)
         yield* s.bus.replay({
           id: event.id,

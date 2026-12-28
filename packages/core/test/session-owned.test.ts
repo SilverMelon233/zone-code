@@ -32,7 +32,6 @@ import { SessionRunCoordinator } from "../src/session/run-coordinator.js"
 import { SessionSchema } from "../src/session/schema.js"
 import { Session } from "../src/session/session.js"
 import { SessionTable } from "../src/session/sql.js"
-import { CodeModeRepl } from "@zonecode/core/codemode/repl"
 import { SessionStore } from "../src/session/store.js"
 import { Shell } from "../src/shell.js"
 import { Snapshot } from "../src/snapshot.js"
@@ -48,7 +47,6 @@ const it = testEffect(
       SessionProjector.node,
       SessionStore.node,
       SessionInbox.node,
-      CodeModeRepl.node,
       FSUtil.node,
     ]),
     {
@@ -58,7 +56,7 @@ const it = testEffect(
 )
 const sessionID = SessionSchema.ID.make("ses_owned")
 const otherID = SessionSchema.ID.make("ses_owned_other")
-const source = Location.Ref.make({ directory: AbsolutePath.make("/project") })
+const source = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") })
 
 const setup = Effect.fnUntraced(function* (options?: {
   execution?: SessionExecution.Interface
@@ -77,7 +75,7 @@ const setup = Effect.fnUntraced(function* (options?: {
     bus.publish(SessionEvent.Created, {
       sessionID: id,
       projectID: Project.ID.global,
-      location: source,
+      zone: source,
       slug: "owned",
       title: "Owned session",
       version: "test",
@@ -150,7 +148,7 @@ const setup = Effect.fnUntraced(function* (options?: {
   }
   const instances = Instance.Service.of({
     // This fixture supplies only the instance services exercised by Session.
-    provide: (session) => Effect.provide(servicesFor(session.location) as Layer.Layer<Instance.Services>),
+    provide: (session) => Effect.provide(servicesFor(session.zone) as Layer.Layer<Instance.Services>),
   })
   const sessions = yield* Session.make().pipe(
     Effect.satisfiesServicesType<
@@ -161,7 +159,6 @@ const setup = Effect.fnUntraced(function* (options?: {
       | Instance.Service
       | SessionExecution.Service
       | SessionInbox.Service
-      | CodeModeRepl.Service
       | Scope.Scope
     >(),
     Effect.provideService(Instance.Service, instances),
@@ -235,7 +232,7 @@ describe("Session-owned handles", () => {
       const handle = fixture.sessions.forSession(sessionID)
       const { get, prompt } = handle
       expect(handle.id).toBe(sessionID)
-      expect((yield* get().pipe(Effect.satisfiesServicesType<never>())).location).toEqual(source)
+      expect((yield* get().pipe(Effect.satisfiesServicesType<never>())).zone).toEqual(source)
       const synthetic = yield* handle.synthetic({ text: "Background result", resume: false })
       expect(fixture.locations).toEqual([])
       expect(fixture.wakes).toEqual([])
@@ -341,21 +338,21 @@ describe("Session-owned handles", () => {
       yield* handle.prompt({ text: "Before move", resume: false })
       const get = handle.get()
       const prompt = handle.prompt({ text: "After move", resume: false })
-      const destination = Location.Ref.make({ directory: AbsolutePath.make("/project/moved") })
+      const destination = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project/moved") })
 
       yield* fixture.bus.publish(SessionEvent.Moved, {
         sessionID,
-        location: destination,
+        zone: destination,
         projectID: Project.ID.global,
         subpath: RelativePath.make("moved"),
       })
 
-      expect((yield* get).location).toEqual(destination)
+      expect((yield* get).zone).toEqual(destination)
       expect(fixture.locations).toEqual([source])
       yield* prompt
       expect(fixture.locations).toEqual([source, destination])
       expect(fixture.activationWaits).toEqual([source, destination])
-      expect((yield* fixture.sessions.forSession(otherID).get()).location).toEqual(source)
+      expect((yield* fixture.sessions.forSession(otherID).get()).zone).toEqual(source)
     }),
   )
 
@@ -593,10 +590,10 @@ describe("Session-owned handles", () => {
       const boundary = yield* handle.synthetic({ text: "Revert boundary", resume: false })
       yield* SessionInbox.promote(fixture.db, fixture.bus, sessionID, "steer")
       yield* handle.revert.stage({ messageID: boundary.id })
-      const destination = Location.Ref.make({ directory: AbsolutePath.make("/project/moved") })
+      const destination = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project/moved") })
       yield* fixture.bus.publish(SessionEvent.Moved, {
         sessionID,
-        location: destination,
+        zone: destination,
         projectID: Project.ID.global,
         subpath: RelativePath.make("moved"),
       })

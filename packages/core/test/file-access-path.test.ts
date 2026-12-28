@@ -10,33 +10,33 @@ import { Permission } from "@zonecode/core/permission"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Global } from "@zonecode/util/global"
 import { tmpdirScoped, withTempDir } from "./fixture/tmpdir"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { it } from "./lib/effect"
 import { permissionLayer } from "./lib/permission"
+import { hostEnvironmentLayer } from "./fixture/environment"
 
 function provide(directory: string, projectDirectory = directory, environment?: Environment.Driver) {
   return Effect.provide(
     LayerNode.compile(FileAccess.node, {
       replacements: [
-        ...(environment
-          ? [
-              Environment.node.replace(
-                Layer.succeed(Environment.Service, Environment.make(Environment.localID, environment)),
-              ),
-            ]
-          : []),
+        Environment.node.replace(
+          environment
+            ? Layer.succeed(Environment.Service, Environment.make(Environment.localID, environment))
+            : hostEnvironmentLayer,
+        ),
         Permission.node.replace(permissionLayer()),
         Location.node.replace(
           Layer.succeed(
             Location.Service,
             Location.Service.of(
               location(
-                { directory: AbsolutePath.make(directory) },
+                { zone: "test", directory: AbsolutePath.make(directory) },
                 { projectDirectory: AbsolutePath.make(projectDirectory) },
               ),
             ),
           ),
         ),
+        localWorkspaceConnector,
       ],
     }),
   )

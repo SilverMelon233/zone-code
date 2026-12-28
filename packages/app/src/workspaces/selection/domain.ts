@@ -1,3 +1,4 @@
+import type { ZoneRef } from "@zonecode/client/promise"
 export function treeEntries(parent: string, nodes: ReadonlyArray<{ name: string; type: "file" | "directory" }>) {
   const prefix = parent.replace(/^\/+|\/+$/g, "")
 
@@ -421,14 +422,14 @@ export function pickerBreadcrumbs(path: string, home: string) {
 
 export async function listPickerDirectory(
   sdk: ServerSDK,
-  location: { directory: string; workspace?: string },
+  location: ZoneRef,
   directory: string,
   signal?: AbortSignal,
 ) {
-  const result = await sdk.api.file.list({ location, path: directory }, { signal })
+  const result = await sdk.api.file.list({ zone: location.zone, path: directory }, { signal })
 
   return result.data.map((entry) => {
-    const absolute = pickerAbsolutePath(entry.path, result.location.directory)
+    const absolute = pickerAbsolutePath(entry.path, result.zone.directory)
 
     return { name: getFilename(absolute), type: entry.type, absolute }
   })
@@ -436,7 +437,7 @@ export async function listPickerDirectory(
 
 export function createDirectorySearch(args: {
   sdk: ServerSDK
-  location: () => { directory: string; workspace?: string } | undefined
+  location: () => ZoneRef | undefined
   base: () => string | undefined
   home: () => string
 }) {
@@ -546,12 +547,12 @@ export function createDirectorySearch(args: {
           ? []
           : await args.sdk.api.file
               .find(
-                { location, query: joinPickerPath(relative, query), type: "directory", limit: 50 },
+                { zone: location.zone, query: joinPickerPath(relative, query), type: "directory", limit: 50 },
                 { signal: options?.signal },
               )
               .then((result) =>
                 result.data
-                  .map((entry) => pickerAbsolutePath(entry.path, result.location.directory))
+                  .map((entry) => pickerAbsolutePath(entry.path, result.zone.directory))
                   .filter((path) => treePathWithin(input.directory, path)),
               )
               .catch(() => [])

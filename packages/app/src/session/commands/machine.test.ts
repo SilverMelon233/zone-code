@@ -130,17 +130,17 @@ describe("transitionSessionCommands", () => {
   test("another dialog replaces one still loading", () => {
     const [, replaced, stale, loaded] = replay([
       { type: "dialog.requested", kind: "palette", sessionKey: "A" },
-      { type: "dialog.requested", kind: "palette", sessionKey: "A" },
+      { type: "dialog.requested", kind: "fork", sessionKey: "A" },
       { type: "dialog.loaded", attempt: 1 },
       { type: "dialog.loaded", attempt: 2 },
     ])
 
     expect(replaced?.effects).toEqual([
       { type: "dialog.cancel" },
-      { type: "dialog.load", attempt: 2, kind: "palette", timeoutMs: SESSION_DIALOG_LOAD_TIMEOUT_MS },
+      { type: "dialog.load", attempt: 2, kind: "fork", timeoutMs: SESSION_DIALOG_LOAD_TIMEOUT_MS },
     ])
     expect(stale?.state).toBe(replaced!.state)
-    expect(loaded?.effects).toEqual([{ type: "dialog.cancel" }, { type: "dialog.show", kind: "palette" }])
+    expect(loaded?.effects).toEqual([{ type: "dialog.cancel" }, { type: "dialog.show", kind: "fork" }])
   })
 
   // Moved from the retired session ownership helper: leaving the session, even to come back, drops the load.

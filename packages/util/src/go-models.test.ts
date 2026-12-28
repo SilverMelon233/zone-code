@@ -6,9 +6,9 @@ const ref = (item: { providerID: string; modelID: string; status?: string }) => 
 describe("firstAllowedGoModel", () => {
   test("skips a model that needs Global regions and returns the next Go model", () => {
     const models = [
-      { providerID: "zonecode-go", modelID: "deepseek-v4-pro" },
+      { providerID: "opencode-go", modelID: "deepseek-v4-pro" },
       { providerID: "zonecode", modelID: "big-pickle" },
-      { providerID: "zonecode-go", modelID: "kimi-k3" },
+      { providerID: "opencode-go", modelID: "kimi-k3" },
     ]
 
     expect(firstAllowedGoModel(models, ref)).toBe(models[2]!)
@@ -16,8 +16,8 @@ describe("firstAllowedGoModel", () => {
 
   test("skips deprecated models", () => {
     const models = [
-      { providerID: "zonecode-go", modelID: "old-go", status: "deprecated" },
-      { providerID: "zonecode-go", modelID: "new-go", status: "active" },
+      { providerID: "opencode-go", modelID: "old-go", status: "deprecated" },
+      { providerID: "opencode-go", modelID: "new-go", status: "active" },
     ]
 
     expect(firstAllowedGoModel(models, ref)).toBe(models[1]!)
@@ -25,8 +25,8 @@ describe("firstAllowedGoModel", () => {
 
   test("returns nothing when every Go model needs Global regions", () => {
     const models = [
-      { providerID: "zonecode-go", modelID: "deepseek-v4-pro" },
-      { providerID: "zonecode-go", modelID: "deepseek-v4-flash" },
+      { providerID: "opencode-go", modelID: "deepseek-v4-pro" },
+      { providerID: "opencode-go", modelID: "deepseek-v4-flash" },
       { providerID: "zonecode", modelID: "big-pickle" },
     ]
 

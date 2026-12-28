@@ -10,7 +10,7 @@ import { AppNodeBuilder } from "../src/effect/app-node-builder"
 import { EnvironmentHost } from "../src/environment/host"
 import { Location } from "../src/location"
 import { AbsolutePath } from "../src/schema"
-import { location } from "./fixture/location"
+import { localWorkspaceConnector, location } from "./fixture/location"
 import { Ripgrep } from "../src/ripgrep"
 import { RipgrepBinary } from "../src/ripgrep/binary"
 import { ProviderError } from "@zonecode/schema/workspace"
@@ -205,9 +205,11 @@ describe("no execution plane", () => {
         EnvironmentHost.node.replace(EnvironmentHost.unavailableLayer),
         CrossSpawnSpawner.node.replace(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, wrapped)),
         Location.node.replace(
-          Layer.succeed(Location.Service, Location.Service.of(location({ directory: AbsolutePath.make("/") }))),
-        ),
-      ])
+          Layer.succeed(
+            Location.Service,
+            Location.Service.of({ ...location({ zone: "test", directory: AbsolutePath.make("/") }), zone: undefined as never }),
+          ),
+        )])
       const env = yield* Environment.Service.pipe(Effect.provide(layer))
       expect(env.id).toBe(Environment.localID)
       expect(env.local).toBe(false)
@@ -287,8 +289,7 @@ describe("ripgrep environment", () => {
               installed: Effect.succeed("/host/bin/rg"),
             }),
           ),
-        ),
-      ])
+        ), localWorkspaceConnector ])
       const matches = yield* Effect.flatMap(Ripgrep.Service, (rg) =>
         rg.grep({ environment: remote, cwd: "/workspace", pattern: "needle", limit: 10 }),
       ).pipe(Effect.provide(layer))
@@ -310,8 +311,7 @@ describe("ripgrep environment", () => {
               installed: Effect.succeed("/host/bin/rg"),
             }),
           ),
-        ),
-      ])
+        ), localWorkspaceConnector ])
       const error = yield* Effect.flatMap(Ripgrep.Service, (rg) =>
         rg.grep({ environment: env, cwd: "/workspace", pattern: "needle", limit: 10 }),
       ).pipe(Effect.provide(layer), Effect.flip)
@@ -334,8 +334,7 @@ describe("ripgrep environment", () => {
               installed: Effect.succeed("/host/bin/rg"),
             }),
           ),
-        ),
-      ])
+        ), localWorkspaceConnector ])
       const error = yield* Effect.flatMap(Ripgrep.Service, (rg) =>
         rg.grep({ environment: remote, cwd: "/workspace", pattern: "needle", limit: 10 }),
       ).pipe(Effect.provide(layer), Effect.flip)

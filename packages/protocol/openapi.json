@@ -599,7 +599,7 @@
             }
           }
         },
-        "description": "Create a session at the requested location. A parentID creates a linked child session at its parent's location.",
+        "description": "Create a session in the requested zone. A parentID creates a linked child session at its parent's location.",
         "summary": "Create session",
         "requestBody": {
           "content": {
@@ -660,26 +660,8 @@
                     ]
                   },
                   "zone": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Agent this session runs in (for example zone001 or web). Required unless parentID is set; the session's location is the agent's home (for example /home/<zone>) inside workspace wrk_zone_<agent>."
-                  },
-                  "location": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/components/schemas/Location.PublicRef"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Ignored when parentID is set. When zone is omitted, location.workspaceID (wrk_zone_<agent>) selects the agent workspace; the directory must be inside the agent's root."
+                    "type": "string",
+                    "description": "Zone this session runs in (for example zone001 or web). Required. The session lives at the zone root (for example /home/<zone>) inside workspace wrk_zone_<zone>; children inherit their parent's zone."
                   },
                   "metadata": {
                     "anyOf": [
@@ -704,6 +686,7 @@
                     "description": "Applied on top of the agent's rules. Child sessions inherit the parent's rules unless you pass your own."
                   }
                 },
+                "required": ["zone"],
                 "additionalProperties": false
               }
             }
@@ -872,7 +855,7 @@
             }
           }
         },
-        "description": "Import a projected session transcript at the requested location. Accepts transcripts exported by earlier releases. If parentID is supplied, the parent session must already exist; import parents before children.",
+        "description": "Import a projected session transcript into the requested zone. Accepts transcripts exported by earlier releases. If parentID is supplied, the parent session must already exist; import parents before children.",
         "summary": "Import session",
         "requestBody": {
           "content": {
@@ -886,18 +869,12 @@
                   "messages": {
                     "type": "array"
                   },
-                  "location": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/components/schemas/Location.PublicRef"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                  "zone": {
+                    "type": "string",
+                    "description": "Zone the imported session belongs to (for example zone001)."
                   }
                 },
-                "required": ["info", "messages"],
+                "required": ["info", "messages", "zone"],
                 "additionalProperties": false
               }
             }
@@ -17783,9 +17760,6 @@
               "portable_shell_scanner": {
                 "type": "boolean"
               },
-              "codemode_vm": {
-                "type": "boolean"
-              },
               "session_tools": {
                 "type": "boolean"
               },
@@ -17813,15 +17787,6 @@
               "model_speeds": {
                 "type": "boolean"
               },
-              "full_codemode": {
-                "type": "boolean"
-              },
-              "codemode_repl": {
-                "type": "boolean"
-              },
-              "codemode_agents": {
-                "type": "boolean"
-              },
               "machines": {
                 "type": "boolean"
               },
@@ -17829,9 +17794,6 @@
                 "type": "boolean"
               },
               "project_overlay": {
-                "type": "boolean"
-              },
-              "zonecode_api": {
                 "type": "boolean"
               },
               "sqlite_fts": {
@@ -21651,35 +21613,6 @@
         "required": ["_tag", "message"],
         "additionalProperties": false
       },
-      "Job.CodeMode": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": ["codemode"]
-          },
-          "id": {
-            "type": "string"
-          },
-          "sessionID": {
-            "$ref": "#/components/schemas/Session.ID"
-          },
-          "status": {
-            "$ref": "#/components/schemas/Job.Status"
-          },
-          "title": {
-            "type": "string"
-          },
-          "time": {
-            "$ref": "#/components/schemas/Job.Time"
-          },
-          "progress": {
-            "$ref": "#/components/schemas/Job.Progress"
-          }
-        },
-        "required": ["kind", "id", "sessionID", "status", "time"],
-        "additionalProperties": false
-      },
       "Job.Image": {
         "type": "object",
         "properties": {
@@ -21728,15 +21661,12 @@
           },
           {
             "$ref": "#/components/schemas/Job.Video"
-          },
-          {
-            "$ref": "#/components/schemas/Job.CodeMode"
           }
         ]
       },
       "Job.Kind": {
         "type": "string",
-        "enum": ["shell", "subagent", "image", "video", "codemode"]
+        "enum": ["shell", "subagent", "image", "video"]
       },
       "Job.Progress": {
         "type": "object",
@@ -25596,7 +25526,6 @@
       "SessionContextUsage.BucketID": {
         "type": "string",
         "enum": [
-          "codemode",
           "files",
           "shell",
           "agents",
@@ -25606,7 +25535,6 @@
           "agents_global",
           "agents_local",
           "mcp",
-          "cm_catalog",
           "baseline",
           "reasoning",
           "chat"

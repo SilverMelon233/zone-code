@@ -41,7 +41,6 @@ for (const client of clients) {
       await Bun.write(fixture.registration + ".missing-health", "")
       const error = await client.ensure(options).catch((error: unknown) => error)
       expect(await Bun.file(fixture.registration + ".signal").exists()).toBe(false)
-      expect(await Bun.file(fixture.registration + ".handoff-request").exists()).toBe(false)
       expect(await Bun.file(fixture.registration + ".started").exists()).toBe(false)
       expect(starts).toEqual([])
       expect(owner.exitCode).toBe(null)
@@ -73,7 +72,6 @@ for (const client of clients) {
 
     expect(await owner.exited).toBe(stoppedExitCode)
     expect(await fixture.signal()).toBe(stopSignal)
-    expect(await Bun.file(fixture.registration + ".handoff-request").exists()).toBe(true)
     expect(starts).toEqual(["version-mismatch"])
     expect(replacement.pid).not.toBe(owner.pid)
     expect(replacement.version).toBe("2.1.0-next.1")

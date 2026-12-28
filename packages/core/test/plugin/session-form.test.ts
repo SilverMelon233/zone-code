@@ -20,8 +20,8 @@ it.live("Effect plugins can create, list, get, reply to, and cancel session form
     const plugins = yield* Plugin.Service
     const forms = yield* Form.Service
     const context = yield* PluginHost.make(plugins, "test")
-    const session = yield* context.session.create({ title: "Plugin forms" })
-    const other = yield* context.session.create({ title: "Other session" })
+    const session = yield* context.session.create({ zone: "test", title: "Plugin forms" })
+    const other = yield* context.session.create({ zone: "test", title: "Other session" })
 
     const asked = Form.ID.create()
     const asker = yield* forms
@@ -86,8 +86,8 @@ it.live("Promise plugins can create, list, get, reply to, and cancel session for
     const plugins = yield* Plugin.Service
     const forms = yield* Form.Service
     const context = yield* PluginHost.make(plugins, "test")
-    const session = yield* context.session.create({ title: "Promise plugin forms" })
-    const other = yield* context.session.create({ title: "Other session" })
+    const session = yield* context.session.create({ zone: "test", title: "Promise plugin forms" })
+    const other = yield* context.session.create({ zone: "test", title: "Other session" })
 
     const ids: Array<Form.ID> = []
     yield* PluginPromise.fromPromise({
@@ -141,7 +141,7 @@ it.live("plugin session forms created outside the Location still publish it", ()
     const bus = yield* Bus.Service
     const location = yield* Location.Service
     const context = yield* PluginHost.make(plugins, "test")
-    const session = yield* context.session.create({ title: "Plugin form location" })
+    const session = yield* context.session.create({ zone: "test", title: "Plugin form location" })
     const created: Array<Event.Payload> = []
     yield* bus.listen((event) =>
       Effect.sync(() => {
@@ -155,7 +155,7 @@ it.live("plugin session forms created outside the Location still publish it", ()
     )
 
     expect(created).toHaveLength(1)
-    expect(created[0]?.location).toEqual({ directory: location.directory, workspaceID: location.workspaceID })
+    expect(created[0]?.zone).toEqual({ zone: location.zone, directory: location.directory })
     expect(created[0]?.data).toMatchObject({ form: { id: form.id } })
   }),
 )

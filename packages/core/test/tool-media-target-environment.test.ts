@@ -4,7 +4,6 @@ import path from "path"
 import { Bus } from "@zonecode/core/bus"
 import { Environment } from "@zonecode/core/environment/index"
 import { Generate } from "@zonecode/core/generate"
-import { Location } from "@zonecode/core/location"
 import { Model } from "@zonecode/core/model"
 import { Plugin } from "@zonecode/core/plugin"
 import { PluginHost } from "@zonecode/core/plugin/host"
@@ -94,12 +93,11 @@ const setup = () =>
   Effect.gen(function* () {
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
-    const location = yield* Location.Service
     const host = yield* PluginHost.make(plugins, "test")
     yield* ImageGenerateTool.Plugin.effect(host)
     yield* VideoGenerateTool.Plugin.effect(host)
     const session = yield* sessions.create({
-      location: Location.Ref.make({ directory: location.directory }),
+      zone: "test",
       model: Model.Ref.make({ providerID: Provider.ID.make("test"), id: Model.ID.make("chat") }),
     })
     const registry = yield* Tool.Service

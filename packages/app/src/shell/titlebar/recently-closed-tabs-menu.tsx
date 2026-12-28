@@ -184,7 +184,7 @@ export function RecentlyClosedTabsMenu(props: {
                     <RecentlyClosedTabItem
                       entry={{
                         tab: { type: "session", server: item.server, sessionId: item.session.id },
-                        info: { title: item.session.title, directory: item.session.location.directory },
+                        info: { title: item.session.title, directory: item.session.zone.directory },
                       }}
                       onSelect={() => {
                         global.serverCtx(item.server)?.data.session.remember(item.session)
@@ -221,7 +221,7 @@ function RecentlyClosedTabItem(props: { entry: Pick<ClosedTab, "tab" | "info">; 
   )
 
   const session = createMemo(() => serverCtx()?.data.session.get(props.entry.tab.sessionId))
-  const directory = () => props.entry.info?.directory ?? session()?.location.directory ?? ""
+  const directory = () => props.entry.info?.directory ?? session()?.zone.directory ?? ""
 
   const project = createMemo(() => {
     const value = session()

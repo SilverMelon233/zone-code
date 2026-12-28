@@ -351,7 +351,7 @@ describe("image and decision generation", () => {
     Info.make({
       ...Info.default(Provider.ID.opencode, ID.make("eleven-v4-turbo")),
       type: "speech",
-      package: "@zonecode/ai/providers/zonecode/speech",
+      package: "@zonecode/ai/providers/opencode/speech",
     }),
     Info.make({
       ...Info.default(Provider.ID.make("lmstudio"), ID.make("openjev")),
@@ -363,13 +363,13 @@ describe("image and decision generation", () => {
       ...Info.default(Provider.ID.opencode, ID.make("grok-voice-transcribe-2.0")),
       type: "transcription",
       package: "@zonecode/ai/protocols/openai-transcription",
-      settings: { baseURL: "https://zonecode.ai/inference/openai/v1" },
+      settings: { baseURL: "https://opencode.ai/inference/openai/v1" },
     }),
     Info.make({
       ...Info.default(Provider.ID.opencode, ID.make("jeff-asr")),
       type: "transcription",
       package: "@zonecode/ai/protocols/openai-transcription",
-      settings: { baseURL: "https://zonecode.ai/inference/openai/v1" },
+      settings: { baseURL: "https://opencode.ai/inference/openai/v1" },
     }),
     Info.make({
       ...Info.default(Provider.ID.make("greenpt"), ID.make("green-s")),
@@ -417,7 +417,7 @@ describe("image and decision generation", () => {
     connection: {
       active: (id) =>
         Effect.succeed(
-          id === Integration.ID.make("zonecode")
+          id === Integration.ID.make("opencode")
             ? IntegrationConnection.CredentialInfo.make({
                 type: "credential",
                 id: Credential.ID.make("console"),
@@ -469,7 +469,7 @@ describe("image and decision generation", () => {
         })
         // Answers with times even unasked, as some providers do.
         if (
-          request.url === "https://zonecode.ai/inference/openai/v1/audio/transcriptions" &&
+          request.url === "https://opencode.ai/inference/openai/v1/audio/transcriptions" &&
           form?.get("model") === "jeff-asr"
         )
           return HttpClientResponse.fromWeb(
@@ -487,7 +487,7 @@ describe("image and decision generation", () => {
               segments: [{ id: 0, seek: 0, text: " Spin the wheel.", start: 0.1, end: 0.9 }],
             }),
           )
-        if (request.url === "https://zonecode.ai/inference/openai/v1/audio/transcriptions")
+        if (request.url === "https://opencode.ai/inference/openai/v1/audio/transcriptions")
           return HttpClientResponse.fromWeb(
             request,
             Response.json({
@@ -572,7 +572,7 @@ describe("image and decision generation", () => {
             ),
           )
         if (request.url === "https://images.example/fox") return HttpClientResponse.fromWeb(request, new Response(PNG))
-        if (request.url === "https://zonecode.ai/inference/openai/v1/audio/speech")
+        if (request.url === "https://opencode.ai/inference/openai/v1/audio/speech")
           return HttpClientResponse.fromWeb(
             request,
             JSON.parse(text).voice === "missing"
@@ -672,7 +672,7 @@ describe("image and decision generation", () => {
     Effect.gen(function* () {
       requests.length = 0
       const generate = yield* Generate.Service
-      yield* generate.image({ model: ref("zonecode", "gpt-image-2.5-sunburst"), prompt: "A black circle" })
+      yield* generate.image({ model: ref("opencode", "gpt-image-2.5-sunburst"), prompt: "A black circle" })
       expect(requests[0]).toMatchObject({
         url: "https://api.openai.com/v1/images/generations",
         headers: { authorization: "Bearer console-token" },
@@ -686,7 +686,7 @@ describe("image and decision generation", () => {
       requests.length = 0
       const generate = yield* Generate.Service
       const audio = yield* generate.speech({
-        model: ref("zonecode", "eleven-v4-turbo"),
+        model: ref("opencode", "eleven-v4-turbo"),
         text: "Hola [laughs]",
         voice: "A3b5TePKEPlJ2JbL6n1c",
         speed: 1.1,
@@ -708,7 +708,7 @@ describe("image and decision generation", () => {
     Effect.gen(function* () {
       const generate = yield* Generate.Service
       const error = yield* generate
-        .speech({ model: ref("zonecode", "eleven-v4-turbo"), text: "Hola", voice: "missing" })
+        .speech({ model: ref("opencode", "eleven-v4-turbo"), text: "Hola", voice: "missing" })
         .pipe(Effect.flip)
       expect(error).toMatchObject({ _tag: "Generate.ProviderRequestError", status: 404 })
     }),
@@ -902,13 +902,13 @@ describe("image and decision generation", () => {
       requests.length = 0
       const generate = yield* Generate.Service
       const result = yield* generate.transcription({
-        model: ref("zonecode", "grok-voice-transcribe-2.0"),
+        model: ref("opencode", "grok-voice-transcribe-2.0"),
         audio: { data: Buffer.from(WAV).toString("base64"), mime: "audio/wav" },
         language: "en",
         prompt: "ZoneCode",
       })
       expect(requests[0]).toMatchObject({
-        url: "https://zonecode.ai/inference/openai/v1/audio/transcriptions",
+        url: "https://opencode.ai/inference/openai/v1/audio/transcriptions",
         headers: { authorization: "Bearer console-token" },
         body: { model: "grok-voice-transcribe-2.0", file: expect.anything(), language: "en", prompt: "ZoneCode" },
       })
@@ -927,10 +927,10 @@ describe("image and decision generation", () => {
       requests.length = 0
       const generate = yield* Generate.Service
       const audio = { data: Buffer.from(WAV).toString("base64"), mime: "audio/wav" }
-      const plain = yield* generate.transcription({ model: ref("zonecode", "jeff-asr"), audio })
-      const words = yield* generate.transcription({ model: ref("zonecode", "jeff-asr"), audio, timestamps: "word" })
+      const plain = yield* generate.transcription({ model: ref("opencode", "jeff-asr"), audio })
+      const words = yield* generate.transcription({ model: ref("opencode", "jeff-asr"), audio, timestamps: "word" })
       const segments = yield* generate.transcription({
-        model: ref("zonecode", "jeff-asr"),
+        model: ref("opencode", "jeff-asr"),
         audio,
         timestamps: "segment",
       })
@@ -995,7 +995,7 @@ describe("image and decision generation", () => {
         .pipe(Effect.flip)
       expect(chatTranscription).toMatchObject({ _tag: "Generate.UnsupportedModelError", capability: "transcription" })
       const transcriber = yield* generate
-        .image({ model: ref("zonecode", "grok-voice-transcribe-2.0"), prompt: "x" })
+        .image({ model: ref("opencode", "grok-voice-transcribe-2.0"), prompt: "x" })
         .pipe(Effect.flip)
       expect(transcriber._tag).toBe("Generate.UnsupportedModelError")
       const unknownTranscription = yield* generate
@@ -1125,14 +1125,14 @@ describe("image and decision generation", () => {
       for (const model of [
         ref("lalm", "chat-audio", "does-not-exist"),
         ref("alibaba-cn", "qwen3-asr-flash"),
-        ref("zonecode", "grok-voice-transcribe-2.0"),
+        ref("opencode", "grok-voice-transcribe-2.0"),
       ]) {
         const error = yield* generate.transcription({ model, audio, images }).pipe(Effect.flip)
         expect(error).toMatchObject({ _tag: "Generate.InvalidRequestError", field: "images" })
       }
       const empty = yield* generate
         .transcription({
-          model: ref("zonecode", "grok-voice-transcribe-2.0"),
+          model: ref("opencode", "grok-voice-transcribe-2.0"),
           audio,
           images: [{ data: "", mime: "image/png" }],
         })
@@ -1255,14 +1255,14 @@ describe("image and decision generation", () => {
       const generate = yield* Generate.Service
       const empty = yield* generate
         .transcription({
-          model: ref("zonecode", "grok-voice-transcribe-2.0"),
+          model: ref("opencode", "grok-voice-transcribe-2.0"),
           audio: { data: "", mime: "audio/wav" },
         })
         .pipe(Effect.flip)
       expect(empty).toMatchObject({ _tag: "Generate.InvalidRequestError", field: "audio" })
       const mime = yield* generate
         .transcription({
-          model: ref("zonecode", "grok-voice-transcribe-2.0"),
+          model: ref("opencode", "grok-voice-transcribe-2.0"),
           audio: { data: "AAAA", mime: "text/plain" },
         })
         .pipe(Effect.flip)
@@ -1457,7 +1457,7 @@ describe("queued transcription retry safety", () => {
       ...Info.default(Provider.ID.opencode, ID.make("grok-voice-transcribe-2.0")),
       type: "transcription",
       package: "@zonecode/ai/protocols/openai-transcription",
-      settings: { baseURL: "https://zonecode.ai/inference/openai/v1" },
+      settings: { baseURL: "https://opencode.ai/inference/openai/v1" },
     }),
   ]
   const providers = Layer.mock(Provider.Service, {

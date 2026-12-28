@@ -49,16 +49,17 @@ const PROVIDER_NOTES = [
 
 export const SettingsProviders: Component<{
   directory: string | undefined
+  zone?: string
   onSelectProvider?: (providerID: string) => void
   headerAction?: JSX.Element
 }> = (props) => {
   const dialog = useDialog()
   const language = useLanguage()
   const serverSdk = useServerSDK()
-  const providers = useProviders(() => props.directory)
-  const integrations = useIntegrations(() => props.directory)
+  const providers = useProviders(() => (props.zone ? { zone: props.zone, directory: props.directory ?? `/home/${props.zone}` } : undefined))
+  const integrations = useIntegrations(() => (props.zone ? { zone: props.zone, directory: props.directory ?? `/home/${props.zone}` } : undefined))
   const providerConnect = useProviderConnectController()
-  const accountActions = useProviderAccountActions(() => props.directory)
+  const accountActions = useProviderAccountActions(() => props.zone)
 
   const [pageState, setPageState] = createSignal(createSettingsProvidersState<ProviderItem>())
   const accountView = createMemo(() => providerAccountView(pageState()))
@@ -79,7 +80,8 @@ export const SettingsProviders: Component<{
         () => (
           <DialogConnectProvider
             directory={props.directory}
-            defaultLocation={props.directory === undefined}
+            zone={props.zone}
+            defaultLocation={props.zone === undefined && props.directory === undefined}
             controller={providerConnect}
             onConnected={(providerID) => dispatch({ type: "provider.reconnected", providerID })}
           />
@@ -119,7 +121,7 @@ export const SettingsProviders: Component<{
       void serverSdk.api.integration
         .get({
           integrationID: effect.integrationID,
-          location: props.directory ? { directory: props.directory } : undefined,
+          zone: props.directory ? props.directory.replace(/^\/home\//, "") : undefined,
         })
         .then(async (integration) => {
           const credentials = integration.data?.connections.filter((item) => item.type === "credential") ?? []
@@ -521,7 +523,7 @@ export const SettingsProviders: Component<{
                       </div>
                     </div>
                     <Show when={item.id === "opencode-go"}>
-                      <SettingsGoUsage directory={props.directory} />
+                      <SettingsGoUsage directory={props.directory} zone={props.zone} />
                     </Show>
                     <Show
                       when={!workspaceOwned(item)}

@@ -6,7 +6,7 @@ import { expect } from "bun:test"
 import { ZoneCode, type SessionMessageInfo } from "@zonecode/client"
 import { Session } from "@zonecode/schema/session"
 import { Effect } from "effect"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ContentHeaders } from "../src/content-headers"
 import { ServerFetch } from "../src/fetch"
@@ -97,9 +97,9 @@ it.live("serves stored media as refs only to clients that opt in while experimen
       const sessionID = Session.ID.create()
 
       yield* Effect.promise(async () => {
-        const template = await plain.session.create({ title: "Media wire" })
+        const template = await plain.session.create({ title: "Media wire", zone: "zone001" })
         // With the flag on, import stores the media as blobs.
-        await plain.experimental.session.import({ info: { ...template, id: sessionID }, messages: [user, assistant] })
+        await plain.experimental.session.import({ info: { ...template, id: sessionID }, messages: [user, assistant], zone: "zone001" })
 
         // Without the capability, reads stay byte-for-byte what was imported.
         expect((await plain.message.list({ sessionID, order: "asc" })).data).toEqual([user, assistant])
@@ -235,10 +235,11 @@ it.live("serves stored media as refs only to clients that opt in while experimen
           ],
         )
         db.run(
-          "INSERT INTO session_message (id, session_id, type, seq, time_created, time_updated, data) VALUES (?, ?, 'user', 1000, 1000, 1000, ?)",
+          "INSERT INTO session_message (id, session_id, prev_id, type, seq, time_created, time_updated, data) VALUES (?, ?, ?, 'user', 1000, 1000, 1000, ?)",
           [
             "msg_gone_media",
             sessionID,
+            "msg_media_assistant",
             JSON.stringify({
               text: "gone",
               files: [{ uri: `media:${gone}`, mime: "image/png", name: "gone.png", source: { type: "inline" } }],
@@ -246,6 +247,8 @@ it.live("serves stored media as refs only to clients that opt in while experimen
             }),
           ],
         )
+        db.run("UPDATE session_message SET prev_id = ? WHERE id = ?", ["msg_gone_media", "msg_orphan_media"])
+        db.run("UPDATE session_v2 SET tip_id = ? WHERE id = ?", ["msg_orphan_media", sessionID])
         db.close()
         const placeholder = {
           data: Buffer.from("[media unavailable: gone.png (image/png)]").toString("base64"),
@@ -282,14 +285,14 @@ it.live("serves stored media as refs only to clients that opt in while experimen
 
 it.live("follows experimental.media_blob from the session's project config and serves only referenced blobs", () =>
   Effect.gen(function* () {
-    const dir = (yield* tmpdirScoped("zonecode-media-project-")).path
+    const rootDir = yield* tmpdirScoped("zonecode-media-project-")
+    const dir = rootDir.path
     yield* Effect.gen(function* () {
       const database = path.join(dir, "zonecode.db")
       const global = path.join(dir, "global")
-      const project = path.join(dir, "project")
+      const project = dir
       yield* Effect.promise(async () => {
         await fs.mkdir(global, { recursive: true })
-        await fs.mkdir(project, { recursive: true })
         await fs.writeFile(path.join(project, "zonecode.json"), JSON.stringify({ experimental: { media_blob: true } }))
       })
       // The flag lives only in the project's config; the server's cwd and global config leave it off.
@@ -304,7 +307,7 @@ it.live("follows experimental.media_blob from the session's project config and s
       const opted = client(handler, "experimental-media-uri")
 
       yield* Effect.promise(async () => {
-        const session = await plain.session.create({ location: { directory: project } })
+        const session = await plain.session.create({ zone: rootDir.zone })
         const queued = await opted.session.prompt({
           sessionID: session.id,
           text: "Look",

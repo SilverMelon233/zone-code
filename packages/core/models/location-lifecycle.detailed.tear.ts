@@ -34,7 +34,7 @@ import simple, {
   type RefVariant,
 } from "./location-lifecycle.simple.tear"
 
-const VARIANTS: readonly RefVariant[] = ["trailing-slash", "explicit-undefined", "dot-segment"]
+const VARIANTS: readonly RefVariant[] = ["trailing-slash", "dot-segment"]
 const liveClock = Clock.Clock.defaultValue()
 
 interface BootGate {
@@ -84,8 +84,8 @@ function ensureShutdownListener(ctrl: DetControl) {
     if (ctrl.attachedBuses.has(bus)) return
     ctrl.attachedBuses.add(bus)
     yield* bus.listen((ev) => {
-      if (ev.type !== LocationEvent.Shutdown.type || !ev.location) return Effect.void
-      const slot = ctrl.dirToSlot.get(LocationServiceMap.canonical(ev.location).directory)
+      if (ev.type !== LocationEvent.Shutdown.type || !ev.zone) return Effect.void
+      const slot = ctrl.dirToSlot.get(LocationServiceMap.canonical(ev.zone).directory)
       if (!slot) return Effect.void
       return Effect.sync(() => {
         ctrl.shutdownCounts[slot] += 1
@@ -514,7 +514,7 @@ const detailedHost = host<CoreApp<LocationLifecycleServices>, DetailedAction, un
         ctrl.dirToSlot.clear()
         for (const slot of LOCATION_SLOTS)
           ctrl.dirToSlot.set(
-            LocationServiceMap.canonical(Location.Ref.make({ directory: AbsolutePath.make(ctx.dir(slot)) })).directory,
+            LocationServiceMap.canonical(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(ctx.dir(slot)) })).directory,
             slot,
           )
         const bootHookNode = makeLocationNode({
@@ -525,7 +525,7 @@ const detailedHost = host<CoreApp<LocationLifecycleServices>, DetailedAction, un
               const loc = yield* Location.Service
               const lc = yield* LocationLifecycle.Service
               const slot = ctrl.dirToSlot.get(
-                LocationServiceMap.canonical(Location.Ref.make({ directory: loc.directory })).directory,
+                LocationServiceMap.canonical(Location.Ref.make({ zone: "test", directory: loc.directory })).directory,
               )
               if (!slot) return LocationWatcher.Service.of({})
               const bootId = ctrl.nextBootId++

@@ -12,10 +12,10 @@ import { RelativePath } from "@zonecode/core/schema"
 import { GrepTool } from "@zonecode/core/tool/plugin/grep"
 import { tmpdirScoped, withTempDir } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
-import { tempLocationLayer } from "./fixture/location"
+import { localWorkspaceConnector, tempLocationLayer } from "./fixture/location"
 
 const it = testEffect(
-  AppNodeBuilder.build(LayerNode.group([Ripgrep.node, Environment.node]), [Location.node.replace(tempLocationLayer)]),
+  AppNodeBuilder.build(LayerNode.group([Ripgrep.node, Environment.node]), [Location.node.replace(tempLocationLayer), localWorkspaceConnector]),
 )
 
 describe("Ripgrep", () => {

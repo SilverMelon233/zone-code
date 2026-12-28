@@ -327,7 +327,7 @@ export const make = Effect.fnUntraced(function* (ctx: Context, http: HttpClient.
           ),
         }),
         output: Watch,
-        options: { namespace, codemode: { pinned: true } },
+        options: { namespace },
         execute: (input, context) =>
           Effect.gen(function* () {
             // A link or shorthand, or one event type of a server with its arguments; never both.
@@ -359,7 +359,7 @@ export const make = Effect.fnUntraced(function* (ctx: Context, http: HttpClient.
           "Stop a watch this session keeps, by the ID `watches` lists, when the user asks. Watches end on their own and finished pull requests wind down by themselves, so don't unwatch to tidy up or quiet updates.",
         input: Schema.Struct({ id: Schema.String }),
         output: Schema.Struct({ id: Schema.String, removed: Schema.Boolean }),
-        options: { namespace, codemode: true },
+        options: { namespace },
         execute: (input, context) =>
           Effect.gen(function* () {
             const owned = (yield* list(member)).some(
@@ -375,7 +375,7 @@ export const make = Effect.fnUntraced(function* (ctx: Context, http: HttpClient.
         description: "List what this session watches, with each watch's ID and when it ends.",
         input: Schema.Struct({}),
         output: Schema.Struct({ watches: Schema.Array(Watch) }),
-        options: { namespace, codemode: true },
+        options: { namespace },
         execute: (_, context) =>
           list(member).pipe(
             Effect.map((watches) => watches.filter((watch) => watch.sessionID === context.sessionID)),
@@ -396,7 +396,7 @@ export const make = Effect.fnUntraced(function* (ctx: Context, http: HttpClient.
           "List the event types `watch` can follow on the workspace's MCP servers, with each one's server, name, description and input schema.",
         input: Schema.Struct({}),
         output: EventTypeList,
-        options: { namespace, codemode: true },
+        options: { namespace },
         execute: () =>
           call(member, "GET", "/api/event-watches/types").pipe(
             Effect.flatMap(expectOk),

@@ -8,10 +8,10 @@ import { GoMeter } from "@/usage/go-meter"
  * The workspace's Go allowance on the connected OpenCode Go row. It shows only once the workspace reports an
  * allowance, so a Go connection without a subscription shows nothing.
  */
-export function SettingsGoUsage(props: { directory: string | undefined }) {
+export function SettingsGoUsage(props: { directory: string | undefined; zone?: string }) {
   const data = useData()
   const dialog = useDialog()
-  const location = () => (props.directory ? { directory: props.directory } : data.location.default())
+  const location = () => (props.zone ? { zone: props.zone, directory: props.directory ?? `/home/${props.zone}` } : data.location.default())
 
   createEffect(() => void data.location.usage.sync(location()).catch(() => undefined))
 

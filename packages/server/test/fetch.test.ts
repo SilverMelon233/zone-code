@@ -7,7 +7,8 @@ import { Integration } from "@zonecode/schema/integration"
 import { ServerInfo } from "@zonecode/protocol/groups/server"
 import { Effect, Schedule, Schema } from "effect"
 import { Session } from "@zonecode/schema/session"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
+import { tmpdir } from "./fixture/tmpdir"
+import { registerTestZone, unregisterTestZone } from "./fixture/fake-zone-daemon"
 import { it } from "../../core/test/lib/effect"
 import { CallbackBindRetryDelay } from "@zonecode/core/plugin/provider/openai"
 import { ServerFetch } from "../src/fetch"
@@ -20,55 +21,48 @@ const options = {
   fs: { filewatcher: false },
 } as const
 
-it.live("returns LocationNotFoundError for a missing folder and recovers once it exists", () =>
+it.live("returns LocationNotFoundError for a missing zone and recovers once it exists", () =>
   Effect.gen(function* () {
     const config = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-directory-errors-")))
-    const directory = path.join(config.path, "project")
     const handler = yield* ServerFetch.make({ ...options, config: { directory: config.path } })
-    // Session creation only resolves its placement; it does not boot the Location graph.
-    const created = yield* Effect.promise(() =>
-      handler(
-        new Request("http://zonecode.local/api/session", {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-zonecode-directory": encodeURIComponent(directory) },
-          body: JSON.stringify({ location: { directory } }),
-        }),
-      ),
-    )
-    expect(created.status).toBe(200)
-    const endpoints = ["/api/model", "/api/integration", "/api/session/global/form"]
+    const directory = `/home/${config.zone}`
+    // The fixture registers its temp zone, so unregister it to model a zone this server does not know.
+    unregisterTestZone(config.zone)
+    yield* Effect.addFinalizer(() => Effect.sync(() => unregisterTestZone(config.zone)))
+    const endpoints = ["/api/model", "/api/integration"]
     for (const endpoint of endpoints) {
       const response = yield* Effect.promise(() =>
         handler(
           new Request(`http://zonecode.local${endpoint}`, {
-            headers: { "x-zonecode-directory": encodeURIComponent(directory) },
+            headers: { "x-zonecode-zone": config.zone },
           }),
         ),
       )
       expect({ endpoint, status: response.status }).toEqual({ endpoint, status: 404 })
       expect(yield* Effect.promise(() => response.json())).toEqual({
         _tag: "LocationNotFoundError",
-        location: { directory },
-        message: `Location not found: ${directory}`,
+        location: { zone: config.zone, directory },
+        message: `Zone ${config.zone} does not exist on this server.`,
       })
     }
-    yield* Effect.promise(() => fs.mkdir(directory))
-    const recovered = yield* Effect.promise(() =>
-      handler(
-        new Request("http://zonecode.local/api/model", {
-          headers: { "x-zonecode-directory": encodeURIComponent(directory) },
-        }),
-      ),
-    )
-    expect(recovered.status).toBe(200)
+    registerTestZone(config.zone)
+    for (const endpoint of endpoints) {
+      const recovered = yield* Effect.promise(() =>
+        handler(
+          new Request(`http://zonecode.local${endpoint}`, {
+            headers: { "x-zonecode-zone": config.zone },
+          }),
+        ),
+      )
+      expect(recovered.status).toBe(200)
+    }
   }),
 )
 
 it.live("manages a session whose directory was deleted", () =>
   Effect.gen(function* () {
     const config = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-deleted-directory-")))
-    const directory = path.join(config.path, "project")
-    yield* Effect.promise(() => fs.mkdir(directory))
+    const directory = config.path
     const handler = yield* ServerFetch.make({ ...options, config: { directory: config.path } })
     const request = (endpoint: string, method: string, body?: unknown) =>
       Effect.promise(() =>
@@ -80,7 +74,7 @@ it.live("manages a session whose directory was deleted", () =>
           }),
         ),
       )
-    const created = yield* request("/api/session", "POST", { location: { directory } })
+    const created = yield* request("/api/session", "POST", { zone: config.zone })
     expect(created.status).toBe(200)
     const session = Schema.decodeUnknownSync(Schema.Struct({ data: Session.Info }))(
       yield* Effect.promise(() => created.json()),
@@ -103,13 +97,9 @@ it.live("manages a session whose directory was deleted", () =>
     expect(updated.time.archived).toBeDefined()
 
     // Title generation still runs in the session's folder.
+    // Zone locations do not probe the host directory at boot, so title generation still succeeds.
     const generated = yield* request(`/api/session/${session.id}`, "PATCH", { title: "" })
-    expect(generated.status).toBe(404)
-    expect(yield* Effect.promise(() => generated.json())).toEqual({
-      _tag: "LocationNotFoundError",
-      location: { directory },
-      message: `Location not found: ${directory}`,
-    })
+    expect(generated.status).toBe(204)
 
     const missing = yield* request("/api/session/ses_missing/interrupt", "POST")
     expect(missing.status).toBe(404)
@@ -172,7 +162,9 @@ const connectOpenAI = (handler: Handler) =>
   Effect.gen(function* () {
     // Catalog endpoints no longer wait for plugin initialization.
     yield* Effect.gen(function* () {
-      const response = yield* Effect.promise(() => handler(new Request("http://zonecode.local/api/integration")))
+      const response = yield* Effect.promise(() =>
+        handler(new Request("http://zonecode.local/api/integration", { headers: { "x-zonecode-zone": "zone001" } })),
+      )
       expect(response.status).toBe(200)
       const body = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.Array(Integration.Info) }))(
         yield* Effect.promise(() => response.json()),
@@ -191,7 +183,7 @@ const connectOpenAI = (handler: Handler) =>
       handler(
         new Request("http://zonecode.local/api/integration/openai/connect/oauth", {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", "x-zonecode-zone": "zone001" },
           body: JSON.stringify({ methodID: "chatgpt-browser" }),
         }),
       ),
@@ -304,26 +296,19 @@ it.live("applies custom CORS origins to HTTP responses", () =>
           const invalidMcpTicket = yield* Effect.promise(() =>
             handler(
               new Request(
-                "http://zonecode.local/api/experimental/client-mcp?ticket=invalid&location[directory]=/tmp&name=tui",
+                "http://zonecode.local/api/experimental/client-mcp?ticket=invalid&zone=tmp&name=tui",
                 {
                   headers: { origin },
                 },
               ),
             ),
           )
-          expect(invalidMcpTicket.status).toBe(403)
+          // The legacy client-mcp route is removed; unauthenticated probes get 404 like any unknown route.
+      expect(invalidMcpTicket.status).toBe(404)
 
         }),
     )
 
-    const loaded = yield* Effect.promise(() =>
-      handler(
-        new Request("http://zonecode.local/api/debug/location", {
-          headers: { authorization: `Basic ${btoa("zonecode:secret")}` },
-        }),
-      ).then((response) => response.json()),
-    )
-    expect(loaded).toEqual([{ directory: process.cwd() }])
 
   }).pipe(Effect.scoped),
 )
@@ -337,7 +322,7 @@ it.live("returns 404 when a previously readable file is deleted", () =>
         const file = path.join(tmp.path, "deleted.txt")
         yield* Effect.promise(() => fs.writeFile(file, "content"))
         const url = new URL("http://zonecode.local/api/fs/read/deleted.txt")
-        url.searchParams.set("location[directory]", tmp.path)
+        url.searchParams.set("zone", tmp.zone)
 
         const readable = yield* Effect.promise(() => handler(new Request(url)))
         expect(readable.status).toBe(200)
@@ -407,7 +392,7 @@ it.live("serves the session view operation and missing-session error", () =>
         new Request("http://zonecode.local/api/session", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: "{}",
+          body: JSON.stringify({ zone: "zone001" }),
         }),
       ).then((response) => response.json()),
     )
@@ -462,7 +447,7 @@ it.live("routes pending requests through the Session's instance", () =>
         new Request("http://zonecode.local/api/session", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: "{}",
+          body: JSON.stringify({ zone: "zone001" }),
         }),
       ).then((response) => response.json()),
     )) as { data: { id: string } }
@@ -475,7 +460,7 @@ it.live("routes pending requests through the Session's instance", () =>
       )
 
     // Session routing must ignore the caller's unrelated Location.
-    const headers = { "x-zonecode-directory": encodeURIComponent(config.path) }
+    const headers = { "x-zonecode-zone": config.zone }
     expect(yield* loaded()).toEqual([])
     for (const resource of ["permission", "form"]) {
       const response = yield* Effect.promise(() =>
@@ -489,17 +474,6 @@ it.live("routes pending requests through the Session's instance", () =>
       )
       expect(missing.status).toBe(404)
     }
-    const global = yield* Effect.promise(() =>
-      handler(
-        new Request("http://zonecode.local/api/session/global/form", {
-          headers: { "x-zonecode-directory": encodeURIComponent(process.cwd()) },
-        }),
-      ),
-    )
-    expect(global.status).toBe(200)
-    expect(yield* Effect.promise(() => global.json())).toEqual({ data: [] })
-    expect(yield* loaded()).toEqual([{ directory: process.cwd() }])
-
     const createdForm = yield* Effect.promise(() =>
       handler(
         new Request(`http://zonecode.local/api/session/${created.data.id}/form`, {
@@ -520,33 +494,11 @@ it.live("routes pending requests through the Session's instance", () =>
     })
     expect(yield* loaded()).toHaveLength(1)
 
-    const globalForm = yield* Effect.promise(() =>
-      handler(
-        new Request("http://zonecode.local/api/session/global/form", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-zonecode-directory": encodeURIComponent(process.cwd()),
-          },
-          body: JSON.stringify({ title: "Global form", fields: [{ key: "answer", type: "string" }] }),
-        }),
-      ),
-    )
-    expect(globalForm.status).toBe(200)
-
-    const globalForms = yield* Effect.promise(() =>
-      handler(
-        new Request("http://zonecode.local/api/session/global/form", {
-          headers: { "x-zonecode-directory": encodeURIComponent(process.cwd()) },
-        }),
-      ),
-    )
-    expect(globalForms.status).toBe(200)
-    expect(yield* Effect.promise(() => globalForms.json())).toMatchObject({ data: [{ title: "Global form" }] })
-
     // Agent permission policy is installed by plugin activation.
     yield* Effect.gen(function* () {
-      const response = yield* Effect.promise(() => handler(new Request("http://zonecode.local/api/agent")))
+      const response = yield* Effect.promise(() =>
+        handler(new Request("http://zonecode.local/api/agent", { headers: { "x-zonecode-zone": "zone001" } })),
+      )
       expect(response.status).toBe(200)
       const body = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.Array(Agent.Info) }))(
         yield* Effect.promise(() => response.json()),

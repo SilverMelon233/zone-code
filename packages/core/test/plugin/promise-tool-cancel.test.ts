@@ -5,7 +5,6 @@ import { TestLLM } from "@zonecode/ai/testing"
 import { Agent } from "@zonecode/core/agent"
 import { Bus } from "@zonecode/core/bus"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
-import { Location } from "@zonecode/core/location"
 import { Plugin } from "@zonecode/core/plugin"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
 import { PluginHost } from "@zonecode/core/plugin/host"
@@ -53,7 +52,6 @@ const register = Effect.fn(function* (started: Deferred.Deferred<AbortSignal | u
           name: "listens",
           description: "Rejects once stopped",
           input: empty,
-          options: { codemode: false },
           execute: (_input, context) =>
             new Promise<never>((_resolve, reject) => {
               const signal = context.signal
@@ -65,7 +63,6 @@ const register = Effect.fn(function* (started: Deferred.Deferred<AbortSignal | u
           name: "resolves",
           description: "Resolves with what it has once stopped",
           input: empty,
-          options: { codemode: false },
           execute: (_input, context) =>
             new Promise<{ content: string }>((resolve) => {
               const signal = context.signal
@@ -77,7 +74,6 @@ const register = Effect.fn(function* (started: Deferred.Deferred<AbortSignal | u
           name: "deaf",
           description: "Never reads its signal",
           input: empty,
-          options: { codemode: false },
           execute: () =>
             new Promise<never>(() => {
               report(undefined)
@@ -87,21 +83,9 @@ const register = Effect.fn(function* (started: Deferred.Deferred<AbortSignal | u
           name: "ignores",
           description: "Reads its signal but never settles",
           input: empty,
-          options: { codemode: false },
           execute: (_input, context) =>
             new Promise<never>(() => {
               report(context.signal)
-            }),
-        })
-        editor.add({
-          name: "nested",
-          description: "Called from CodeMode; reads its signal",
-          input: empty,
-          execute: (_input, context) =>
-            new Promise<never>((_resolve, reject) => {
-              const signal = context.signal
-              signal.addEventListener("abort", () => reject(new Error("nested stopped")), { once: true })
-              report(signal)
             }),
         })
       })
@@ -141,9 +125,8 @@ const stop = Effect.fn(function* (
   )
   yield* llm.push(TestLLM.complete({ reason: "tool-calls", usage: { inputTokens: 1, outputTokens: 1 } }, call))
   const snapshot = yield* tools.snapshot()
-  const location = yield* Location.Service
   const session = yield* sessions.create({
-    location: Location.Ref.make({ directory: location.directory, workspaceID: location.workspaceID }),
+    zone: "test",
   })
   const attempt = yield* steps
     .attempt({
@@ -267,17 +250,4 @@ describe("Promise tool cooperative stop", () => {
     }),
   )
 
-  it.live("never lets a promise tool called from CodeMode take the execute call's stop", () =>
-    Effect.gen(function* () {
-      const { exit, elapsed, failures, signal } = yield* stop(
-        StreamEvent.toolCall({ id: "call-execute", name: "execute", input: { code: "return await tools.nested({})" } }),
-        "user",
-      )
-      expect(Exit.hasInterrupts(exit)).toBe(true)
-      // The execute call never awaited the stop, so it is interrupted at once, its nested call with it.
-      expect(elapsed).toBeLessThan(2_000)
-      expect(signal?.aborted).toBe(true)
-      expect(failures).toMatchObject([{ id: "call-execute", error: generic }])
-    }),
-  )
 })

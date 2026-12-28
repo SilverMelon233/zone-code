@@ -45,7 +45,7 @@ describe("readLocalImage", () => {
     expect(requests).toHaveLength(1)
     expect(requests[0].url.origin).toBe("https://server.example:4096")
     expect(requests[0].url.pathname).toBe(`/api/fs/read/${encoded}`)
-    expect([...requests[0].url.searchParams]).toEqual([["location[directory]", directory]])
+    expect([...requests[0].url.searchParams]).toEqual([["zone", directory]])
     expect(requests[0].init?.method).toBe("GET")
     expect(new Headers(requests[0].init?.headers).get("authorization")).toBe(`Basic ${btoa("zonecode:secret")}`)
     expect(new Headers(requests[0].init?.headers).has("x-zonecode-capabilities")).toBe(false)
@@ -67,7 +67,7 @@ describe("readLocalImage", () => {
     await readLocalImage(api, "C:/project #1 + 50%", "images/literal%20name.png", new AbortController().signal)
 
     expect(requests[0].url.href).toBe(
-      "https://server.example:4096/api/fs/read/images/literal%2520name.png?location%5Bdirectory%5D=C%3A%2Fproject+%231+%2B+50%25",
+      "https://server.example:4096/api/fs/read/images/literal%2520name.png?zone=C%3A%2Fproject+%231+%2B+50%25",
     )
   })
 
@@ -342,7 +342,7 @@ describe("readLocalImage", () => {
     expect(await blob?.text()).toBe("video")
     expect(
       requests.map((request) => [
-        request.url.searchParams.get("location[directory]"),
+        request.url.searchParams.get("zone"),
         decodeURIComponent(request.url.pathname.slice("/api/fs/read/".length)),
       ]),
     ).toEqual(places)
@@ -354,12 +354,12 @@ describe("readLocalImage", () => {
     await readLocalImage(api, "/Users/kit/work/app", "~/Desktop/shot.png", signal, { lookup: true })
 
     expect(requests).toHaveLength(1)
-    expect(requests[0].url.searchParams.get("location[directory]")).toBe("/Users/kit/Desktop/")
+    expect(requests[0].url.searchParams.get("zone")).toBe("/Users/kit/Desktop/")
     expect(requests[0].url.pathname).toBe("/api/fs/read/shot.png")
 
     // Without the lookup it is read as written, from the project.
     await readLocalImage(api, "/Users/kit/work/app", "~/Desktop/shot.png", signal)
-    expect(requests[1].url.searchParams.get("location[directory]")).toBe("/Users/kit/work/app")
+    expect(requests[1].url.searchParams.get("zone")).toBe("/Users/kit/work/app")
     expect(requests[1].url.pathname).toBe("/api/fs/read/~/Desktop/shot.png")
   })
 
@@ -377,7 +377,7 @@ describe("readLocalImage", () => {
     expect(await readLocalImage(api, "/work/app", "/work/app/out/demo.mp4", signal, options)).toBeUndefined()
     expect(
       requests.map((request) => [
-        request.url.searchParams.get("location[directory]"),
+        request.url.searchParams.get("zone"),
         decodeURIComponent(request.url.pathname.slice("/api/fs/read/".length)),
       ]),
     ).toEqual([
@@ -399,7 +399,7 @@ describe("readLocalImage", () => {
     const { api, requests } = setup()
     await readLocalImage(api, "/work/app", "\\out\\a.png", new AbortController().signal)
 
-    expect(requests[0]?.url.searchParams.get("location[directory]")).toBe("/work/app")
+    expect(requests[0]?.url.searchParams.get("zone")).toBe("/work/app")
   })
 
   test("reports the error of the path as written when no place has the file", async () => {

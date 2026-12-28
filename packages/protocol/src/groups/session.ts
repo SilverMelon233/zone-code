@@ -45,8 +45,8 @@ const SessionActive = Schema.Struct({
 }).annotate({ identifier: "SessionActive" })
 
 const PublicSessionInfo = Schema.Struct({
-  ...Struct.omit(Session.Info.fields, ["location"]),
-  location: Location.PublicRef,
+  ...Struct.omit(Session.Info.fields, ["zone"]),
+  zone: Location.PublicRef,
 }).annotate({ identifier: "Session.Info" })
 
 const PublicSessionTransfer = Schema.Struct({
@@ -55,8 +55,8 @@ const PublicSessionTransfer = Schema.Struct({
 }).annotate({ identifier: "SessionTransfer.Data" })
 
 const PublicMovePayload = Schema.Struct({
-  ...Struct.omit(SessionInbox.MovePayload.fields, ["location"]),
-  location: Location.PublicRef,
+  ...Struct.omit(SessionInbox.MovePayload.fields, ["zone"]),
+  zone: Location.PublicRef,
 }).annotate({ identifier: "Session.Inbox.MovePayload" })
 
 const PublicMove = Schema.Struct({
@@ -202,13 +202,9 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
           title: Schema.String.pipe(Schema.optional),
           agent: Agent.ID.pipe(Schema.optional),
           model: Model.Ref.pipe(Schema.optional),
-          zone: Schema.String.pipe(Schema.optional).annotate({
+          zone: Schema.String.annotate({
             description:
-              "Agent this session runs in (for example zone001 or web). Required unless parentID is set; the session's location is the agent's home (for example /home/<zone>) inside workspace wrk_zone_<agent>.",
-          }),
-          location: Location.PublicRef.pipe(Schema.optional).annotate({
-            description:
-              "Ignored when parentID is set. When zone is omitted, location.workspaceID (wrk_zone_<agent>) selects the agent workspace; the directory must be inside the agent's root.",
+              "Zone this session runs in (for example zone001 or web). Required. The session lives at the zone root (for example /home/<zone>) inside workspace wrk_zone_<zone>; children inherit their parent's zone.",
           }),
           metadata: Session.Metadata.pipe(Schema.optional).annotate({
             description: "Opaque to ZoneCode. Child sessions inherit the parent's metadata unless you pass your own.",
@@ -225,7 +221,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
           identifier: "session.create",
           summary: "Create session",
           description:
-            "Create a session at the requested location. A parentID creates a linked child session at its parent's location.",
+            "Create a session in the requested zone. A parentID creates a linked child session at its parent's location.",
         }),
       ),
     )
@@ -234,7 +230,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
         payload: Schema.Struct({
           info: PublicSessionTransfer.fields.info,
           messages: ImportedMessages,
-          location: Location.PublicRef.pipe(Schema.optional),
+          zone: Schema.String.annotate({ description: "Zone the imported session belongs to (for example zone001)." }),
         }),
         success: Schema.Struct({ data: PublicSessionInfo }),
         error: [ConflictError, SessionNotFoundError],
@@ -243,7 +239,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
           identifier: "experimental.session.import",
           summary: "Import session",
           description:
-            "Import a projected session transcript at the requested location. Accepts transcripts exported by earlier releases. If parentID is supplied, the parent session must already exist; import parents before children.",
+            "Import a projected session transcript into the requested zone. Accepts transcripts exported by earlier releases. If parentID is supplied, the parent session must already exist; import parents before children.",
         }),
       ),
     )
@@ -371,7 +367,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
     .add(
       HttpApiEndpoint.post("session.move", "/api/session/:sessionID/move", {
         params: { sessionID: Session.ID },
-        payload: Schema.Struct({ ...Location.PublicRef.fields, delivery: SessionInbox.Delivery.pipe(Schema.optional) }),
+        payload: Schema.Struct({ zone: Location.PublicRef, delivery: SessionInbox.Delivery.pipe(Schema.optional) }),
         success: HttpApiSchema.NoContent,
         error: [SessionNotFoundError, InvalidRequestError],
       }).annotateMerge(

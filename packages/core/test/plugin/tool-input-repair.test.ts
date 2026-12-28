@@ -20,7 +20,6 @@ function run(input: unknown, inputSchema: JsonSchema.JsonSchema, id = "test") {
   const event: ToolHooks["execute.before"] = {
     tool: id,
     info: tool,
-    codemode: false,
     input,
     sessionID: Session.ID.make("ses_repair"),
     agent: Agent.ID.make("build"),

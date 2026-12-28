@@ -9,7 +9,6 @@ import { SessionMessage } from "./session-message.js"
 const named = (name: string) => ({ identifier: `SessionContextUsage.${name}` })
 
 export const BucketID = Schema.Literals([
-  "codemode",
   "files",
   "shell",
   "agents",
@@ -19,7 +18,6 @@ export const BucketID = Schema.Literals([
   "agents_global",
   "agents_local",
   "mcp",
-  "cm_catalog",
   "baseline",
   "reasoning",
   "chat",

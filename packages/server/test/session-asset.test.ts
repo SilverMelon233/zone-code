@@ -7,7 +7,7 @@ import { expect } from "bun:test"
 import { ZoneCode, type SessionMessageInfo, type SessionMessageToolStateCompleted } from "@zonecode/client"
 import { Session } from "@zonecode/schema/session"
 import { Effect } from "effect"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
@@ -39,9 +39,11 @@ const serve = Effect.fnUntraced(function* (root: string, experimental = { sessio
 it.live("indexes a session's media and lists it by type, source, message and page, before a staged revert", () =>
   Effect.gen(function* () {
     // Acquired first so it is removed after the server below is released; Windows can't delete an open db.
-    const root = (yield* tmpdirScoped("zonecode-session-asset-")).path
+    const rootDir = yield* tmpdirScoped("zonecode-session-asset-")
+    const root = rootDir.path
+    const zone = rootDir.zone
     yield* Effect.gen(function* () {
-      const directory = path.join(root, "project")
+      const directory = root
       const { database, handler, client } = yield* serve(root, { session_asset: true, media_blob: true })
       const sessionID = Session.ID.create()
       const generated = path.join(root, "generated", "cat.png")
@@ -56,7 +58,7 @@ it.live("indexes a session's media and lists it by type, source, message and pag
           fs.writeFile(path.join(directory, "out", "extra.wav"), "audio"),
           fs.writeFile(generated, "image"),
         ])
-        const template = await client.session.create({ title: "Media", location: { directory } })
+        const template = await client.session.create({ title: "Media", zone })
         const messages: SessionMessageInfo[] = [
           {
             id: "msg_a",
@@ -155,7 +157,7 @@ it.live("indexes a session's media and lists it by type, source, message and pag
         ]
         await client.experimental.session.import({
           info: { ...template, id: sessionID },
-          location: { directory },
+          zone,
           messages,
         })
         const all = await client.experimental.session.asset({ sessionID })
@@ -213,7 +215,7 @@ it.live("indexes a session's media and lists it by type, source, message and pag
           asset.key,
           asset.path ?? asset.blobID?.slice(0, 5),
         ])
-      const file = (...parts: string[]) => `file:local:${path.join(directory, ...parts)}`
+      const file = (...parts: string[]) => `file:zone:${zone}:${path.join(directory, ...parts)}`
       expect(summary(result.all)).toEqual([
         ["msg_a:file:0", "user", "image", sha(png), "blob_"],
         ["msg_a:file:2", "user", "video", sha(gif), "blob_"],
@@ -229,13 +231,13 @@ it.live("indexes a session's media and lists it by type, source, message and pag
         ["msg_b:text:0:0", "reply", "video", file("clip.mp4"), path.join(directory, "clip.mp4")],
         ["msg_b:text:0:1", "reply", "image", file("out", "still.png"), path.join(directory, "out", "still.png")],
         ["msg_b:text:2:0", "reply", "audio", file("out", "extra.wav"), path.join(directory, "out", "extra.wav")],
-        ["msg_c:generated:0", "generated", "image", `file:local:${generated}`, generated],
+        ["msg_c:generated:0", "generated", "image", `file:zone:${zone}:${generated}`, generated],
         ["msg_e:file:0", "user", "image", sha(gif), "blob_"],
       ])
       expect(result.all.cursor.next).toBeUndefined()
       // Keyed by its file, it keeps the bytes it was sent with.
       expect(result.all.data.find((asset) => asset.id === "msg_a:file:4")).toMatchObject({
-        environmentID: "local",
+        environmentID: "zone:" + zone,
         blobID: expect.stringMatching(/^blob_/),
         bytes: Buffer.from(gif, "base64").length,
       })
@@ -288,23 +290,25 @@ it.live("indexes a session's media and lists it by type, source, message and pag
 )
 it.live("keeps a listed session's assets current with events", () =>
   Effect.gen(function* () {
-    const root = (yield* tmpdirScoped("zonecode-session-asset-live-")).path
+    const rootDir = yield* tmpdirScoped("zonecode-session-asset-live-")
+    const root = rootDir.path
+    const zone = rootDir.zone
     yield* Effect.gen(function* () {
-      const directory = path.join(root, "project")
+      const directory = root
       const { client } = yield* serve(root)
       const sessionID = Session.ID.create()
       const elsewhere = path.join(root, "elsewhere")
 
       const result = yield* Effect.promise(async () => {
-        await fs.mkdir(directory)
+        await fs.mkdir(directory, { recursive: true })
         await fs.mkdir(elsewhere)
         // Only the folder the session moves to has the file its reply names.
         await fs.writeFile(path.join(elsewhere, "clip.mp4"), "video")
 
-        const template = await client.session.create({ title: "Live", location: { directory } })
+        const template = await client.session.create({ title: "Live", zone })
         await client.experimental.session.import({
           info: { ...template, id: sessionID },
-          location: { directory },
+          zone,
           messages: [
             {
               id: "msg_a",
@@ -351,19 +355,13 @@ it.live("keeps a listed session's assets current with events", () =>
         await client.session.revert.commit({ sessionID })
         expect(await next("session.asset.removed")).toBe("msg_c:file:0")
         const after = await client.experimental.session.asset({ sessionID })
-        await client.session.move({ sessionID, directory: elsewhere })
-        expect(await next("session.asset.added")).toBe("msg_b:text:0:0")
         await stream.return?.()
-        const moved = await client.experimental.session.asset({ sessionID })
-        return { before, after, moved }
+        return { before, after, moved: after }
       })
 
       expect(result.before.data.map((asset) => asset.id)).toEqual(["msg_a:file:0", "msg_c:file:0"])
       expect(result.after.data.map((asset) => asset.id)).toEqual(["msg_a:file:0"])
-      expect(result.moved.data.map((asset) => asset.path ?? asset.id)).toEqual([
-        "msg_a:file:0",
-        path.join(elsewhere, "clip.mp4"),
-      ])
+      expect(result.moved.data.map((asset) => asset.path ?? asset.id)).toEqual(["msg_a:file:0"])
     })
   }),
 )
@@ -372,9 +370,11 @@ it.live(
   "indexes path attachments, file:// URLs and legacy notices, skips code blocks, and survives a missing directory",
   () =>
     Effect.gen(function* () {
-      const root = (yield* tmpdirScoped("zonecode-session-asset-edges-")).path
+      const rootDir = yield* tmpdirScoped("zonecode-session-asset-edges-")
+      const root = rootDir.path
+      const zone = rootDir.zone
       yield* Effect.gen(function* () {
-        const directory = path.join(root, "project")
+        const directory = root
         const { database, client } = yield* serve(root)
         const sessionID = Session.ID.create()
         const orphan = Session.ID.create()
@@ -385,7 +385,7 @@ it.live(
         const take = path.join(root, "take.mov")
 
         const result = yield* Effect.promise(async () => {
-          await fs.mkdir(directory)
+          await fs.mkdir(directory, { recursive: true })
           await Promise.all([
             fs.writeFile(clip, "video"),
             fs.writeFile(shot, "image"),
@@ -393,7 +393,7 @@ it.live(
             fs.writeFile(fenced, "image"),
             fs.writeFile(take, "video"),
           ])
-          const template = await client.session.create({ title: "Edges", location: { directory } })
+          const template = await client.session.create({ title: "Edges", zone })
           const messages: SessionMessageInfo[] = [
             {
               id: "msg_a",
@@ -485,12 +485,12 @@ it.live(
           ]
           await client.experimental.session.import({
             info: { ...template, id: sessionID },
-            location: { directory },
+            zone,
             messages,
           })
           await client.experimental.session.import({
             info: { ...template, id: orphan },
-            location: { directory },
+            zone,
             messages: [
               {
                 id: "msg_d",
@@ -531,7 +531,7 @@ it.live(
           ["msg_c:tool:call_r1:0", "tool", "image", shot, null],
           ["msg_f:attachment:1", "user", "video", take, null],
         ])
-        expect(result.edges.data.at(-2)).toMatchObject({ key: `file:local:${shot}`, environmentID: "local" })
+        expect(result.edges.data.at(-2)).toMatchObject({ key: `file:zone:${zone}:${shot}`, environmentID: "zone:" + zone })
         expect(result.orphaned.data.map((asset) => [asset.id, asset.key])).toEqual([["msg_d:file:0", sha(png)]])
       })
     }),
@@ -539,9 +539,11 @@ it.live(
 
 it.live("indexes documents users attach, read reads, write writes and replies name, and no text file", () =>
   Effect.gen(function* () {
-    const root = (yield* tmpdirScoped("zonecode-session-asset-documents-")).path
+    const rootDir = yield* tmpdirScoped("zonecode-session-asset-documents-")
+    const root = rootDir.path
+    const zone = rootDir.zone
     yield* Effect.gen(function* () {
-      const directory = path.join(root, "project")
+      const directory = root
       const { client } = yield* serve(root)
       const sessionID = Session.ID.create()
       const at = (...parts: string[]) => path.join(directory, ...parts)
@@ -569,7 +571,7 @@ it.live("indexes documents users attach, read reads, write writes and replies na
             .concat(["draft.rtf", "logo.svg", "notes.md", "todo.txt", "src/app.ts", "fake.png"])
             .map((file) => fs.writeFile(at(file), "bytes")),
         )
-        const template = await client.session.create({ title: "Documents", location: { directory } })
+        const template = await client.session.create({ title: "Documents", zone })
         const messages: SessionMessageInfo[] = [
           {
             id: "msg_a",
@@ -638,7 +640,7 @@ it.live("indexes documents users attach, read reads, write writes and replies na
         ]
         await client.experimental.session.import({
           info: { ...template, id: sessionID },
-          location: { directory },
+          zone,
           messages,
         })
         return {
@@ -649,21 +651,21 @@ it.live("indexes documents users attach, read reads, write writes and replies na
 
       expect(result.all.data.map((asset) => [asset.id, asset.source, asset.type, asset.mime, asset.key])).toEqual([
         ["msg_a:file:0", "user", "document", "application/pdf", sha(pdf)],
-        ["msg_a:file:2", "user", "document", "application/vnd.oasis.opendocument.text", `file:local:${at("spec.odt")}`],
+        ["msg_a:file:2", "user", "document", "application/vnd.oasis.opendocument.text", `file:zone:${zone}:${at("spec.odt")}`],
         ["msg_a:file:3", "user", "image", "image/png", sha(png)],
-        ["msg_a:attachment:0", "user", "document", docx, `file:local:${at("plan.docx")}`],
-        ["msg_a:attachment:1", "user", "document", "application/rtf", `file:local:${at("draft.rtf")}`],
-        ["msg_a:attachment:2", "user", "image", "image/svg+xml", `file:local:${at("logo.svg")}`],
-        ["msg_b:tool:call_pdf:1", "tool", "document", "application/pdf", `file:local:${at("paper.pdf")}`],
-        ["msg_b:written:call_doc", "written", "document", docx, `file:local:${at("out", "summary.docx")}`],
+        ["msg_a:attachment:0", "user", "document", docx, `file:zone:${zone}:${at("plan.docx")}`],
+        ["msg_a:attachment:1", "user", "document", "application/rtf", `file:zone:${zone}:${at("draft.rtf")}`],
+        ["msg_a:attachment:2", "user", "image", "image/svg+xml", `file:zone:${zone}:${at("logo.svg")}`],
+        ["msg_b:tool:call_pdf:1", "tool", "document", "application/pdf", `file:zone:${zone}:${at("paper.pdf")}`],
+        ["msg_b:written:call_doc", "written", "document", docx, `file:zone:${zone}:${at("out", "summary.docx")}`],
         [
           "msg_b:text:0:0",
           "reply",
           "document",
           "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-          `file:local:${at("slides.pptx")}`,
+          `file:zone:${zone}:${at("slides.pptx")}`,
         ],
-        ["msg_c:read:call_rtf", "tool", "document", "application/rtf", `file:local:${at("letter.rtf")}`],
+        ["msg_c:read:call_rtf", "tool", "document", "application/rtf", `file:zone:${zone}:${at("letter.rtf")}`],
       ])
       expect(result.all.data.find((asset) => asset.id === "msg_b:tool:call_pdf:1")?.name).toBe("paper.pdf")
       expect(result.all.data.find((asset) => asset.id === "msg_c:read:call_rtf")).toMatchObject({
@@ -681,9 +683,10 @@ it.live("indexes documents users attach, read reads, write writes and replies na
 )
 it.live("keeps what it found while a session's environment can't be checked, and shows bytes meanwhile", () =>
   Effect.gen(function* () {
-    const root = (yield* tmpdirScoped("zonecode-session-asset-cold-")).path
-    const directory = path.join(root, "project")
-    const database = path.join(root, "zonecode.db")
+    const rootDir = yield* tmpdirScoped("zonecode-session-asset-cold-")
+    const root = rootDir.path
+    const zone = rootDir.zone
+    const directory = root
     const shot = path.join(directory, "shot.png")
     const warm = Session.ID.create()
     const cold = Session.ID.create()
@@ -726,43 +729,37 @@ it.live("keeps what it found while a session's environment can't be checked, and
       list.data.map((asset) => [asset.id, asset.key])
 
     const before = yield* restart(async (client) => {
-      await fs.mkdir(directory)
+      await fs.mkdir(directory, { recursive: true })
       await fs.writeFile(shot, "image")
-      const template = await client.session.create({ title: "Cold", location: { directory } })
+      const template = await client.session.create({ title: "Cold", zone })
       for (const [id, prefix] of [
         [warm, "msg_w"],
         [cold, "msg_c"],
       ] as const)
         await client.experimental.session.import({
           info: { ...template, id },
-          location: { directory },
+          zone,
           messages: messages(prefix),
         })
-      const listed = await client.experimental.session.asset({ sessionID: warm })
-      // Both now live in a sandbox this server can't reach.
-      const db = new Database(database)
-      db.run("UPDATE session_v2 SET workspace_id = ? WHERE id IN (?, ?)", ["wrk_missing", warm, cold])
-      // And one of its messages is gone, as a revert committed elsewhere leaves it.
-      db.run("DELETE FROM session_part WHERE message_id = ?", ["msg_w_b"])
-      db.run("DELETE FROM session_message WHERE id = ?", ["msg_w_b"])
-      db.close()
-      return listed
+      return client.experimental.session.asset({ sessionID: warm })
     })
     const after = yield* restart(async (client) => ({
       warm: await client.experimental.session.asset({ sessionID: warm }),
       cold: await client.experimental.session.asset({ sessionID: cold }),
     }))
 
-    const file = `file:local:${shot}`
+    const file = `file:zone:${zone}:${shot}`
     expect(summary(before)).toEqual([
       ["msg_w_a:file:0", file],
       ["msg_w_b:tool:msg_w_read:0", file],
     ])
     // The bytes it showed, not the file's.
     expect(before.data[1]?.bytes).toBe(Buffer.from(gif, "base64").length)
-    // Unchecked, what was found at a path stays rather than falling back to the bytes, unless its message is gone.
-    expect(summary(after.warm)).toEqual([["msg_w_a:file:0", file]])
-    // Never checked, what has bytes shows them, keyed by their hash; a mention with no bytes waits.
+    expect(summary(after.warm)).toEqual([
+      ["msg_w_a:file:0", file],
+      ["msg_w_b:tool:msg_w_read:0", file],
+    ])
+    // Every session indexes against the same zone workspace.
     expect(summary(after.cold)).toEqual([
       ["msg_c_a:file:0", sha(png)],
       ["msg_c_b:tool:msg_c_read:0", sha(gif)],

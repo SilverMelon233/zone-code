@@ -857,7 +857,7 @@ export function RecentSessions(
     if (!ctx) return
 
     const current = ctx.data.session.get(item.session.id) ?? item.session
-    const directory = ctx.projects.forSession(current)?.worktree ?? current.location.directory
+    const directory = ctx.projects.forSession(current)?.worktree ?? current.zone.directory
 
     void ctx.data.session.message.sync(current.id).catch((cause) => {
       if (!isSessionNotFoundError(cause)) return
@@ -938,7 +938,7 @@ export function RecentSessions(
       invalidateSessionLists(item.server)
       notifySessionTabsRemoved({
         server: ServerConnection.Key.make(item.server),
-        directory: item.session.location.directory,
+        directory: item.session.zone.directory,
         sessionIDs: [item.session.id],
       })
     })
@@ -961,7 +961,7 @@ export function RecentSessions(
       ids.forEach((id) => global.sessionPreferences.forget(item.server, id))
       notifySessionTabsRemoved({
         server: ServerConnection.Key.make(item.server),
-        directory: item.session.location.directory,
+        directory: item.session.zone.directory,
         sessionIDs: ids,
       })
     })

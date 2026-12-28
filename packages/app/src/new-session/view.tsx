@@ -126,7 +126,7 @@ export function NewSessionView(props: {
 
 function NewSessionTips(props: { selection: ComposerModel["model"]["selection"]; onDone: () => void }) {
   const sdk = useWorkspaceLocation()
-  const tip = createProviderTip(() => sdk().directory)
+  const tip = createProviderTip(() => sdk().ref)
 
   return <ProviderTip tip={tip} selection={props.selection} onDone={props.onDone} />
 }

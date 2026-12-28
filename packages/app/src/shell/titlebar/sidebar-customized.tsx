@@ -226,7 +226,7 @@ export function SidebarCustomized(props: {
 
       const session = ctx?.data.session.get(tab.sessionId)
 
-      const directory = session?.location.directory ?? tabs.info[tabKey(tab)]?.directory
+      const directory = session?.zone.directory ?? tabs.info[tabKey(tab)]?.directory
 
       const project = session
         ? ctx?.projects.forSession(session)
@@ -366,7 +366,7 @@ export function SidebarCustomized(props: {
 
   const openSession = (row: Row) => {
     if (!row.conn || !row.session) return
-    actions.openProjectSession(row.conn, row.project?.worktree ?? row.session.location.directory, row.session, {
+    actions.openProjectSession(row.conn, row.project?.worktree ?? row.session.zone.directory, row.session, {
       preview: true,
     })
   }

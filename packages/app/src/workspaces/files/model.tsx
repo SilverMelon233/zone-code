@@ -78,7 +78,7 @@ export const { use: useFile, provider: FileProvider, context: FileContext } = cr
     const tree = createFileTreeStore({
       normalizeDir: path.normalizeDir,
       list: (dir) =>
-        serverSDK.api.file.list({ path: dir, location: { directory: scope() } }).then((x) =>
+        serverSDK.api.file.list({ path: dir, zone: sdk().zone }).then((x) =>
           x.data.map((entry) => ({
             ...entry,
             name: getFilename(entry.path),
@@ -191,8 +191,8 @@ export const { use: useFile, provider: FileProvider, context: FileContext } = cr
           read(
                 file,
                 path.absolute(file)
-                  ? { path: getFilename(file), location: { directory: getDirectory(file) } }
-                  : { path: file, location: { directory } },
+                  ? { path: getFilename(file), zone: sdk().zone }
+                  : { path: file, zone: sdk().zone },
                 controller.signal,
               ),
         )
@@ -249,7 +249,7 @@ export const { use: useFile, provider: FileProvider, context: FileContext } = cr
     // body; the full read that follows reports the server's error. The API's request queue bounds the download's wait
     // for a response, and its body may take as long as it needs. A file on a paired machine reads through the server,
     // which with a password streams it from a URL carrying a ticket for that path; one it fails to issue downloads.
-    const read = (file: string, request: { path: string; location: { directory: string } }, signal: AbortSignal) => {
+    const read = (file: string, request: { path: string; zone: string }, signal: AbortSignal) => {
       const machine = isMachinePath(file)
 
       const download = () =>
@@ -266,7 +266,7 @@ export const { use: useFile, provider: FileProvider, context: FileContext } = cr
 
         if (!machine)
           return Promise.resolve(
-            fileStreamUrl(serverSDK.http, { path: request.path, directory: request.location.directory }),
+            fileStreamUrl(serverSDK.http, { path: request.path, directory: scope() }),
           )
 
         if (!serverSDK.http.password) return Promise.resolve(machineFileStreamUrl(serverSDK.http, file))
@@ -348,7 +348,7 @@ export const { use: useFile, provider: FileProvider, context: FileContext } = cr
       }
 
       return serverSDK.api.file
-        .list({ path: /[\\/]/.test(file) ? getDirectory(file) : undefined, location: { directory: scope() } })
+        .list({ path: /[\\/]/.test(file) ? getDirectory(file) : undefined, zone: sdk().zone })
         .then(
           (x) => x.data.some((entry) => entry.type === "file" && getFilename(entry.path) === getFilename(file)),
           () => false,
@@ -359,7 +359,7 @@ export const { use: useFile, provider: FileProvider, context: FileContext } = cr
       serverSDK.api.file
         .find(
           {
-            location: { directory: sdk().directory },
+            zone: sdk().zone,
             query,
             type: dirs === "true" ? undefined : "file",
             limit: options?.limit,
@@ -401,14 +401,14 @@ export const { use: useFile, provider: FileProvider, context: FileContext } = cr
       const file = path.normalize(input)
 
       if (!file || path.absolute(file)) return
-      void serverSDK.api.experimental.file.watch({ path: file, location: { directory: scope() } }).catch(() => {})
+      void serverSDK.api.experimental.file.watch({ path: file, zone: sdk().zone }).catch(() => {})
     }
 
     const unwatch = (input: string) => {
       const file = path.normalize(input)
 
       if (!file || path.absolute(file)) return
-      void serverSDK.api.experimental.file.unwatch({ path: file, location: { directory: scope() } }).catch(() => {})
+      void serverSDK.api.experimental.file.unwatch({ path: file, zone: sdk().zone }).catch(() => {})
     }
 
     createEffect(() => {

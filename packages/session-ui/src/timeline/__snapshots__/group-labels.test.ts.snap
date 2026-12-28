@@ -66,14 +66,6 @@ exports[`group labels the current timeline names a group by the tools it used 1`
     "text": "Used 3 Shell",
     "title": "Shell",
   },
-  "skills": {
-    "after": "",
-    "before": "Used",
-    "between": "",
-    "count": 2,
-    "text": "Used 2 Skill",
-    "title": "Skill",
-  },
   "still running": {
     "after": "",
     "before": "Used",

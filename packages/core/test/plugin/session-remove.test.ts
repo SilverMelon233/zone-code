@@ -14,9 +14,9 @@ it.live("Effect plugins can remove sessions and their children", () =>
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
     const context = yield* PluginHost.make(plugins, "test")
-    const parent = yield* context.session.create({ title: "Temporary worker" })
+    const parent = yield* context.session.create({ zone: "workspace", title: "Temporary worker" })
     const child = yield* sessions.create({ parentID: parent.id })
-    const unrelated = yield* context.session.create({ title: "Unrelated session" })
+    const unrelated = yield* context.session.create({ zone: "workspace", title: "Unrelated session" })
 
     expect(yield* context.session.remove({ sessionID: parent.id })).toBeUndefined()
 
@@ -41,9 +41,9 @@ it.live("Promise plugins can remove sessions and their children", () =>
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
     const context = yield* PluginHost.make(plugins, "test")
-    const parent = yield* context.session.create({ title: "Temporary worker" })
+    const parent = yield* context.session.create({ zone: "workspace", title: "Temporary worker" })
     const child = yield* sessions.create({ parentID: parent.id })
-    const unrelated = yield* context.session.create({ title: "Unrelated session" })
+    const unrelated = yield* context.session.create({ zone: "workspace", title: "Unrelated session" })
 
     yield* PluginPromise.fromPromise({
       id: "test.session-remove",

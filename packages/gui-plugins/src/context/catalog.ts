@@ -11,7 +11,8 @@ import {
 
 type Data = MountedSession["server"]["data"]
 
-const location = (session: MountedSession) => (session.directory ? { directory: session.directory } : undefined)
+const location = (session: MountedSession) =>
+  session.directory && session.zone ? { zone: session.zone, directory: session.directory } : undefined
 
 /**
  * Loads the provider and model catalogs of the routed session's location. A detached view loads nothing; once
@@ -68,9 +69,12 @@ export function syncCatalog(session: Accessor<MountedSession>, active: Accessor<
     // A known directory starts both lists before the first await; the default Location is known once its info loads.
     void Promise.try(() =>
       target.directory
-        ? lists(target.data, { directory: target.directory })
+        ? target.zone
+          ? lists(target.data, { zone: target.zone, directory: target.directory })
+          : undefined
         : target.data.location.syncInfo().then(() => {
-            if (!cancelled.value) return lists(target.data, target.data.location.default())
+            const ref = target.data.location.default()
+            if (!cancelled.value && ref.zone) return lists(target.data, ref)
           }),
     ).then(
       () => settle({ type: "load.succeeded", attempt }),
@@ -85,13 +89,18 @@ export function syncCatalog(session: Accessor<MountedSession>, active: Accessor<
 
       return {
         active: active(),
-        target: current.server.connected ? { data: current.server.data, directory: current.directory } : undefined,
+        target: current.server.connected
+          ? { data: current.server.data, zone: current.zone, directory: current.directory }
+          : undefined,
       }
     },
     (input) => dispatch({ type: "input.changed", active: input.active, target: input.target }),
     {
       equals: (a, b) =>
-        a.active === b.active && a.target?.data === b.target?.data && a.target?.directory === b.target?.directory,
+        a.active === b.active &&
+        a.target?.data === b.target?.data &&
+        a.target?.zone === b.target?.zone &&
+        a.target?.directory === b.target?.directory,
     },
   )
   onCleanup(() => dispatch({ type: "disposed" }))
@@ -99,7 +108,7 @@ export function syncCatalog(session: Accessor<MountedSession>, active: Accessor<
   return { retry: () => dispatch({ type: "retry.requested" }) }
 }
 
-function lists(data: Data, ref: { directory: string }) {
+function lists(data: Data, ref: { zone: string; directory: string }) {
   return Promise.all([data.location.provider.sync(ref), data.location.model.sync(ref)])
 }
 

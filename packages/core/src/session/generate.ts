@@ -90,6 +90,7 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
       initial: history.initial,
       messages: history.messages,
       tools: selection.tools,
+      readOnly: selection.readOnly,
       attachmentPaths,
     })
     const prepared = yield* context.request.generate({

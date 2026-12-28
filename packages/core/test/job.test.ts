@@ -1,8 +1,5 @@
 import { describe, expect } from "bun:test"
 import { Database } from "@zonecode/core/database/database"
-import { CodeModeAgents } from "@zonecode/core/codemode/agents"
-import { CodeModeJob } from "@zonecode/core/codemode/job"
-import { Flag } from "@zonecode/core/flag"
 import { Bus } from "@zonecode/core/bus"
 import { Job } from "@zonecode/core/job"
 import { JobList } from "@zonecode/core/job/list"
@@ -10,24 +7,18 @@ import { RecoverySchema } from "@zonecode/core/job/recovery"
 import { VideoID } from "@zonecode/schema/generate"
 import { ShellPersistent } from "@zonecode/schema/shell-persistent"
 import { Job as JobSchema } from "@zonecode/schema/job"
-import type { Tool } from "@zonecode/core/tool"
-import { ToolOutput } from "@zonecode/core/tool-output"
 import { JobTable } from "@zonecode/core/job/sql"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { Integration } from "@zonecode/core/integration"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
 import { eq } from "drizzle-orm"
-import { Cause, DateTime, Deferred, Effect, Exit, Fiber, Schema, Scope, Stream } from "effect"
+import { Cause, Deferred, Effect, Exit, Fiber, Schema, Scope, Stream } from "effect"
 import { SessionMessage } from "@zonecode/core/session/message"
 import { SessionSchema } from "@zonecode/core/session/schema"
 import { testEffect } from "./lib/effect"
 
 const it = testEffect(AppNodeBuilder.build(LayerNode.group([Job.node, Bus.node, Database.node, Global.node])))
-const testFlags = {
-  current: () => Flag.resolve({ entries: [], channel: "latest", overrides: "full_codemode" }),
-  enabled: () => Effect.succeed(true),
-} as unknown as Flag.Interface
 
 describe("Job", () => {
   it.live("tracks process-local work through explicit observation", () =>
@@ -984,106 +975,6 @@ describe("Job", () => {
     }),
   )
 
-  it.live("a Code Mode script moved to the background sends no more progress, so no more of its changes", () =>
-    Effect.gen(function* () {
-      const jobs = yield* Job.Service
-      const scope = yield* Scope.Scope
-      const sessionID = SessionSchema.ID.make("ses_codemode_background")
-      const run = yield* CodeModeJob.make(jobs, () => Effect.die("no notice expected"), scope).pipe(
-        Effect.provideService(Flag.Service, testFlags),
-        Effect.provideService(ToolOutput.Service, {
-          truncate: Effect.succeed,
-          save: () => Effect.succeed(""),
-        } as unknown as ToolOutput.Interface),
-      )
-      if (!run) throw new Error("expected a Code Mode job runner")
-      const progress: Tool.Metadata[] = []
-      const sent = yield* Deferred.make<void>()
-      const gate = yield* Deferred.make<void>()
-      const done = yield* Deferred.make<void>()
-      const fiber = yield* run(
-        {
-          sessionID,
-          progress: (update: Tool.Metadata) => Effect.sync(() => progress.push(update)),
-        } as unknown as Tool.Context,
-        (context) =>
-          Effect.gen(function* () {
-            yield* context.progress({ files: [{ file: "a.ts", status: "added" }] })
-            yield* Deferred.succeed(sent, undefined)
-            yield* Deferred.await(gate)
-            yield* context.progress({
-              files: [
-                { file: "a.ts", status: "added" },
-                { file: "b.ts", status: "added" },
-              ],
-            })
-            yield* Deferred.succeed(done, undefined)
-            return {
-              content: [{ type: "text" as const, text: "ok" }],
-              output: "ok",
-            } as unknown as Tool.NormalizedResult
-          }),
-      ).pipe(Effect.forkIn(scope, { startImmediately: true }))
-      yield* Deferred.await(sent)
-      yield* jobs.backgroundAll({ sessionID })
-      expect((yield* Fiber.join(fiber)).metadata).toMatchObject({ jobID: expect.any(String) })
-      yield* Deferred.succeed(gate, undefined)
-      yield* Deferred.await(done)
-
-      expect(progress.filter((update) => update.files).map((update) => (update.files as unknown[]).length)).toEqual([1])
-    }),
-  )
-
-  it.live("sends no notice for a Code Mode script whose worker closed before it settled", () =>
-    Effect.gen(function* () {
-      const jobs = yield* Job.Service
-      const scope = yield* Scope.Scope
-      const sessionID = SessionSchema.ID.make("ses_codemode_closed_worker")
-      const notices: Array<string> = []
-      const run = yield* CodeModeJob.make(
-        jobs,
-        (input) =>
-          Effect.sync(() => notices.push(input.text)).pipe(
-            Effect.as({
-              type: "synthetic" as const,
-              payload: { text: input.text, description: input.description, metadata: input.metadata },
-              delivery: "queue" as const,
-              id: input.id ?? SessionMessage.ID.create(),
-              sessionID: input.sessionID,
-              time: { created: DateTime.makeUnsafe(0) },
-            }),
-          ),
-        scope,
-      ).pipe(
-        Effect.provideService(Flag.Service, testFlags),
-        Effect.provideService(ToolOutput.Service, {
-          truncate: Effect.succeed,
-          save: () => Effect.succeed(""),
-        } as unknown as ToolOutput.Interface),
-      )
-      if (!run) throw new Error("expected a Code Mode job runner")
-      const gate = yield* Deferred.make<void>()
-      CodeModeAgents.openWorker(sessionID)
-      yield* Effect.addFinalizer(() => Effect.sync(() => CodeModeAgents.releaseWorker(sessionID)))
-      yield* run(
-        { sessionID, progress: () => Effect.void } as unknown as Tool.Context,
-        () =>
-          Deferred.await(gate).pipe(
-            Effect.as({
-              content: [{ type: "text" as const, text: "done" }],
-              output: "done",
-            } as unknown as Tool.NormalizedResult),
-          ),
-        { background: true },
-      )
-      const waiting = yield* CodeModeJob.waitBackground(sessionID).pipe(Effect.forkChild({ startImmediately: true }))
-      CodeModeAgents.releaseWorker(sessionID)
-      yield* Deferred.succeed(gate, undefined)
-      // The delivery ran and settled the job, but a closed worker must not be woken by its notice.
-      expect(yield* Fiber.join(waiting)).toBe(true)
-      expect(notices).toEqual([])
-    }),
-  )
 })
 
 describe("Job quiescence helpers", () => {

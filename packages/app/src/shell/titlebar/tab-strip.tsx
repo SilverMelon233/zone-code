@@ -215,7 +215,7 @@ function SessionTabEntry(
 
       try {
         await ctx.data.session.remove(value.id)
-        notifySessionTabsRemoved({ server: props.tab.server, directory: value.location.directory, sessionIDs: ids })
+        notifySessionTabsRemoved({ server: props.tab.server, directory: value.zone.directory, sessionIDs: ids })
       } catch (cause) {
         showToast({
           title: language.t("session.delete.failed.title"),
@@ -357,7 +357,7 @@ function createSessionTabTracker(input: {
 
     if (!server) return
     createTabComposerState(tabs, input.tab, server.sdk.scope, {
-      dir: base64Encode(value.location.directory),
+      dir: base64Encode(value.zone.directory),
       id: value.id,
     })
   })

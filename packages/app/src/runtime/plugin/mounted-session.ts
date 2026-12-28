@@ -311,9 +311,10 @@ export function createMountedSession(session: SessionModel) {
 
   // Each object's memos live in its own root, which ends when the next object replaces it: a kept object stops
   // updating `project`, `listedProject` and `local`, and its other fields keep reading this session's data.
-  const create = (input: { id: string; directory: string; tab: string; visit: object }): MountedSession => {
+  const create = (input: { id: string; directory: string; zone?: string; tab: string; visit: object }): MountedSession => {
     const id = input.id
     const directory = input.directory
+    const zone = input.zone
     const info = () => server.ctx.data.session.get(id)
 
     // Global sync adds the worktrees found on disk. Raw metadata stands in until global sync lists the project.
@@ -344,13 +345,16 @@ export function createMountedSession(session: SessionModel) {
         return server.ctx.data.session.creating(id)
       },
       get location() {
-        return info()?.location
+        return info()?.zone
       },
       get project() {
         return project()
       },
       get listedProject() {
         return listedProject()
+      },
+      get zone() {
+        return info()?.zone?.zone ?? zone
       },
       directory,
       get local() {
@@ -395,7 +399,7 @@ export function createMountedSession(session: SessionModel) {
         root.dispose?.()
         root.dispose = dispose
 
-        return create({ id, directory, tab, visit })
+        return create({ id, directory, zone: location().zone, tab, visit })
       }, owner),
     )
   })

@@ -2,6 +2,9 @@ import { describe, expect } from "bun:test"
 import fs from "node:fs/promises"
 import path from "node:path"
 import { Effect, Layer } from "effect"
+import { makeLocationNode } from "@zonecode/util/effect/app-node"
+import { ChildProcessSpawner } from "effect/process"
+import { CrossSpawnSpawner } from "@zonecode/util/cross-spawn-spawner"
 import { Agent } from "@zonecode/core/agent"
 import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
@@ -33,7 +36,7 @@ import { SessionMessage } from "@zonecode/schema/session-message"
 import { Tool as ToolSchema } from "@zonecode/schema/tool"
 import { Global } from "@zonecode/util/global"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 import { noToolCalls } from "./lib/tool"
@@ -72,6 +75,7 @@ const buildLayer = (options: {
   readonly assertions?: Permission.AssertInput[]
   readonly permissionBehavior?: "allow" | "block" | "correct"
   readonly worktrees?: readonly AbsolutePath[]
+  readonly environment?: Environment.Interface
 }) =>
   AppNodeBuilder.build(
     LayerNode.group([
@@ -93,7 +97,7 @@ const buildLayer = (options: {
       Location.node.replace(
         Layer.succeed(
           Location.Service,
-          Location.Service.of(location({ directory: options.directory, workspaceID: options.workspaceID })),
+          Location.Service.of(location(Location.Ref.make({ zone: "test", directory: options.directory }))),
         ),
       ),
       Global.node.replace(
@@ -139,8 +143,19 @@ const buildLayer = (options: {
           ]
         : []),
       WorkspaceDriver.node.replace(WorkspaceDriver.registryNode({ fake: options.driver })),
-    ],
-  )
+      Environment.node.replace(
+        options.environment
+          ? Layer.succeed(Environment.Service, options.environment)
+          : makeLocationNode({
+              service: Environment.Service,
+              layer: Layer.effect(
+                Environment.Service,
+                Effect.map(ChildProcessSpawner.ChildProcessSpawner, (spawner) => Environment.local(spawner)),
+              ),
+              deps: [CrossSpawnSpawner.node],
+            }),
+      ),
+      localWorkspaceConnector ])
 
 const seedSession = (directory: AbsolutePath, sessionID: SessionSchema.ID) =>
   Effect.gen(function* () {
@@ -350,6 +365,7 @@ describe("CdTool", () => {
         driver: makeSandboxDriver([], memory),
         assertions: sandboxAssertions,
         worktrees: [sandboxWorktreePath],
+        environment: Environment.workspace(wrkID, memory),
       })
 
       yield* Effect.gen(function* () {

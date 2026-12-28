@@ -12,7 +12,7 @@ const remote = ServerConnection.Key.make("https://remote.example.com")
 
 const session = (sessionId: string, server = local): Tab => ({ type: "session", server, sessionId })
 
-const draft: Tab = { type: "draft", draftID: "d1", server: local, directory: "/repo" }
+const draft: Tab = { type: "draft", draftID: "d1", server: local, zone: "repo", directory: "/repo" }
 
 const a = session("a")
 

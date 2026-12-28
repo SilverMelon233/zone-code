@@ -27,8 +27,7 @@ export type Data = {
 
 export type Editor = {
   list: () => readonly Types.DeepMutable<File>[]
-  // Map insertion order is render order: config adds global then nearest-to-farthest project files;
-  // sibling contributors interleave by transform registration order.
+  // Map insertion order is render order; sibling contributors interleave by transform registration order.
   add: (file: File) => void
   update: (path: string, update: (file: Types.DeepMutable<File>) => void) => void
   remove: (path: string) => void
@@ -40,7 +39,7 @@ export interface Interface extends State.Transformable<Editor> {
   // Move it into plugin config once plugins can consume their own options.
   readonly project: boolean
   readonly global: boolean
-  // Read CLAUDE.md where no AGENTS.md exists, and ~/.claude/CLAUDE.md when the global AGENTS.md is missing.
+  // Retained for compatibility; zone instruction loading no longer uses CLAUDE.md.
   readonly claude: boolean
   readonly list: () => Effect.Effect<File[] | Instructions.Unavailable>
   readonly load: () => Effect.Effect<Instructions.List>
@@ -124,9 +123,9 @@ export function configured(options?: Options) {
 
 export const node = configured()
 
-// CLAUDE.md stands in for AGENTS.md in a directory that has none.
-export function filenames(discovery: Pick<Interface, "claude">) {
-  return discovery.claude ? ["AGENTS.md", "CLAUDE.md"] : ["AGENTS.md"]
+/** Zone-root instruction files: read-only zone info, user README, and developer/maintainer guide. */
+export function filenames(_discovery?: Pick<Interface, "claude">) {
+  return ["ZONEINFO.md", "README.md", "DEVELOP.md"]
 }
 
 export function render(files: ReadonlyArray<File>) {

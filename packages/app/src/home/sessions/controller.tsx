@@ -282,9 +282,9 @@ export function createHomeSessionsController(home: HomeController) {
   const prefetched = new Set<string>()
 
   const location = (record: HomeSessionRecord) => {
-    const branch = home.server.focusedContext()?.data.location.vcs.info(record.session.location)?.branch.current
+    const branch = home.server.focusedContext()?.data.location.vcs.info(record.session.zone)?.branch.current
 
-    return homeSessionLocation(record.session.location.directory, branch)
+    return homeSessionLocation(record.session.zone.directory, branch)
   }
 
   const syncLocations = (record?: HomeSessionRecord) => {
@@ -294,16 +294,16 @@ export function createHomeSessionsController(home: HomeController) {
     if (!ctx) return
 
     if (record) {
-      if (!ctx.data.location.info(record.session.location)) return
-      void ctx.data.location.vcs.sync(record.session.location).catch(() => undefined)
+      if (!ctx.data.location.info(record.session.zone)) return
+      void ctx.data.location.vcs.sync(record.session.zone).catch(() => undefined)
 
       return
     }
 
     const locations = new Map(
       records()
-        .filter((record) => !!ctx.data.location.info(record.session.location))
-        .map((record) => [pathKey(record.session.location.directory), record.session.location] as const),
+        .filter((record) => !!ctx.data.location.info(record.session.zone))
+        .map((record) => [pathKey(record.session.zone.directory), record.session.zone] as const),
     )
 
     void Promise.allSettled(Array.from(locations.values(), (location) => ctx.data.location.vcs.sync(location)))
@@ -417,7 +417,7 @@ export function createHomeSessionsController(home: HomeController) {
           )
         notifySessionTabsRemoved({
           server: props.server,
-          directory: props.session.location.directory,
+          directory: props.session.zone.directory,
           sessionIDs: [...effect.target.removedIDs],
         })
 
@@ -517,7 +517,7 @@ export function createHomeSessionsController(home: HomeController) {
 
         if (!conn) return
         const connKey = ServerConnection.key(conn)
-        const directory = project?.worktree ?? session.location.directory
+        const directory = project?.worktree ?? session.zone.directory
         const ctx = home.server.focusedContext()
 
         if (!ctx) return
@@ -602,7 +602,7 @@ function animateHomeRowsUp(tops: Map<string | undefined, number>) {
 }
 
 export function homeSessionSearchKey(record: HomeSessionRecord) {
-  return `${pathKey(record.session.location.directory)}:${record.session.id}`
+  return `${pathKey(record.session.zone.directory)}:${record.session.id}`
 }
 
 // Calendar day in the local time zone, comparable as a number.

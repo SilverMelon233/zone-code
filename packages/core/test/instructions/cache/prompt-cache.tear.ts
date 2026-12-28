@@ -31,7 +31,6 @@ type Act =
   | { op: "switchAgent"; session: number; agent: AgentName }
   | { op: "nextDay" }
   | { op: "hoursPass" }
-  | { op: "toggleCodeMode" }
   | { op: "compact"; session: number }
   | { op: "fork"; session: number; at: number }
   | { op: "revert"; session: number; at: number }
@@ -151,23 +150,19 @@ class Model {
           description: `The ${action.tool} tool.`,
         }
         world.order.push(action.tool)
-        this.touch(["core/codemode"], !world.codeMode)
         break
       case "removeTool":
         delete world.tools[action.tool]
         world.order = world.order.filter((name) => name !== action.tool)
-        this.touch(["core/codemode"], !world.codeMode)
         break
       case "pin":
         world.tools[action.tool] = { ...world.tools[action.tool]!, pinned: action.pinned }
-        this.touch(["core/codemode"])
         break
       case "describeTool":
         world.tools[action.tool] = {
           ...world.tools[action.tool]!,
           description: `The ${action.tool} tool, revision ${++this.edits}.`,
         }
-        this.touch(["core/codemode"], !world.codeMode)
         break
       case "agentsMd":
         world.agentsMd = action.content ?? undefined
@@ -188,9 +183,9 @@ class Model {
       case "switchAgent": {
         const session = this.sessions[action.session]!
         await this.app.switchAgent(session.id, action.agent)
-        // Plan denies edit: a catalog update in Code Mode, a different set of direct tools without it.
-        for (const key of ["core/agent", "core/codemode"]) session.dirty.add(key)
-        if (!world.codeMode) session.toolsChanged = true
+        // Plan denies edit, a different set of direct tools.
+        for (const key of ["core/agent"]) session.dirty.add(key)
+        session.toolsChanged = true
         break
       }
       case "nextDay":
@@ -203,13 +198,6 @@ class Model {
         if (new Date(world.now).toDateString() !== before) this.touch(["core/date"])
         break
       }
-      case "toggleCodeMode":
-        world.codeMode = !world.codeMode
-        // The agents' permissions change, which only takes effect when plugins register again.
-        await this.app.restart()
-        this.touch(["core/codemode"], true)
-        for (const session of this.sessions) session.restarted = true
-        break
       case "compact": {
         const session = this.sessions[action.session]!
         await this.app.compact(session.id)
@@ -419,7 +407,6 @@ export default test<Act, undefined, { app: typeof app }>({
     if (world.agentsMd !== undefined) out.push(choice<Act>({ op: "agentsMd", content: null }))
     out.push(choice<Act>({ op: "nextDay" }))
     out.push(choice<Act>({ op: "hoursPass" }))
-    out.push(choice<Act>({ op: "toggleCodeMode" }))
     out.push(choice<Act>({ op: "restart" }, 2))
     out.push(choice<Act>({ op: "reorderPlugins" }))
     return out

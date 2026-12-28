@@ -283,7 +283,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
 
                   if (pending) {
                     const model = tabs.stateValue<ComposerState>(pending.draft, "prompt")?.model.current()
-                    void tabs.newDraft({ server: route.server, directory: pending.draft.directory, draftID }, "", model)
+                    void tabs.newDraft({ server: route.server, zone: pending.draft.zone, directory: pending.draft.directory, draftID }, "", model)
 
                     return true
                   }
@@ -300,7 +300,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
 
                   const model = tabs.stateValue<ComposerState>(sessionTab, "prompt")?.model.current()
                   void tabs.newDraft(
-                    { server: sessionTab.server, directory: activeSession.location.directory, draftID },
+                    { server: sessionTab.server, zone: activeSession.zone.zone, directory: activeSession.zone.directory, draftID },
                     "",
                     model,
                   )
@@ -314,7 +314,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                   if (activeTab?.type !== "draft") return false
 
                   const model = tabs.stateValue<ComposerState>(activeTab, "prompt")?.model.current()
-                  void tabs.newDraft({ server: activeTab.server, directory: activeTab.directory, draftID }, "", model)
+                  void tabs.newDraft({ server: activeTab.server, zone: activeTab.zone, directory: activeTab.directory, draftID }, "", model)
 
                   return true
                 }
@@ -337,7 +337,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                     projects?.list()[0]
 
                   if (conn && project) {
-                    void tabs.newDraft({ server: ServerConnection.key(conn), directory: project.worktree, draftID }, "")
+                    void tabs.newDraft({ server: ServerConnection.key(conn), zone: project.zone ?? "", directory: project.worktree, draftID }, "")
 
                     return true
                   }
@@ -838,7 +838,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                         {(value) => (
                                           <SessionTabAvatarView
                                             project={currentProject()}
-                                            directory={value().location.directory}
+                                            directory={value().zone.directory}
                                             unread={currentStatus.unread() && !currentStatus.loading()}
                                           />
                                         )}

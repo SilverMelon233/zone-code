@@ -107,9 +107,9 @@ describe("toLLMMessages", () => {
         SessionMessage.LocationSwitched.make({
           id: id("location"),
           type: "location-switched",
-          location: Location.Ref.make({ directory: AbsolutePath.make("/destination") }),
+          zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/destination") }),
           previous: {
-            location: Location.Ref.make({ directory: AbsolutePath.make("/project") }),
+            zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
           },
           time: { created },
         }),

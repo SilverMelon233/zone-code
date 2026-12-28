@@ -21,6 +21,7 @@ import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "./lib/effect"
 import { permissionLayer } from "./lib/permission"
 import { toolIdentity } from "./lib/tool"
+import { hostEnvironmentLayer } from "./fixture/environment"
 
 const invocation = {
   ...toolIdentity,
@@ -33,6 +34,7 @@ function provide(requests: Permission.AssertInput[], denied?: string) {
   return Effect.provide(
     AppNodeBuilder.build(LayerNode.group([FileAccess.node, Location.node]), [
       Location.node.replace(tempLocationLayer),
+      Environment.node.replace(hostEnvironmentLayer),
       Permission.node.replace(
         permissionLayer({
           assert: (input) =>
@@ -45,6 +47,8 @@ function provide(requests: Permission.AssertInput[], denied?: string) {
                   resources: input.resources,
                 })
             }),
+          allows: () => Effect.succeed(false),
+          assertNotDenied: () => Effect.void,
         }),
       ),
     ]),
@@ -231,6 +235,7 @@ describe("FileAccess.resolve", () => {
       Effect.provide(
         AppNodeBuilder.build(LayerNode.group([FileAccess.node, Machines.node]), [
           Location.node.replace(tempLocationLayer),
+          Environment.node.replace(hostEnvironmentLayer),
           Permission.node.replace(permissionLayer()),
           Global.node.replace(tempGlobalLayer),
           Flag.node.replace(Flag.testLayer([], { overrides: "machines" })),

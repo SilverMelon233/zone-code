@@ -44,7 +44,7 @@ import interactionsSimple, {
 
 export const LOCATION_SLOTS = ["loc-0", "loc-1", "loc-2"] as const
 export type LocationSlot = (typeof LOCATION_SLOTS)[number]
-export type RefVariant = "canonical" | "trailing-slash" | "explicit-undefined" | "dot-segment"
+export type RefVariant = "canonical" | "trailing-slash" | "dot-segment"
 export type LocationLifecycleServices =
   | EventBusServices
   | BlobStore.Service
@@ -100,11 +100,9 @@ export function locationRef(
   variant: RefVariant = "canonical",
 ): Location.Ref {
   const dir = app.dir(slot)
-  if (variant === "trailing-slash") return Location.Ref.make({ directory: AbsolutePath.make(`${dir}/`) })
-  if (variant === "explicit-undefined")
-    return Location.Ref.make({ directory: AbsolutePath.make(dir), workspaceID: undefined })
-  if (variant === "dot-segment") return Location.Ref.make({ directory: AbsolutePath.make(`${dir}/./sub/..`) })
-  return Location.Ref.make({ directory: AbsolutePath.make(dir) })
+  if (variant === "trailing-slash") return Location.Ref.make({ zone: "test", directory: AbsolutePath.make(`${dir}/`) })
+  if (variant === "dot-segment") return Location.Ref.make({ zone: "test", directory: AbsolutePath.make(`${dir}/./sub/..`) })
+  return Location.Ref.make({ zone: "test", directory: AbsolutePath.make(dir) })
 }
 export function asInteractionsApp(app: CoreApp<LocationLifecycleServices>): CoreApp<InteractionsServices> {
   return {
@@ -125,7 +123,7 @@ export function asInteractionsApp(app: CoreApp<LocationLifecycleServices>): Core
       app.run(
         Effect.flatMap(LocationServiceMap.Service, (map) =>
           effect.pipe(
-            Effect.provide(map.get(Location.Ref.make({ directory: AbsolutePath.make(app.dir("int-default")) }))),
+            Effect.provide(map.get(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(app.dir("int-default")) }))),
           ),
         ),
       ) as Promise<A>,

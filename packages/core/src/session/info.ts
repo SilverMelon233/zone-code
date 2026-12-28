@@ -41,9 +41,9 @@ export function fromRow(row: typeof SessionTable.$inferSelect): SessionSchema.In
         write: row.tokens_cache_write,
       },
     },
-    location: {
+    zone: {
       directory: AbsolutePath.make(row.directory),
-      workspaceID: row.workspace_id ?? undefined,
+      zone: row.workspace_id?.startsWith("zone:") ? row.workspace_id.slice(5) : (row.workspace_id ?? ""),
     },
     subpath: row.path ? RelativePath.make(row.path) : undefined,
     metadata: SessionCwdStore.readStored(row.metadata).metadata,

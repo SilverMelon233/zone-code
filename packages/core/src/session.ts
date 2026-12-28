@@ -20,7 +20,7 @@ import { SessionProjector } from "./session/projector.js"
 import { SessionMessageTable } from "./session/message-table.js"
 import { SessionBlob } from "./session/blob.js"
 import { SessionSchema } from "./session/schema.js"
-import { RelativePath } from "./schema.js"
+import { AbsolutePath, RelativePath } from "./schema.js"
 import { Agent } from "@zonecode/schema/agent"
 import type { Permission } from "@zonecode/schema/permission"
 import { App } from "./app.js"
@@ -33,7 +33,6 @@ import { SessionExecution } from "./session/execution.js"
 import {
   AttachmentError,
   BusyError,
-  ClosedError,
   CompactionConflictError,
   FolderNotFoundError,
   ForkEmptyError,
@@ -49,7 +48,6 @@ import {
 } from "./session/error.js"
 import { Node } from "@zonecode/util/effect/app-node"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
-import { CodeModeRepl } from "./codemode/repl.js"
 import { SessionEvent } from "./session/event.js"
 import { SessionInbox } from "./session/inbox.js"
 import { InstructionState } from "./session/instruction-state.js"
@@ -105,7 +103,7 @@ type CreateBaseInput = {
   cwd?: Environment.Place
 }
 type CreateInput = CreateBaseInput &
-  ({ location: Location.Ref; parentID?: never } | { parentID: SessionSchema.ID; location?: never })
+  ({ zone: string; parentID?: never } | { parentID: SessionSchema.ID; zone?: never })
 
 type CompactInput = Parameters<Session.Handle["compact"]>[0] & { sessionID: SessionSchema.ID }
 
@@ -117,7 +115,6 @@ type ForkInput = {
 export {
   AttachmentError,
   BusyError,
-  ClosedError,
   CompactionConflictError,
   FolderNotFoundError,
   ForkEmptyError,
@@ -255,13 +252,13 @@ export interface Interface {
   ) => ReturnType<Session.Handle["shell"]>
   readonly compact: (
     input: CompactInput,
-  ) => Effect.Effect<SessionInbox.Compaction, NotFoundError | ClosedError | CompactionConflictError>
+  ) => Effect.Effect<SessionInbox.Compaction, NotFoundError | CompactionConflictError>
   readonly wait: (id: SessionSchema.ID) => Effect.Effect<void, NotFoundError>
   readonly active: Effect.Effect<ReadonlySet<SessionSchema.ID>>
   readonly background: (sessionID: SessionSchema.ID) => Effect.Effect<void, NotFoundError>
   readonly resume: (
     sessionID: SessionSchema.ID,
-  ) => Effect.Effect<void, NotFoundError | ClosedError | SessionRunner.RunError>
+  ) => Effect.Effect<void, NotFoundError | SessionRunner.RunError>
   readonly interrupt: (sessionID: SessionSchema.ID, options?: { readonly resume?: boolean }) => Effect.Effect<boolean>
   readonly synthetic: (
     input: Parameters<Session.Handle["synthetic"]>[0] & { sessionID: SessionSchema.ID },
@@ -301,7 +298,6 @@ const layer = Layer.effect(
     const instances = yield* Instance.Service
     const moves = yield* SessionMove.Service
     const jobs = yield* Job.Service
-    const repl = yield* CodeModeRepl.Service
     const environments = yield* SessionEnvironment.Service
     const locations = yield* LocationServiceMap.Service
     const environmentLookup = yield* Environments.Service
@@ -310,7 +306,7 @@ const layer = Layer.effect(
     // An unreachable environment, such as an offline machine or a cold sandbox, doesn't count as missing.
     const folderMissing = (location: Location.Ref) =>
       Effect.gen(function* () {
-        const id = Environment.ID.make(location.workspaceID ?? Environment.localID)
+        const id = Environment.ID.make(location.zone ?? Environment.localID)
         if ((yield* environmentLookup.availability(id))._tag !== "Ready") return false
         const environment = yield* environmentLookup.get(id)
         return !(yield* Environment.exists(environment.files, location.directory))
@@ -325,27 +321,50 @@ const layer = Layer.effect(
         if (recorded) return recorded
         const parent = input.parentID ? yield* store.get(input.parentID) : undefined
         if (input.parentID && parent === undefined) return yield* new NotFoundError({ sessionID: input.parentID })
-        if (parent && (yield* folderMissing(parent.location)))
-          return yield* new FolderNotFoundError({ directory: parent.location.directory })
-        const location = parent?.location ?? (input.location && LocationServiceMap.canonical(input.location))
+        if (parent && (yield* folderMissing(parent.zone)))
+          return yield* new FolderNotFoundError({ directory: parent.zone.directory })
+        const zone = input.parentID === undefined ? input.zone : undefined
+        const zoneLocation =
+          zone !== undefined
+            ? Location.Ref.make({
+                directory: AbsolutePath.make(`/home/${zone}`),
+                zone,
+              })
+            : undefined
+        const location = parent?.zone ?? (zoneLocation && LocationServiceMap.canonical(zoneLocation))
         if (location === undefined)
           return yield* Effect.die(new Error("Session.create requires either location or an existing parentID"))
-        // Every session runs in a workspace: location.workspaceID must name a workspace and
+        // Every session runs in a workspace: location.zone must name a workspace and
         // the directory must stay inside that workspace's root (its provider home). Host
         // sessions are not supported.
-        const workspaceID = location.workspaceID
-        if (!workspaceID)
+        const zoneName = location.zone
+        if (!zoneName)
           return yield* new InvalidLocationError({
             message: `Session location must be a workspace (wrk_...), got host`,
           })
+        const workspaceID = Workspace.ID.make(`zone:${zoneName}`)
+        if (zone !== undefined) {
+          yield* workspaces.create({ id: workspaceID, provider: "zone" }).pipe(
+            Effect.catchTag("Workspace.CreateConflict", () =>
+              Effect.fail(
+                new InvalidLocationError({
+                  message: `Workspace ${workspaceID} exists with a different provider`,
+                }),
+              ),
+            ),
+            Effect.catchTag("WorkspaceDriver.ProviderNotFound", () =>
+              Effect.fail(new InvalidLocationError({ message: "The zone workspace provider is not available" })),
+            ),
+          )
+        }
         const root = yield* workspaces.root(workspaceID).pipe(Effect.catchCause(() => Effect.undefined))
         if (root !== undefined && location.directory !== root && !location.directory.startsWith(`${root}/`))
           return yield* new InvalidLocationError({
             message: `Session directory ${location.directory} is outside workspace ${workspaceID} (${root})`,
           })
         const project = yield* projects.resolve(location.directory, {
-          local: location.workspaceID === undefined,
-          workspaceID: location.workspaceID,
+          local: location.zone === undefined,
+          workspaceID: Workspace.ID.make(`zone:${location.zone}`),
         })
         const projected = yield* bus
           .publish(
@@ -356,7 +375,7 @@ const layer = Layer.effect(
               version: app.version,
               projectID: project.id,
               parentID: input.parentID,
-              location,
+              zone: location,
               subpath: RelativePath.make(path.relative(project.directory, location.directory).replaceAll("\\", "/")),
               title: input.title,
               agent: input.agent,
@@ -366,7 +385,7 @@ const layer = Layer.effect(
               permissions: input.permissions ?? parent?.permissions,
               model: input.model,
             },
-            { location },
+            { zone: location },
           )
           .pipe(
             Effect.as({ type: "created" } as const),
@@ -589,10 +608,6 @@ const layer = Layer.effect(
         yield* result.get(sessionID)
         const backgrounded = yield* jobs.backgroundAll({ sessionID })
         if (backgrounded.length === 0) return
-        const active = new Set(repl.activeRuns(sessionID))
-        for (const job of backgrounded) {
-          if (job.type === "codemode" && active.has(job.id)) repl.markBackground(sessionID, job.id)
-        }
         yield* result
           .synthetic({
             sessionID,
@@ -615,19 +630,7 @@ const layer = Layer.effect(
           sessions.operations.revert.stage(input.sessionID, {
             messageID: input.messageID,
             files: input.files,
-            beforeRestore: Effect.gen(function* () {
-              const active = new Set(repl.activeRuns(input.sessionID))
-              const ids = new Set(repl.backgroundRuns(input.sessionID))
-              for (const recovery of yield* jobs.runningBackground) {
-                if (
-                  recovery.kind === "codemode" &&
-                  recovery.sessionID === input.sessionID &&
-                  active.has(recovery.jobID)
-                )
-                  ids.add(recovery.jobID)
-              }
-              yield* Effect.forEach(ids, (runID) => jobs.cancel(runID), { discard: true })
-            }),
+            beforeRestore: Effect.void,
           }),
         clear: sessions.operations.revert.clear,
         commit: sessions.operations.revert.commit,
@@ -642,7 +645,6 @@ export const node: LayerNode.Provider<Service, never, typeof Node.tags.values.gl
   service: Service,
   layer,
   deps: [
-    CodeModeRepl.node,
     Job.node,
     SessionEnvironment.node,
     Database.node,

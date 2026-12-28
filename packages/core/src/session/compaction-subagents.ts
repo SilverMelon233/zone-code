@@ -1,6 +1,5 @@
 export * as SessionCompactionSubagents from "./compaction-subagents.js"
 
-import { CodeModeAgents } from "../codemode/agents.js"
 import { DateTime, Effect, Option, Schema } from "effect"
 import type { Job } from "../job.js"
 import { SessionBackground } from "./background.js"
@@ -44,12 +43,8 @@ export const collect = Effect.fnUntraced(function* (
       directChild(store, item.kind === "subagent" ? item.childSessionID : item.sessionID, sessionID),
     ),
   )
-  // A Code Mode agent() child reports to no one, so it is listed only while the parent continues it as a subagent.
   const delegated = new Set(outstanding.flatMap((item) => (item.kind === "subagent" ? [item.childSessionID] : [])))
-  const entries = children
-    .filter(
-      (child) => CodeModeAgents.sessionMarker(child.id, child.metadata) === undefined || delegated.has(child.id),
-    )
+  const entries = children.filter((child) => true || delegated.has(child.id))
     .map((child): Entry => {
       const title = child.title ? SubagentCompletion.truncate(SubagentCompletion.clean(child.title), MAX_TITLE_CHARS) : ""
       return {

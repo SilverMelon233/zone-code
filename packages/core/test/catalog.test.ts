@@ -19,7 +19,7 @@ import { Project } from "@zonecode/schema/project"
 import { Session } from "@zonecode/schema/session"
 import { Money } from "@zonecode/schema/money"
 import { withEnv } from "./fixture/env"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { testEffect } from "./lib/effect"
 import { languageModel } from "../../ai/test/lib/model"
 
@@ -30,12 +30,11 @@ function required<T>(value: T | undefined): T {
 
 const locationLayer = Layer.succeed(
   Location.Service,
-  Location.Service.of(location({ directory: AbsolutePath.make("test") })),
+  Location.Service.of(location({ zone: "test", directory: AbsolutePath.make("test") })),
 )
 const modelLayer = AppNodeBuilder.build(
   LayerNode.group([Provider.node, Model.node, Bus.node, Credential.node, Integration.node, Database.node]),
-  [Location.node.replace(locationLayer)],
-)
+  [Location.node.replace(locationLayer), localWorkspaceConnector ])
 const it = testEffect(modelLayer)
 
 describe("Provider and Model", () => {
@@ -170,7 +169,7 @@ describe("Provider and Model", () => {
   it.effect("derives availability from active credentials without changing provider state", () => {
     const integrationID = Integration.ID.make("test")
     const localProviderLayer = Layer.fresh(
-      AppNodeBuilder.build(LayerNode.group([Provider.node, Credential.node]), [Location.node.replace(locationLayer)]),
+      AppNodeBuilder.build(LayerNode.group([Provider.node, Credential.node]), [Location.node.replace(locationLayer), localWorkspaceConnector ]),
     )
 
     return Effect.gen(function* () {
@@ -349,8 +348,7 @@ describe("Provider and Model", () => {
     const providerID = Provider.ID.make("remote")
     const localProviderLayer = Layer.fresh(
       AppNodeBuilder.build(LayerNode.group([Provider.node, Credential.node, Integration.node]), [
-        Location.node.replace(locationLayer),
-      ]),
+        Location.node.replace(locationLayer), localWorkspaceConnector ]),
     )
 
     return Effect.gen(function* () {
@@ -379,8 +377,7 @@ describe("Provider and Model", () => {
     const providerID = Provider.ID.make("remote")
     const localProviderLayer = Layer.fresh(
       AppNodeBuilder.build(LayerNode.group([Provider.node, Credential.node, Integration.node]), [
-        Location.node.replace(locationLayer),
-      ]),
+        Location.node.replace(locationLayer), localWorkspaceConnector ]),
     )
 
     return Effect.gen(function* () {
@@ -558,8 +555,8 @@ describe("Provider and Model", () => {
           provider.settings = { region: "us-east-1", extraBody: { tag: "provider" } }
         })
         editor.models.update(providerID, modelID, () => {})
-        editor.update(Provider.ID.make("gitlab"), (provider) => {
-          provider.package = Provider.aisdk("@ai-sdk/gitlab")
+        editor.update(Provider.ID.make("custom-aisdk"), (provider) => {
+          provider.package = Provider.aisdk("@ai-sdk/custom")
           provider.settings = { extraBody: { kept: true } }
         })
       })
@@ -595,8 +592,8 @@ describe("Provider and Model", () => {
           body: { additionalModelRequestFields: { thinking: { type: "adaptive" }, output_config: { effort: "max" } } },
         },
       ])
-      expect(required(yield* providers.get(Provider.ID.make("gitlab")))).toMatchObject({
-        package: Provider.aisdk("@ai-sdk/gitlab"),
+      expect(required(yield* providers.get(Provider.ID.make("custom-aisdk")))).toMatchObject({
+        package: Provider.aisdk("@ai-sdk/custom"),
         settings: { extraBody: { kept: true } },
       })
     }),

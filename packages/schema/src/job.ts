@@ -6,7 +6,7 @@ import { optional } from "./schema.js"
 import { SessionID } from "./session-id.js"
 import { ShellPersistent } from "./shell-persistent.js"
 
-export const Kind = Schema.Literals(["shell", "subagent", "image", "video", "codemode"]).annotate({
+export const Kind = Schema.Literals(["shell", "subagent", "image", "video"]).annotate({
   identifier: "Job.Kind",
 })
 export type Kind = typeof Kind.Type
@@ -88,12 +88,7 @@ export const Video = Schema.Struct({
   path: Schema.String,
 }).annotate({ identifier: "Job.Video" })
 
-export interface CodeMode extends Schema.Schema.Type<typeof CodeMode> {}
-export const CodeMode = Schema.Struct({ kind: Schema.tag("codemode"), ...Base }).annotate({
-  identifier: "Job.CodeMode",
-})
-
-export const Info = Schema.Union([Shell, Subagent, Image, Video, CodeMode]).pipe(
+export const Info = Schema.Union([Shell, Subagent, Image, Video]).pipe(
   Schema.toTaggedUnion("kind"),
   Schema.annotate({ identifier: "Job.Info" }),
 )

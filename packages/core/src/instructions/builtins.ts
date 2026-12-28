@@ -45,7 +45,6 @@ const layer = Layer.effect(
               read: Effect.sync(() =>
                 environment(input?.cwd, {
                   directory: location.directory,
-                  projectDirectory: location.project.directory,
                   git: location.vcs?.type === "git" ? "yes" : "no",
                   platform: process.platform,
                 }),
@@ -82,7 +81,6 @@ function environment(
   cwd: Cwd | undefined,
   local: {
     readonly directory: string
-    readonly projectDirectory: string
     readonly git: string
     readonly platform: string
   },
@@ -90,7 +88,6 @@ function environment(
   if (!cwd || (cwd.machine === undefined && cwd.path === local.directory))
     return box([
       `  Working directory: ${local.directory}`,
-      `  Workspace root folder: ${local.projectDirectory}`,
       `  Is directory a git repo: ${local.git}`,
       `  Platform: ${local.platform}`,
     ])

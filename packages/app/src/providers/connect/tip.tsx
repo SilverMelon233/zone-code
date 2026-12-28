@@ -3,6 +3,7 @@ import { Icon } from "@zonecode/ui/icon"
 import { Tooltip } from "@zonecode/ui/tooltip"
 import { Schema } from "effect"
 import { createMemo, createSignal, Show, type Accessor } from "solid-js"
+import type { ZoneRef } from "@zonecode/client/promise"
 import { useProviders } from "@/providers/catalog/providers"
 import type { ModelSelection } from "@/providers/models/selection"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -17,15 +18,16 @@ export const ProviderTipSchema = Persistence.struct({
 })
 
 // Undefined directory reads the server's default Location.
-export function createProviderTip(directory: Accessor<string | undefined>) {
-  const providers = useProviders(directory)
+export function createProviderTip(ref: Accessor<ZoneRef | undefined>) {
+  const providers = useProviders(ref)
 
   const [state, setState, , ready] = persisted(Persist.global("new-session.provider-tip"), ProviderTipSchema, {
     dismissedAt: 0,
   })
 
   return {
-    directory,
+    zone: () => ref()?.zone,
+    directory: () => ref()?.directory,
     visible: createMemo(
       () => ready() && providers.anyConnection() === false && Date.now() - state.dismissedAt >= dismissalDuration,
     ),
@@ -55,6 +57,7 @@ export function ProviderTip(props: {
       void dialog.show(() => (
         <DialogConnectProvider
           directory={directory}
+          zone={props.tip.zone()}
           defaultLocation={directory === undefined}
           selection={props.selection}
           onDone={props.onDone}

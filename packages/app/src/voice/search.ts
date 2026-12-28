@@ -46,7 +46,7 @@ export class SessionSearch {
   }
 
   /** Undefined when the session doesn't match; higher is better. */
-  score(session: { title?: string; location: { directory: string } }) {
+  score(session: { title?: string; zone: { directory: string } }) {
     if (!this.terms.length) return
     const title = normalize(session.title ?? "")
 
@@ -56,7 +56,7 @@ export class SessionSearch {
     if (title === this.phrase || title === named) return 100
 
     if (title.includes(this.phrase) || title.includes(named)) return 80
-    const words = `${title} ${normalize(folder(session.location.directory))}`.split(" ").filter(Boolean)
+    const words = `${title} ${normalize(folder(session.zone.directory))}`.split(" ").filter(Boolean)
     const joined = words.join("")
 
     const matched = this.terms.filter(

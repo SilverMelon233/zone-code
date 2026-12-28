@@ -41,11 +41,11 @@ const layer = Layer.effect(
     const rpc = yield* Rpc.Service
     const project = yield* Project.Service
     const scope = yield* Effect.scope
-    const self = Location.Ref.make({ directory: location.directory, workspaceID: location.workspaceID })
+    const self = Location.Ref.make({ directory: location.directory, zone: location.zone })
     yield* project.activate(location.project.id)
     const unsubscribe = yield* bus.listen((event) => {
-      if (!event.location || !durableSessionEventTypes.has(event.type)) return Effect.void
-      if (!LocationServiceMap.equal(event.location, self)) return Effect.void
+      if (!event.zone || !durableSessionEventTypes.has(event.type)) return Effect.void
+      if (!LocationServiceMap.equal(event.zone, self)) return Effect.void
       if (!isSessionEvent(event)) return Effect.void
       // Listeners run inside publish; keep the write and its Project event off that path.
       return project.activate(location.project.id, { forkIn: scope })
@@ -58,7 +58,7 @@ const layer = Layer.effect(
     // Form and Permission layers, which own those caches.
     yield* bus.subscribe(SessionEvent.Moved).pipe(
       Stream.runForEach((event) => {
-        if (LocationServiceMap.equal(event.data.location, self)) return Effect.void
+        if (LocationServiceMap.equal(event.data.zone, self)) return Effect.void
         return InteractionSettlement.settle({ sessionID: event.data.sessionID, forms, permission })
       }),
       Effect.forkScoped({ startImmediately: true }),
@@ -73,7 +73,7 @@ const layer = Layer.effect(
         yield* permission.close
         yield* forms.close
         yield* rpc.close
-        yield* bus.publish(LocationEvent.Shutdown, {}, { location: self })
+        yield* bus.publish(LocationEvent.Shutdown, {}, { zone: self })
       }).pipe(Effect.ensuring(Deferred.succeed(done, undefined)))
     }).pipe(Effect.uninterruptible)
     return Service.of({

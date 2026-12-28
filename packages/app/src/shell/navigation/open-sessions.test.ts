@@ -18,6 +18,7 @@ const session = (id: string): NavSession => ({
   server: LOCAL,
   title: id,
   projectID: "app",
+  zone: "app",
   directory: "/repo/app",
   worktree: undefined,
   parentID: undefined,

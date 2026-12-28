@@ -4,7 +4,6 @@ import {
   InvalidRequestError,
   ServiceUnavailableError,
 } from "@zonecode/protocol/errors";
-import { Global } from "@zonecode/util/global";
 import { Effect } from "effect";
 import { HttpServerRequest } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
@@ -16,14 +15,13 @@ export const VoiceHandler = HttpApiBuilder.group(
   "server.voice",
   (handlers) =>
     Effect.gen(function* () {
-      const global = yield* Global.Service;
       const locations = yield* LocationServiceMap.Service;
       const withVoice = <A, E>(
         run: (voice: Voice.Interface) => Effect.Effect<A, E>,
       ) =>
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
-          const services = locations.get(requestRef(request, global.config));
+          const services = locations.get(requestRef(request));
           return yield* Voice.Service.use(run).pipe(Effect.provide(services));
         }).pipe(locationErrors);
       return handlers

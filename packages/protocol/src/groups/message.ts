@@ -41,10 +41,10 @@ export const SessionMessagesQuery = Schema.Struct({
 }).annotate({ identifier: "SessionMessagesQuery" })
 
 const PublicLocationSwitched = Schema.Struct({
-  ...Struct.omit(SessionMessage.LocationSwitched.fields, ["location", "previous"]),
-  location: Location.PublicRef,
+  ...Struct.omit(SessionMessage.LocationSwitched.fields, ["zone", "previous"]),
+  zone: Location.PublicRef,
   previous: Schema.Struct({
-    location: Location.PublicRef,
+    zone: Location.PublicRef,
     projectID: SessionMessage.LocationSwitched.fields.projectID,
     subpath: SessionMessage.LocationSwitched.fields.subpath,
   }).pipe(Schema.optional),

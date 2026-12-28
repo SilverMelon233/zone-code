@@ -386,7 +386,7 @@ const layer = Layer.effect(
         Provider.Event.Updated,
         {},
         {
-          location: { directory: location.directory, workspaceID: location.workspaceID },
+          zone: { directory: location.directory, zone: location.zone },
         },
       )
     })

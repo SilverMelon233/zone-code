@@ -133,7 +133,7 @@ export const turn = Effect.fn("SessionDiff.turn")(function* (
     return yield* new TurnRangeError({ sessionID, field: "to", message: "Turn range spans a location change" })
   const before = switches.findLast((row) => row.seq < first.seq)?.location
   const after = switches.find((row) => row.seq > first.seq)?.previous
-  const location = before ? decodeLocation(before) : after ? decodeLocation(after) : input.session.location
+  const location = before ? decodeLocation(before) : after ? decodeLocation(after) : input.session.zone
   const recorded = steps.findLast((step) => step.end)?.end
   return yield* Effect.gen(function* () {
     const snapshot = yield* Snapshot.Service

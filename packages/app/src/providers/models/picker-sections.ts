@@ -25,7 +25,7 @@ export function splitFreeModels<M extends Parameters<typeof isFreeModel>[0]>(gro
     groups: paid,
     free:
       items.length > 0
-        ? { category: paid.some((group) => group.category === "zonecode") ? FREE_GROUP_KEY : "zonecode", items }
+        ? { category: paid.some((group) => group.category === "opencode") ? FREE_GROUP_KEY : "opencode", items }
         : undefined,
   }
 }

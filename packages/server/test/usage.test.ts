@@ -5,7 +5,7 @@ import { UsageLimits } from "@zonecode/core/usage-limits"
 import { Money } from "@zonecode/schema/money"
 import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { Effect, Layer } from "effect"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
+import { tmpdir } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
@@ -35,7 +35,7 @@ const request = (get: UsageLimits.Interface["get"]) =>
       },
     )
     const url = new URL("/api/experimental/usage/limits", "http://zonecode.local")
-    url.searchParams.set("location[directory]", tmp.path)
+    url.searchParams.set("zone", tmp.zone)
     const response = yield* Effect.promise(() => handler(new Request(url)))
     return { status: response.status, body: yield* Effect.promise(() => response.json()) }
   })

@@ -3,9 +3,8 @@ import { AnimatedNumber } from "@zonecode/ui/animated-number"
 import { Badge } from "@zonecode/ui/badge"
 import { type UiI18n, useI18n } from "@zonecode/ui/context/i18n"
 import { TextShimmer } from "@zonecode/ui/text-shimmer"
-import { createMemo, For, Index, type JSX, Match, Show, Switch } from "solid-js"
+import { createMemo, For, Index, Match, Show, Switch } from "solid-js"
 import { BasicTool } from "../../components/basic-tool"
-import { useData } from "../../context"
 import {
   currentToolError,
   currentToolGroupedRead,
@@ -26,12 +25,11 @@ import {
 import { TimelineEventRow } from "../event-row"
 import { toolEvent, workKey, type TimelineEvent } from "../events"
 import { toolRule } from "../rules"
-import { sameFileFact, toolStopped } from "../../timeline/facts"
+import { toolStopped } from "../../timeline/facts"
 import { activityLabel, activityText, usedLabel } from "./activity-label"
-import { NamespaceChip } from "./codemode-tools"
+import { NamespaceChip } from "./mcp-tools"
 import { FileGroup } from "./file-group"
 import { ToolResultImages } from "../../tools/tool-result-images"
-import { canViewExecuteCode, ExecuteCodeAction } from "./script"
 import { ThoughtRow } from "./thought"
 import { ToolDisplay } from "./tool-display"
 
@@ -66,18 +64,15 @@ export function ContextGroup(props: {
   onFileOpenChange?: (path: string, open: boolean) => void
   patchGroupKey?: (tools: SessionMessageAssistantTool[]) => string
   onRevealShell?: (shellID: string) => void
-  flattenCodeMode?: boolean
-  sourceExecute?: (tool: SessionMessageAssistantTool) => SessionMessageAssistantTool | undefined
 }) {
   const i18n = useI18n()
-  const data = useData()
   const reasoning = createMemo(() => props.parts.flatMap((part) => (part.type === "reasoning" ? [part] : [])))
   const thoughtsOnly = createMemo(() => reasoning().length > 0 && reasoning().length === props.parts.length)
   const events = createMemo(() => [...workEvents(props.parts).values()])
 
   const workOnly = createMemo(() => events().length > 0 && props.parts.every((part) => part.type === "event"))
 
-  const activity = createMemo(() => activityLabel(props.parts, i18n, data.flag("full_codemode")))
+  const activity = createMemo(() => activityLabel(props.parts, i18n))
 
   const label = createMemo(() => activityText(activity()) ?? usedLabel(props.parts, i18n))
 
@@ -255,20 +250,6 @@ export function ContextGroup(props: {
                     return !Array.isArray(value) && value.type === "thoughts" ? value : undefined
                   })
 
-                  // A change keeps its card while progress reports rebuild the list around it.
-                  const file = createMemo(
-                    () => {
-                      const value = item()
-
-                      return !Array.isArray(value) && value.type === "file" ? value : undefined
-                    },
-                    undefined,
-                    {
-                      equals: (previous, next) =>
-                        previous === next || (!!previous && !!next && sameFileFact(previous.file, next.file)),
-                    },
-                  )
-
                   const callback = createMemo(() => {
                     const value = item()
 
@@ -294,23 +275,8 @@ export function ContextGroup(props: {
                             <Show
                               when={work()}
                               fallback={
-                                <Show
-                                  when={file()}
-                                  keyed
-                                  fallback={
-                                    <Show when={callback()}>
-                                      {(part) => <div data-slot="context-tool-group-item">{part().render()}</div>}
-                                    </Show>
-                                  }
-                                >
-                                  {(part) => (
-                                    <div
-                                      data-slot="context-tool-group-item"
-                                      data-script-change={part.file.via === "script" ? "" : undefined}
-                                    >
-                                      {part.render()}
-                                    </div>
-                                  )}
+                                <Show when={callback()}>
+                                  {(part) => <div data-slot="context-tool-group-item">{part().render()}</div>}
                                 </Show>
                               }
                             >
@@ -360,8 +326,6 @@ export function ContextGroup(props: {
                             onToolOpenChange={props.onToolOpenChange}
                             fileOpen={props.fileOpen}
                             onFileOpenChange={props.onFileOpenChange}
-                            flattenCodeMode={props.flattenCodeMode}
-                            sourceExecute={props.sourceExecute}
                           />
                         </div>
                       )}
@@ -391,13 +355,10 @@ function GroupItem(props: {
   onToolOpenChange?: (id: string, open: boolean) => void
   fileOpen?: (path: string) => boolean | undefined
   onFileOpenChange?: (path: string, open: boolean) => void
-  flattenCodeMode?: boolean
-  sourceExecute?: (tool: SessionMessageAssistantTool) => SessionMessageAssistantTool | undefined
 }) {
   const tool = createMemo(() => props.tools[0]!)
   const name = createMemo(() => toolRule(tool()).name)
   const defaultOpen = createMemo(() => props.toolDefaultOpen?.(tool()))
-  const sourceExecute = createMemo(() => props.sourceExecute?.(tool()))
 
   return (
     <Switch
@@ -417,8 +378,6 @@ function GroupItem(props: {
           deferContent
           virtualizeDiff={false}
           onContentRendered={props.onSizeChange}
-          flattenCodeMode={props.flattenCodeMode}
-          sourceExecute={sourceExecute()}
           grouped
         />
       }
@@ -433,14 +392,7 @@ function GroupItem(props: {
         />
       </Match>
       <Match when={tool().state.status !== "error" && ["glob", "grep", "list"].includes(name())}>
-        <SearchItem
-          tool={tool()}
-          action={
-            props.flattenCodeMode && canViewExecuteCode(sourceExecute()) ? (
-              <ExecuteCodeAction tool={sourceExecute()!} />
-            ) : undefined
-          }
-        />
+        <SearchItem tool={tool()} />
       </Match>
       
       <Match when={changesFiles(tool())}>
@@ -458,7 +410,7 @@ function GroupItem(props: {
 }
 
 // A search in an opened group: what was searched, and how many matches it found.
-function SearchItem(props: { tool: SessionMessageAssistantTool; action?: JSX.Element }) {
+function SearchItem(props: { tool: SessionMessageAssistantTool }) {
   const i18n = useI18n()
   const trigger = createMemo(() => searchTrigger(props.tool, i18n))
 
@@ -489,7 +441,6 @@ function SearchItem(props: { tool: SessionMessageAssistantTool; action?: JSX.Ele
           </div>
         </div>
       </div>
-      <Show when={props.action}>{(action) => <span data-slot="basic-tool-action">{action()}</span>}</Show>
     </div>
   )
 }

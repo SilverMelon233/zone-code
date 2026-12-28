@@ -109,6 +109,7 @@ export function SessionHeaderLayout(
 export function SessionLocation(props: {
   project?: Omit<LocalProject, "expanded">
   directory?: string
+  zone?: string
   /** Child sessions show only the project; their lineage follows. */
   compact?: boolean
   /** Adds the separator before the title or lineage that follows. */
@@ -143,12 +144,12 @@ export function SessionLocation(props: {
   const label = createMemo(() => projectName())
 
   const branch = () =>
-    props.directory ? server.ctx.data.location.vcs.info({ directory: props.directory })?.branch.current : undefined
+    props.directory ? server.ctx.data.location.vcs.info({ zone: props.zone ?? "", directory: props.directory })?.branch.current : undefined
 
   const baseBranch = () => {
     const current = project()
 
-    return current ? server.ctx.data.location.vcs.info({ directory: current.worktree })?.branch.current : undefined
+    return current ? server.ctx.data.location.vcs.info({ zone: current.zone ?? "", directory: current.worktree })?.branch.current : undefined
   }
 
   // Revealing a path only makes sense on the machine the app runs on.
@@ -159,12 +160,12 @@ export function SessionLocation(props: {
     setStore("open", open)
 
     if (!open || !props.directory || !git()) return
-    void server.ctx.data.location.vcs.sync({ directory: props.directory }).catch(() => undefined)
+    void server.ctx.data.location.vcs.sync({ zone: props.zone ?? "", directory: props.directory }).catch(() => undefined)
 
     const current = project()
 
     if (current && current.worktree !== props.directory)
-      void server.ctx.data.location.vcs.sync({ directory: current.worktree }).catch(() => undefined)
+      void server.ctx.data.location.vcs.sync({ zone: current.zone ?? "", directory: current.worktree }).catch(() => undefined)
   }
 
   const copyText = async (text: string) => {
@@ -562,10 +563,17 @@ export function SessionIdentityHeader(props: { sessionID: string; session?: Sess
 
   const directory = createMemo(
     () =>
-      props.session?.location.directory ??
+      props.session?.zone.directory ??
       pending()?.view().directory ??
       pending()?.draft.directory ??
       info()?.directory,
+  )
+
+  const zone = createMemo(
+    () =>
+      props.session?.zone.zone ??
+      pending()?.draft.zone ??
+      project()?.zone,
   )
 
   const title = createMemo(() =>
@@ -598,6 +606,7 @@ export function SessionIdentityHeader(props: { sessionID: string; session?: Sess
             <>
               <SessionLocation
                 project={project()}
+                zone={zone()}
                 directory={directory()}
                 compact={!!parentID()}
                 trailing={!!(title() || parentID())}

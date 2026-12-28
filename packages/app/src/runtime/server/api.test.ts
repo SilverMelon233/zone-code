@@ -27,7 +27,7 @@ test("fileStreamUrl never puts a credential in a media URL", () => {
   const input = { path: "clips/final cut.mp4", directory: "/work/app" }
   expect(fileStreamUrl({ url: "http://127.0.0.1:4096", password: "secret" }, input)).toBeUndefined()
   expect(fileStreamUrl({ url: "http://127.0.0.1:4096" }, input)).toBe(
-    "http://127.0.0.1:4096/api/fs/read/clips/final%20cut.mp4?location%5Bdirectory%5D=%2Fwork%2Fapp",
+    "http://127.0.0.1:4096/api/fs/read/clips/final%20cut.mp4?zone=%2Fwork%2Fapp",
   )
 
   const path = "win:C:/clips/final cut.mp4"

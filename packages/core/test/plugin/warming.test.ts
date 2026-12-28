@@ -28,7 +28,7 @@ const session = Session.Info.make({
   cost: Money.USD.zero,
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
   time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
-  location: Location.Ref.make({ directory }),
+  zone: Location.Ref.make({ zone: "test", directory }),
 })
 
 const context: SessionContext = {
@@ -69,7 +69,7 @@ const run = Effect.fnUntraced(function* (
   yield* WarmingPlugin.Plugin.effect(
     host({
       model: {
-        list: () => Effect.succeed({ location: { directory }, data: [{ ...model, settings: { cache } }] }),
+        list: () => Effect.succeed({ zone: { zone: "test", directory }, data: [{ ...model, settings: { cache } }] }),
         default: () => Effect.die("unused model.default"),
         transform: () => Effect.die("unused model.transform"),
         reload: () => Effect.die("unused model.reload"),
@@ -172,7 +172,7 @@ const run = Effect.fnUntraced(function* (
         type: "session.moved",
         data: {
           sessionID,
-          location: Location.Ref.make({ directory: AbsolutePath.make(to) }),
+          zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make(to) }),
           projectID: Project.ID.global,
         },
       }),

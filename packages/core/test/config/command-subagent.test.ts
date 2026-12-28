@@ -1,4 +1,5 @@
 import { describe, expect } from "bun:test"
+import fs from "fs/promises"
 import path from "path"
 import { Effect, Layer } from "effect"
 import { ChatCompletions } from "@zonecode/ai/apis"
@@ -10,16 +11,15 @@ import { Watcher } from "@zonecode/core/filesystem/watcher"
 import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { Model } from "@zonecode/core/model"
 import { Provider } from "@zonecode/core/provider"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
 import { tempGlobalLayer } from "../fixture/global"
 import { offlineModels } from "../fixture/models"
-import { tmpdirScoped } from "../fixture/tmpdir"
 import { testEffect } from "../lib/effect"
 import { languageModel } from "../../../ai/test/lib/model"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "../fixture/location"
 
 const llmLayer = TestLLM.layer({ fallback: TestLLM.text("Review complete", "review") })
 const it = testEffect(
@@ -49,8 +49,7 @@ const it = testEffect(
               ),
             ),
         }),
-      ),
-    ]),
+      ), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
   ),
 )
 
@@ -141,16 +140,19 @@ describe("command subagents", () => {
   )
 })
 
+let commandZone = 0
 function project(
   command: { agent?: string; model?: string; subagent?: boolean; subtask?: boolean },
   format: "json" | "markdown",
 ) {
   return Effect.gen(function* () {
-    const tmp = yield* tmpdirScoped()
+    const zone = `cmdsub${++commandZone}`
+    const dir = `/home/${zone}`
     const definition = { description: "Review code", template: "Review $ARGUMENTS: !`printf ready`", ...command }
+    yield* Effect.promise(() => fs.mkdir(dir, { recursive: true }))
     yield* Effect.promise(() =>
       Bun.write(
-        path.join(tmp.path, "zonecode.json"),
+        path.join(dir, "zonecode.json"),
         JSON.stringify({
           agents: { reviewer: { mode: "subagent", model: "test/child" } },
           ...(format === "markdown" ? {} : { commands: { review: definition } }),
@@ -160,7 +162,7 @@ function project(
     if (format === "markdown")
       yield* Effect.promise(() =>
         Bun.write(
-          path.join(tmp.path, ".zonecode/commands/review.md"),
+          path.join(dir, ".zonecode/commands/review.md"),
           [
             "---",
             "description: Review code",
@@ -172,7 +174,7 @@ function project(
       )
     const sessions = yield* Session.Service
     return yield* sessions.create({
-      location: { directory: AbsolutePath.make(tmp.path) },
+      zone,
       title: "Parent session",
       agent: Agent.ID.make("build"),
       model: parentModel,

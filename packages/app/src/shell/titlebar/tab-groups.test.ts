@@ -35,7 +35,7 @@ function sessionTab(server: ServerConnection.Key, sessionId: string): Tab {
 }
 
 function draftTab(server: ServerConnection.Key, draftID: string, directory = "/work/app"): Tab {
-  return { type: "draft", server, draftID, directory }
+  return { type: "draft", server, draftID, zone: "app", directory }
 }
 
 function meta(

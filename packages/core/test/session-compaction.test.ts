@@ -30,6 +30,7 @@ import { DateTime, Effect, Schema } from "effect"
 import { inArray, sql } from "drizzle-orm"
 import { testEffect } from "./lib/effect"
 import { languageModel } from "../../ai/test/lib/model"
+import { localWorkspaceConnector } from "./fixture/location"
 
 let requests: LLMRequest[] = []
 const model = languageModel({
@@ -63,9 +64,7 @@ const layer = AppNodeBuilder.build(
   ]),
   [
     Bus.node.replace(Bus.configured({ persist: true })),
-    Location.node.replace(Location.boundNode({ directory: AbsolutePath.make("/project") })),
-  ],
-)
+    Location.node.replace(Location.boundNode({ zone: "test", directory: AbsolutePath.make("/project") })), localWorkspaceConnector ])
 const it = testEffect(layer)
 
 it.effect("history from the latest completed compaction matches the full transcript cut there", () =>
@@ -205,6 +204,7 @@ it.effect("auto compaction estimates current content against the buffered prompt
         ],
         execute: () => Effect.die("unused"),
       },
+      readOnly: false,
     })
     // An automatic compaction that is not due is skipped.
     const due = (context: SessionContext.Loaded, estimate?: SessionCompaction.Estimate) =>
@@ -407,6 +407,7 @@ const loaded = (session: Session.Info, messages: readonly SessionMessage.Info[])
   agent: { id: Agent.defaultID, info: Agent.Info.default(Agent.defaultID) },
   initial: [{ key: Instructions.Key.make("test/session"), text: "Session instructions" }],
   tools: { definitions: [], execute: () => Effect.die("Compaction must not execute tools") },
+  readOnly: false,
 })
 
 /** Opens the compaction's message as the runner does when it delivers `/compact`, then compacts. */

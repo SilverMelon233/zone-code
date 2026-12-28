@@ -48,7 +48,7 @@ export function uniqueModels(models: ModelKey[]) {
 }
 
 const createModelsController = (directory: Accessor<string | undefined>) => {
-  const providers = useProviders(() => directory())
+  const providers = useProviders(() => (directory() ? { zone: directory()!, directory: directory()! } : undefined))
   const models = useGlobal().models
   const store = models.store
   const setStore = models.set

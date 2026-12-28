@@ -13,7 +13,7 @@ export const ZoneInfo = Schema.Struct({
   cpuMax: Schema.Number,
   /** Process/thread limit (0 = unlimited). */
   pidsMax: Schema.Number,
-}).annotate({ identifier: "Zone.Info" })
+}).annotate({ identifier: "Zone.Summary" })
 export interface ZoneInfo extends Schema.Schema.Type<typeof ZoneInfo> {}
 
 const ZoneLimitsInput = {

@@ -1,4 +1,5 @@
 import { Vcs } from "@zonecode/core/vcs"
+import { Workspace } from "@zonecode/core/workspace"
 import { Project } from "@zonecode/core/project"
 import { Worktree } from "@zonecode/core/worktree"
 import { Bus } from "@zonecode/core/bus"
@@ -43,13 +44,13 @@ export const VcsHandler = HttpApiBuilder.group(Api, "server.vcs", (handlers) =>
             }),
           )
           const resolved = yield* project.resolve(directory, {
-            local: location.workspaceID === undefined,
-            workspaceID: location.workspaceID,
+            local: false,
+            workspaceID: Workspace.ID.make(`zone:${location.zone}`),
           })
           if (!resolved.vcs)
             return yield* new ServiceUnavailableError({ service: providerID, message: "VCS initialization failed" })
           yield* locations.invalidate(
-            Location.Ref.make({ directory: location.directory, workspaceID: location.workspaceID }),
+            Location.Ref.make({ zone: location.zone, directory: location.directory }),
           )
           yield* bus.publish(Worktree.Event.Updated, { projectID: resolved.id })
           return HttpApiSchema.NoContent.make()

@@ -2,7 +2,7 @@ import { expect } from "bun:test"
 import { Generate } from "@zonecode/core/generate"
 import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { Effect, Layer } from "effect"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 

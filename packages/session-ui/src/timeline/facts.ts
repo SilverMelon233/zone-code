@@ -45,7 +45,7 @@ export type PlaceFact = {
   mode: FactMode
   status: Tool["state"]["status"] | "user"
   failed: boolean
-  /** Stopped before finishing (user interrupted the turn or command, or a script aborted an in-flight call). */
+  /** Stopped before finishing (user interrupted the turn or command). */
   stopped: boolean
   /** The model finished writing what to call it with. */
   called: boolean
@@ -53,8 +53,6 @@ export type PlaceFact = {
   groupedRead: boolean
   /** Runs on after the call returns, reporting back as an outcome. */
   background: boolean
-  /** The changes a finished foreground script made to files, each placed like a direct edit's file. */
-  changes: number
 }
 
 export type CallFact = PlaceFact & {
@@ -63,10 +61,7 @@ export type CallFact = PlaceFact & {
   /** How a call that launches background work ended, or undefined while it is still written. */
   launch?: FactOutcome
   time?: { started?: number; completed?: number }
-  toolCalls?: number
   matches?: number
-  /** A script with no steps to count, counted as itself. */
-  fallback?: boolean
 }
 
 export type FileFact = {
@@ -80,8 +75,8 @@ export type FileFact = {
   change?: "added" | "deleted" | "modified"
   patch?: string
   by: string
-  /** A call that edits files, or a script that changed them as it ran. */
-  via: "direct" | "script"
+  /** How the file was changed. */
+  via: "direct"
 }
 
 export type Fact =
@@ -111,26 +106,22 @@ const modes = new Map<string, FactMode>(
     grep: "explore",
     webfetch: "explore",
     websearch: "explore",
-    codemode_search: "explore",
     edit: "edit",
     write: "edit",
     patch: "edit",
     shell: "run",
-    execute: "run",
   } satisfies Record<string, FactMode>),
 )
 
 /**
  * The facts in a list of parts, in order. Not cached: stores update a part in place as it streams, so its identity
- * says nothing about whether its facts changed. Callers read it inside a memo. Without `scriptDiffs` (the server's
- * `full_codemode` flag off), a script's changes are not facts: they neither show nor count. With `scriptSteps`, a script
- * counts as the calls it made rather than as itself.
+ * says nothing about whether its facts changed. Callers read it inside a memo.
  */
-export function factsOf(parts: readonly FactPart[], scriptDiffs = true, scriptSteps = false): Fact[] {
-  return parts.flatMap((part) => partFacts(part, scriptDiffs, scriptSteps))
+export function factsOf(parts: readonly FactPart[]): Fact[] {
+  return parts.flatMap((part) => partFacts(part))
 }
 
-function partFacts(part: FactPart, scriptDiffs: boolean, scriptSteps: boolean): Fact[] {
+function partFacts(part: FactPart): Fact[] {
   const id = part.messageID ? `${part.messageID}:${part.id ?? ""}` : (part.id ?? "")
 
   if (part.type === "text") return [{ kind: "text", id }]
@@ -155,11 +146,10 @@ function partFacts(part: FactPart, scriptDiffs: boolean, scriptSteps: boolean): 
         called: true,
         groupedRead: false,
         background: false,
-        changes: 0,
       },
     ]
 
-  return toolFacts(part, id, scriptDiffs, scriptSteps)
+  return toolFacts(part, id)
 }
 
 const decodeFile = Schema.decodeUnknownOption(
@@ -170,10 +160,6 @@ const decodeFile = Schema.decodeUnknownOption(
     status: Schema.optional(Schema.Literals(["added", "deleted", "modified"])),
     patch: Schema.optional(Schema.String),
   }),
-)
-
-const decodeScript = Schema.decodeUnknownOption(
-  Schema.Struct({ background: Schema.optional(Schema.Unknown), jobID: Schema.optional(Schema.Unknown) }),
 )
 
 const decodeFiles = Schema.decodeUnknownOption(Schema.Array(Schema.Unknown))
@@ -195,14 +181,13 @@ function reads(tool: Tool): Reads {
 }
 
 /**
- * What placing a call reads of it. Reads input and metadata only where they can move the call or open it. Without
- * `scriptDiffs`, a script places no changes.
+ * What placing a call reads of it. Reads input and metadata only where they can move the call or open it.
  */
-export function placeFactOf(tool: Tool, id = tool.id, scriptDiffs = true): PlaceFact {
-  return placeFact(tool, id, reads(tool), scriptDiffs)
+export function placeFactOf(tool: Tool, id = tool.id): PlaceFact {
+  return placeFact(tool, id, reads(tool))
 }
 
-function placeFact(tool: Tool, id: string, read: Reads, scriptDiffs = true): PlaceFact {
+function placeFact(tool: Tool, id: string, read: Reads): PlaceFact {
   const name = toolName(tool.name)
   const state = tool.state
   const stopped = toolStopped(tool)
@@ -225,34 +210,7 @@ function placeFact(tool: Tool, id: string, read: Reads, scriptDiffs = true): Pla
       !currentToolHasLoadedFiles(tool) &&
       !(Predicate.isNumber(repeat) && repeat > 1),
     background: name === "subagent" || (name === "shell" && read.input().background === true),
-    changes: name === "execute" && scriptDiffs ? scriptChanges(tool, read).length : 0,
   }
-}
-
-// Whether a script that fails or is stopped keeps the changes it made, which really happened.
-const keepFailedScriptChanges = true
-
-// A script reports the files it changes as it runs and when it ends in the foreground; one moved to the background has
-// none. Placement reads only their count, so progress reports that add no change never move it. Entries that don't
-// decode are dropped here, so every reader numbers the changes alike.
-function scriptChanges(tool: Tool, read: Reads) {
-  const status = tool.state.status
-
-  if (status !== "running" && status !== "completed" && !(status === "error" && keepFailedScriptChanges)) return []
-  const metadata = read.metadata()
-  const script = Option.getOrUndefined(decodeScript(metadata))
-
-  // Until a script finishes, its background flag says only that it can move there: one stopped or declined keeps it.
-  if (script?.jobID !== undefined || (status === "completed" && script?.background === true)) return []
-
-  return Option.getOrElse(decodeFiles(metadata.files), () => [])
-    .flatMap((file) => Option.toArray(decodeFile(file)))
-    .filter((file) => file.file !== "")
-}
-
-/** The paths of the changes a finished script made, in order. */
-export function scriptChangePaths(tool: Tool) {
-  return scriptChanges(tool, reads(tool)).map((file) => file.file)
 }
 
 /** How a call that launches background work ended, or undefined for any other call or while it is still written. */
@@ -262,9 +220,9 @@ export function launchOf(tool: Tool) {
   return placeFact(tool, tool.id, read).background ? launch(tool, toolName(tool.name), read) : undefined
 }
 
-function toolFacts(tool: Tool, id: string, scriptDiffs: boolean, scriptSteps = false): Fact[] {
+function toolFacts(tool: Tool, id: string): Fact[] {
   const read = reads(tool)
-  const fact = placeFact(tool, id, read, scriptDiffs)
+  const fact = placeFact(tool, id, read)
   const raw = read.input().path
   const path = Predicate.isString(raw) && raw ? raw : undefined
   const metadata = read.metadata()
@@ -280,22 +238,7 @@ function toolFacts(tool: Tool, id: string, scriptDiffs: boolean, scriptSteps = f
 
   if ("time" in state && state.time) call.time = state.time
 
-  // A script lists the calls it made; their count is how many it made.
-  if (Array.isArray(metadata.toolCalls)) call.toolCalls = metadata.toolCalls.length
-
   if (Predicate.isNumber(metadata.matches)) call.matches = metadata.matches
-
-  if (fact.name === "execute" && !scriptDiffs) return [call]
-
-  const steps = fact.name === "execute" && scriptSteps ? stepFacts(metadata, id) : []
-
-  if (fact.name === "execute")
-    return [
-      // A script with no steps to count yet, or none at all, counts as itself.
-      ...(steps.length ? steps : [scriptSteps ? { ...call, fallback: true } : call]),
-      // One fact per change, in order: a script can change the same file more than once.
-      ...scriptChanges(tool, read).map((file, index) => scriptFileFactOf(file, index, id, state.status)),
-    ]
 
   if (fact.mode !== "edit") return [call]
 
@@ -305,77 +248,15 @@ function toolFacts(tool: Tool, id: string, scriptDiffs: boolean, scriptSteps = f
 
   const files = changed.length ? changed : path ? [{ file: path }] : []
 
-  return [call, ...files.map((file) => fileFact(file, id, state.status, "direct"))]
-}
-
-/** Drops scripts counted as themselves where anything else in the group counts, other than their own files. */
-export function withoutFallbacks<T extends Fact>(facts: T[]) {
-  const scripts = facts.flatMap((fact) => (fact.kind === "call" && fact.fallback ? [fact.id] : []))
-  const own = (by: string) => scripts.some((id) => id === by || id.endsWith(`:${by}`) || by.endsWith(`:${id}`))
-
-  const counted = facts.some(
-    (fact) =>
-      (fact.kind === "call" && !fact.fallback) || (fact.kind === "file" && !own(fact.by)) || fact.kind === "outcome",
-  )
-
-  return counted ? facts.filter((fact) => fact.kind !== "call" || !fact.fallback) : facts
-}
-
-// The tool a script's `Bun` file call counts as: `Bun.write` edits a file and `Bun.file` reads one.
-const bunTools = new Map([
-  ["write", "edit"],
-  ["file", "read"],
-])
-
-// A script's steps, each counted as a direct call of its tool. Other `Bun` calls count nothing. A script can make
-// thousands of calls, so they are read as they are rather than decoded.
-function stepFacts(metadata: Schema.JsonObject, id: string): CallFact[] {
-  const calls = Array.isArray(metadata.toolCalls) ? metadata.toolCalls : []
-
-  return calls.flatMap((call, index) => {
-    if (!Predicate.isObject(call) || !Predicate.isString(call.tool)) return []
-
-    const status = call.status
-
-    if (status !== "running" && status !== "completed" && status !== "error" && status !== "interrupted") return []
-
-    const input = Predicate.isObject(call.input) ? call.input : {}
-    const bun = call.tool === "Bun" && Predicate.isString(input.method) ? bunTools.get(input.method) : undefined
-
-    if (call.tool === "Bun" && !bun) return []
-
-    const name = bun ?? toolName(call.tool)
-    const interrupted = status === "interrupted"
-
-    const fact: CallFact = {
-      kind: "call",
-      id: `${id}:step:${index}`,
-      name,
-      tool: bun ?? call.tool,
-      mode: modes.get(name) ?? "tool",
-      status: interrupted ? "error" : status,
-      failed: status === "error",
-      stopped: interrupted,
-      called: true,
-      groupedRead: name === "read",
-      // Code Mode's shell has no background.
-      background: false,
-      changes: 0,
-    }
-
-    if (Predicate.isString(input.path) && input.path) fact.path = input.path
-
-    return [fact]
-  })
+  return [call, ...files.map((file) => fileFact(file, id, state.status))]
 }
 
 function fileFact(
   file: { file: string; additions?: number; deletions?: number; status?: FileFact["change"]; patch?: string },
   by: string,
   status: Tool["state"]["status"],
-  via: FileFact["via"],
 ): FileFact {
-  const fact: FileFact = { kind: "file", id: `${by}:file:${file.file}`, path: file.file, status, by, via }
+  const fact: FileFact = { kind: "file", id: `${by}:file:${file.file}`, path: file.file, status, by, via: "direct" }
 
   if (file.additions !== undefined) fact.additions = file.additions
 
@@ -528,44 +409,9 @@ function shells(facts: readonly Fact[]) {
   }
 }
 
-/** Where a script's change stands in a message: its part id is the script's, then the change's place and path. */
-export function scriptFilePartID(scriptID: string, index: number, path: string) {
-  return `${scriptID}:file:${index}:${path}`
-}
-
-function scriptFileFactOf(
-  file: Parameters<typeof fileFact>[0],
-  index: number,
-  by: string,
-  status: Tool["state"]["status"],
-): FileFact {
-  return { ...fileFact(file, by, status, "script"), id: `${by}:file:${index}:${file.file}` }
-}
-
 const fileFactKeys = ["id", "path", "status", "additions", "deletions", "change", "patch", "by", "via"] as const
 
-/** Whether two reads of a change show the same: a script's changes never change once made, only its status does. */
+/** Whether two reads of a change show the same. */
 export function sameFileFact(previous: FileFact, next: FileFact) {
   return fileFactKeys.every((key) => previous[key] === next[key])
-}
-
-const scriptFilePart = /^(.*?):file:(\d+):/
-
-/** Whether a part id names a change a script made, which draws as part of the script's block. */
-export function isScriptFilePartID(partID: string) {
-  return scriptFilePart.test(partID)
-}
-
-/** The change a script made that a part id names, read from that one entry of the script's part in the message. */
-export function scriptFileFact(content: readonly Content[], messageID: string, partID: string) {
-  const match = scriptFilePart.exec(partID)
-
-  if (!match) return undefined
-  const [, scriptID, index] = match
-  const tool = content.find((item) => item.type === "tool" && item.id === scriptID)
-
-  if (tool?.type !== "tool") return undefined
-  const file = scriptChanges(tool, reads(tool))[Number(index)]
-
-  return file ? scriptFileFactOf(file, Number(index), `${messageID}:${scriptID}`, tool.state.status) : undefined
 }

@@ -64,6 +64,7 @@ import { permissionLayer } from "../../lib/permission"
 import { promptLocationNode } from "../../fixture/prompt-location"
 import { agentHost, modelHost, host, noProviders } from "../../plugin/host"
 import { languageModel } from "../../../../ai/test/lib/model"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "../../fixture/location"
 
 /** A Code Mode tool a plugin registers, at the top level or under a namespace. */
 export interface CodeTool {
@@ -79,7 +80,6 @@ export interface World {
   /** Plugin registration order of the Code Mode tools. */
   order: string[]
   agentsMd: string | undefined
-  codeMode: boolean
   /** Milliseconds on the session clock. Starts at noon UTC so a day's hours stay on one date. */
   now: number
   /** Registers the Plan plugin before the built-in optimize and identity plugins. */
@@ -90,7 +90,6 @@ export const initialWorld = (): World => ({
   tools: {},
   order: [],
   agentsMd: undefined,
-  codeMode: true,
   now: Date.UTC(2026, 0, 15, 12),
   planFirst: false,
 })
@@ -578,11 +577,6 @@ export class App {
             agent.mode = "primary"
             agent.instructions = "Review the change for correctness before anything else."
           })
-          if (!world.codeMode)
-            for (const id of agents)
-              editor.update(Agent.ID.make(id), (agent) => {
-                agent.permissions.push({ action: "execute", resource: "*", effect: "deny" })
-              })
         })
         yield* db
           .insert(ProjectTable)
@@ -617,7 +611,7 @@ export class App {
             description: "Write a note into AGENTS.md.",
             input: Schema.Struct({ text: Schema.String }),
             output: Schema.Struct({ text: Schema.String }),
-            options: { codemode: false },
+            options: { },
             // A file watcher reloads discovery when AGENTS.md changes.
             execute: ({ text }) =>
               Effect.sync(() => {
@@ -630,7 +624,7 @@ export class App {
             description: "Wait some hours.",
             input: Schema.Struct({ hours: Schema.Number }),
             output: Schema.Struct({ hours: Schema.Number }),
-            options: { codemode: false },
+            options: { },
             execute: ({ hours }) =>
               Effect.sync(() => {
                 world.now += hours * 60 * 60 * 1000
@@ -646,7 +640,6 @@ export class App {
               output: Schema.Struct({ text: Schema.String }),
               options: {
                 ...(tool.namespace ? { namespace: tool.namespace } : {}),
-                codemode: tool.pinned ? { pinned: true } : true,
               },
               execute: ({ text }) => Effect.succeed({ output: { text } }),
             })
@@ -707,7 +700,7 @@ export class App {
       Snapshot.node.replace(Snapshot.noopLayer),
       LayerNodePlatform.aiClient.replace(llm),
       SessionRunnerModel.node.replace(models),
-      Location.node.replace(Location.boundNode({ directory })),
+      Location.node.replace(Location.boundNode({ zone: "test", directory })),
       ReferenceInstructions.node.replace(
         Layer.mock(ReferenceInstructions.Service, { load: () => Effect.succeed(Instructions.empty) }),
       ),
@@ -720,8 +713,7 @@ export class App {
     ]
     const runnerLayer = AppNodeBuilder.build(LayerNode.group([SessionRunnerLLM.node, codeToolsNode, agentsMdNode]), [
       ...replacements,
-      Database.node.replace(Layer.succeedContext(this.database)),
-    ])
+      Database.node.replace(Layer.succeedContext(this.database)), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ])
     const execution = Layer.effect(
       SessionExecution.Service,
       Effect.gen(function* () {
@@ -783,9 +775,7 @@ export class App {
         Bus.node.replace(Bus.configured({ persist: true })),
         LocationServiceMap.node.replace(promptLocationNode),
         Model.node.replace(promptModels),
-        SessionExecution.node.replace(execution),
-      ],
-    ).pipe(Layer.provideMerge(Layer.succeed(Clock.Clock, worldClock(world))), Layer.provideMerge(llm))
+        SessionExecution.node.replace(execution), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]).pipe(Layer.provideMerge(Layer.succeed(Clock.Clock, worldClock(world))), Layer.provideMerge(llm))
   }
 }
 

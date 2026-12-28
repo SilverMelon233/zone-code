@@ -32,7 +32,8 @@ import { connectMethods, type ProviderConnectEffect, type ProviderConnectEvent }
 const signInDefaults = new Map([["google-ai-plan", { modelID: "gemini-4-hydrogen", variant: "high" }]])
 
 export function createProviderDialogController(options: {
-  /** The Location a sign-in belongs to, fixed when the dialog opens. */
+  /** The zone a sign-in belongs to, fixed when the dialog opens. */
+  zone: string | undefined
   directory: string | undefined
   standalone: boolean
   /** The caller's selected provider opens at its accounts when it has any. */
@@ -50,11 +51,13 @@ export function createProviderDialogController(options: {
   const global = useGlobal()
   const tabs = useTabs()
   const dialog = useDialog()
-  const directory = () => options.directory
-  const location = options.directory ? { directory: options.directory } : undefined
-  const providers = useProviders(directory)
-  const integrations = useIntegrations(directory)
-  const accountActions = useProviderAccountActions(directory)
+  const zone = () => options.zone
+  const location = () =>
+    options.zone ? { zone: options.zone, directory: options.directory ?? `/home/${options.zone}` } : undefined
+  const ref = () => location()
+  const providers = useProviders(ref)
+  const integrations = useIntegrations(ref)
+  const accountActions = useProviderAccountActions(zone)
   // Not createResource: the dialog is owned by whichever page opened it, so reading a pending
   // resource here would suspend that page's <Suspense> and blank the screen behind the dialog.
   const [machine, setMachine] = createSignal(createProviderDialogState({ standalone: options.standalone }))
@@ -106,13 +109,13 @@ export function createProviderDialogController(options: {
 
     if (!id) return []
 
-    return (data.location.provider.list(location) ?? []).filter((item) => item.id === id || item.integrationID === id)
+    return (data.location.provider.list(location()) ?? []).filter((item) => item.id === id || item.integrationID === id)
   })
 
   const connectionModels = createMemo(() => {
     const ids = new Set(connectionProviders().map((item) => item.id))
 
-    return (data.location.model.list(location) ?? []).filter(
+    return (data.location.model.list(location()) ?? []).filter(
       (model) => ids.has(model.providerID) && model.enabled && model.status !== "deprecated",
     )
   })
@@ -226,9 +229,9 @@ export function createProviderDialogController(options: {
     // A signed-out `claude` still lists its models, and the login problem arrives in a separate event,
     // so read the connection again before treating the models as a working login.
     if (effect.type === "claude.confirm") {
-      data.location.integration.invalidate(location)
+      data.location.integration.invalidate(location())
       void data.location.integration
-        .sync(location)
+        .sync(location())
         .catch(() => undefined)
         .then(() =>
           dispatch({
@@ -278,7 +281,8 @@ export function createProviderDialogController(options: {
     void tabs.newDraft(
       {
         server: ServerConnection.key(serverSDK.server),
-        directory: options.directory ?? data.location.default().directory,
+        zone: options.zone ?? data.location.default().zone,
+        directory: options.directory ?? `/home/${options.zone ?? data.location.default().zone}`,
       },
       undefined,
       effect.selection,
@@ -295,7 +299,7 @@ export function createProviderDialogController(options: {
 
     if (effect.type === "load") {
       void serverSDK.api.integration
-        .get({ integrationID, location })
+        .get({ integrationID, zone: zone() })
         .then((response) => response.data)
         .catch(() => undefined)
         .then((integration) =>
@@ -374,7 +378,7 @@ export function createProviderDialogController(options: {
     }
 
     if (effect.type === "cancel") {
-      const request = { integrationID, attemptID: effect.attemptID, location }
+      const request = { integrationID, attemptID: effect.attemptID, zone: zone() }
 
       const cancel: Promise<unknown> =
         effect.target === "command"
@@ -389,11 +393,11 @@ export function createProviderDialogController(options: {
     if (effect.type === "submit") {
       const request: Promise<unknown> =
         effect.signIn.kind === "key"
-          ? serverSDK.api.integration.connect.key({ integrationID, location, key: effect.value, answer: effect.answer })
+          ? serverSDK.api.integration.connect.key({ integrationID, zone: zone(), key: effect.value, answer: effect.answer })
           : serverSDK.api.integration.oauth.complete({
               integrationID,
               attemptID: effect.signIn.authorization.attemptID,
-              location,
+              zone: zone(),
               code: effect.value,
             })
 
@@ -413,7 +417,7 @@ export function createProviderDialogController(options: {
 
     if (effect.type === "paste") {
       void serverSDK.api.integration.oauth
-        .complete({ integrationID, attemptID: effect.signIn.authorization.attemptID, location, code: effect.value })
+        .complete({ integrationID, attemptID: effect.signIn.authorization.attemptID, zone: zone(), code: effect.value })
         .then(
           () => result({ type: "paste.accepted", attempt: effect.attempt }),
           (error) =>
@@ -437,7 +441,7 @@ export function createProviderDialogController(options: {
     const failed = (error: string) => result({ type: "start.failed", attempt: effect.attempt, error })
 
     if (effect.method.type === "command") {
-      void serverSDK.api.integration.command.connect({ integrationID, methodID: effect.method.id, location }).then(
+      void serverSDK.api.integration.command.connect({ integrationID, methodID: effect.method.id, zone: zone() }).then(
         (response) => result({ type: "command.started", attempt: effect.attempt, command: response.data }),
         (error) => failed(formatServerError(error, language.t)),
       )
@@ -445,7 +449,7 @@ export function createProviderDialogController(options: {
       return
     }
 
-    const input = { integrationID, methodID: effect.method.id, answer: effect.answer, location }
+    const input = { integrationID, methodID: effect.method.id, answer: effect.answer, zone: zone() }
 
     if (effect.method.type === "external") {
       void serverSDK.api.integration.connect.external(input).then(
@@ -483,7 +487,7 @@ export function createProviderDialogController(options: {
 
     if (effect.signIn.kind === "command") {
       void serverSDK.api.integration.command
-        .status({ integrationID, attemptID: effect.signIn.command.attemptID, location })
+        .status({ integrationID, attemptID: effect.signIn.command.attemptID, zone: zone() })
         .then(
           (response) => {
             const status = response.data
@@ -504,7 +508,7 @@ export function createProviderDialogController(options: {
     }
 
     void serverSDK.api.integration.oauth
-      .status({ integrationID, attemptID: effect.signIn.authorization.attemptID, location })
+      .status({ integrationID, attemptID: effect.signIn.authorization.attemptID, zone: zone() })
       .then(
         (response) => {
           const status = response.data
@@ -540,14 +544,14 @@ export function createProviderDialogController(options: {
   }
 
   const sync = () => {
-    data.location.integration.invalidate(location)
-    data.location.provider.invalidate(location)
-    data.location.model.invalidate(location)
+    data.location.integration.invalidate(location())
+    data.location.provider.invalidate(location())
+    data.location.model.invalidate(location())
 
     return Promise.all([
-      data.location.integration.sync(location),
-      data.location.provider.sync(location),
-      data.location.model.sync(location),
+      data.location.integration.sync(location()),
+      data.location.provider.sync(location()),
+      data.location.model.sync(location()),
     ])
       .then(() => true)
       .catch(() => false)

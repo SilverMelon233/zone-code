@@ -4,8 +4,6 @@ import { TextShimmer } from "@zonecode/ui/text-shimmer"
 import { createMemo, Show } from "solid-js"
 import { BasicTool } from "../../components/basic-tool"
 import { displayFolder, ExaOutput, toolInput, urls, type ToolProps } from "../../tools/tool-renderer"
-import { repeatCountOf } from "../codemode"
-import { RepeatBadge } from "./codemode-tools"
 
 /**
  * The New timeline's exploring tools. A search shows what was searched, never the raw list it returned, so it has
@@ -23,7 +21,6 @@ export function ListTool(props: ToolProps) {
       trigger={{
         title: i18n.t("ui.tool.list"),
         subtitle: displayFolder(toolInput(props.input).path),
-        action: <RepeatBadge count={repeatCountOf(props.metadata)} />,
       }}
     />
   )
@@ -42,7 +39,6 @@ export function GlobTool(props: ToolProps) {
         title: i18n.t("ui.tool.glob"),
         subtitle: displayFolder(input().path),
         args: input().pattern === undefined ? [] : ["pattern=" + input().pattern],
-        action: <RepeatBadge count={repeatCountOf(props.metadata)} />,
       }}
     />
   )
@@ -64,7 +60,6 @@ export function GrepTool(props: ToolProps) {
           ...(input().pattern === undefined ? [] : ["pattern=" + input().pattern]),
           ...(input().include === undefined ? [] : ["include=" + input().include]),
         ],
-        action: <RepeatBadge count={repeatCountOf(props.metadata)} />,
       }}
     />
   )
@@ -99,7 +94,6 @@ export function WebFetchTool(props: ToolProps) {
                 <Icon name="outline-square-arrow" class="webfetch-link-icon" />
               </a>
             </Show>
-            <RepeatBadge count={repeatCountOf(props.metadata)} />
           </div>
         </div>
       }
@@ -120,7 +114,6 @@ export function WebSearchTool(props: ToolProps) {
         title: i18n.t("ui.tool.searchWeb"),
         subtitle: toolInput(props.input).query ?? "",
         subtitleClass: "exa-tool-query",
-        action: <RepeatBadge count={repeatCountOf(props.metadata)} />,
       }}
     >
       <ExaOutput output={props.output} />

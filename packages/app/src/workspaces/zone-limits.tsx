@@ -38,12 +38,6 @@ export function parseZoneLimit(value: string | undefined) {
   return n
 }
 
-/** Returns the zone name for a `/home/<zone>` project path, if it is one. */
-export function zoneNameFromHome(home: string) {
-  return /^\/home\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\/?$/.exec(home)?.[1]
-}
-
-
 /** Memory steps in MiB. */
 export const ZONE_MEMORY_STEPS = [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 0]
 export const ZONE_CPU_STEPS = [0.1, 0.2, 0.5, 1, 2, 4, 8, 16, 0]

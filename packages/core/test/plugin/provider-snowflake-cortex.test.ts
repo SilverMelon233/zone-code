@@ -2,7 +2,6 @@ import { ai, AI, Message } from "@zonecode/ai/effect"
 import { Agent } from "@zonecode/core/agent"
 import { Credential } from "@zonecode/core/credential"
 import { Integration } from "@zonecode/core/integration"
-import { Location } from "@zonecode/core/location"
 import { Model } from "@zonecode/core/model"
 import { ModelResolver } from "@zonecode/core/model-resolver"
 import { Plugin } from "@zonecode/core/plugin"
@@ -50,7 +49,6 @@ const fixture = Effect.fn(function* (settings?: Provider.Settings) {
   const models = yield* Model.Service
   const integrations = yield* Integration.Service
   const sessions = yield* Session.Service
-  const location = yield* Location.Service
   const hooks = yield* PluginHooks.Service
   const plugin = yield* Plugin.Service
   const host = yield* PluginHost.make(plugin, "test")
@@ -66,7 +64,7 @@ const fixture = Effect.fn(function* (settings?: Provider.Settings) {
     editor.models.update(providerID, modelID, () => {})
   })
   yield* SnowflakeCortexPlugin.effect(host).pipe(Effect.provideService(HttpClient.HttpClient, http))
-  const session = yield* sessions.create({ location: Location.Ref.make({ directory: location.directory }) })
+  const session = yield* sessions.create({ zone: "test" })
   const scope = {
     sessionID: session.id,
     agent: Agent.ID.make("build"),

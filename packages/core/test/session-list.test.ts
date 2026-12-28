@@ -2,7 +2,6 @@ import { describe, expect } from "bun:test"
 import { Bus } from "@zonecode/core/bus"
 import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
-import { Location } from "@zonecode/core/location"
 import { Project } from "@zonecode/core/project"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
@@ -11,6 +10,7 @@ import { SessionProjector } from "@zonecode/core/session/projector"
 import { SessionStore } from "@zonecode/core/session/store"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Effect, Schema } from "effect"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 import { testEffect } from "./lib/effect"
 import { globalProjectNode } from "./lib/project"
 
@@ -20,23 +20,19 @@ const it = testEffect(
     [
       Bus.node.replace(Bus.configured({ persist: true })),
       Project.node.replace(globalProjectNode),
-      SessionExecution.node.replace(SessionExecution.noopLayer),
-    ],
-  ),
+      SessionExecution.node.replace(SessionExecution.noopLayer), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
-const project = Location.Ref.make({ directory: AbsolutePath.make("/project") })
-const other = Location.Ref.make({ directory: AbsolutePath.make("/other") })
 
 describe("Session.list", () => {
   it.effect("pages through the filtered store results in both directions", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
       yield* Effect.forEach(["match one", "match two", "match three"], (title) =>
-        session.create({ location: project, title }),
+        session.create({ zone: "test", title }),
       )
-      yield* session.create({ location: project, title: "different" })
-      yield* session.create({ location: other, title: "match elsewhere" })
-      const filter = { directory: project.directory, search: "match", order: "asc" as const }
+      yield* session.create({ zone: "test", title: "different" })
+      yield* session.create({ zone: "other", title: "match elsewhere" })
+      const filter = { directory: AbsolutePath.make("/home/test"), search: "match", order: "asc" as const }
       const store = yield* SessionStore.Service
       const expected = (yield* store.list(filter)).map((item) => item.id)
 
@@ -55,7 +51,7 @@ describe("Session.list", () => {
   it.effect("returns 50 sessions when no limit is given", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
-      yield* Effect.forEach(Array.from({ length: 51 }), () => session.create({ location: project }), { discard: true })
+      yield* Effect.forEach(Array.from({ length: 51 }), () => session.create({ zone: "test" }), { discard: true })
 
       expect((yield* session.list()).data).toHaveLength(50)
     }),

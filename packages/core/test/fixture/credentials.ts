@@ -2,7 +2,7 @@
 export function leaksCredentials(name: string) {
   if (process.env.RECORD === "true" && name === "OPENAI_API_KEY") return false
   if (
-    /^(?:AWS|AZURE|GOOGLE|GCP|GCLOUD|VERTEX|OPENAI|ANTHROPIC|GEMINI|XAI|CLOUDFLARE|CF_AIG|SNOWFLAKE|AICORE|GITLAB|NPM_CONFIG)_/i.test(
+    /^(?:AWS|AZURE|GOOGLE|GCP|GCLOUD|VERTEX|OPENAI|ANTHROPIC|GEMINI|XAI|CLOUDFLARE|CF_AIG|SNOWFLAKE|AICORE|NPM_CONFIG)_/i.test(
       name,
     )
   )

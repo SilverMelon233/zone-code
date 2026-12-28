@@ -32,7 +32,7 @@ export function useAttachmentDestination(controls: Accessor<ComposerControls>) {
       // normalizes the separators and returns the resolved path.
       const written = await api.experimental.file.write(
         {
-          location: { directory: location().directory },
+          zone: location().zone,
           path: `${info.paths.tmp}/uploads/${uuid()}/${file.name}`,
           payload: file,
         },

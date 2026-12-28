@@ -30,6 +30,8 @@ function withoutEmptyCompatibilityContainers(input: Record<string, unknown>) {
       delete compaction.keep
     if (!originallyEmpty && !Object.keys(compaction).length) delete result.compaction
   }
+  // The removed per-zone proxy container is not part of the current schema.
+  delete result.zone_daemon
   // Deprecated experimental policies normalize into top-level policies.
   if (typeof result.experimental === "object" && result.experimental !== null && !Array.isArray(result.experimental)) {
     const experimental = result.experimental as Record<string, unknown>
@@ -500,17 +502,11 @@ describe("ConfigNormalize", () => {
         todo: true,
         media_blob: false,
         artifacts: "yes",
-        full_codemode: true,
+        todo_: true,
       },
     })
-    expect(result.encoded.experimental).toEqual({ todo: true, media_blob: false, full_codemode: true })
+    expect(result.encoded.experimental).toEqual({ todo: true, media_blob: false })
     expect(result.diagnostics.map((item) => [item.kind, item.path])).toEqual([["invalid", ["experimental", "artifacts"]]])
-  })
-
-  test("accepts deprecated codemode_vm and ignores retired codemodeVm without diagnostics", () => {
-    const result = normalized({ experimental: { codemode_vm: true, codemodeVm: false } })
-    expect(result.encoded.experimental).toEqual({ codemode_vm: true })
-    expect(result.diagnostics).toEqual([])
   })
 
   test("passes experimental.all_flags through as a boolean", () => {

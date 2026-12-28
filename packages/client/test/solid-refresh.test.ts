@@ -1,13 +1,13 @@
-import { expect, jest, test } from "bun:test"
+import { expect, test } from "bun:test"
 import { createRoot } from "solid-js"
-import { createData, settleMs, type CreateDataInput } from "../src/solid"
+import { createData, type CreateDataInput } from "../src/solid"
 import { ZoneCode, type ZoneCodeEvent, type SessionInfo } from "../src/promise"
 import { turn, until } from "./fixture/turn"
 
 test("config reads and update refreshes are opt-in", async () => {
   const listeners = new Set<Parameters<CreateDataInput["event"]["listen"]>[0]>()
   const requests: string[] = []
-  const location = { directory: "/project" }
+  const location = { zone: "project", directory: "/home/project" }
   let model = "provider/first"
   const api = ZoneCode.make({
     baseUrl: "http://zonecode.local",
@@ -15,11 +15,11 @@ test("config reads and update refreshes are opt-in", async () => {
       const request = input instanceof Request ? input : new Request(input, init)
       const url = new URL(request.url)
       requests.push(url.pathname)
-      if (url.pathname === "/api/location") return Response.json(location)
+      if (url.pathname === "/api/location") return Response.json({ ...location, project: { id: "project", directory: location.directory, canonical: location.directory } })
       if (url.pathname === "/api/config") return Response.json([{ type: "document", info: { model } }])
       if (url.pathname === "/api/mcp/resource")
         return Response.json({ location, data: { resources: [], templates: [] } })
-      return Response.json({ location, data: [] })
+      return Response.json({ zone: location, data: [] })
     },
   })
   const setup = createRoot((dispose) => ({
@@ -36,19 +36,19 @@ test("config reads and update refreshes are opt-in", async () => {
     }),
     dispose,
   }))
-  const event: ZoneCodeEvent = { id: "evt_config", created: 1, type: "config.updated", location, data: {} }
+  const event: ZoneCodeEvent = { id: "evt_config", created: 1, type: "config.updated", zone: location, data: {} }
   try {
-    await setup.data.location.sync()
+    await setup.data.location.sync(location)
     listeners.forEach((listener) => listener({ name: event.type, details: event }))
     expect(requests).not.toContain("/api/config")
 
-    await setup.data.location.config.sync()
+    await setup.data.location.config.sync(location)
     expect(requests.filter((path) => path === "/api/config")).toHaveLength(1)
     model = "provider/second"
     listeners.forEach((listener) => listener({ name: event.type, details: event }))
-    await setup.data.location.config.sync()
+    await setup.data.location.config.sync(location)
     expect(requests.filter((path) => path === "/api/config")).toHaveLength(2)
-    expect(setup.data.location.config.list()).toEqual([{ type: "document", info: { model } }])
+    expect(setup.data.location.config.list(location)).toEqual([{ type: "document", info: { model } }])
   } finally {
     setup.dispose()
   }
@@ -65,7 +65,7 @@ test("event refreshes report failures, remain retryable, and preserve explicit r
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 0, updated: 0, idle: 2 },
-    location: { directory: "/project" },
+    zone: { zone: "project", directory: "/home/project" },
   }
   const api = ZoneCode.make({
     baseUrl: "http://zonecode.local",
@@ -128,7 +128,7 @@ test.each(["reconnecting", "disposed"] as const)("background reads respect %s ow
     baseUrl: "http://zonecode.local",
     fetch: () => {
       if (state.requests++ === 0)
-        return Promise.resolve(Response.json({ location: { directory: "/project" }, data: [] }))
+        return Promise.resolve(Response.json({ zone: { zone: "project", directory: "/home/project" }, data: [] }))
       return pending.promise
     },
   })
@@ -148,12 +148,13 @@ test.each(["reconnecting", "disposed"] as const)("background reads respect %s ow
     }),
     dispose,
   }))
-  await setup.data.location.command.sync()
+  const location = { zone: "project", directory: "/home/project" }
+  await setup.data.location.command.sync(location)
   state.status = mode === "reconnecting" ? "reconnecting" : "connected"
   const event: ZoneCodeEvent = {
     id: "evt_refresh_owner",
     type: "command.updated",
-    location: { directory: "/project" },
+    zone: location,
     data: {},
   }
   listeners.forEach((listener) => listener({ name: event.type, details: event }))
@@ -162,7 +163,7 @@ test.each(["reconnecting", "disposed"] as const)("background reads respect %s ow
     setup.dispose()
     return
   }
-  const joined = setup.data.location.command.sync()
+  const joined = setup.data.location.command.sync(location)
   setup.dispose()
   pending.reject(new TypeError("Failed to fetch"))
   await expect(joined).rejects.toThrow("Transport")
@@ -170,61 +171,9 @@ test.each(["reconnecting", "disposed"] as const)("background reads respect %s ow
   expect(errors).toEqual([])
 })
 
-test("a burst of mcp.status.changed events refetches the server list once it settles", async () => {
-  const listeners = new Set<Parameters<CreateDataInput["event"]["listen"]>[0]>()
-  const requests: string[] = []
-  const location = { directory: "/project" }
-  const api = ZoneCode.make({
-    baseUrl: "http://zonecode.local",
-    fetch: async (input, init) => {
-      const request = input instanceof Request ? input : new Request(input, init)
-      requests.push(new URL(request.url).pathname)
-      return Response.json({ location, data: [] })
-    },
-  })
-  const setup = createRoot((dispose) => ({
-    data: createData({
-      api: () => api,
-      directory: location.directory,
-      event: {
-        on: () => () => {},
-        listen(handler) {
-          listeners.add(handler)
-          return () => listeners.delete(handler)
-        },
-      },
-    }),
-    dispose,
-  }))
-  try {
-    await setup.data.location.mcp.server.sync()
-    expect(requests.filter((path) => path === "/api/mcp")).toHaveLength(1)
-    jest.useFakeTimers()
-    for (const server of ["a", "b", "c", "d", "e"]) {
-      const event: ZoneCodeEvent = {
-        id: `evt_${server}`,
-        created: 1,
-        type: "mcp.status.changed",
-        location,
-        data: { server },
-      }
-      listeners.forEach((listener) => listener({ name: event.type, details: event }))
-    }
-    expect(requests.filter((path) => path === "/api/mcp")).toHaveLength(1)
-    jest.advanceTimersByTime(settleMs - 1)
-    await turn()
-    expect(requests.filter((path) => path === "/api/mcp")).toHaveLength(1)
-    jest.advanceTimersByTime(1)
-    await until(() => requests.filter((path) => path === "/api/mcp").length === 2)
-  } finally {
-    jest.useRealTimers()
-    setup.dispose()
-  }
-})
-
 test("invalidations that land before a queued reload starts are absorbed by it", async () => {
   const pending: Array<PromiseWithResolvers<Response>> = []
-  const location = { directory: "/project" }
+  const location = { zone: "project", directory: "/home/project" }
   const api = ZoneCode.make({
     baseUrl: "http://zonecode.local",
     fetch: () => {
@@ -250,11 +199,11 @@ test("invalidations that land before a queued reload starts are absorbed by it",
     const third = setup.data.location.agent.sync()
     setup.data.location.agent.invalidate()
     expect(pending).toHaveLength(1)
-    pending[0].resolve(Response.json({ location, data: [] }))
+    pending[0].resolve(Response.json({ zone: location, data: [] }))
     await first
     await Promise.resolve()
     expect(pending).toHaveLength(2)
-    pending[1].resolve(Response.json({ location, data: [{ name: "reviewer" }] }))
+    pending[1].resolve(Response.json({ zone: location, data: [{ name: "reviewer" }] }))
     await Promise.all([second, third])
     expect(pending).toHaveLength(2)
     await setup.data.location.agent.sync()
@@ -273,7 +222,7 @@ test("event-driven session reads evict missing sessions without reporting an err
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 0, updated: 0, idle: 1 },
-    location: { directory: "/project" },
+    zone: { zone: "project", directory: "/home/project" },
   }
   const api = ZoneCode.make({
     baseUrl: "http://zonecode.local",
@@ -333,7 +282,7 @@ test("delayed metadata and family reads do not resurrect sessions deleted while 
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 0, updated: 0 },
-    location: { directory: "/project" },
+    zone: { zone: "project", directory: "/home/project" },
   })
   const root = makeSession("ses_root")
   const child = makeSession("ses_child", root.id)

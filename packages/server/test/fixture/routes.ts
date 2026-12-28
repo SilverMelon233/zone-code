@@ -14,7 +14,7 @@ export const pluginsLoaded = (context: Context.Context<LocationServiceMap.Servic
   Plugin.awaitActivation.pipe(
     Effect.provide(
       Context.get(context, LocationServiceMap.Service).get(
-        Location.Ref.make({ directory: AbsolutePath.make(directory) }),
+        Location.Ref.make({ zone: directory.replace(/^\/home\//, ""), directory: AbsolutePath.make(directory) }),
       ),
     ),
   )

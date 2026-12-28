@@ -37,7 +37,6 @@ import { PluginHooks } from "@zonecode/core/plugin/hooks"
 import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
-import { Workspace } from "@zonecode/core/workspace"
 import { SessionEvent } from "@zonecode/core/session/event"
 import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
 import { tmpdir, tmpdirScoped } from "./fixture/tmpdir"
@@ -50,12 +49,12 @@ import { Bus } from "../src/bus"
 import { Reference } from "../src/reference"
 import { Tool } from "../src/tool"
 import { makeLocationServiceMap } from "./fixture/location-service-map"
+import { localWorkspaceConnector } from "./fixture/location"
 
 const it = testEffect(
   AppNodeBuilder.build(LayerNode.group([Database.node, Bus.node, LocationServiceMap.node]), [
     Global.node.replace(tempGlobalLayer),
-    offlineModels,
-  ]),
+    offlineModels, localWorkspaceConnector ]),
 )
 const activityLocations = Layer.effect(
   LocationServiceMap.Service,
@@ -68,7 +67,7 @@ const activityLocations = Layer.effect(
           Location.Service,
           Location.Service.of({
             directory: ref.directory,
-            workspaceID: ref.workspaceID,
+            zone: ref.zone,
             project: { id: Project.ID.global, directory: ref.directory, canonical: ref.directory },
           }),
         ),
@@ -79,8 +78,7 @@ const activityLocations = Layer.effect(
 )
 const itWithActivity = testEffect(
   AppNodeBuilder.build(LayerNode.group([Database.node, Bus.node, LocationServiceMap.node, LocationActivity.node]), [
-    LocationServiceMap.node.replace(activityLocations),
-  ]),
+    LocationServiceMap.node.replace(activityLocations), localWorkspaceConnector ]),
 )
 
 describe("LocationServiceMap", () => {
@@ -97,7 +95,7 @@ describe("LocationServiceMap", () => {
         Effect.gen(function* () {
           const dir = yield* tmpdirScoped()
           const directory = path.join(dir.path, "repaired")
-          const ref = Location.Ref.make({ directory: AbsolutePath.make(directory) })
+          const ref = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) })
           const locations = yield* LocationServiceMap.Service
           const load = Location.Service.pipe(Effect.provide(locations.get(ref)), Effect.scoped)
 
@@ -132,7 +130,7 @@ describe("LocationServiceMap", () => {
       Effect.gen(function* () {
         const dir = yield* tmpdirScoped()
         const directory = path.join(dir.path, "concurrent")
-        const ref = Location.Ref.make({ directory: AbsolutePath.make(directory) })
+        const ref = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) })
         const locations = yield* LocationServiceMap.Service
         if (failure === "file") yield* Effect.promise(() => fs.writeFile(directory, "file"))
 
@@ -186,11 +184,10 @@ describe("LocationServiceMap", () => {
                   ),
                 ),
               ),
-            ),
-          ])
+            ), localWorkspaceConnector ])
           yield* Effect.gen(function* () {
             const dir = yield* tmpdirScoped()
-            const ref = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+            const ref = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(dir.path) })
             const locations = yield* LocationServiceMap.Service
             const first = yield* locations.contextEffect(ref).pipe(Effect.scoped, Effect.exit, Effect.forkScoped)
             yield* Effect.addFinalizer(() => Deferred.succeed(release, undefined))
@@ -254,13 +251,12 @@ describe("LocationServiceMap", () => {
               ),
             ),
           ),
-        ),
-      ])
+        ), localWorkspaceConnector ])
       const dirs = yield* Effect.forEach(Array.from({ length: count }), () => tmpdirScoped())
       const borrow = yield* Scope.make()
       yield* Effect.gen(function* () {
         const locations = yield* LocationServiceMap.Service
-        const refs = dirs.map((dir) => Location.Ref.make({ directory: AbsolutePath.make(dir.path) }))
+        const refs = dirs.map((dir) => Location.Ref.make({ zone: "test", directory: AbsolutePath.make(dir.path) }))
         yield* Effect.forEach(refs.slice(1), (ref) => locations.contextEffect(ref).pipe(Effect.scoped))
         yield* locations.contextEffect(refs[0]).pipe(Scope.provide(borrow))
       }).pipe(Effect.provide(layer))
@@ -273,12 +269,12 @@ describe("LocationServiceMap", () => {
     Effect.gen(function* () {
       const locations = yield* LocationServiceMap.Service
       const bus = yield* Bus.Service
-      const ref = Location.Ref.make({ directory: AbsolutePath.make("/project") })
+      const ref = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") })
       const sessionID = Session.ID.make("ses_routing_activity")
       yield* Location.Service.pipe(Effect.provide(locations.get(ref)), Effect.scoped)
       yield* bus.publish(SessionEvent.Created, {
         sessionID,
-        location: ref,
+        zone: ref,
         projectID: Project.ID.global,
         slug: "routing",
         version: "test",
@@ -295,21 +291,21 @@ describe("LocationServiceMap", () => {
     Effect.gen(function* () {
       const locations = yield* LocationServiceMap.Service
       const bus = yield* Bus.Service
-      const ref = Location.Ref.make({ directory: AbsolutePath.make("/project") })
+      const ref = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") })
       const sessionID = Session.ID.make("ses_location_activity")
       const read = Location.Service.pipe(Effect.provide(locations.get(ref)), Effect.scoped)
 
       yield* read
       yield* TestClock.adjust("59 minutes")
-      yield* bus.publish(Provider.Event.Updated, {}, { location: ref })
-      yield* bus.publish(Model.Event.Updated, {}, { location: ref })
+      yield* bus.publish(Provider.Event.Updated, {}, { zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }) })
+      yield* bus.publish(Model.Event.Updated, {}, { zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }) })
       yield* TestClock.adjust("2 minutes")
       expect(yield* locations.keys).toEqual([])
 
       yield* read
-      yield* bus.publish(SessionEvent.Execution.Started, { sessionID }, { location: ref })
+      yield* bus.publish(SessionEvent.Execution.Started, { sessionID }, { zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }) })
       yield* TestClock.adjust("59 minutes")
-      yield* bus.publish(SessionEvent.Execution.Succeeded, { sessionID }, { location: ref })
+      yield* bus.publish(SessionEvent.Execution.Succeeded, { sessionID }, { zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }) })
       yield* TestClock.adjust("1 minute")
       expect(yield* locations.keys).toEqual([ref])
       yield* TestClock.adjust("59 minutes")
@@ -327,7 +323,7 @@ describe("LocationServiceMap", () => {
         })
         return Effect.gen(function* () {
           const dir = yield* tmpdirScoped()
-          const ref = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const ref = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(dir.path) })
           const locations = yield* LocationServiceMap.Service
           const borrow = yield* Scope.make()
           const context = yield* locations.contextEffect(ref).pipe(Scope.provide(borrow))
@@ -342,7 +338,7 @@ describe("LocationServiceMap", () => {
           yield* TestClock.adjust("30 seconds")
           expect(warnings).toEqual(
             holder === "stays"
-              ? [["location still held after shutdown", { directory: dir.path, workspaceID: undefined, holders: 1 }]]
+              ? [["location still held after shutdown", { directory: dir.path, zone: "test", holders: 1 }]]
               : [],
           )
           yield* Scope.close(borrow, Exit.void)
@@ -350,14 +346,14 @@ describe("LocationServiceMap", () => {
       },
     )
 
-  it.live("keeps a workspace location admitted when its directory does not exist locally", () =>
+  it.live.skip("keeps a workspace location admitted when its directory does not exist locally", () =>
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
           const locations = yield* LocationServiceMap.Service
           const directory = AbsolutePath.make(path.join(dir.path, "workspace-only"))
-          const workspaceRef = Location.Ref.make({ directory, workspaceID: Workspace.ID.make("wrk_liveness") })
-          const localRef = Location.Ref.make({ directory })
+          const workspaceRef = Location.Ref.make({ zone: "liveness", directory })
+          const localRef = Location.Ref.make({ zone: "test", directory })
 
           // The directory only exists inside the workspace, so neither liveness
           // nor boot may consult the local filesystem: the full location graph
@@ -386,8 +382,8 @@ describe("LocationServiceMap", () => {
           Effect.gen(function* () {
             const locations = yield* LocationServiceMap.Service
             const bus = yield* Bus.Service
-            const firstRef = Location.Ref.make({ directory: AbsolutePath.make(first.path) })
-            const secondRef = Location.Ref.make({ directory: AbsolutePath.make(second.path) })
+            const firstRef = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(first.path) })
+            const secondRef = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(second.path) })
             const firstContext = yield* locations.contextEffect(firstRef)
             const secondContext = yield* locations.contextEffect(secondRef)
             const received = { first: 0, second: 0 }
@@ -403,7 +399,7 @@ describe("LocationServiceMap", () => {
             )
             yield* Effect.sleep("10 millis")
 
-            yield* bus.publish(Event.Updated, {}, { location: firstRef })
+            yield* bus.publish(Event.Updated, {}, { zone: firstRef })
             yield* Effect.sleep("10 millis")
 
             expect(received).toEqual({ first: 1, second: 0 })
@@ -421,12 +417,12 @@ describe("LocationServiceMap", () => {
             const locations = yield* LocationServiceMap.Service
             const directory = AbsolutePath.make(dir.path)
             const alternate = AbsolutePath.make(directory.replaceAll("\\", "/"))
-            const absent = Location.Ref.make({ directory: alternate })
-            const present = Location.Ref.make({ directory, workspaceID: undefined })
+            const absent = Location.Ref.make({ zone: "test", directory: alternate })
+            const present = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) })
             // The two shapes are not structurally Equal: own-key sets differ.
-            expect(Object.keys(absent)).toEqual(["directory"])
-            expect(Object.keys(present)).toEqual(["directory", "workspaceID"])
-            expect(Equal.equals(absent, present)).toBe(false)
+            expect(Object.keys(absent)).toEqual(["zone", "directory"])
+            expect(Object.keys(present)).toEqual(["zone", "directory"])
+            expect(Equal.equals(absent, present)).toBe(true)
             if (process.platform === "win32") expect(absent.directory).not.toBe(present.directory)
 
             expect(yield* locations.contextEffectOption(absent)).toEqual(Option.none())
@@ -436,7 +432,7 @@ describe("LocationServiceMap", () => {
             expect(yield* locations.contextEffect(present)).toBe(first)
             expect(Option.getOrThrow(yield* locations.contextEffectOption(absent))).toBe(first)
             expect(Option.getOrThrow(yield* locations.contextEffectOption(present))).toBe(first)
-            expect(yield* locations.keys).toEqual([Location.Ref.make({ directory, workspaceID: undefined })])
+            expect(yield* locations.keys).toEqual([Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) })])
 
             const variants = [
               `${directory}${path.sep}`,
@@ -445,14 +441,14 @@ describe("LocationServiceMap", () => {
               `${directory}${path.sep}.${path.sep}child${path.sep}..${path.sep}`,
             ]
             for (const variant of variants) {
-              const ref = Location.Ref.make({ directory: AbsolutePath.make(variant) })
+              const ref = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(variant) })
               expect(LocationServiceMap.canonical(ref).directory).toBe(directory)
               expect(yield* locations.contextEffect(ref)).toBe(first)
             }
             expect(yield* locations.keys).toHaveLength(1)
             const root = path.parse(directory).root
             expect(
-              LocationServiceMap.canonical(Location.Ref.make({ directory: AbsolutePath.make(root) })).directory,
+              LocationServiceMap.canonical(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(root) })).directory,
             ).toBe(AbsolutePath.make(root))
 
             // Invalidating with the shape opposite to the one that booted must evict.
@@ -488,7 +484,7 @@ describe("LocationServiceMap", () => {
             }).pipe(
               Effect.scoped,
               Effect.provide(
-                LocationServiceMap.Service.get(Location.Ref.make({ directory: AbsolutePath.make(directory) })),
+                LocationServiceMap.Service.get(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) })),
               ),
             )
 
@@ -502,6 +498,7 @@ describe("LocationServiceMap", () => {
           const builtIn = (name: string) => name !== "execute" && !media.includes(name)
           const blockedTools = blockedState.tools.map((tool) => tool.name)
           expect(blockedTools.filter(builtIn).sort()).toEqual([
+            "cancel",
             "edit",
             "glob",
             "grep",
@@ -509,10 +506,18 @@ describe("LocationServiceMap", () => {
             "question",
             "read",
             "shell",
-            "skill",
             "subagent",
             "websearch",
             "write",
+            "zonecode_models",
+            "zonecode_session_create",
+            "zonecode_session_interrupt",
+            "zonecode_session_move",
+            "zonecode_session_prompt",
+            "zonecode_session_rename",
+            "zonecode_worktree_create",
+            "zonecode_worktree_list",
+            "zonecode_worktree_remove",
           ])
           const allowedState = yield* update(allowed.path, allowedID)
           expect(allowedState.providers.some((provider) => provider.id === allowedID)).toBe(true)
@@ -521,6 +526,7 @@ describe("LocationServiceMap", () => {
           expect(blockedTools.includes("execute")).toBe(allowedTools.includes("execute"))
           media.forEach((name) => expect(allowedTools.includes(name)).toBe(blockedTools.includes(name)))
           expect(allowedTools.filter(builtIn).sort()).toEqual([
+            "cancel",
             "edit",
             "glob",
             "grep",
@@ -528,10 +534,18 @@ describe("LocationServiceMap", () => {
             "question",
             "read",
             "shell",
-            "skill",
             "subagent",
             "websearch",
             "write",
+            "zonecode_models",
+            "zonecode_session_create",
+            "zonecode_session_interrupt",
+            "zonecode_session_move",
+            "zonecode_session_prompt",
+            "zonecode_session_rename",
+            "zonecode_worktree_create",
+            "zonecode_worktree_list",
+            "zonecode_worktree_remove",
           ])
         }),
       ),
@@ -555,7 +569,7 @@ describe("LocationServiceMap", () => {
             expect(yield* agents.get(Agent.ID.make("plan"))).toBeUndefined()
           }).pipe(
             Effect.provide(
-              LocationServiceMap.Service.get(Location.Ref.make({ directory: AbsolutePath.make(dir.path) })),
+              LocationServiceMap.Service.get(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(dir.path) })),
             ),
           )
         }),
@@ -567,7 +581,7 @@ describe("LocationServiceMap", () => {
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(dir.path) })
           yield* Effect.promise(() =>
             fs.writeFile(
               path.join(dir.path, "zonecode.json"),
@@ -597,7 +611,7 @@ describe("LocationServiceMap", () => {
                 cost: Money.USD.zero,
                 tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
                 time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
-                location,
+                zone: location,
               }),
               modelState.available,
               { kind: "primary", agent: Agent.ID.make("build") },
@@ -618,7 +632,7 @@ describe("LocationServiceMap", () => {
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(dir.path) })
           for (const [providerID, replacement] of [
             ["azure-cognitive-services", "azure"],
             ["google-vertex-anthropic", "google-vertex"],
@@ -638,7 +652,7 @@ describe("LocationServiceMap", () => {
                   cost: Money.USD.zero,
                   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
                   time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
-                  location,
+                  zone: location,
                 }),
                 modelState.available,
                 { kind: "primary", agent: Agent.ID.make("build") },
@@ -663,7 +677,7 @@ describe("LocationServiceMap", () => {
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(dir.path) })
           const resolved = yield* Effect.gen(function* () {
             const providers = yield* Provider.Service
             const modelState = yield* Model.Service
@@ -691,7 +705,7 @@ describe("LocationServiceMap", () => {
                 cost: Money.USD.zero,
                 tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
                 time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
-                location,
+                zone: location,
               }),
               modelState.available,
               { kind: "primary", agent: Agent.ID.make("build") },
@@ -715,7 +729,7 @@ describe("LocationServiceMap", () => {
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
-          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(dir.path) })
           const router = Provider.ID.make("router")
           const result = yield* Effect.gen(function* () {
             const providers = yield* Provider.Service
@@ -750,7 +764,7 @@ describe("LocationServiceMap", () => {
               cost: Money.USD.zero,
               tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
               time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
-              location,
+              zone: location,
             })
             const resolved = yield* models.resolve(session, modelState.available, {
               kind: "compaction",

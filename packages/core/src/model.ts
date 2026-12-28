@@ -357,7 +357,7 @@ const layer = Layer.effect(
         Model.Event.Updated,
         {},
         {
-          location: { directory: location.directory, workspaceID: location.workspaceID },
+          zone: { directory: location.directory, zone: location.zone },
         },
       )
     })

@@ -7,7 +7,6 @@ import { PluginPromise } from "@zonecode/core/plugin/promise"
 import { Tool } from "@zonecode/core/tool"
 import { Session } from "@zonecode/schema/session"
 import { SessionMessage } from "@zonecode/schema/session-message"
-import { durable, durablePhases, idempotent, isIdempotent, type Info } from "@zonecode/schema/tool"
 import { Cause, Deferred, Effect, Exit, Fiber, Option, Schema } from "effect"
 import { testEffect } from "../lib/effect"
 import { PluginTestLayer } from "./fixture"
@@ -27,8 +26,7 @@ it.live("Promise tool executors receive interruption through their AbortSignal",
             name: "wait",
             description: "Wait until cancelled",
             input: { type: "object", properties: {}, additionalProperties: false },
-            options: { codemode: false },
-            execute: (_input, context) =>
+                execute: (_input, context) =>
               new Promise<never>((_resolve, reject) => {
                 context.signal.addEventListener("abort", () => reject(new Error("cancelled")), { once: true })
                 Effect.runSync(Deferred.succeed(started, context.signal))
@@ -78,8 +76,7 @@ it.live("Promise tool throws become tool failures", () =>
             name: "plain",
             description: "Throw an Error",
             input: { type: "object", properties: {}, additionalProperties: false },
-            options: { codemode: false },
-            execute: async () => {
+                execute: async () => {
               throw new Error("plain failure")
             },
           })
@@ -87,8 +84,7 @@ it.live("Promise tool throws become tool failures", () =>
             name: "typed",
             description: "Throw a Tool.Error",
             input: { type: "object", properties: {}, additionalProperties: false },
-            options: { codemode: false },
-            execute: async () => {
+                execute: async () => {
               throw new Tool.Error({ message: "typed failure", metadata: { code: 7 } })
             },
           })
@@ -117,7 +113,6 @@ it.live("Promise tools that rethrow a decline attach it to the tool failure", ()
         name: "guarded",
         description: "Decline every call",
         input: { type: "object", properties: {}, additionalProperties: false },
-        options: { codemode: false },
         execute: () => Effect.die(declined),
       }),
     )
@@ -138,71 +133,18 @@ it.live("Promise tools that rethrow a decline attach it to the tool failure", ()
   }),
 )
 
-it.live("Promise plugins that only change a description keep a tool's durable and idempotent markers", () =>
-  Effect.gen(function* () {
-    const plugins = yield* Plugin.Service
-    const tools = yield* Tool.Service
-    yield* tools.transform((editor) => {
-      editor.add({
-        name: "durable",
-        description: "Durable",
-        input: Schema.Struct({}),
-        execute: durable({
-          start: (_input: {}) => Effect.succeed(null),
-          wait: () => Effect.succeed({ content: "done" }),
-          cancel: () => Effect.void,
-        }),
-      })
-      editor.add({
-        name: "idempotent",
-        description: "Idempotent",
-        input: Schema.Struct({}),
-        execute: idempotent((_input: {}) => Effect.succeed({ content: "done" })),
-      })
-    })
-    yield* PluginPromise.fromPromise({
-      id: "describing-tool",
-      async setup(context) {
-        await context.tool.transform((editor) => {
-          editor.update("durable", (tool) => {
-            tool.description = "Durable, described"
-          })
-          editor.update("idempotent", (tool) => {
-            tool.description = "Idempotent, described"
-          })
-        })
-      },
-    }).effect(yield* PluginHost.make(plugins, "test"))
-
-    const updated = new Map<string, Info>()
-    yield* tools.transform((editor) => {
-      for (const name of ["durable", "idempotent"]) {
-        const tool = editor.get(name)
-        if (tool) updated.set(name, tool)
-      }
-    })
-    expect(updated.get("durable")?.description).toBe("Durable, described")
-    expect(durablePhases(updated.get("durable")?.execute)).toBeDefined()
-    expect(isIdempotent(updated.get("idempotent")?.execute)).toBe(true)
-  }),
-)
-
-it.live("Promise tools infer codemode override schemas and pass info and codemode to hooks", () =>
+it.live("Promise tools pass info and options to hooks", () =>
   Effect.gen(function* () {
     type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 
     const plugins = yield* Plugin.Service
     const tools = yield* Tool.Service
-    const seen: Array<{ tool: string; codemode: boolean; override: boolean }> = []
+    const seen: Array<{ tool: string }> = []
     yield* PluginPromise.fromPromise({
       id: "override-promise-tool",
       async setup(context) {
         await context.tool.hook("execute.before", (event) => {
-          seen.push({
-            tool: event.tool,
-            codemode: event.codemode,
-            override: typeof event.info?.options?.codemode === "object",
-          })
+          seen.push({ tool: event.tool })
         })
         await context.tool.transform((editor) => {
           editor.add({
@@ -210,68 +152,29 @@ it.live("Promise tools infer codemode override schemas and pass info and codemod
             description: "Direct shell",
             input: Schema.Struct({ command: Schema.String, background: Schema.optionalKey(Schema.Boolean) }),
             output: Schema.String,
-            options: {
-              codemode: {
-                description: "Code Mode shell",
-                input: Schema.Struct({ command: Schema.String }),
-                output: Schema.Struct({ summary: Schema.String }),
-              },
-            },
-            execute: async (input, ctx) => {
+            execute: async (input) => {
               const _inputExact: Equal<
                 typeof input,
-                { readonly command: string; readonly background?: boolean } | { readonly command: string }
+                { readonly command: string; readonly background?: boolean }
               > = true
-              const background = "background" in input ? input.background : undefined
-              const _backgroundOptional: Equal<typeof background, boolean | undefined> = true
               void _inputExact
-              void _backgroundOptional
-              const text = `${input.command}:${String(background ?? "none")}`
-              return { output: ctx.codemode ? { summary: text } : text }
-            },
-          })
-          editor.add({
-            name: "plain_typed",
-            description: "Unchanged plain tool",
-            input: Schema.Struct({ count: Schema.Number }),
-            execute: async (input) => {
-              const _unchanged: Equal<typeof input, { readonly count: number }> = true
-              void _unchanged
-              return { content: String(input.count) }
+              const background = input.background
+              return { output: `${input.command}:${String(background ?? "none")}` }
             },
           })
         })
       },
     }).effect(yield* PluginHost.make(plugins, "test"))
 
-    const direct = yield* tools.snapshot(undefined, { tools: { direct: new Set(["shell_like"]) } })
+    const snapshot = yield* tools.snapshot()
     expect(
-      (yield* direct.execute({
+      (yield* snapshot.execute({
         sessionID: Session.ID.make("ses_promise_override"),
         agent: Agent.ID.make("build"),
         messageID: SessionMessage.ID.make("msg_promise_override"),
         call: { type: "tool-call", id: "call_direct", name: "shell_like", input: { command: "ls", background: true } },
       })).output,
     ).toBe("ls:true")
-
-    const inCodeMode = yield* tools.snapshot()
-    expect(
-      (yield* inCodeMode.execute({
-        sessionID: Session.ID.make("ses_promise_override"),
-        agent: Agent.ID.make("build"),
-        messageID: SessionMessage.ID.make("msg_promise_override"),
-        call: {
-          type: "tool-call",
-          id: "call_cm",
-          name: "execute",
-          input: { code: 'return await tools.shell_like({ command: "pwd" })' },
-        },
-      })).output,
-    ).toMatchObject({ output: JSON.stringify({ summary: "pwd:none" }) })
-    expect(seen).toEqual([
-      { tool: "shell_like", codemode: false, override: true },
-      { tool: "execute", codemode: false, override: false },
-      { tool: "shell_like", codemode: true, override: true },
-    ])
+    expect(seen).toEqual([{ tool: "shell_like" }])
   }),
 )

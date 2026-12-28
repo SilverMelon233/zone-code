@@ -1,5 +1,4 @@
 import { Data, Match, Predicate } from "effect"
-import { isScriptFilePartID } from "./facts"
 import type { TurnLimitKind } from "./turn-phase-machine"
 
 export type PartRef = {
@@ -211,17 +210,6 @@ export namespace TimelineRow {
     Worked: () => (other: TimelineRow) => Predicate.isTagged(other, "Worked"),
     Activity: () => (other: TimelineRow) => Predicate.isTagged(other, "Activity"),
   })
-
-  /**
-   * A row of the changes a script made, drawn as their own cards, which belongs to the script's block above it. Changes
-   * grouped into a summary row with other edits stand apart from the script, as any other block does.
-   */
-  export function scriptChanges(row: TimelineRow) {
-    if (!Predicate.isTagged(row, "AssistantPart") || row.group.type !== "file") return false
-    const refs = row.group.refs
-
-    return refs.length > 0 && refs.every((ref) => isScriptFilePartID(ref.partID))
-  }
 
   export function equals(a: TimelineRow, b: TimelineRow) {
     return a === b || (a.userMessageID === b.userMessageID && sameFields(a)(b))

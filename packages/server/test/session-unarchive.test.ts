@@ -28,7 +28,7 @@ const makeRequest = Effect.fn(function* () {
 })
 
 const archivedSession = Effect.fn(function* (request: Effect.Success<ReturnType<typeof makeRequest>>) {
-  const created = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", "POST", {}))
+  const created = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", "POST", { zone: "zone001" }))
   const id = created.data.id
   yield* request(`/api/session/${id}`, "PATCH", { archived: true })
   const archived = () =>

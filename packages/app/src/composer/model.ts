@@ -234,7 +234,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     reference.source.type === "git" ? reference.source.repository : reference.source.path
 
   const references = createMemo(() =>
-    (data.location.reference.list({ directory: sdk().directory }) ?? [])
+    (data.location.reference.list(sdk().ref) ?? [])
       .filter((reference) => !reference.hidden)
       .map((reference) => ({
         id: `reference:${reference.name}`,
@@ -334,7 +334,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   ])
 
   const slashCommands = createMemo(() => [
-    ...(data.location.command.list({ directory: sdk().directory }) ?? []).map((item) => ({
+    ...(data.location.command.list(sdk().ref) ?? []).map((item) => ({
       id: `custom.${item.name}`,
       trigger: item.name,
       title: item.name,
@@ -370,7 +370,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   const submission = createComposerSubmit({
     adapter,
     mode,
-    commands: () => data.location.command.list({ directory: sdk().directory }),
+    commands: () => data.location.command.list(sdk().ref),
     editor: () => editor,
     queueScroll: () => requestAnimationFrame(() => editor?.scrollIntoView({ block: "nearest" })),
     addToHistory: (value, mode) => controller.addHistory(value, mode),

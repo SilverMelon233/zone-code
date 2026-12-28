@@ -3,7 +3,7 @@ import type { ShellOutputInput, ShellOutputOutput } from "@zonecode/client/promi
 import { createShellFollower, followShellOutput } from "./shell-output"
 import { SHELL_OUTPUT_TAIL_BYTES, SHELL_READ_TIMEOUT_MS } from "./shell-output-machine"
 
-const location = { directory: "/repo", project: { id: "project", directory: "/repo", canonical: "/repo" } }
+const location = { zone: "repo", directory: "/repo", project: { id: "project", directory: "/repo", canonical: "/repo" } }
 
 // Serves the current text from the requested cursor, at most one page per request.
 function server(text: () => string, page = Infinity) {
@@ -18,7 +18,7 @@ function server(text: () => string, page = Infinity) {
       const output = full.slice(cursor, cursor + page)
 
       return Promise.resolve({
-        location,
+        zone: location,
         data: { output, cursor: cursor + output.length, size: full.length, truncated: false },
       })
     },

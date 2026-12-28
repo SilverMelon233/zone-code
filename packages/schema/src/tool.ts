@@ -1,6 +1,6 @@
 export * as Tool from "./tool.js"
 
-import { Effect, Exit, JsonSchema, Schema } from "effect"
+import { Effect, JsonSchema, Schema } from "effect"
 import type { StandardSchemaV1 } from "@standard-schema/spec"
 import type { Agent } from "./agent.js"
 import type { Session } from "./session.js"
@@ -46,8 +46,8 @@ export interface Context {
    * has; a tool that does not is interrupted.
    */
   readonly cancel?: Effect.Effect<void>
-  /** True when the tool is invoked from inside Code Mode (`execute`). */
-  readonly codemode?: boolean
+  /** True when the current session/agent is read-only (e.g. Plan or a read-only subagent). */
+  readonly readOnly?: boolean
   /** Calls other tools from inside this one. */
   readonly tool: Calls
 }
@@ -65,27 +65,9 @@ export interface Namespace {
   readonly description: string
 }
 
-export interface Options<
-  CMInput extends ValueSchema<any> = ValueSchema<any>,
-  CMOutput extends ValueSchema<any> | undefined = ValueSchema<any> | undefined,
-> {
+export interface Options {
   readonly namespace?: string
   readonly permission?: string
-  readonly codemode?:
-    | boolean
-    | {
-        readonly pinned?: boolean
-        readonly description?: string
-        readonly input?: CMInput
-        readonly output?: CMOutput
-        /**
-         * Safe to interrupt at a Code Mode suspend and run again on resume with the same key. Set it only for tools
-         * whose execution has no side effects, or whose repeated execution is harmless.
-         */
-        readonly idempotent?: boolean
-      }
-  /** @deprecated Use `codemode.pinned` instead. Removed in the next minor. */
-  readonly pinned?: boolean
 }
 
 export type ValueSchema<A = unknown> = Schema.Codec<A, any> | StandardSchemaV1<any, A> | JsonSchema.JsonSchema
@@ -141,17 +123,14 @@ export interface Result<Output extends ValueSchema<any> | undefined = ValueSchem
 export type Info<
   Input extends ValueSchema<any> = ValueSchema<any>,
   Output extends ValueSchema<any> | undefined = ValueSchema<any> | undefined,
-  CMInput extends ValueSchema<any> = Input,
-  CMOutput extends ValueSchema<any> | undefined = Output,
 > = {
   readonly name: string
   readonly input: Input
   readonly freeform?: Freeform
   readonly description: string
-  /** A plain function, `Tool.idempotent(fn)` or `Tool.durable({ start, wait, cancel })`. */
-  readonly execute: Execute<InputValue<Input> | InputValue<CMInput>, Output | CMOutput>
+  readonly execute: Execute<InputValue<Input>, Output>
   readonly output?: Output
-  readonly options?: Options<CMInput, CMOutput>
+  readonly options?: Options
 }
 
 /** What a tool runs for a call. */
@@ -160,79 +139,3 @@ export type Execute<Input = any, Output extends ValueSchema<any> | undefined = V
   context: Context,
 ) => Effect.Effect<Result<Output>, Error>
 
-const IdempotentKey: unique symbol = Symbol.for("@zonecode/Tool/idempotent")
-const DurableKey: unique symbol = Symbol.for("@zonecode/Tool/durable")
-
-/** An execute safe to interrupt at a Code Mode suspend and run again on resume with the same key. */
-export type Idempotent<
-  Input = any,
-  Output extends ValueSchema<any> | undefined = ValueSchema<any> | undefined,
-> = Execute<Input, Output> & { readonly [IdempotentKey]: true }
-
-/**
- * The phases of a durable tool call. `start` begins the work and returns JSON data holding everything `wait` and
- * `cancel` need, even in a fresh process; `wait` settles it; `cancel` stops it when the call is really aborted.
- * That data is saved in Code Mode snapshots: any change must bump `RUN_STATE_FORMAT` (packages/core/src/codemode/tool.ts).
- */
-export interface DurableOptions<
-  Input = any,
-  Output extends ValueSchema<any> | undefined = ValueSchema<any> | undefined,
-  Data extends Schema.Json = Schema.Json,
-> {
-  readonly start: (input: Input, context: Context) => Effect.Effect<Data, Error>
-  readonly wait: (data: Data, context: Context) => Effect.Effect<Result<Output>, Error>
-  readonly cancel: (data: Data, context: Context) => Effect.Effect<void, Error>
-}
-
-/** An execute whose work survives a Code Mode suspend and reconnects through its JSON data. */
-export type Durable<
-  Input = any,
-  Output extends ValueSchema<any> | undefined = ValueSchema<any> | undefined,
-  Data extends Schema.Json = Schema.Json,
-> = Execute<Input, Output> & { readonly [DurableKey]: DurableOptions<Input, Output, Data> }
-
-/** Direct calls run `execute`; a Code Mode call may be interrupted at a suspend and run again on resume. */
-export const idempotent = <Input, Output extends ValueSchema<any> | undefined = ValueSchema<any> | undefined>(
-  execute: Execute<Input, Output> & { readonly [DurableKey]?: never },
-): Idempotent<Input, Output> => {
-  if (durablePhases(execute)) throw new globalThis.Error("A durable execute can't also be idempotent")
-  return Object.assign((input: Input, context: Context) => execute(input, context), { [IdempotentKey]: true as const })
-}
-
-/**
- * A direct call runs `start` then `wait` in the same process, and `cancel` when `wait` fails, dies or is interrupted
- * after `start` returned. A Code Mode call runs the phases durably: a suspend detaches the work, and resume waits on it again.
- */
-export const durable = <
-  Input,
-  Output extends ValueSchema<any> | undefined = ValueSchema<any> | undefined,
-  Data extends Schema.Json = Schema.Json,
->(
-  options: DurableOptions<Input, Output, Data>,
-): Durable<Input, Output, Data> =>
-  Object.assign(
-    (input: Input, context: Context) =>
-      // Nothing between start returning and wait running can be interrupted, so started work is always waited on
-      // or cancelled.
-      Effect.uninterruptibleMask((restore) =>
-        Effect.flatMap(restore(Effect.suspend(() => options.start(input, context))), (data) =>
-          restore(Effect.suspend(() => options.wait(data, context))).pipe(
-            Effect.onExit((exit) =>
-              Exit.isSuccess(exit)
-                ? Effect.void
-                : Effect.ignoreCause(Effect.suspend(() => options.cancel(data, context))),
-            ),
-          ),
-        ),
-      ),
-    { [DurableKey]: options },
-  )
-
-export const isIdempotent = (execute: unknown): boolean =>
-  typeof execute === "function" && (execute as Partial<Idempotent>)[IdempotentKey] === true
-
-/** The phases of a durable execute, or undefined for any other. */
-export const durablePhases = (execute: unknown): DurableOptions<unknown> | undefined =>
-  typeof execute === "function"
-    ? ((execute as Partial<Durable>)[DurableKey] as DurableOptions<unknown> | undefined)
-    : undefined

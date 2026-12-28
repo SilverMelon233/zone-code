@@ -9,7 +9,7 @@ const session = (id: string, directory: string, projectID: string) =>
     id,
     projectID,
     title: id,
-    location: { directory },
+    zone: { zone: "test", directory },
     time: { created: 1, updated: 1 },
   }) as SessionInfo
 

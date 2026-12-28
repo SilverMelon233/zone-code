@@ -4,17 +4,15 @@ import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Bus } from "@zonecode/core/bus"
-import { Location } from "@zonecode/core/location"
 import { Project } from "@zonecode/core/project"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionProjector } from "@zonecode/core/session/projector"
 import { SessionExecution } from "@zonecode/core/session/execution"
 import { SessionStore } from "@zonecode/core/session/store"
 import { testEffect } from "./lib/effect"
 import { globalProjectNode } from "./lib/project"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
-const location = Location.Ref.make({ directory: AbsolutePath.make("/project") })
 const awaited: Session.ID[] = []
 const execution = Layer.mock(SessionExecution.Service, {
   awaitIdle: (sessionID) => Effect.sync(() => awaited.push(sessionID)),
@@ -22,8 +20,7 @@ const execution = Layer.mock(SessionExecution.Service, {
 const it = testEffect(
   AppNodeBuilder.build(
     LayerNode.group([Database.node, Bus.node, SessionProjector.node, SessionStore.node, Session.node]),
-    [Project.node.replace(globalProjectNode), SessionExecution.node.replace(execution)],
-  ),
+    [Project.node.replace(globalProjectNode), SessionExecution.node.replace(execution), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
 
 describe("Session.wait", () => {
@@ -31,7 +28,7 @@ describe("Session.wait", () => {
     Effect.gen(function* () {
       awaited.length = 0
       const sessions = yield* Session.Service
-      const session = yield* sessions.create({ location })
+      const session = yield* sessions.create({ zone: "test" })
 
       yield* sessions.wait(session.id)
 

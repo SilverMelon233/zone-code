@@ -311,7 +311,6 @@ export const Plugin = {
         if (!enabled() || videoGenerate(loaded.entries) === false) return
         editor.add({
           name,
-          options: { codemode: { pinned: true } },
           description,
           input: Input,
           output: Output,
@@ -383,7 +382,7 @@ export const Plugin = {
                   sound: input.sound,
                 },
                 {
-                  location: (yield* sessions.get(context.sessionID)).location,
+                  zone: (yield* sessions.get(context.sessionID)).zone,
                   sessionID: context.sessionID,
                   ...(target ? { name: target.environment.path.basename(target.absolute) } : {}),
                 },

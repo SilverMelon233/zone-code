@@ -6,7 +6,7 @@ import { makeGlobalNode, makeLocationNode } from "@zonecode/util/effect/app-node
 import { httpClient } from "@zonecode/util/effect/app-node-platform"
 import { Effect, Layer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
+import { tmpdir } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
@@ -88,8 +88,9 @@ it.live("routes experimental voice models and session endpoints", () =>
       },
       { overrides: [Voice.node.replace(voice)] },
     )
+    const zoneHeaders = { "x-zonecode-zone": tmp.zone }
     const modelsRes = yield* Effect.promise(() =>
-      handler(new Request("http://zonecode.local/api/experimental/voice/models")),
+      handler(new Request("http://zonecode.local/api/experimental/voice/models", { headers: zoneHeaders })),
     )
     expect(modelsRes.status).toBe(200)
     expect(yield* Effect.promise(() => modelsRes.json())).toEqual({
@@ -137,7 +138,7 @@ it.live("routes experimental voice models and session endpoints", () =>
         handler(
           new Request("http://zonecode.local/api/experimental/voice/session", {
             method: "POST",
-            headers: { "content-type": "application/json" },
+            headers: { "content-type": "application/json", ...zoneHeaders },
             body: JSON.stringify(body),
           }),
         ),
@@ -173,14 +174,14 @@ it.live("routes experimental voice models and session endpoints", () =>
 
 const liveModelConfig = JSON.stringify({
   providers: {
-    zonecode: {
+    opencode: {
       models: {
         "jeff-live": {
           name: "Jeff Live",
           type: "realtime",
           family: "gpt-live",
           realtime: { protocol: "openai-live", transports: ["webrtc"] },
-          settings: { baseURL: "https://zonecode.ai/inference/openai/v1" },
+          settings: { baseURL: "https://opencode.ai/inference/openai/v1" },
           capabilities: { tools: true, input: ["text", "audio"], output: ["text", "audio"] },
         },
       },
@@ -191,7 +192,7 @@ const liveModelConfig = JSON.stringify({
 const waitForVoiceModel = (
   handler: (request: Request) => Promise<Response>,
   model: string,
-  headers?: Record<string, string>,
+  headers: Record<string, string>,
 ) =>
   Effect.gen(function* () {
     for (let attempt = 0; attempt < 30; attempt++) {
@@ -241,14 +242,14 @@ const mockConsoleHttp = (consoleConfig: unknown) =>
 
 it.live("discovers private realtime models from Console config with empty user overrides and from project config via directory header", () =>
   Effect.gen(function* () {
-    const prevZonecode = process.env.ZONECODE_API_KEY
+    const prevOpencode = process.env.OPENCODE_API_KEY
     const prevOpenai = process.env.OPENAI_API_KEY
-    process.env.ZONECODE_API_KEY = "test-zonecode-key"
+    process.env.OPENCODE_API_KEY = "test-opencode-key"
     process.env.OPENAI_API_KEY = "test-openai-key"
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
-        if (prevZonecode === undefined) delete process.env.ZONECODE_API_KEY
-        else process.env.ZONECODE_API_KEY = prevZonecode
+        if (prevOpencode === undefined) delete process.env.OPENCODE_API_KEY
+        else process.env.OPENCODE_API_KEY = prevOpencode
         if (prevOpenai === undefined) delete process.env.OPENAI_API_KEY
         else process.env.OPENAI_API_KEY = prevOpenai
       }),
@@ -267,11 +268,30 @@ it.live("discovers private realtime models from Console config with empty user o
       },
       { overrides: [mockConsoleHttp(JSON.parse(liveModelConfig))] },
     )
-    const fromConsole = yield* waitForVoiceModel(consoleHandler, "zonecode/jeff-live")
+    const connectKey = (handler: (request: Request) => Promise<Response>, zone: string) =>
+      Effect.gen(function* () {
+        for (let attempt = 0; attempt < 100; attempt++) {
+          const res = yield* Effect.promise(() =>
+            handler(
+              new Request("http://zonecode.local/api/integration/opencode/connect/key", {
+                method: "POST",
+                headers: { "content-type": "application/json", "x-zonecode-zone": zone },
+                body: JSON.stringify({ key: "test-opencode-key" }),
+              }),
+            ),
+          )
+          if (res.status === 204) return
+          if (res.status !== 404) expect(res.status).toBe(204)
+          yield* Effect.sleep("50 millis")
+        }
+        expect(true).toBe(false)
+      })
+    yield* connectKey(consoleHandler, tmpConsole.zone)
+    const fromConsole = yield* waitForVoiceModel(consoleHandler, "opencode/jeff-live", { "x-zonecode-zone": tmpConsole.zone })
     expect(fromConsole).toEqual({
-      default: "zonecode/jeff-live",
+      default: "opencode/jeff-live",
       match: {
-        model: "zonecode/jeff-live",
+        model: "opencode/jeff-live",
         name: "Jeff Live",
         engine: "openai-live",
         provider: "opencode",
@@ -283,7 +303,7 @@ it.live("discovers private realtime models from Console config with empty user o
     // 2. Console and global config have no realtime models; project .zonecode/zonecode.json defines one.
     const tmpProject = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-voice-project-")))
     const emptyGlobal = path.join(tmpProject.path, "global")
-    const workspace = path.join(tmpProject.path, "workspace")
+    const workspace = tmpProject.path
     yield* Effect.promise(() => fs.mkdir(emptyGlobal, { recursive: true }))
     yield* Effect.promise(() => fs.mkdir(path.join(workspace, ".zonecode"), { recursive: true }))
     yield* Effect.promise(() => fs.writeFile(path.join(workspace, ".zonecode", "zonecode.json"), liveModelConfig))
@@ -296,13 +316,14 @@ it.live("discovers private realtime models from Console config with empty user o
       },
       { overrides: [mockConsoleHttp({ providers: {} })] },
     )
-    const fromProject = yield* waitForVoiceModel(projectHandler, "zonecode/jeff-live", {
-      "x-zonecode-directory": encodeURIComponent(workspace),
+    yield* connectKey(projectHandler, tmpProject.zone)
+    const fromProject = yield* waitForVoiceModel(projectHandler, "opencode/jeff-live", {
+      "x-zonecode-zone": tmpProject.zone,
     })
     expect(fromProject).toEqual({
-      default: "zonecode/jeff-live",
+      default: "opencode/jeff-live",
       match: {
-        model: "zonecode/jeff-live",
+        model: "opencode/jeff-live",
         name: "Jeff Live",
         engine: "openai-live",
         provider: "opencode",

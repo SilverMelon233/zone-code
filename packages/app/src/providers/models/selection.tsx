@@ -318,7 +318,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
     const data = useData()
     const serverSDK = useServerSDK()
     const platform = usePlatform()
-    const providers = useProviders(() => sdk().directory)
+    const providers = useProviders(() => sdk().ref)
     const models = useModels()
     const settings = useSettings()
     const configuredModel = useConfiguredModel()
@@ -326,7 +326,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
     const id = createMemo(() => params.id || undefined)
 
     const list = createMemo(() =>
-      normalizeAgentList(data.location.agent.list({ directory: sdk().directory }) ?? []).filter(
+      normalizeAgentList(data.location.agent.list(sdk().ref) ?? []).filter(
         (item) => item.mode !== "subagent" && !item.hidden,
       ),
     )
@@ -339,7 +339,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
       onCleanup(
         retryCatalog({
           connected: () => serverSDK.connection.status() === "connected",
-          load: () => data.location.agent.sync({ directory }),
+          load: () => data.location.agent.sync(sdk().ref),
         }),
       )
     })
@@ -562,7 +562,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
         model: patch.model ?? current?.model,
       }
 
-      const targetDirectory = eventDirectory ?? current?.location?.directory
+      const targetDirectory = eventDirectory ?? current?.zone?.directory
 
       if (targetDirectory && pathKey(targetDirectory) !== pathKey(directory())) {
         const opened = acquireWorkspace(serverSDK.scope, targetDirectory, platform)
@@ -591,12 +591,12 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
     onCleanup(
       serverSDK.event.on("session.model.selected", (event) => {
         clearSwitchedModel(event.data.sessionID)
-        reconcile(event.data.sessionID, "model", { model: event.data.model }, event.location?.directory)
+        reconcile(event.data.sessionID, "model", { model: event.data.model }, event.zone?.directory)
       }),
     )
     onCleanup(
       serverSDK.event.on("session.agent.selected", (event) =>
-        reconcile(event.data.sessionID, "agent", { agent: event.data.agent }, event.location?.directory),
+        reconcile(event.data.sessionID, "agent", { agent: event.data.agent }, event.zone?.directory),
       ),
     )
     onCleanup(

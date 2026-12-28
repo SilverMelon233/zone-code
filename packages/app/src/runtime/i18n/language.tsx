@@ -289,15 +289,14 @@ export const { use: useLanguage, provider: LanguageProvider } = createSimpleCont
     const plural = (key: PluralKey, count: number, params?: Record<string, string | number | boolean>) =>
       pluralForm(key, pluralCategory(intl(), count), { ...params, count })
 
-    // "2 subagents · 1 script · 1 shell", or one group alone, as the iOS app's background-work capsule reads.
-    const activityGroups = (counts: { subagents: number; scripts?: number; shells: number }) =>
+    // "2 subagents · 1 shell", or one group alone, as the iOS app's background-work capsule reads.
+    const activityGroups = (counts: { subagents: number; shells: number }) =>
       [
         counts.subagents ? plural("session.activity.subagents", counts.subagents) : undefined,
-        counts.scripts ? plural("session.activity.scripts", counts.scripts) : undefined,
         counts.shells ? plural("session.activity.shells", counts.shells) : undefined,
       ].filter((group) => group !== undefined)
 
-    const activitySummary = (counts: { subagents: number; scripts?: number; shells: number }) =>
+    const activitySummary = (counts: { subagents: number; shells: number }) =>
       activityGroups(counts).reduceRight(
         (rest, group) => (rest ? t("session.activity.summary", { subagents: group, shells: rest }) : group),
         "",
@@ -320,7 +319,7 @@ export const { use: useLanguage, provider: LanguageProvider } = createSimpleCont
     }
 
     const activitySummaryRich = (
-      counts: { subagents: number; scripts?: number; shells: number },
+      counts: { subagents: number; shells: number },
       render: (label: string) => JSX.Element,
     ): JSX.Element =>
       activityGroups(counts).reduceRight<JSX.Element | undefined>(

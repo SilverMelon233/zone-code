@@ -127,7 +127,7 @@ const layer = Layer.effect(
       if (!(yield* fs.isDir(directory))) return yield* new DirectoryUnavailableError({ directory })
       if (current?.directory === directory) return current.get()
       const { Plugin } = yield* Effect.promise(() => import("./plugin.js"))
-      const context = yield* locations.contextEffect(Location.Ref.make({ directory }))
+      const context = yield* locations.contextEffect(Location.Ref.make({ zone: "worktree", directory }))
       yield* Context.get(context, Plugin.Service).awaitActivation
       return Context.get(context, WorktreeStrategies.Service).get()
     })

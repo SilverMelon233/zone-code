@@ -73,7 +73,7 @@ const instances = Layer.effect(
       ),
       LocationServiceMap.node.replace(Layer.succeed(LocationServiceMap.Service, map)),
       Instance.node.replace(
-        Layer.succeed(Instance.Service, { provide: (session) => Effect.provide(map.get(session.location)) }),
+        Layer.succeed(Instance.Service, { provide: (session) => Effect.provide(map.get(session.zone)) }),
       ),
     ]
     return map
@@ -111,7 +111,7 @@ const load = (directory: string) =>
       return { agents: yield* agents.list() }
     }).pipe(
       Effect.scoped,
-      Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory) }))),
+      Effect.provide(locations.get(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) }))),
     )
   })
 

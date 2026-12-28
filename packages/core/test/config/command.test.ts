@@ -29,7 +29,7 @@ import { ShellSelect } from "@zonecode/core/shell/select"
 import { Watcher } from "@zonecode/core/filesystem/watcher"
 import { emptyCredentialNode, emptyWellknownNode } from "../fixture/config-nodes"
 import { emptyConfigLayer, testLocationLayer } from "../fixture/mcp"
-import { location } from "../fixture/location"
+import { location, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "../fixture/location"
 import { tmpdir, tmpdirScoped } from "../fixture/tmpdir"
 import { tempGlobalLayer } from "../fixture/global"
 import { offlineModels } from "../fixture/models"
@@ -65,9 +65,7 @@ const it = testEffect(
       ShellSelect.node.replace(shellLayer),
       Global.node.replace(tempGlobalLayer),
       SessionExecution.node.replace(SessionExecution.noopLayer),
-      offlineModels,
-    ],
-  ),
+      offlineModels, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
 )
 const decode = Schema.decodeUnknownSync(Info)
 
@@ -500,15 +498,13 @@ describeNative("ConfigCommandPlugin native watcher", () => {
               Location.node.replace(
                 Layer.succeed(
                   Location.Service,
-                  Location.Service.of(location({ directory: AbsolutePath.make(path.join(tmp, "project")) })),
+                  Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(path.join(tmp, "project")) })),
                 ),
               ),
               Global.node.replace(Global.layerWith({ config: global, home: path.join(global, "home") })),
               ShellSelect.node.replace(shellLayer),
               Credential.node.replace(emptyCredentialNode),
-              WellKnown.node.replace(emptyWellknownNode),
-            ],
-          ),
+              WellKnown.node.replace(emptyWellknownNode), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
         ),
       )
     }),

@@ -13,7 +13,7 @@ import { Session } from "@zonecode/core/session"
 import { SessionContext } from "@zonecode/core/session/context"
 import type { SessionEvent } from "@zonecode/core/session/event"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
-import { tempLocationLayer } from "../fixture/location"
+import { tempLocationLayer, memoryWorkspaceNode, memoryWorkspaceProviderNode } from "../fixture/location"
 import { offlineModels } from "../fixture/models"
 import { testEffect } from "../lib/effect"
 import { host } from "./host"
@@ -21,8 +21,7 @@ import { host } from "./host"
 const it = testEffect(
   AppNodeBuilder.build(LayerNode.group([Session.node, Database.node, SessionContext.node, GoalPlugin.locksNode]), [
     Location.node.replace(tempLocationLayer),
-    offlineModels,
-  ]),
+    offlineModels, memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
 const sessionID = Session.ID.make("ses_goal_watchdog")
 // A subagent working for the goal Session, and the subagent's own subagent.

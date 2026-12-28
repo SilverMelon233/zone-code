@@ -42,6 +42,7 @@ import {
 
 export function SessionUIProvider(
   props: ParentProps<{
+    zone: string
     directory: string
     server: ServerConnection.Key
   }>,
@@ -235,7 +236,7 @@ export function SessionUIProvider(
 
   const [referenceMenu, setReferenceMenu] = createSignal<SessionReferenceMenuTarget>()
 
-  const providers = useProviders(directory)
+  const providers = useProviders(() => ({ zone: props.zone, directory: directory() }))
 
   // Turn diffs live in the routed tab's in-memory state, so they outlast timeline remounts and go when the tab closes.
   // A cached timeline keeps the source it had while routed, so a child keeps its tab's diffs after the tab returns to
@@ -304,7 +305,7 @@ export function SessionUIProvider(
       const meta = Option.getOrUndefined(decodeSecretMeta(match.metadata))
 
       if (!meta) return undefined
-      const sessionLocation = data.session.get(sid)?.location
+      const sessionLocation = data.session.get(sid)?.zone
 
       const pending: SecretRequestPending = {
         formID: match.id,
@@ -313,7 +314,7 @@ export function SessionUIProvider(
         reason: meta.reason,
         defaultScope: meta.defaultScope ?? (meta.projectID ? "project" : "global"),
         projectID: meta.projectID,
-        location: sessionLocation,
+        zone: sessionLocation,
       }
 
       return pending
@@ -331,7 +332,7 @@ export function SessionUIProvider(
           formID: input.formID,
           answer: { status: "saved", scope: input.scope },
         },
-        input.location,
+        input.zone,
       )
       showToast({
         variant: "success",
@@ -344,7 +345,7 @@ export function SessionUIProvider(
           sessionID: input.sessionID,
           formID: input.formID,
         },
-        input.location,
+        input.zone,
       )
     },
   }
@@ -356,7 +357,7 @@ export function SessionUIProvider(
         directory={directory()}
         sessionID={params.id}
         agents={settings.visibility.customAgents()}
-        flags={data.location.flags.list({ directory: directory() })}
+        flags={data.location.flags.list({ zone: props.zone, directory: directory() })}
         shellRunning={(id) => !!data.shell.get(id)}
         shellOutput={(input) => serverSDK.api.shell.output(input)}
         readMedia={(uri, mime, signal) => serverSDK.media.load(uri, mime, signal)}

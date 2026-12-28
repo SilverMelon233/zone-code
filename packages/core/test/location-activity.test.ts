@@ -22,7 +22,6 @@ import { SessionEvent } from "@zonecode/core/session/event"
 import { SessionRunner } from "@zonecode/core/session/runner/index"
 import { SessionTable } from "@zonecode/core/session/sql"
 import { SessionStore } from "@zonecode/core/session/store"
-import { Workspace } from "@zonecode/core/workspace"
 import { Document, Info } from "@zonecode/schema/config"
 import { ConfigExperimental } from "@zonecode/schema/config/experimental"
 import { trackSleeps } from "./lib/clock"
@@ -44,13 +43,13 @@ const locations = Layer.effect(
         // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
         Layer.mergeAll(
           Config.testLayer(
-            idleTimeouts.has(ref.workspaceID ?? "")
+            idleTimeouts.has(ref.zone)
               ? [
                   new Document({
                     type: "document",
                     info: new Info({
                       experimental: new ConfigExperimental.Info({
-                        location_idle_timeout: idleTimeouts.get(ref.workspaceID ?? ""),
+                        location_idle_timeout: idleTimeouts.get(ref.zone),
                       }),
                     }),
                   }),
@@ -61,7 +60,7 @@ const locations = Layer.effect(
             Location.Service,
             Location.Service.of({
               directory: ref.directory,
-              workspaceID: ref.workspaceID,
+              zone: ref.zone,
               project: { id: Project.ID.global, directory: ref.directory, canonical: ref.directory },
             }),
           ),
@@ -129,8 +128,8 @@ describe("LocationActivity eviction", () => {
         const execution = yield* SessionExecution.Service
         const store = yield* SessionStore.Service
         const sessionIDs = Array.from({ length: count }, (_, index) => Session.ID.make(`ses_waiting_question_${index}`))
-        const ref = LocationServiceMap.canonical({ directory: AbsolutePath.make("/project") })
-        const idle = Location.Ref.make({ directory: ref.directory, workspaceID: Workspace.ID.make("wrk_idle") })
+        const ref = LocationServiceMap.canonical({ zone: "test", directory: AbsolutePath.make("/project") })
+        const idle = Location.Ref.make({ zone: "idle", directory: ref.directory })
         yield* db
           .insert(ProjectTable)
           .values({ id: Project.ID.global, worktree: ref.directory, sandboxes: [] })
@@ -142,6 +141,7 @@ describe("LocationActivity eviction", () => {
             sessionIDs.map((sessionID) => ({
               id: sessionID,
               project_id: Project.ID.global,
+              workspace_id: "zone:test" as any,
               slug: "question",
               directory: ref.directory,
               title: "Waiting question",
@@ -205,8 +205,8 @@ describe("LocationActivity eviction", () => {
         const sessionID = Session.ID.make("ses_background_job")
         // The other side of the subagent is unknown, so only the owner's location can keep the graph.
         const missing = Session.ID.make("ses_missing")
-        const ref = LocationServiceMap.canonical({ directory: AbsolutePath.make("/project") })
-        const idle = Location.Ref.make({ directory: ref.directory, workspaceID: Workspace.ID.make("wrk_idle") })
+        const ref = LocationServiceMap.canonical({ zone: "test", directory: AbsolutePath.make("/project") })
+        const idle = Location.Ref.make({ zone: "idle", directory: ref.directory })
         yield* db
           .insert(ProjectTable)
           .values({ id: Project.ID.global, worktree: ref.directory, sandboxes: [] })
@@ -217,6 +217,7 @@ describe("LocationActivity eviction", () => {
           .values({
             id: sessionID,
             project_id: Project.ID.global,
+            workspace_id: "zone:test" as any,
             slug: "background",
             directory: ref.directory,
             title: "Background job",
@@ -264,20 +265,20 @@ describe("LocationActivity eviction", () => {
     it.effect(`honors experimental.location_idle_timeout = ${JSON.stringify(timeout)}`, () =>
       Effect.gen(function* () {
         const map = yield* LocationServiceMap.Service
-        const workspaceID = Workspace.ID.make(`wrk_timeout_${String(timeout).replace(" ", "_")}`)
-        idleTimeouts.set(workspaceID, timeout === false ? false : Duration.fromInputUnsafe(timeout))
-        yield* Effect.addFinalizer(() => Effect.sync(() => idleTimeouts.delete(workspaceID)))
-        const configured = Location.Ref.make({ directory: AbsolutePath.make("/project"), workspaceID })
-        const fallback = Location.Ref.make({ directory: AbsolutePath.make("/project") })
+        const zone = `timeout-${String(timeout).replace(" ", "-")}`
+        idleTimeouts.set(zone, timeout === false ? false : Duration.fromInputUnsafe(timeout))
+        yield* Effect.addFinalizer(() => Effect.sync(() => idleTimeouts.delete(zone)))
+        const configured = Location.Ref.make({ zone, directory: AbsolutePath.make("/project") })
+        const fallback = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") })
         yield* Location.Service.pipe(Effect.provide(map.get(configured)), Effect.scoped)
         yield* Location.Service.pipe(Effect.provide(map.get(fallback)), Effect.scoped)
 
         yield* TestClock.adjust("1 minute")
         yield* TestClock.adjust(after)
         const cached = yield* map.keys
-        expect(cached.some((ref) => ref.workspaceID === workspaceID)).toBe(!evicted)
+        expect(cached.some((ref) => ref.zone === zone)).toBe(!evicted)
         // Locations without the setting keep the 60 minute default.
-        expect(cached.some((ref) => ref.workspaceID === undefined)).toBe(
+        expect(cached.some((ref) => ref.zone === fallback.zone)).toBe(
           Duration.toMinutes(Duration.fromInputUnsafe(after)) < 60,
         )
       }),
@@ -287,7 +288,7 @@ describe("LocationActivity eviction", () => {
     Effect.gen(function* () {
       const bus = yield* Bus.Service
       const map = yield* LocationServiceMap.Service
-      const raw = Location.Ref.make({ directory: AbsolutePath.make("/project") })
+      const raw = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") })
       const ref = LocationServiceMap.canonical(raw)
 
       yield* Location.Service.pipe(Effect.provide(map.get(raw)), Effect.scoped)
@@ -298,7 +299,7 @@ describe("LocationActivity eviction", () => {
       yield* bus.publish(
         SessionEvent.Execution.Started,
         { sessionID: Session.ID.make("ses_activity") },
-        { location: raw },
+        { zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }) },
       )
 
       yield* TestClock.adjust("32 minutes")
@@ -342,7 +343,7 @@ describe("LocationActivity eviction", () => {
         expect(sleeps.pending()).toBe(0)
         expect(sleeps.total()).toBe(0)
 
-        const ref = LocationServiceMap.canonical({ directory: AbsolutePath.make("/idle-check") })
+        const ref = LocationServiceMap.canonical({ zone: "test", directory: AbsolutePath.make("/idle-check") })
         yield* Location.Service.pipe(Effect.provide(map.get(ref)), Effect.scoped)
         yield* Effect.yieldNow
         expect(sleeps.pending()).toBe(1)

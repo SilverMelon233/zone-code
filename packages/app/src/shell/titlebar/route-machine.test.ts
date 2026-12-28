@@ -230,7 +230,7 @@ describe("route tab sync", () => {
   })
 
   test("a draft route remembers its draft tab", () => {
-    const draft = { type: "draft" as const, draftID: "draft", server, directory: "/project" }
+    const draft = { type: "draft" as const, draftID: "draft", server, zone: "project", directory: "/project" }
 
     const result = transitionRouteTab(
       INITIAL_ROUTE_TAB_STATE,

@@ -4,32 +4,13 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSchema, OpenAp
 import { ServiceUnavailableError } from "../errors.js"
 
 export const LocationQuery = Schema.Struct({
-  location: Schema.optional(
-    Schema.Struct({
-      directory: Schema.optional(Schema.String).annotate({ description: "Absolute path of the directory." }),
-      workspaceID: Schema.optional(Schema.String).annotate({
-        description: "Workspace placement (wrk_zone_<agent>). Combined with directory it selects the agent environment.",
-      }),
-    }),
-  ).annotateKey({
-    description:
-      "Location to run the request in, sent as location[directory]. Omit to use the server's default location.",
+  zone: Schema.optional(Schema.String).annotate({
+    description: "Zone to run the request in, for example zone001. Omit to use the server's default zone.",
   }),
-}).annotate({ identifier: "LocationQuery" })
+}).annotate({ identifier: "ZoneQuery" })
 
 export const locationQueryOpenApi = OpenApi.annotations({
-  transform: (operation) => {
-    const parameters = operation.parameters
-    if (!Array.isArray(parameters)) return operation
-    return {
-      ...operation,
-      parameters: parameters.map((parameter) =>
-        parameter?.name === "location" && parameter?.in === "query"
-          ? { ...parameter, style: "deepObject", explode: true }
-          : parameter,
-      ),
-    }
-  },
+  transform: (operation) => operation,
 })
 
 // Middleware is applied per endpoint: reload acts on every loaded location and

@@ -184,7 +184,7 @@ function PendingSecretCard(props: {
         value: secretValue,
         scope: chosenScope,
         projectID: chosenScope === "project" ? props.request.projectID : undefined,
-        location: props.request.location,
+        zone: props.request.zone,
       }),
     ).then(
       () => {
@@ -204,7 +204,7 @@ function PendingSecretCard(props: {
       data.secretRequest!.dismiss({
         formID: props.request.formID,
         sessionID: props.request.sessionID,
-        location: props.request.location,
+        zone: props.request.zone,
       }),
     ).then(
       () => {

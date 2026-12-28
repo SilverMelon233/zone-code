@@ -20,7 +20,7 @@ import { ProjectOptions } from "./project-options"
 import { SettingsList } from "@/settings/list"
 import { SettingsRow } from "@/settings/row"
 import { createEditProjectModel } from "./project-model"
-import { ZoneQuotaEditor, zoneNameFromHome } from "@/workspaces/zone-limits"
+import { ZoneQuotaEditor } from "@/workspaces/zone-limits"
 import "./project.css"
 
 export const SettingsProjectGeneral: Component<{
@@ -167,7 +167,7 @@ export const SettingsProjectGeneral: Component<{
 
           <AutoAcceptPermissionsSetting project={props.project} server={props.server} />
 
-          <Show when={zoneNameFromHome(props.project.worktree)}>
+          <Show when={props.project.zone}>
             {(name) => (
               <SettingsRow
                 title={language.t("zone.limits.editTitle", { name: name() })}

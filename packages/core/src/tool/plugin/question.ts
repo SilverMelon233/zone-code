@@ -3,7 +3,6 @@ export * as QuestionTool from "./question.js"
 import type { Context } from "@zonecode/plugin/effect/plugin"
 import { ToolFailure } from "@zonecode/ai/effect"
 import { Effect, Schema } from "effect"
-import { CodeModeTool } from "../../codemode/tool.js"
 import { Form } from "../../form.js"
 import { Permission } from "../../permission.js"
 import { Question } from "@zonecode/schema/question"
@@ -56,7 +55,6 @@ export const Plugin = {
       .transform((editor) =>
         editor.add({
           name,
-          options: { codemode: false },
           description,
           input: Input,
           output: Output,
@@ -69,15 +67,14 @@ export const Plugin = {
               })
               .pipe(
                 Effect.mapError((error) => new ToolFailure({ message: "Permission denied: question", error })),
-                Effect.andThen(CodeModeTool.Parent),
-                Effect.andThen((parent) =>
+                Effect.andThen(() =>
                   forms
                     .ask({
                       sessionID: context.sessionID,
                       title: "Questions",
                       metadata: {
                         kind: "question",
-                        tool: { messageID: context.messageID, id: parent ?? context.id },
+                        tool: { messageID: context.messageID, id: context.id },
                       },
                       fields: [
                         toField(input.questions[0], 0),

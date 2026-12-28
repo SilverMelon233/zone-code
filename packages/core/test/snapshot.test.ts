@@ -13,6 +13,7 @@ import { Snapshot } from "@zonecode/core/snapshot"
 import { Hash } from "@zonecode/util/hash"
 import { withTempDir } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
+import { localWorkspaceConnector } from "./fixture/location"
 
 describe.concurrent("Snapshot", () => {
   testEffect(Layer.empty).live("keeps lazy repository discovery after the first caller is interrupted", () =>
@@ -25,10 +26,10 @@ describe.concurrent("Snapshot", () => {
           await initGit(project)
         })
 
-        const git = yield* Git.Service.pipe(Effect.provide(AppNodeBuilder.build(Git.node)))
+        const git = yield* Git.Service.pipe(Effect.provide(AppNodeBuilder.build(Git.node, [localWorkspaceConnector])))
         const location = yield* Location.Service.pipe(
           Effect.provide(
-            AppNodeBuilder.build(Location.boundNode(Location.Ref.make({ directory: AbsolutePath.make(project) }))),
+            AppNodeBuilder.build(Location.boundNode(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(project) })), [localWorkspaceConnector]),
           ),
         )
         const started = yield* Deferred.make<void>()
@@ -55,8 +56,7 @@ describe.concurrent("Snapshot", () => {
         const layer = AppNodeBuilder.build(Snapshot.node, [
           Location.node.replace(Layer.succeed(Location.Service, location)),
           Global.node.replace(Global.layerWith({ data: tmp.path, config: path.join(tmp.path, "config") })),
-          Git.node.replace(Layer.succeed(Git.Service, instrumented)),
-        ])
+          Git.node.replace(Layer.succeed(Git.Service, instrumented)), localWorkspaceConnector ])
 
         yield* Effect.gen(function* () {
           const snapshot = yield* Snapshot.Service
@@ -107,10 +107,9 @@ describe.concurrent("Snapshot", () => {
               Effect.provide(
                 AppNodeBuilder.build(Snapshot.node, [
                   Location.node.replace(
-                    Location.boundNode(Location.Ref.make({ directory: AbsolutePath.make(directory) })),
+                    Location.boundNode(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) })),
                   ),
-                  Global.node.replace(Global.layerWith({ data: store, config: path.join(store, "config"), home })),
-                ]),
+                  Global.node.replace(Global.layerWith({ data: store, config: path.join(store, "config"), home })), localWorkspaceConnector ]),
               ),
             )
 
@@ -476,18 +475,11 @@ describe.concurrent("Snapshot", () => {
           expect(yield* capture(project)).toBeDefined()
           expect(yield* capture(linked)).toBeDefined()
 
-          const projectID = yield* Effect.gen(function* () {
-            return (yield* Location.Service).project.id
-          }).pipe(
-            Effect.provide(
-              AppNodeBuilder.build(Location.boundNode(Location.Ref.make({ directory: AbsolutePath.make(project) }))),
-            ),
-          )
           expect(
-            yield* Effect.promise(() => fs.stat(path.join(tmp.path, "snapshot", projectID, Hash.fast(project)))),
+            yield* Effect.promise(() => fs.stat(path.join(tmp.path, "snapshot", "test", Hash.fast(project)))),
           ).toBeDefined()
           expect(
-            yield* Effect.promise(() => fs.stat(path.join(tmp.path, "snapshot", projectID, Hash.fast(linked)))),
+            yield* Effect.promise(() => fs.stat(path.join(tmp.path, "snapshot", "test", Hash.fast(linked)))),
           ).toBeDefined()
         }),
       ),
@@ -506,14 +498,13 @@ describe.concurrent("Snapshot", () => {
 
         const location = yield* Location.Service.pipe(
           Effect.provide(
-            AppNodeBuilder.build(Location.boundNode(Location.Ref.make({ directory: AbsolutePath.make(project) }))),
+            AppNodeBuilder.build(Location.boundNode(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(project) })), [localWorkspaceConnector]),
           ),
         )
         const layer = AppNodeBuilder.build(Snapshot.node, [
           Location.node.replace(Layer.succeed(Location.Service, location)),
           Global.node.replace(Global.layerWith({ data: tmp.path, config: path.join(tmp.path, "config") })),
-          Environment.node.replace(Layer.succeed(Environment.Service, Environment.bare())),
-        ])
+          Environment.node.replace(Layer.succeed(Environment.Service, Environment.bare())), localWorkspaceConnector ])
 
         yield* Effect.gen(function* () {
           const snapshot = yield* Snapshot.Service
@@ -532,9 +523,8 @@ describe.concurrent("Snapshot", () => {
 
 function snapshotLayer(data: string, directory: string) {
   return AppNodeBuilder.build(Snapshot.node, [
-    Location.node.replace(Location.boundNode(Location.Ref.make({ directory: AbsolutePath.make(directory) }))),
-    Global.node.replace(Global.layerWith({ data, config: path.join(data, "config") })),
-  ])
+    Location.node.replace(Location.boundNode(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) }))),
+    Global.node.replace(Global.layerWith({ data, config: path.join(data, "config") })), localWorkspaceConnector ])
 }
 
 function snapshotDirectory(data: string) {

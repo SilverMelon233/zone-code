@@ -2,13 +2,11 @@ export * as CancelTool from "./cancel.js"
 
 import type { Context } from "@zonecode/plugin/effect/plugin"
 import { Effect, Option, Schema } from "effect"
-import { Flag } from "../../flag.js"
 import { Job } from "../../job.js"
 import type { JobList } from "../../job/list.js"
 import { Session } from "../../session.js"
 import { SessionStopTree } from "../../session/stop-tree.js"
 import { SessionBackground } from "../../session/background.js"
-import { CodeModeAgents } from "../../codemode/agents.js"
 
 export const name = "cancel"
 
@@ -34,7 +32,6 @@ export const Plugin = {
   effect: Effect.fn("CancelTool.Plugin")(function* (ctx: Context) {
     const jobs = yield* Job.Service
     const sessions = yield* Session.Service
-    const flags = yield* Flag.Service
     const { stopTree } = SessionStopTree.make(sessions, jobs)
 
     // Only the caller's own running work; another session's jobs read as missing.
@@ -53,8 +50,6 @@ export const Plugin = {
       const found = yield* sessions.get(sessionID.value).pipe(Effect.option)
       if (Option.isNone(found) || found.value.parentID !== callerID) return "missing" as const
       const child = found.value
-      // An agent() worker belongs to its script.
-      if (CodeModeAgents.sessionMarker(child.id, child.metadata) !== undefined) return "missing" as const
       const active = yield* sessions.active
       const lookup = {
         get: (id: Session.ID) => sessions.get(id).pipe(Effect.option, Effect.map(Option.getOrUndefined)),
@@ -87,13 +82,11 @@ export const Plugin = {
 
     yield* ctx.tool
       .transform((editor) => {
-        if (!flags.current().full_codemode.enabled) return
         editor.add({
           name,
           description,
           input: Input,
           output: Schema.String,
-          options: { codemode: false },
           execute: (input, context) =>
             Effect.gen(function* () {
               // Read per id: an earlier id's stop can take a while, and work finishes meanwhile.

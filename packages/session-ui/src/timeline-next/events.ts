@@ -1,7 +1,6 @@
 import type { SessionMessageAssistantTool, SessionMessageInfo } from "@zonecode/client/promise"
 import { Option, Schema } from "effect"
 import { currentToolInput, currentToolMetadata } from "../message/current-tool-state"
-import { repeatCountOf } from "./codemode"
 import { toolRule } from "./rules"
 
 export type TimelineEventKind = "subagent" | "shell"
@@ -52,15 +51,12 @@ export function toolEvent(tool: SessionMessageAssistantTool): TimelineEvent | un
   const metadata = currentToolMetadata(tool)
   const followUp = kind === "subagent" ? Option.getOrUndefined(decodeText(input.sessionID)) : undefined
 
-  const count = repeatCountOf(metadata)
-
   const item = {
     kind,
     title: Option.getOrUndefined(decodeText(kind === "shell" ? input.command : input.description)),
     agent: kind === "subagent" ? Option.getOrUndefined(decodeText(input.agent ?? input.subagent_type)) : undefined,
     sessionID: kind === "subagent" ? (Option.getOrUndefined(decodeText(metadata.sessionID)) ?? followUp) : undefined,
     shellID: kind === "shell" ? Option.getOrUndefined(decodeText(metadata.shellID)) : undefined,
-    count,
   } as const
 
   if (state.status === "running") return { ...item, verb: followUp ? "updated" : "started", failed: false }

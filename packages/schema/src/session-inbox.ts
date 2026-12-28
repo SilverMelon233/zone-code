@@ -40,7 +40,7 @@ export const CompactionPayload = Schema.Struct({}).annotate({ identifier: "Sessi
 
 export interface MovePayload extends Schema.Schema.Type<typeof MovePayload> {}
 export const MovePayload = Schema.Struct({
-  location: Location.Ref,
+  zone: Location.Ref,
   projectID: Project.ID,
   subpath: RelativePath.pipe(optional),
 }).annotate({ identifier: "Session.Inbox.MovePayload" })

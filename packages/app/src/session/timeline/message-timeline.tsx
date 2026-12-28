@@ -4,7 +4,6 @@ import { abort } from "@zonecode/util/abort"
 import { createAnimatedPresence } from "@/runtime/animated-presence"
 import type { SessionMessageUser } from "@zonecode/client/promise"
 import type { SessionUserActions } from "@zonecode/session-ui/actions"
-import { useData } from "@zonecode/session-ui/context"
 import { Button } from "@zonecode/ui/button"
 import { Icon } from "@zonecode/ui/icon"
 import { IconButton } from "@zonecode/ui/icon-button"
@@ -106,28 +105,19 @@ type MessageTimelineProps = {
 export function MessageTimeline(props: MessageTimelineProps) {
   const settings = useSettings()
 
-  // The New timeline experiment (and its flattened Code Mode layout) builds its own projection and rows, so toggling
-  // either mounts the timeline again.
+  // The New timeline experiment builds its own projection and rows, so toggling it mounts the timeline again.
   return (
-    <Show
-      when={settings.general.newTimeline() ? (settings.general.newCodeModeTimeline() ? "flatten" : "next") : false}
-      keyed
-      fallback={<MountedTimeline {...props} next={false} flattenCodeMode={false} />}
-    >
-      {(mode) => <MountedTimeline {...props} next flattenCodeMode={mode === "flatten"} />}
+    <Show when={settings.general.newTimeline()} keyed fallback={<MountedTimeline {...props} next={false} />}>
+      <MountedTimeline {...props} next />
     </Show>
   )
 }
 
-function MountedTimeline(props: MessageTimelineProps & { next: boolean; flattenCodeMode: boolean }) {
-  const data = useData()
-
+function MountedTimeline(props: MessageTimelineProps & { next: boolean }) {
   const controller = createTimelineController({
     session: props.session,
     active: () => props.active !== false,
     next: props.next,
-    scriptDiffs: () => data.flag("full_codemode"),
-    flattenCodeMode: () => props.flattenCodeMode,
   })
 
   const tail = props.follow.following() ? controller.data.projection.rows().at(-1) : undefined
@@ -153,7 +143,6 @@ function MountedTimeline(props: MessageTimelineProps & { next: boolean; flattenC
 function MessageTimelineView(
   props: MessageTimelineProps & {
     next: boolean
-    flattenCodeMode: boolean
     data: TimelineController["data"]
     action: TimelineController["action"]
     title: TimelineController["title"]
@@ -173,7 +162,7 @@ function MessageTimelineView(
   const parentTitle = props.data.parentTitle
   const childTitle = props.data.childTitle
   const projection = props.data.projection
-  const sessionDirectory = createMemo(() => props.session.data.info()?.location.directory ?? sdk().directory)
+  const sessionDirectory = createMemo(() => props.session.data.info()?.zone.directory ?? sdk().directory)
 
   const project = createMemo(() => {
     const session = props.session.data.info()
@@ -199,7 +188,7 @@ function MessageTimelineView(
       const directory = project?.worktree
 
       if (!directory) return
-      void data.location.vcs.sync({ directory }).catch(() => undefined)
+      void data.location.vcs.sync({ zone: project?.zone ?? sdk().zone, directory }).catch(() => undefined)
     },
   )
   const turnPadding = () => "px-4 md:px-6"
@@ -220,7 +209,7 @@ function MessageTimelineView(
     sessionKey: () => `${server.key}/${props.data.sessionID()}`,
     // Each timeline measures and opens its own rows, so they keep separate caches.
     presentationKey: () =>
-      `${props.next ? (props.flattenCodeMode ? "next-cm:" : "next:") : ""}${JSON.stringify(props.data.timelineDetail())}`,
+      `${props.next ? "next:" : ""}${JSON.stringify(props.data.timelineDetail())}`,
     keepsDisclosure: props.next,
     projection,
     showHeader,
@@ -367,12 +356,7 @@ function MessageTimelineView(
     revealPart: virtualized.revealPart,
   }
 
-  const nextRenderer = props.next
-    ? createNextTimelineRowRenderer({
-        ...rowInput,
-        flattenCodeMode: () => props.flattenCodeMode,
-      })
-    : undefined
+  const nextRenderer = props.next ? createNextTimelineRowRenderer(rowInput) : undefined
 
   const rowRenderer =
     nextRenderer ??

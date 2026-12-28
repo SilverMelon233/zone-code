@@ -72,10 +72,6 @@ export const labelGroups = {
     tool("s1", "shell", "error", { command: "false" }),
     tool("e1", "edit", "error", { path: "/repo/a.ts", oldString: "a", newString: "b" }),
   ],
-  skills: [
-    tool("k1", "skill", "completed", { name: "review" }),
-    tool("k2", "skill", "completed", { name: "simplify" }),
-  ],
   "v1 tool names": [
     tool("b1", "bash", "completed", { command: "ls" }),
     tool(

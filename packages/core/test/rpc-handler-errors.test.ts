@@ -4,13 +4,12 @@ import { Location } from "@zonecode/core/location"
 import { Rpc } from "@zonecode/core/rpc"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Effect, Layer, Logger, Schema } from "effect"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { testEffect } from "./lib/effect"
 
 const it = testEffect(
   AppNodeBuilder.build(Rpc.node, [
-    Location.node.replace(Layer.succeed(Location.Service, location({ directory: AbsolutePath.make("/rpc-project") }))),
-  ]),
+    Location.node.replace(Layer.succeed(Location.Service, location({ zone: "test", directory: AbsolutePath.make("/rpc-project") }))), localWorkspaceConnector ]),
 )
 const Broken = Rpc.define({
   id: "broken",

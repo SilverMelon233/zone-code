@@ -27,15 +27,15 @@ import { ConfigNormalize } from "@zonecode/core/config/normalize"
 import { ConfigObservers } from "@zonecode/core/config/plugin/observers"
 import { Document, Event, Info } from "@zonecode/schema/config"
 import { EventManifest } from "@zonecode/schema/event-manifest"
-import { Workspace } from "@zonecode/schema/workspace"
 import { host } from "./plugin/host"
 import { initRepo } from "./fixture/git"
 import { tmpdir, tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
+import { localWorkspaceConnector } from "./fixture/location"
 
 class Fixture extends Context.Service<Fixture, Effect.Success<ReturnType<typeof makeFixture>>>()("WorktreeFixture") {}
 
-const infrastructure = AppNodeBuilder.build(LayerNode.group([Project.node, Database.node, Bus.node]))
+const infrastructure = AppNodeBuilder.build(LayerNode.group([Project.node, Database.node, Bus.node]), [localWorkspaceConnector])
 const it = testEffect(
   Layer.unwrap(
     Effect.gen(function* () {
@@ -58,8 +58,7 @@ function worktreeLayer(
   database: Database.Interface,
   bus: Bus.Interface,
   data: string,
-  workspaceID?: Workspace.ID,
-) {
+  ) {
   return AppNodeBuilder.build(
     LayerNode.group([Worktree.node, WorktreeStrategies.node, Git.node, FSUtil.node, Location.node, Global.node]),
     [
@@ -69,15 +68,9 @@ function worktreeLayer(
       Location.node.replace(
         Layer.succeed(
           Location.Service,
-          Location.Service.of({
-            directory,
-            workspaceID,
-            project: { id: projectID, directory, canonical: directory },
-          }),
+          Location.Service.of({ zone: "test", directory, project: { id: projectID, directory, canonical: directory } }),
         ),
-      ),
-    ],
-  ).pipe(Layer.fresh)
+      ), localWorkspaceConnector ]).pipe(Layer.fresh)
 }
 
 function abs(input: string) {
@@ -839,7 +832,6 @@ describe.concurrent("Worktree", () => {
           database,
           bus,
           input.root.path,
-          Workspace.ID.make("wrk_remote"),
         ),
       )
       const worktrees = Context.get(context, Worktree.Service)
@@ -985,7 +977,7 @@ describe.concurrent("Worktree", () => {
           }),
         ])
         yield* ConfigObservers.worktree.effect(host()).pipe(
-          Effect.provideService(Location.Service, { directory: nested, project }),
+          Effect.provideService(Location.Service, { zone: "test", directory: nested, project }),
           Effect.provideService(Global.Service, { ...global, home }),
         )
         const name = `task-${item.mode}`
@@ -1018,8 +1010,7 @@ describe.concurrent("Worktree", () => {
       const layer = AppNodeBuilder.build(Worktree.node, [
         Database.node.replace(Layer.succeed(Database.Service, database)),
         Bus.node.replace(Layer.succeed(Bus.Service, bus)),
-        EnvironmentHost.node.replace(EnvironmentHost.unavailableLayer),
-      ])
+        EnvironmentHost.node.replace(EnvironmentHost.unavailableLayer), localWorkspaceConnector ])
 
       yield* Effect.gen(function* () {
         const worktrees = yield* Worktree.Service

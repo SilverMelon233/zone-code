@@ -384,7 +384,7 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
 
     invalidateSessionLists()
 
-    notifySessionTabsRemoved({ server: server.key, directory: info.location.directory, sessionIDs: [info.id] })
+    notifySessionTabsRemoved({ server: server.key, directory: info.zone.directory, sessionIDs: [info.id] })
   }
 
   const copyProjectID = async () => {

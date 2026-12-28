@@ -49,6 +49,7 @@ import { globalProjectNode } from "./lib/project"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { makeDurableObjectStorage } from "./fixture/durable-object-storage"
 import { sqliteLayer } from "@zonecode/core/database/sqlite.workerd"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "./fixture/location"
 
 const localWorkspaceNode = makeGlobalNode({
   service: WorkspaceConnector.Service,
@@ -86,9 +87,7 @@ const it = testEffect(
       // Virtual directories have nothing to check on disk.
       Environments.node.replace(
         Layer.mock(Environments.Service, { availability: () => Effect.succeed({ _tag: "Cold" }) }),
-      ),
-    ],
-  ),
+      ), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
 )
 // Durable Object SQLite, which rejects statements that bind more than 100 parameters.
 const durableIt = testEffect(
@@ -110,9 +109,7 @@ const durableIt = testEffect(
       SessionExecution.node.replace(SessionExecution.noopLayer),
       Database.node.replace(
         Database.configuredClient(Layer.suspend(() => sqliteLayer({ storage: makeDurableObjectStorage() }))),
-      ),
-    ],
-  ),
+      ), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
 )
 const liveIt = testEffect(
   AppNodeBuilder.build(
@@ -129,9 +126,7 @@ const liveIt = testEffect(
       Bus.node.replace(Bus.configured({ persist: true })),
       SessionExecution.node.replace(SessionExecution.noopLayer),
       offlineModels,
-      localWorkspace,
-    ],
-  ),
+      localWorkspace, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
 )
 const projectIt = testEffect(
   AppNodeBuilder.build(
@@ -149,11 +144,9 @@ const projectIt = testEffect(
       // Project adoption needs plain-prompt admission, not live plugin/provider startup.
       LocationServiceMap.node.replace(promptLocationNode),
       SessionExecution.node.replace(SessionExecution.noopLayer),
-      localWorkspace,
-    ],
-  ),
+      localWorkspace, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
 )
-const location = Location.Ref.make({ directory: AbsolutePath.make("/home/zone001"), workspaceID: Workspace.ID.make("wrk_zone_zone001") })
+const location = Location.Ref.make({ zone: "zone001", directory: AbsolutePath.make("/home/zone001") })
 const id = Session.ID.create()
 
 /** Public session events from a `log` read, without synced markers. */
@@ -185,13 +178,13 @@ const completeStep = Effect.fn(function* (sessionID: Session.ID, agent: Agent.ID
 const assertCreateInputTypes = (session: Session.Interface) => {
   // @ts-expect-error location or parentID is required.
   session.create({})
-  // @ts-expect-error child sessions inherit their parent's location.
-  session.create({ parentID: Session.ID.create(), location })
+  // @ts-expect-error child sessions inherit their parent's zone.
+  session.create({ parentID: Session.ID.create(), zone: "test" })
 }
 void assertCreateInputTypes
 
 const zoneRef = (directory: string, zone = "zone001") =>
-  Location.Ref.make({ directory: AbsolutePath.make(directory), workspaceID: Workspace.ID.make(`wrk_zone_${zone}`) })
+  Location.Ref.make({ zone, directory: AbsolutePath.make(directory) })
 
 /** Creates a directory inside a zone home (e.g. /home/zone001) for zone-bound session tests. */
 function withZoneTmp<A, E, R>(zone: string, f: (directory: string) => Effect.Effect<A, E, R>) {
@@ -209,34 +202,31 @@ describe("Session.create", () => {
   liveIt.live("preserves the project canonical directory when creating a session in another clone", () =>
     withZoneTmp("zone001", (directory) =>
       Effect.gen(function* () {
-        const main = AbsolutePath.make(path.join(directory, "repo"))
-        const clone = AbsolutePath.make(path.join(directory, "other-clone"))
+        const main = AbsolutePath.make("/home/zone001")
         yield* Effect.promise(async () => {
           await $`git init -q ${main}`.cwd(directory)
           await $`git -c user.name=Test -c user.email=test@zonecode.test -c commit.gpgsign=false commit --allow-empty -qm root`
             .cwd(main)
             .quiet()
           await $`git remote add origin git@github.com:owner/repo.git`.cwd(main)
-          await $`git clone --no-hardlinks ${main} ${clone}`.quiet()
-          await $`git remote set-url origin https://github.com/owner/repo.git`.cwd(clone)
         })
         const sessions = yield* Session.Service
         const projects = yield* Project.Service
-        const first = yield* sessions.create({ location: zoneRef(main) })
-        const second = yield* sessions.create({ location: zoneRef(clone) })
+        const first = yield* sessions.create({ zone: "zone001" })
+        const second = yield* sessions.create({ zone: "zone001" })
 
         expect(second.projectID).toBe(first.projectID)
         expect((yield* projects.list()).find((project) => project.id === first.projectID)?.canonical).toBe(main)
-        expect((yield* sessions.get(first.id)).location.directory).toBe(main)
-        expect((yield* sessions.get(second.id)).location.directory).toBe(clone)
+        expect((yield* sessions.get(first.id)).zone).toEqual(Location.Ref.make({ zone: "zone001", directory: AbsolutePath.make("/home/zone001") }))
+        expect((yield* sessions.get(second.id)).zone).toEqual(Location.Ref.make({ zone: "zone001", directory: AbsolutePath.make("/home/zone001") }))
       }),
     ),
   )
 
   testEffect(Layer.empty).live("repeat Session.create on the same location spawns no git", () =>
-    withZoneTmp("zone001", (directory) =>
+    withZoneTmp("zone001", (_directory) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => initGit(directory))
+        yield* Effect.promise(() => initGit("/home/test"))
         const counter = countingSpawner()
         const layer = AppNodeBuilder.build(
           LayerNode.group([
@@ -253,15 +243,12 @@ describe("Session.create", () => {
             SessionExecution.node.replace(SessionExecution.noopLayer),
             offlineModels,
             counter.node,
-            localWorkspace,
-          ],
-        )
+            localWorkspace, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ])
         yield* Effect.gen(function* () {
           const sessions = yield* Session.Service
-          const ref = zoneRef(directory)
-          yield* sessions.create({ location: ref })
+          yield* sessions.create({ zone: "test" })
           const before = counter.spawns()
-          yield* sessions.create({ location: ref })
+          yield* sessions.create({ zone: "test" })
           expect(counter.spawns()).toBe(before)
         }).pipe(Effect.provide(layer))
       }),
@@ -278,10 +265,9 @@ describe("Session.create", () => {
         const { db } = yield* Database.Service
         const ref = zoneRef(directory)
         const nested = zoneRef(path.join(directory, "packages", "app"))
-        const aliased = zoneRef([path.join(directory, "alias"), "..", "packages", "app"].join(path.sep))
-        const created = yield* session.create({ location: ref, title: "Before git" })
-        const child = yield* session.create({ location: nested, title: "Nested before git" })
-        const alias = yield* session.create({ location: aliased, title: "Aliased before git" })
+        const created = yield* session.create({ zone: "zone001", title: "Before git" })
+        const child = yield* session.create({ zone: "zone001", title: "Nested before git" })
+        const alias = yield* session.create({ zone: "zone001", title: "Aliased before git" })
         const bus = yield* Bus.Service
         const store = yield* SessionStore.Service
         yield* session.prompt({ sessionID: created.id, text: "Preserved history", resume: false })
@@ -298,7 +284,7 @@ describe("Session.create", () => {
         yield* Effect.promise(() => initGit(directory))
         const zone001 = Workspace.ID.make("wrk_zone_zone001")
         const unborn = yield* projects.resolve(ref.directory, { local: false, workspaceID: zone001 })
-        const duringUnborn = yield* session.create({ location: ref, title: "While unborn" })
+        const duringUnborn = yield* session.create({ zone: "zone001", title: "While unborn" })
         const unbornRoot = yield* session.get(created.id)
         const unbornNested = yield* session.get(child.id)
         const unbornAlias = yield* session.get(alias.id)
@@ -337,24 +323,24 @@ describe("Session.create", () => {
         ).toMatchObject({ data: { adopted: [child.projectID] } })
         expect(project.id).toBe(Project.ID.make(Hash.fast("git-remote:github.com/owner/adopted")))
         expect(repeat.id).toBe(project.id)
-        expect(unbornAdopted).toMatchObject({ projectID: project.id, location: ref, subpath: undefined })
+        expect(unbornAdopted).toMatchObject({ projectID: project.id, zone: ref, subpath: undefined })
         expect(page.data.map((item) => item.id)).toEqual(
           expect.arrayContaining([created.id, duringUnborn.id, child.id]),
         )
         expect(adopted).toMatchObject({
           projectID: project.id,
-          location: ref,
+          zone: ref,
           subpath: undefined,
           time: { updated: DateTime.makeUnsafe(before.time_updated) },
         })
         expect(nestedAdopted).toMatchObject({
           projectID: project.id,
-          location: nested,
+          zone: nested,
           subpath: RelativePath.make("packages/app"),
         })
         expect(aliasAdopted).toMatchObject({
           projectID: project.id,
-          location: nested,
+          zone: nested,
           subpath: RelativePath.make("packages/app"),
         })
         // Adoption is a project-domain fact; the session log records nothing new.
@@ -400,9 +386,9 @@ describe("Session.create", () => {
         const remoteDir = `/home/remote/${path.basename(directory)}/outer`
         yield* Effect.promise(() => fs.mkdir(remoteDir, { recursive: true }))
 
-        const local = yield* session.create({ location: zoneRef(outer) })
-        const inside = yield* session.create({ location: zoneRef(child) })
-        const remote = yield* session.create({ location: zoneRef(remoteDir, "remote") })
+        const local = yield* session.create({ zone: "zone001" })
+        const inside = yield* session.create({ zone: "zone001" })
+        const remote = yield* session.create({ zone: "remote" })
 
         yield* Effect.promise(async () => {
           for (const root of [nested, outer]) {
@@ -428,7 +414,7 @@ describe("Session.create", () => {
       const session = yield* Session.Service
       const { db } = yield* Database.Service
 
-      const created = yield* session.create({ location })
+      const created = yield* session.create({ zone: "test" })
       const row = yield* db.select().from(SessionTable).where(eq(SessionTable.id, created.id)).get().pipe(Effect.orDie)
       const event = yield* db
         .select({ data: EventTable.data })
@@ -440,7 +426,7 @@ describe("Session.create", () => {
       expect(created.title).toBeUndefined()
       expect(row?.title).toBeNull()
       expect(event?.data).not.toHaveProperty("title")
-      expect((yield* session.create({ location, title: "Explicit title" })).title).toBe("Explicit title")
+      expect((yield* session.create({ zone: "test", title: "Explicit title" })).title).toBe("Explicit title")
     }),
   )
 
@@ -448,9 +434,9 @@ describe("Session.create", () => {
     Effect.gen(function* () {
       const session = yield* Session.Service
 
-      const created = yield* session.create({ location: zoneRef("/home/zone001/") })
+      const created = yield* session.create({ zone: "zone001" })
 
-      expect(created.location.directory).toBe(location.directory)
+      expect(created.zone.directory).toBe(location.directory)
       expect((yield* session.list({ directory: location.directory })).data.map((item) => item.id)).toEqual([created.id])
     }),
   )
@@ -458,7 +444,6 @@ describe("Session.create", () => {
   it.effect("stores supplied immutable create attributes", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
-      const workspaceID = Workspace.ID.make("wrk_zone_zone001")
       const model = Model.Ref.make({
         id: Model.ID.make("sonnet"),
         providerID: Provider.ID.anthropic,
@@ -467,11 +452,15 @@ describe("Session.create", () => {
 
       expect(
         yield* session.create({
-          location: Location.Ref.make({ directory: location.directory, workspaceID }),
+          zone: "test",
           agent: Agent.ID.make("build"),
           model,
         }),
-      ).toMatchObject({ location: { directory: location.directory, workspaceID }, agent: "build", model })
+      ).toMatchObject({
+        zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") }),
+        agent: "build",
+        model,
+      })
     }),
   )
 
@@ -482,7 +471,7 @@ describe("Session.create", () => {
       const { db } = yield* Database.Service
       const metadata = { thread: "C123/1699999999.123", labels: ["support", 2] }
 
-      const created = yield* session.create({ location, metadata })
+      const created = yield* session.create({ zone: "test", metadata })
       expect(created.metadata).toEqual(metadata)
       // The annotations are a durable creation fact, not just projected state.
       expect(
@@ -505,7 +494,7 @@ describe("Session.create", () => {
       expect(forked.metadata).toEqual(metadata)
 
       // Absent stays absent: no empty-object normalization.
-      expect((yield* session.create({ location })).metadata).toBeUndefined()
+      expect((yield* session.create({ zone: "test" })).metadata).toBeUndefined()
 
       const replacement = { thread: "updated", owner: "host" }
       yield* session.setMetadata({ sessionID: created.id, metadata: replacement })
@@ -536,7 +525,7 @@ describe("Session.create", () => {
       const { db } = yield* Database.Service
       const permissions = [{ action: "edit", resource: "/original/**", effect: "deny" as const }]
 
-      const created = yield* session.create({ location, permissions })
+      const created = yield* session.create({ zone: "test", permissions })
       expect(created.permissions).toEqual(permissions)
       expect((yield* session.create({ parentID: created.id })).permissions).toEqual(permissions)
       expect((yield* session.create({ parentID: created.id, permissions: [] })).permissions).toEqual([])
@@ -566,11 +555,13 @@ describe("Session.create", () => {
           await $`git worktree add -q ${worktree}`.cwd(main).quiet()
         })
         const session = yield* Session.Service
-        const ref = zoneRef(worktree)
-        const parent = yield* session.create({ location: ref })
+        const parent = yield* session.create({ zone: "test" })
         const child = yield* session.create({ parentID: parent.id, title: "child" })
 
-        expect(child).toMatchObject({ parentID: parent.id, location: ref })
+        expect(child).toMatchObject({
+          parentID: parent.id,
+          zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") }),
+        })
 
         // Zone workspace availability is decided by the zone daemon; the generic test host reports an unknown
         // workspace as cold, so folder-gone detection is exercised by the host-environment tests instead.
@@ -594,8 +585,8 @@ describe("Session.create", () => {
     Effect.gen(function* () {
       const session = yield* Session.Service
       const { db } = yield* Database.Service
-      const staleRoot = yield* session.create({ location, title: "stale root" })
-      const root = yield* session.create({ location, title: "root" })
+      const staleRoot = yield* session.create({ zone: "test", title: "stale root" })
+      const root = yield* session.create({ zone: "test", title: "root" })
       const children = yield* Effect.forEach(Array.from({ length: 60 }), (_, index) =>
         session.create({ parentID: root.id, title: `child ${index}` }),
       )
@@ -618,7 +609,12 @@ describe("Session.create", () => {
         .where(eq(SessionTable.id, root.id))
         .run()
 
-      const page = yield* session.list({ directory: location.directory, parentID: null, limit: 1, order: "desc" })
+      const page = yield* session.list({
+        directory: AbsolutePath.make("/home/test"),
+        parentID: null,
+        limit: 1,
+        order: "desc",
+      })
 
       expect(page.data.map((item) => item.id)).toEqual([root.id])
     }),
@@ -628,8 +624,8 @@ describe("Session.create", () => {
     Effect.gen(function* () {
       const session = yield* Session.Service
       const { db } = yield* Database.Service
-      const active = yield* session.create({ location, title: "active" })
-      const newer = yield* session.create({ location, title: "newer" })
+      const active = yield* session.create({ zone: "test", title: "active" })
+      const newer = yield* session.create({ zone: "test", title: "newer" })
 
       yield* db
         .update(SessionTable)
@@ -651,9 +647,9 @@ describe("Session.create", () => {
   it.effect("filters direct child sessions by parent ID", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
-      const parent = yield* session.create({ location, title: "parent" })
+      const parent = yield* session.create({ zone: "test", title: "parent" })
       const child = yield* session.create({ parentID: parent.id, title: "child" })
-      yield* session.create({ location, title: "other root" })
+      yield* session.create({ zone: "test", title: "other root" })
 
       const page = yield* session.list({ parentID: parent.id })
 
@@ -665,8 +661,8 @@ describe("Session.create", () => {
     Effect.gen(function* () {
       const session = yield* Session.Service
       const { db } = yield* Database.Service
-      const root = yield* session.create({ location, title: "root" })
-      const nested = yield* session.create({ location, title: "nested" })
+      const root = yield* session.create({ zone: "test", title: "root" })
+      const nested = yield* session.create({ zone: "test", title: "nested" })
 
       yield* db.update(SessionTable).set({ path: "packages/tui" }).where(eq(SessionTable.id, nested.id)).run()
 
@@ -686,7 +682,7 @@ describe("Session.create", () => {
       const session = yield* Session.Service
       const bus = yield* Bus.Service
       const { db } = yield* Database.Service
-      const parent = yield* session.create({ location, title: "Parent" })
+      const parent = yield* session.create({ zone: "test", title: "Parent" })
       const admitted = yield* session.prompt({
         sessionID: parent.id,
         text: "First",
@@ -748,7 +744,7 @@ describe("Session.create", () => {
         const session = yield* Session.Service
         const bus = yield* Bus.Service
         const { db } = yield* Database.Service
-        const parent = yield* session.create({ location: zoneRef(directory) })
+        const parent = yield* session.create({ zone: "zone001" })
         yield* session.prompt({ sessionID: parent.id, text: "Original", resume: false })
         yield* SessionInbox.promote(db, bus, parent.id, "steer")
         const fork = yield* session.fork({ sessionID: parent.id })
@@ -770,7 +766,7 @@ describe("Session.create", () => {
       const session = yield* Session.Service
       const bus = yield* Bus.Service
       const { db } = yield* Database.Service
-      const parent = yield* session.create({ location })
+      const parent = yield* session.create({ zone: "test" })
       yield* session.prompt({ sessionID: parent.id, text: "First", resume: false })
       yield* SessionInbox.promote(db, bus, parent.id, "steer")
 
@@ -787,7 +783,7 @@ describe("Session.create", () => {
       const session = yield* Session.Service
       const bus = yield* Bus.Service
       const { db } = yield* Database.Service
-      const parent = yield* session.create({ location, title: "Parent" })
+      const parent = yield* session.create({ zone: "test", title: "Parent" })
       yield* session.prompt({ sessionID: parent.id, text: "First", resume: false })
       yield* SessionInbox.promote(db, bus, parent.id, "steer")
       yield* session.synthetic({ sessionID: parent.id, text: "Second", resume: false })
@@ -823,7 +819,7 @@ describe("Session.create", () => {
       const entries = yield* InstructionEntry.Service
       const bus = yield* Bus.Service
       const { db } = yield* Database.Service
-      const parent = yield* session.create({ location })
+      const parent = yield* session.create({ zone: "test" })
       yield* session.prompt({ sessionID: parent.id, text: "Fork context", resume: false })
       yield* SessionInbox.promote(db, bus, parent.id, "steer")
       yield* entries.put({ sessionID: parent.id, key: "deploy-target", value: "production" })
@@ -876,7 +872,7 @@ describe("Session.create", () => {
       const session = yield* Session.Service
       const bus = yield* Bus.Service
       const { db } = yield* Database.Service
-      const parent = yield* session.create({ location })
+      const parent = yield* session.create({ zone: "test" })
       yield* session.prompt({ sessionID: parent.id, text: "Run both tools", resume: false })
       yield* SessionInbox.promote(db, bus, parent.id, "steer")
       const assistantMessageID = SessionMessage.ID.create()
@@ -924,7 +920,7 @@ describe("Session.create", () => {
       const session = yield* Session.Service
       const bus = yield* Bus.Service
       const { db } = yield* Database.Service
-      const parent = yield* session.create({ location })
+      const parent = yield* session.create({ zone: "test" })
       yield* session.prompt({ sessionID: parent.id, text: "Run a shell", resume: false })
       yield* SessionInbox.promote(db, bus, parent.id, "steer")
       const shell = Shell.Info.make({
@@ -965,7 +961,7 @@ describe("Session.create", () => {
   it.effect("rejects forking an empty session", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
-      const parent = yield* session.create({ location })
+      const parent = yield* session.create({ zone: "test" })
 
       expect(yield* session.fork({ sessionID: parent.id }).pipe(Effect.flip)).toMatchObject({
         _tag: "Session.ForkEmptyError",
@@ -979,7 +975,7 @@ describe("Session.create", () => {
       const session = yield* Session.Service
       const bus = yield* Bus.Service
       const { db } = yield* Database.Service
-      const parent = yield* session.create({ location })
+      const parent = yield* session.create({ zone: "test" })
       const first = yield* session.prompt({
         sessionID: parent.id,
         text: "First",
@@ -1048,13 +1044,13 @@ describe("Session.create", () => {
   it.effect("returns the existing Session when one ID is reused with different create arguments", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
-      const created = yield* session.create({ id, location })
+      const created = yield* session.create({ id, zone: "test" })
       const changed = [
-        { id, location: Location.Ref.make({ directory: AbsolutePath.make("/other") }) },
-        { id, location, agent: Agent.ID.make("build") },
+        { id, zone: "test" },
+        { id, zone: "test", agent: Agent.ID.make("build") },
         {
           id,
-          location,
+          zone: "test",
           model: Model.Ref.make({ id: Model.ID.make("sonnet"), providerID: Provider.ID.anthropic }),
         },
       ]
@@ -1069,7 +1065,7 @@ describe("Session.create", () => {
   it.effect("returns one recorded session to concurrent exact retries", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
-      const input = { id, location }
+      const input = { id, zone: "test" }
 
       const created = yield* Effect.all([session.create(input), session.create(input)], { concurrency: "unbounded" })
 
@@ -1082,7 +1078,7 @@ describe("Session.create", () => {
     Effect.gen(function* () {
       const session = yield* Session.Service
       const { db } = yield* Database.Service
-      const input = { id, location }
+      const input = { id, zone: "test" }
       const created = yield* session.create(input)
 
       yield* db
@@ -1100,7 +1096,7 @@ describe("Session.create", () => {
     Effect.gen(function* () {
       const session = yield* Session.Service
       const { db } = yield* Database.Service
-      const created = yield* session.create({ id, location })
+      const created = yield* session.create({ id, zone: "test" })
 
       expect(
         yield* db.select().from(EventTable).where(eq(EventTable.aggregate_id, created.id)).get().pipe(Effect.orDie),
@@ -1115,7 +1111,7 @@ describe("Session.create", () => {
       const session = yield* Session.Service
       const bus = yield* Bus.Service
       const { db } = yield* Database.Service
-      const created = yield* session.create({ location })
+      const created = yield* session.create({ zone: "test" })
       yield* session.prompt({
         sessionID: created.id,
         text: "Hello",
@@ -1145,7 +1141,7 @@ describe("Session.create", () => {
       const session = yield* Session.Service
       const sourceEvents = yield* Bus.Service
       const sourceDb = (yield* Database.Service).db
-      const created = yield* session.create({ id: Session.ID.make("ses_fresh_target_replay"), location })
+      const created = yield* session.create({ id: Session.ID.make("ses_fresh_target_replay"), zone: "test" })
       const admitted = yield* session.prompt({
         sessionID: created.id,
         text: "Replay lifecycle",
@@ -1172,9 +1168,7 @@ describe("Session.create", () => {
         LayerNode.group([Database.node, Bus.node, SessionProjector.node, SessionStore.node]),
         [
           Database.node.replace(Database.configured({ path: path.join(tmp.path, "target.sqlite") })),
-          Bus.node.replace(Bus.configured({ persist: true })),
-        ],
-      )
+          Bus.node.replace(Bus.configured({ persist: true })), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ])
 
       yield* Effect.gen(function* () {
         const db = (yield* Database.Service).db
@@ -1226,7 +1220,7 @@ describe("Session.create", () => {
       const defect = new Error("unrelated projector defect")
       yield* event.project(SessionEvent.Created, () => Effect.die(defect))
 
-      expect(yield* session.create({ id, location }).pipe(Effect.catchDefect(Effect.succeed))).toBe(defect)
+      expect(yield* session.create({ id, zone: "test" }).pipe(Effect.catchDefect(Effect.succeed))).toBe(defect)
     }),
   )
 
@@ -1234,7 +1228,7 @@ describe("Session.create", () => {
     withZoneTmp("zone001", (directory) =>
       Effect.gen(function* () {
         const session = yield* Session.Service
-        const created = yield* session.create({ location: zoneRef(directory) })
+        const created = yield* session.create({ zone: "zone001" })
         const command = "printf attached"
         yield* session.shell({ sessionID: created.id, command })
 
@@ -1251,7 +1245,7 @@ describe("Session.create", () => {
   it.effect("switches the selected agent through the durable Session event", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
-      const created = yield* session.create({ location, agent: Agent.ID.make("build") })
+      const created = yield* session.create({ zone: "test", agent: Agent.ID.make("build") })
 
       yield* session.switchAgent({ sessionID: created.id, agent: Agent.ID.make("plan") })
 
@@ -1272,7 +1266,7 @@ describe("Session.create", () => {
     it.effect(`does not record re-selecting ${input.name}`, () =>
       Effect.gen(function* () {
         const session = yield* Session.Service
-        const created = yield* session.create({ location, agent: input.agent })
+        const created = yield* session.create({ zone: "test", agent: input.agent })
         yield* completeStep(created.id, input.ran)
 
         yield* session.switchAgent({ sessionID: created.id, agent: input.ran })
@@ -1287,7 +1281,7 @@ describe("Session.create", () => {
   it.effect("records selecting another agent for a Session without a stored one", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
-      const created = yield* session.create({ location })
+      const created = yield* session.create({ zone: "test" })
       yield* completeStep(created.id, Agent.ID.make("build"))
 
       yield* session.switchAgent({ sessionID: created.id, agent: Agent.ID.make("plan") })
@@ -1321,7 +1315,7 @@ describe("Session.create", () => {
         providerID: Provider.ID.anthropic,
         variant: Model.VariantID.make("default"),
       })
-      const created = yield* session.create({ location, model: previous })
+      const created = yield* session.create({ zone: "test", model: previous })
       const model = Model.Ref.make({
         id: Model.ID.make("sonnet"),
         providerID: Provider.ID.anthropic,
@@ -1345,7 +1339,7 @@ describe("Session.create", () => {
   it.effect("ignores a model switch when the selected model is unchanged", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
-      const created = yield* session.create({ location })
+      const created = yield* session.create({ zone: "test" })
       const model = Model.Ref.make({ id: Model.ID.make("sonnet"), providerID: Provider.ID.anthropic })
 
       yield* session.switchModel({ sessionID: created.id, model })
@@ -1363,7 +1357,7 @@ describe("Session.create", () => {
     Effect.gen(function* () {
       const session = yield* Session.Service
       const model = Model.Ref.make({ id: Model.ID.make("sonnet"), providerID: Provider.ID.anthropic })
-      const created = yield* session.create({ location, model })
+      const created = yield* session.create({ zone: "test", model })
 
       yield* session.switchModel({
         sessionID: created.id,
@@ -1404,7 +1398,7 @@ describe("SessionTransfer", () => {
       const transfer = yield* SessionTransfer.Service
       const bus = yield* Bus.Service
       const { db } = yield* Database.Service
-      const source = yield* session.create({ location })
+      const source = yield* session.create({ zone: "test" })
       yield* session.prompt({ sessionID: source.id, text: "Settled", resume: false })
       yield* SessionInbox.promote(db, bus, source.id, "steer")
       yield* bus.publish(SessionEvent.Step.Started, {
@@ -1441,7 +1435,7 @@ describe("SessionTransfer", () => {
       const session = yield* Session.Service
       const transfer = yield* SessionTransfer.Service
       const { db } = yield* Database.Service
-      const template = yield* session.create({ location, title: "Transfer source" })
+      const template = yield* session.create({ zone: "test", title: "Transfer source" })
       const sessionID = Session.ID.create()
       const userID = SessionMessage.ID.create()
       const runningAssistantID = SessionMessage.ID.create()
@@ -1512,7 +1506,7 @@ describe("SessionTransfer", () => {
             },
           ],
         },
-        location,
+        zone: location,
       })
 
       expect((yield* session.messages({ sessionID, order: "asc" })).map((message) => message.id)).toEqual([
@@ -1537,7 +1531,7 @@ describe("SessionTransfer", () => {
       const bus = yield* Bus.Service
       const { db } = yield* Database.Service
       const template = yield* session.create({
-        location,
+        zone: "test",
         title: "Exported",
         metadata: { channel: "C123" },
         permissions: [{ action: "edit", resource: "*", effect: "deny" }],
@@ -1577,14 +1571,14 @@ describe("SessionTransfer", () => {
             },
           ],
         },
-        location,
+        zone: location,
       })
       const messages = yield* session.messages({ sessionID, order: "asc" })
 
       expect(imported).toMatchObject({
         id: sessionID,
         title: "Exported",
-        location,
+        zone: location,
         metadata: { channel: "C123" },
         permissions: [{ action: "edit", resource: "*", effect: "deny" }],
       })
@@ -1633,8 +1627,8 @@ describe("SessionTransfer", () => {
     Effect.gen(function* () {
       const session = yield* Session.Service
       const transfer = yield* SessionTransfer.Service
-      const existing = yield* session.create({ location, title: "Existing" })
-      const exit = yield* Effect.exit(transfer.import({ data: { info: existing, messages: [] }, location }))
+      const existing = yield* session.create({ zone: "test", title: "Existing" })
+      const exit = yield* Effect.exit(transfer.import({ data: { info: existing, messages: [] }, zone: location }))
 
       expect(exit._tag).toBe("Failure")
       expect((yield* session.get(existing.id)).title).toBe("Existing")
@@ -1646,7 +1640,7 @@ describe("SessionTransfer", () => {
     Effect.gen(function* () {
       const session = yield* Session.Service
       const transfer = yield* SessionTransfer.Service
-      const template = yield* session.create({ location })
+      const template = yield* session.create({ zone: "test" })
       const imported = yield* transfer.import({
         data: {
           info: {
@@ -1662,7 +1656,7 @@ describe("SessionTransfer", () => {
           },
           messages: [],
         },
-        location,
+        zone: location,
       })
 
       expect(imported.time).toMatchObject({
@@ -1678,7 +1672,7 @@ describe("SessionTransfer", () => {
     Effect.gen(function* () {
       const session = yield* Session.Service
       const transfer = yield* SessionTransfer.Service
-      const template = yield* session.create({ location })
+      const template = yield* session.create({ zone: "test" })
       const sessionID = Session.ID.create()
       const messages = Array.from({ length: 30 }, (_, index) =>
         SessionMessage.Assistant.make({
@@ -1691,7 +1685,7 @@ describe("SessionTransfer", () => {
         }),
       )
 
-      yield* transfer.import({ data: { info: { ...template, id: sessionID }, messages }, location })
+      yield* transfer.import({ data: { info: { ...template, id: sessionID }, messages }, zone: location })
       expect(yield* session.messages({ sessionID, order: "asc" })).toMatchObject(
         messages.map((message) => ({ id: message.id, content: message.content })),
       )

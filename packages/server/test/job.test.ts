@@ -7,7 +7,7 @@ import { Job } from "@zonecode/core/job"
 import { Session } from "@zonecode/core/session"
 import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { Deferred, Effect, Layer } from "effect"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
@@ -21,10 +21,11 @@ const client = (handler: (request: Request) => Promise<Response>) =>
 
 it.live("lists background jobs by session, kind, and descendants until completion notice clears them", () =>
   Effect.gen(function* () {
-    const dir = (yield* tmpdirScoped("zonecode-job-api-")).path
+    const jobRoot = yield* tmpdirScoped("zonecode-job-api-")
+    const dir = jobRoot.path
+    const rootZone = jobRoot.zone
     const global = path.join(dir, "global")
-    const project = path.join(dir, "project")
-    yield* Effect.promise(() => Promise.all([global, project].map((item) => fs.mkdir(item, { recursive: true }))))
+    yield* Effect.promise(() => fs.mkdir(global, { recursive: true }))
 
     const captured = yield* Deferred.make<Job.Interface>()
     const jobNode = makeGlobalNode({
@@ -48,9 +49,9 @@ it.live("lists background jobs by session, kind, and descendants until completio
     const jobs = yield* Deferred.await(captured)
     const api = client(handler)
 
-    const root = yield* Effect.promise(() => api.session.create({ location: { directory: project } }))
-    const child = yield* Effect.promise(() => api.session.create({ parentID: root.id }))
-    const other = yield* Effect.promise(() => api.session.create({ location: { directory: project } }))
+    const root = yield* Effect.promise(() => api.session.create({ zone: rootZone }))
+    const child = yield* Effect.promise(() => api.session.create({ parentID: root.id, zone: rootZone }))
+    const other = yield* Effect.promise(() => api.session.create({ zone: rootZone }))
     const rootID = Session.ID.make(root.id)
     const childID = Session.ID.make(child.id)
     const otherID = Session.ID.make(other.id)
@@ -187,10 +188,11 @@ it.live("lists background jobs by session, kind, and descendants until completio
 
 it.live("cancels background jobs quietly when asked, and emits a cancelled notice otherwise", () =>
   Effect.gen(function* () {
-    const dir = (yield* tmpdirScoped("zonecode-job-cancel-api-")).path
+    const jobCancelRoot = yield* tmpdirScoped("zonecode-job-cancel-api-")
+    const dir = jobCancelRoot.path
+    const rootZone = jobCancelRoot.zone
     const global = path.join(dir, "global")
-    const project = path.join(dir, "project")
-    yield* Effect.promise(() => Promise.all([global, project].map((item) => fs.mkdir(item, { recursive: true }))))
+    yield* Effect.promise(() => fs.mkdir(global, { recursive: true }))
 
     const captured = yield* Deferred.make<Job.Interface>()
     const jobNode = makeGlobalNode({
@@ -214,7 +216,7 @@ it.live("cancels background jobs quietly when asked, and emits a cancelled notic
     const jobs = yield* Deferred.await(captured)
     const api = client(handler)
 
-    const session = yield* Effect.promise(() => api.session.create({ location: { directory: project } }))
+    const session = yield* Effect.promise(() => api.session.create({ zone: rootZone }))
     const sessionID = Session.ID.make(session.id)
     const gates = new Map<string, Deferred.Deferred<void>>()
     for (const id of ["sh_quiet", "sh_default", "sh_false"]) {

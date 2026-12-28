@@ -18,23 +18,22 @@ import { ProviderPlugins } from "@zonecode/core/plugin/provider"
 import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { withEnv } from "../fixture/env"
-import { location } from "../fixture/location"
+import { location, localWorkspaceConnector } from "../fixture/location"
 import { testEffect } from "../lib/effect"
 import { providerHost, host, integrationHost } from "./host"
 import { PluginTestLayer } from "./fixture"
 
 const locationLayer = Layer.succeed(
   Location.Service,
-  Location.Service.of(location({ directory: AbsolutePath.make(import.meta.dir) })),
+  Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(import.meta.dir) })),
 )
 const layer = AppNodeBuilder.build(LayerNode.group([Provider.node, Model.node, Integration.node, Bus.node]), [
-  Location.node.replace(locationLayer),
-])
+  Location.node.replace(locationLayer), localWorkspaceConnector ])
 const it = testEffect(Layer.merge(layer, Flag.testLayer()))
 const real = testEffect(PluginTestLayer)
 const isolated = testEffect(Layer.empty)
 const models = (file: string) =>
-  AppNodeBuilder.build(ModelsDev.node, [ModelsDev.node.replace(ModelsDev.configured({ file, fetch: false }))])
+  AppNodeBuilder.build(ModelsDev.node, [ModelsDev.node.replace(ModelsDev.configured({ file, fetch: false })), localWorkspaceConnector ])
 
 function required<T>(value: T | undefined): T {
   if (value === undefined) throw new Error("Expected value")

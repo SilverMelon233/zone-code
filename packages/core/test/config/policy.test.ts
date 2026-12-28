@@ -4,6 +4,9 @@ import { Document, Event, Info, type Entry } from "@zonecode/schema/config"
 import { ConfigPolicy } from "@zonecode/schema/config/policy"
 import { Permission } from "@zonecode/core/permission"
 import { Config } from "@zonecode/core/config"
+import { Location } from "@zonecode/core/location"
+import { Project } from "@zonecode/core/project"
+import { AbsolutePath } from "@zonecode/core/schema"
 import { Environment, makeMemoryDriver } from "@zonecode/core/environment/index"
 import { Integration } from "@zonecode/core/integration"
 import { Machines } from "@zonecode/core/machine/machines"
@@ -53,9 +56,9 @@ const orgID = "org_01M3CAP8H43Z49CER6NT0Y3ZF1"
 const lockdown = () =>
   document(
     integration("integration.connect", "deny", "*"),
-    integration("integration.connect", "allow", "zonecode"),
+    integration("integration.connect", "allow", "opencode"),
     integration("integration.use", "deny", "*"),
-    integration("integration.use", "allow", `zonecode#${orgID}`),
+    integration("integration.use", "allow", `opencode#${orgID}`),
   )
 
 const consoleCredential = (org: string) =>
@@ -162,6 +165,18 @@ describe("ConfigPolicyPlugin.Plugin", () => {
       ]
       const options = yield* Permission.evaluateOptions.pipe(
         Effect.provideService(Environment.Service, Environment.bare()),
+        Effect.provideService(
+          Location.Service,
+          Location.Info.make({
+            zone: "test",
+            directory: AbsolutePath.make("/workspace"),
+            project: {
+              id: Project.ID.global,
+              directory: AbsolutePath.make("/workspace"),
+              canonical: AbsolutePath.make("/workspace"),
+            },
+          }),
+        ),
       )
       const machines = yield* Machines.Service
       const pair = (name: string, os: "darwin" | "linux", home: string) =>
@@ -283,7 +298,7 @@ describe("ConfigPolicyPlugin.Plugin", () => {
         catalog.update(Provider.ID.opencode, () => {})
       })
       yield* addPlugin([
-        organizationPolicy([provider("deny", "*"), provider("allow", "zonecode")]),
+        organizationPolicy([provider("deny", "*"), provider("allow", "opencode")]),
         document(provider("allow", "anthropic")),
       ])
 
@@ -325,7 +340,7 @@ describe("ConfigPolicyPlugin.Plugin", () => {
       const bus = yield* Bus.Service
       const test = yield* Config.Test
       const host = yield* PluginHost.make(yield* Plugin.Service, "test")
-      const zonecode = Integration.ID.make("zonecode")
+      const zonecode = Integration.ID.make("opencode")
       yield* catalog.transform((catalog) => catalog.update(Provider.ID.openai, () => {}))
       yield* ConfigPolicyPlugin.Plugin.effect(host)
       expect(yield* catalog.get(Provider.ID.openai)).toBeDefined()
@@ -368,11 +383,11 @@ describe("integration policy", () => {
         })
         // A provider the Console organization supplies.
         catalog.update(Provider.ID.make("acme-gateway"), (provider) => {
-          provider.integrationID = Integration.ID.make("zonecode")
+          provider.integrationID = Integration.ID.make("opencode")
         })
       })
       yield* websearch.transform((editor) => {
-        editor.add(search("zonecode"))
+        editor.add(search("opencode"))
         editor.add(search("exa"))
       })
       yield* ConfigPolicyPlugin.Plugin.effect(host)
@@ -387,16 +402,16 @@ describe("integration policy", () => {
 
       // A personal Console account is a different account of the same integration.
       const personal = yield* credentials.create({
-        integrationID: Integration.ID.make("zonecode"),
+        integrationID: Integration.ID.make("opencode"),
         value: consoleCredential("org_personal"),
       })
       expect(yield* available()).toEqual([])
 
       // Only the required organization's connection works, and with it everything that organization supplies.
-      yield* credentials.create({ integrationID: Integration.ID.make("zonecode"), value: consoleCredential(orgID) })
+      yield* credentials.create({ integrationID: Integration.ID.make("opencode"), value: consoleCredential(orgID) })
       yield* waitUntil(available().pipe(Effect.map((ids) => ids.length > 0)))
-      expect(yield* available()).toEqual(["acme-gateway", "zonecode"])
-      expect(yield* searches()).toEqual(["zonecode"])
+      expect(yield* available()).toEqual(["acme-gateway", "opencode"])
+      expect(yield* searches()).toEqual(["opencode"])
 
       // Switching back to the personal account revokes it again.
       yield* credentials.activate(personal.id)
@@ -410,7 +425,7 @@ describe("integration policy", () => {
       const catalog = yield* Provider.Service
       const credentials = yield* Credential.Service
       yield* credentials.create({
-        integrationID: Integration.ID.make("zonecode"),
+        integrationID: Integration.ID.make("opencode"),
         value: consoleCredential("org_other"),
       })
       yield* catalog.transform((catalog) => {
@@ -421,7 +436,7 @@ describe("integration policy", () => {
         document(
           integration("integration.use", "deny", "*"),
           integration("integration.use", "allow", "anthropic"),
-          integration("integration.use", "allow", "zonecode"),
+          integration("integration.use", "allow", "opencode"),
         ),
       ])
       expect(yield* catalog.get(Provider.ID.anthropic)).toBeDefined()

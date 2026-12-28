@@ -193,7 +193,7 @@ export function createPermissionAutoApprover(input: { sdk: ServerSDK; data: Data
     const listed = await Promise.all(
       inventory.locations.map((location) =>
         input.sdk.api.permission.request
-          .list({ location: { directory: location.directory } }, { signal })
+          .list({ zone: location.zone }, { signal })
           .then((pending) => {
             // A request already found still gets its project looked up if a slower location runs the sweep out.
             if (!signal.aborted) pending.data.forEach((request) => consider(request, scope.signal))
@@ -237,11 +237,11 @@ export function createPermissionAutoApprover(input: { sdk: ServerSDK; data: Data
 
     const locations = [
       ...ids.flatMap((id) => {
-        const location = input.data.session.get(id)?.location
+        const location = input.data.session.get(id)?.zone
 
         return location ? [location] : []
       }),
-      ...input.data.session.list().map((session) => session.location),
+      ...input.data.session.list().map((session) => session.zone),
     ]
 
     return {

@@ -59,7 +59,7 @@ const open = (key: Buffer, box: string) => {
 it.live("a plugin sends and clears its own notification", () =>
   Effect.gen(function* () {
     const context = yield* PluginHost.make(yield* Plugin.Service, "test")
-    const session = yield* context.session.create({ title: "Fix the login bug" })
+    const session = yield* context.session.create({ zone: "workspace", title: "Fix the login bug" })
     const key = yield* phone()
 
     yield* context.experimental.push.send({
@@ -74,7 +74,7 @@ it.live("a plugin sends and clears its own notification", () =>
       id: "ci-1",
       type: "plugin",
       sessionID: session.id,
-      directory: session.location.directory,
+      directory: session.zone.directory,
       title: "Fix the login bug",
       body: "3 tests failed",
       attention: true,
@@ -90,7 +90,7 @@ it.live("a plugin sends and clears its own notification", () =>
 it.live("a plugin's notification runs through send hooks", () =>
   Effect.gen(function* () {
     const context = yield* PluginHost.make(yield* Plugin.Service, "test")
-    const session = yield* context.session.create({ title: "Fix the login bug" })
+    const session = yield* context.session.create({ zone: "workspace", title: "Fix the login bug" })
     const key = yield* phone()
     yield* context.experimental.push.hook("send", (event) =>
       Effect.sync(() => {
@@ -119,7 +119,7 @@ it.live("a plugin's notification runs through send hooks", () =>
 it.live("a plugin's notification runs no hook when no phone is registered", () =>
   Effect.gen(function* () {
     const context = yield* PluginHost.make(yield* Plugin.Service, "test")
-    const session = yield* context.session.create()
+    const session = yield* context.session.create({ zone: "workspace" })
     const seen: string[] = []
     yield* context.experimental.push.hook("send", (event) => Effect.sync(() => void seen.push(event.id)))
 
@@ -143,7 +143,7 @@ it.live("a Promise plugin sends with a plain session id", () =>
     yield* PluginPromise.fromPromise({
       id: "test.push-send",
       async setup(ctx) {
-        const session = await ctx.session.create()
+        const session = await ctx.session.create({ zone: "workspace" })
         await ctx.experimental.push.send({ id: "ci-1", sessionID: session.id, body: "Failed" })
       },
     }).effect(context)

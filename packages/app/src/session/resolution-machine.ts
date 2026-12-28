@@ -180,13 +180,13 @@ export function sessionRouteView<T, Scope, P = never>(
 
 /** The directory whose models the route offers: the draft's while a new session is prepared, then the session's. */
 export function sessionModelDirectory<
-  T extends { readonly location: { readonly directory: string } },
+  T extends { readonly zone: { readonly zone: string; readonly directory: string } },
   Scope,
-  P extends { readonly draft: { readonly directory: string } },
+  P extends { readonly draft: { readonly zone: string; readonly directory: string } },
 >(state: SessionResolutionState<T, Scope, P>) {
-  if (state.status === "preparing") return state.pending.draft.directory
+  if (state.status === "preparing") return state.pending.draft.zone
 
-  if (state.status === "ready") return state.session.location.directory
+  if (state.status === "ready") return state.session.zone.zone
 
   return undefined
 }

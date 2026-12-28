@@ -30,7 +30,7 @@ export const messageToText = (message: SessionMessage.Info | SessionStored.User)
     }
 
     case "location-switched":
-      return `[User]: The working directory has been changed to ${message.location.directory}.`
+      return `[User]: The working directory has been changed to ${message.zone.directory}.`
 
     case "assistant":
       return message.content

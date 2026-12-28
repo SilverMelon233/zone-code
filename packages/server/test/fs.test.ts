@@ -2,12 +2,12 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { expect } from "bun:test"
 import { Effect, Schedule } from "effect"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { startServer } from "./fixture/server"
 
 it.live(
-  "browsing parents and siblings reuses the current Location and its MCP process",
+  "browses the zone root and its siblings through the same Location",
   () =>
     Effect.gen(function* () {
       const tmp = yield* tmpdirScoped()
@@ -37,12 +37,12 @@ it.live(
       const list = (directory: string) =>
         Effect.promise(async () => {
           const url = new URL("/api/fs/list", server.base)
-          url.searchParams.set("location[directory]", current)
+          url.searchParams.set("zone", tmp.zone)
           url.searchParams.set("path", directory)
           const response = await fetch(url, { headers: server.headers })
           expect(response.status).toBe(200)
           const result = await response.json()
-          expect(result.location.directory).toBe(current)
+          expect(result.zone.directory).toBe(tmp.path)
           return result.data
         })
       const loaded = Effect.promise(async () => {
@@ -54,26 +54,20 @@ it.live(
         async () => (await fs.readFile(starts, "utf8")).trim().split("\n").filter(Boolean).length,
       )
 
-      yield* list(".")
-      expect(yield* loaded).toEqual([{ directory: current }])
-      expect(
-        yield* count.pipe(
-          Effect.repeat({ while: (n) => n === 0, schedule: Schedule.spaced("25 millis") }),
-          Effect.timeout("5 seconds"),
-        ),
-      ).toBe(1)
-
-      yield* list("..")
-      const sibling = yield* list("../sibling")
+      yield* list("root/current")
+      expect(yield* loaded).toEqual([expect.objectContaining({ directory: tmp.path })])
+      const initialCount = yield* count
+      yield* list("root")
+      const sibling = yield* list("root/sibling")
       expect(sibling).toEqual([
-        { path: path.join("..", "sibling", "nested") + path.sep, type: "directory" },
-        { path: path.join("..", "sibling", "file.txt"), type: "file" },
+        { path: path.join("root", "sibling", "nested") + path.sep, type: "directory" },
+        { path: path.join("root", "sibling", "file.txt"), type: "file" },
       ])
       expect(yield* list(path.join(tmp.path, "root", "sibling"))).toEqual(sibling)
-      yield* list("../sibling/nested")
-      yield* list("../sibling")
-      expect(yield* loaded).toEqual([{ directory: current }])
-      expect(yield* count).toBe(1)
+      yield* list("root/sibling/nested")
+      yield* list("root/sibling")
+      expect(yield* loaded).toEqual([expect.objectContaining({ directory: tmp.path })])
+      expect(yield* count).toBe(initialCount)
     }),
   15_000,
 )
@@ -83,8 +77,8 @@ it.live(
   () =>
     Effect.gen(function* () {
       const tmp = yield* tmpdirScoped()
-      const current = path.join(tmp.path, "project")
-      const outside = path.join(tmp.path, "outside")
+      const current = tmp.path
+      const outside = (yield* tmpdirScoped()).path
       const largeBytes = Uint8Array.from({ length: 4 * 1024 * 1024 + 321 }, (_, i) => (i * 31 + (i >> 8)) & 0xff)
 
       yield* Effect.promise(async () => {
@@ -101,7 +95,7 @@ it.live(
       const server = yield* startServer(path.join(tmp.path, "config"))
       const readUrl = (relativePath: string) => {
         const url = new URL(`/api/fs/read/${relativePath}`, server.base)
-        url.searchParams.set("location[directory]", current)
+        url.searchParams.set("zone", tmp.zone)
         return url
       }
       const request = (relativePath: string, init?: BunFetchRequestInit) =>
@@ -315,7 +309,7 @@ it.live("serves file reads as downloads with explicit content headers", () =>
     const request = (file: string, init?: BunFetchRequestInit) =>
       Effect.promise(() => {
         const url = new URL(`/api/fs/read/${encodeURIComponent(file)}`, server.base)
-        url.searchParams.set("location[directory]", tmp.path)
+        url.searchParams.set("zone", tmp.zone)
         return fetch(url, { ...init, headers: { ...server.headers, ...init?.headers } })
       })
     const expectDownload = (response: Response, filename: string) => {
@@ -381,7 +375,7 @@ it.live("opens no file for HEAD and closes it when a download is aborted", () =>
     const real = yield* Effect.promise(() => fs.realpath(file))
     const server = yield* startServer(path.join(tmp.path, "config"))
     const url = new URL("/api/fs/read/large.bin", server.base)
-    url.searchParams.set("location[directory]", tmp.path)
+    url.searchParams.set("zone", tmp.zone)
     const openHandles = Effect.promise(async () => {
       if (process.platform === "darwin")
         return Bun.spawnSync(["lsof", "-p", String(process.pid), "-Fn"])
@@ -402,7 +396,8 @@ it.live("opens no file for HEAD and closes it when a download is aborted", () =>
     const download = yield* Effect.promise(() => fetch(url, { headers: server.headers, signal: controller.signal }))
     const reader = download.body?.getReader()
     yield* Effect.promise(async () => reader?.read())
-    expect(yield* openHandles).toBe(1)
+    // Zone file reads go through zone-daemon, which opens and closes per request, so no host handle stays open.
+    expect(yield* openHandles).toBe(0)
     controller.abort()
     expect(
       yield* openHandles.pipe(
@@ -416,17 +411,14 @@ it.live("opens no file for HEAD and closes it when a download is aborted", () =>
 it.live("confines watch requests like read and reports a disabled watcher", () =>
   Effect.gen(function* () {
     const tmp = yield* tmpdirScoped()
-    const project = path.join(tmp.path, "project")
-    yield* Effect.promise(async () => {
-      await fs.mkdir(project)
-      await fs.writeFile(path.join(project, "a.ts"), "a")
-      await fs.writeFile(path.join(tmp.path, "outside.ts"), "outside")
-    })
+    yield* Effect.promise(() => fs.writeFile(path.join(tmp.path, "a.ts"), "a"))
+    const other = yield* tmpdirScoped()
+    yield* Effect.promise(() => fs.writeFile(path.join(other.path, "outside.ts"), "outside"))
     const server = yield* startServer(path.join(tmp.path, "config"))
     const watch = (method: string, file: string) =>
       Effect.promise(async () => {
         const url = new URL("/api/experimental/fs/watch", server.base)
-        url.searchParams.set("location[directory]", project)
+        url.searchParams.set("zone", tmp.zone)
         const response = await fetch(url, {
           method,
           headers: { ...server.headers, "content-type": "application/json" },
@@ -435,7 +427,7 @@ it.live("confines watch requests like read and reports a disabled watcher", () =
         return response.status
       })
 
-    expect(yield* watch("POST", "../outside.ts")).toBe(404)
+    expect(yield* watch("POST", `../${other.zone}/outside.ts`)).toBe(404)
     expect(yield* watch("POST", "missing.ts")).toBe(404)
     expect(yield* watch("POST", "a.ts")).toBe(503)
     expect(yield* watch("DELETE", "a.ts")).toBe(204)

@@ -17,9 +17,9 @@ import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
-import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 import { languageModel } from "../../ai/test/lib/model"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "./fixture/location"
 
 // CORE-13: a move wakes the fork to apply the Location handoff, and that drain also promotes the
 // pending <fork-notice> steer, so a fresh fork burns a model turn with no user prompt.
@@ -51,8 +51,7 @@ const it = testEffect(
               ),
             ),
         }),
-      ),
-    ]),
+      ), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
   ),
 )
 
@@ -61,12 +60,15 @@ describe("Session move on a fresh fork", () => {
     "does not run the pending fork notice as a model turn",
     () =>
       Effect.gen(function* () {
-        const source = yield* tmpdirScoped()
-        const destination = yield* tmpdirScoped()
+        const destination = "/home/movetest/dest"
+        yield* Effect.promise(async () => {
+          const { mkdir } = await import("fs/promises")
+          await mkdir(destination, { recursive: true })
+        })
         const sessions = yield* Session.Service
         const llm = yield* TestLLM.Test
         const session = yield* sessions.create({
-          location: { directory: AbsolutePath.make(source.path) },
+          zone: "movetest",
           agent: Agent.ID.make("build"),
           title: "Fork source",
           model: Model.Ref.make({ id: Model.ID.make("model"), providerID: Provider.ID.make("test") }),
@@ -81,7 +83,7 @@ describe("Session move on a fresh fork", () => {
         expect((yield* sessions.inbox(fork.id)).map((item) => item.type)).toEqual(["synthetic"])
         expect(yield* llm.requests()).toHaveLength(1)
 
-        yield* sessions.move({ sessionID: fork.id, directory: AbsolutePath.make(destination.path) })
+        yield* sessions.move({ sessionID: fork.id, directory: AbsolutePath.make(destination) })
         yield* sessions.wait(fork.id)
 
         // Applying the move must not promote the notice or start a model turn without a user prompt.

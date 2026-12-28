@@ -208,9 +208,9 @@ export const Plugin = define({
             // The source stops its loop so the destination's instance, which the next request schedules, is the only
             // one warming the session. The destination ignores it: a request may already be running there.
             if (event.type === "session.moved") {
-              const destination = LocationServiceMap.canonical(event.data.location)
+              const destination = LocationServiceMap.canonical(event.data.zone)
               const self = LocationServiceMap.canonical(ctx.location)
-              if (destination.directory === self.directory && destination.workspaceID === self.workspaceID) return
+              if (destination.directory === self.directory && destination.zone === self.zone) return
             }
             if (event.type === "session.execution.failed") yield* FiberMap.remove(loops, sessionID)
             if (event.type === "session.archived" || event.type === "session.deleted" || event.type === "session.moved") {

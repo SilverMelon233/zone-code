@@ -22,7 +22,7 @@ import { inferHomeDirectory } from "@/runtime/server/global-sync/bootstrap"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection, serverName, useServers } from "@/runtime/server/registry"
 import { pathKey } from "@/workspaces/path-key"
-import type { LocationRef } from "@zonecode/client/promise"
+import type { ZoneRef } from "@zonecode/client/promise"
 import {
   absoluteTreePath,
   canonicalPickerPath,
@@ -70,7 +70,8 @@ interface DirectoryPickerDialogProps {
   multiple?: boolean
   onSelect: (result: string | string[] | null) => void
   server: ServerConnection.Any
-  location?: LocationRef
+  location?: ZoneRef
+  zone?: string
   mode?: "directory" | "file"
   start?: string
 }
@@ -129,13 +130,14 @@ export function DirectoryPickerDialog(props: DirectoryPickerDialogProps) {
   const subtitle = createMemo(() => (servers.local(props.server) ? undefined : serverName(props.server)))
 
   const location = createMemo(
-    () => {
-      const directory = props.location?.directory ?? treeView().locationDirectory
-
-      return directory ? { directory } : undefined
+    (): ZoneRef | undefined => {
+      if (props.location) return props.location
+      const directory = treeView().locationDirectory
+      if (!directory) return undefined
+      return { zone: props.zone ?? directory.replace(/^\/home\//, ""), directory }
     },
     undefined,
-    { equals: (previous, next) => previous?.directory === next?.directory },
+    { equals: (previous, next) => previous?.zone === next?.zone && previous?.directory === next?.directory },
   )
 
   const start = createMemo(
@@ -410,7 +412,7 @@ export function DirectoryPickerDialog(props: DirectoryPickerDialogProps) {
     const files = await sdk.api.file
       .find(
         {
-          location: current,
+          zone: current.zone,
           query,
           type: "file",
           limit: 20,

@@ -31,6 +31,7 @@ import { Deferred, Effect, Fiber, Layer, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { testEffect } from "./lib/effect"
 import { languageModel } from "../../ai/test/lib/model"
+import { localWorkspaceConnector } from "./fixture/location"
 
 let requests: LLMRequest[] = []
 let selectedSmall: Model.Info | undefined
@@ -114,10 +115,8 @@ const it = testEffect(
       aiClient.replace(client),
       Model.node.replace(smallModels),
       SessionRunnerModel.node.replace(models),
-      Location.node.replace(Location.boundNode({ directory: AbsolutePath.make("/project") })),
-      PluginSupervisor.node.replace(Layer.empty),
-    ],
-  ),
+      Location.node.replace(Location.boundNode({ zone: "test", directory: AbsolutePath.make("/project") })),
+      PluginSupervisor.node.replace(Layer.empty), localWorkspaceConnector ]),
 )
 
 const insertSession = (id: Session.ID, title?: string, created?: number, model?: Model.Ref) =>

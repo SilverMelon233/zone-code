@@ -152,7 +152,7 @@ function SessionScreenContent(props: {
   const sideVisible = createMemo(() => isDesktop() && screen.side.open())
 
   const location = {
-    directory: () => session.data.info()?.location.directory,
+    directory: () => session.data.info()?.zone.directory,
     project: createMemo(() => {
       const info = session.data.info()
 

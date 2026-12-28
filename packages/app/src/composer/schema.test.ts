@@ -172,7 +172,7 @@ describe("composer persistence schemas", () => {
     })
 
     expect(value.prompt.map((part) => part.type)).toEqual(["text", "agent", "attachment", "file"])
-    expect(value.prompt[4]).toEqual({
+    expect(value.prompt[3]).toEqual({
       type: "file",
       path: "src/app.ts",
       content: "@src/app.ts",

@@ -10,7 +10,7 @@ type WorkspaceProject = {
 export function sessionsForWorkspace(sessions: readonly SessionInfo[], workspace: string) {
   return sessions
     .filter((session) => session.time.archived === undefined)
-    .filter((session) => containsDirectory(workspace, session.location.directory))
+    .filter((session) => containsDirectory(workspace, session.zone.directory))
     .toSorted((a, b) => b.time.updated - a.time.updated)
 }
 

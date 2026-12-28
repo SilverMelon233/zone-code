@@ -9,7 +9,7 @@ const session: SessionInfo = {
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
   time: { created: 1, updated: 10 },
   title: "Indexed title",
-  location: { directory: "/project" },
+  zone: { zone: "test", directory: "/project" },
 }
 
 test.each([5, 50])("loading metadata with timestamp %i does not move an indexed session", (updated) => {

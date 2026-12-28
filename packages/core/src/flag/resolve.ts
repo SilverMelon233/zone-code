@@ -26,8 +26,7 @@ const onByDefault = (channel: string) => channel === "local" || channel === "dev
  * document that sets that key, then `all_flags: true` from the highest-priority document that sets `all_flags`, so global
  * settings survive a project's own `experimental` block, then on for local and dev builds. `all_flags: false` falls
  * through rather than turning flags off.
- * Opt-in-only flags skip both wildcards and default to off on every channel. Local-only flags are off outside local and
- * dev builds, whatever the environment or config say.
+ * Opt-in-only flags skip both wildcards and default to off on every channel.
  * A remote kill switch belongs above `ZONECODE_FLAGS` here.
  */
 export function resolve(input: {
@@ -49,7 +48,6 @@ export function resolve(input: {
     )?.info.experimental?.[key]
   const allFlags = latest("all_flags") === true
   return Record.map(ConfigFlag.registry, (_, key): State => {
-    if (ConfigFlag.localOnly.has(key) && !onByDefault(input.channel)) return { enabled: false, source: "default" }
     const optInOnly = ConfigFlag.optInOnly.has(key)
     const override = env.get(key) ?? (all && !optInOnly ? true : undefined)
     const configured = latest(key) ?? (allFlags && !optInOnly ? true : undefined)

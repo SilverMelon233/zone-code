@@ -209,11 +209,10 @@ describe("extractPromptFromMessage", () => {
     } satisfies SessionMessageUser
 
     expect(extractPromptFromMessage(message, { directory: "/repo" })).toMatchObject([
-      { type: "text", content: "日本 " },
-      { type: "file", content: "@main.ts", url: "file:///repo/main.ts" },
-      { type: "text", content: " " },
-      { type: "agent", content: "@plan", name: "plan" },
-      { type: "text", content: " " },
+      { type: "text", content: "日本 ", start: 0, end: 3 },
+      { type: "file", content: "@main.ts", url: "file:///repo/main.ts", start: 3, end: 11 },
+      { type: "text", content: " ", start: 11, end: 12 },
+      { type: "agent", content: "@plan", name: "plan", start: 12, end: 17 },
       { type: "image", filename: "empty.txt", mime: "text/plain", blob: { url: "data:text/plain;base64," } },
       { type: "path", filename: "report.zip", path: "/repo/report.zip" },
     ])

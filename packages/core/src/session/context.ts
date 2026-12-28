@@ -6,11 +6,6 @@ import { Permission } from "../permission.js"
 import { Context, Effect, Layer } from "effect"
 import { Agent } from "../agent.js"
 import type { SessionRequestKind } from "@zonecode/plugin/effect/session"
-import { CodeModeAgents } from "../codemode/agents.js"
-import { CodeModeApi } from "../codemode/api.js"
-import { CodeModeInstructions } from "../codemode/instructions.js"
-import { CodeModeRepl } from "../codemode/repl.js"
-import { CodeModeTool } from "../codemode/tool.js"
 import { BlobStore } from "../blob-store.js"
 import { Config } from "../config.js"
 import { Database } from "../database/database.js"
@@ -30,7 +25,6 @@ import { Environments } from "../environments.js"
 import { EnvSecretInstructions } from "../env-secret/instructions.js"
 import { ReferenceInstructions } from "../reference/instructions.js"
 import { Tool } from "../tool.js"
-import { modelTools } from "../tool/model-policy.js"
 import { WebSearch } from "../websearch.js"
 import { SessionCwd } from "./cwd.js"
 import { SessionCwdInstructions } from "./cwd-instructions.js"
@@ -46,13 +40,15 @@ import { ThinkingSignature } from "./thinking-signature.js"
 import { SessionBlob } from "./blob.js"
 import type { AttachmentPaths } from "./runner/to-llm-message.js"
 import { SubagentDepth } from "./subagent-depth.js"
+import { readOnlyMetadata } from "./read-only.js"
+import { modelTools } from "../tool/model-policy.js"
 
 export interface Selection {
   readonly session: SessionSchema.Info
   readonly agent: Agent.Selection & { readonly info: Agent.Info }
   readonly instructions: Instructions.List
   readonly tools: Tool.Snapshot
-  readonly replModeKey?: string
+  readonly readOnly: boolean
 }
 
 export interface Loaded {
@@ -62,6 +58,7 @@ export interface Loaded {
   readonly initial: ReadonlyArray<Instructions.Rendered>
   readonly messages: ReadonlyArray<SessionMessage.Info>
   readonly tools: Tool.Snapshot
+  readonly readOnly: boolean
   /** Where pasted attachments are stored, for the request to name; see {@link Interface.attachmentPaths}. */
   readonly attachmentPaths?: AttachmentPaths
 }
@@ -129,9 +126,6 @@ const layer = Layer.effect(
     const referenceInstructions = yield* ReferenceInstructions.Service
     const store = yield* SessionStore.Service
     const registry = yield* Tool.Service
-    const services = yield* CodeModeTool.services
-    const api = yield* CodeModeApi.Service
-    const agentRunner = yield* CodeModeAgents.Service
     const websearch = yield* WebSearch.Service
     const signatures = yield* ThinkingSignature.Service
 
@@ -185,7 +179,7 @@ const layer = Layer.effect(
     const selectSession = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
       const session = yield* store.get(sessionID)
       if (!session) return yield* Effect.die(new Error(`Session not found: ${sessionID}`))
-      if (session.location.directory !== location.directory || session.location.workspaceID !== location.workspaceID)
+      if (session.zone.directory !== location.directory || session.zone.zone !== location.zone)
         return yield* Effect.interrupt
       return session
     })
@@ -200,47 +194,27 @@ const layer = Layer.effect(
       const session = yield* selectSession(sessionID)
       const agent = yield* selectAgent(session)
       // Session permissions narrow discovery the same way they narrow the tool snapshot.
-      const policy = Permission.Policy.fromRules(agent.info.permissions, session.permissions ?? [])
-      const [selected, hasWebSearch, fullCodeMode, replFlag, zonecodeApi, agentsFlag, agentsImplementation] =
-        yield* Effect.all(
-          [
-            models.select(session, model.available).pipe(Effect.orElseSucceed(() => undefined)),
-            websearch.available(),
-            flags.enabled("full_codemode"),
-            flags.enabled("codemode_repl"),
-            flags.enabled("zonecode_api"),
-            flags.enabled("codemode_agents"),
-            agentRunner.current,
-          ],
-          { concurrency: "unbounded" },
-        )
-      // The flag alone isn't enough: the plugin that runs agent() and llm() registers only if it was on at startup.
-      const codeModeAgents = agentsFlag && agentsImplementation !== undefined
-      const fallbackRef = session.model ?? agent.info.model
-      const policyModel = selected?.info ?? (fallbackRef && Model.Info.default(fallbackRef.providerID, fallbackRef.id))
-      const full = fullCodeMode && Tool.codeModeAvailable(policy)
-      const mode = {
-        full,
-        agents: codeModeAgents,
-        ...(full && replFlag ? { repl: true, ...(session.parentID !== undefined ? { subagent: true } : {}) } : {}),
-      }
-      const available = modelTools({ model: policyModel, websearch: hasWebSearch, fullCodeMode: mode.full })
+      const readOnly = readOnlyMetadata(session.metadata, agent.id)
+      const policy = Permission.Policy.fromRules(
+        // The Plan agent's own rules allow edits under ~/.zonecode/plan; a read-only child gets no edits at all.
+        readOnly && agent.id !== "plan"
+          ? [...agent.info.permissions, { action: "edit", resource: "*", effect: "deny" as const }]
+          : agent.info.permissions,
+        session.permissions ?? [],
+      )
+      const [selected, hasWebSearch] = yield* Effect.all(
+        [
+          models.select(session, model.available).pipe(Effect.orElseSucceed(() => undefined)),
+          websearch.available(),
+        ],
+        { concurrency: "unbounded" },
+      )
+      const available = modelTools({ model: selected?.info, websearch: hasWebSearch })
       const delegate =
         !Permission.Policy.isActionDenied(policy, "subagent") &&
         (yield* SubagentDepth.reached(session, store, config)) === undefined
       if (!delegate) available.hidden.add("subagent")
-      const tools = yield* registry.snapshot(policy, {
-        mode,
-        services,
-        // `zonecode://` reaches this server's own API, which a confined workspace environment must not.
-        api: Context.make(
-          CodeModeApi.Service,
-          environment.id === Environment.localID ? (zonecodeApi ? api : CodeModeApi.disabled) : CodeModeApi.unavailable,
-        ).pipe(Context.add(Location.Service, location)),
-        agents: agentRunner,
-        // An agent that can't run `execute` keeps every tool direct, so give it the flag-off policy.
-        tools: available,
-      })
+      const tools = yield* registry.snapshot(policy, { tools: available })
       const cwd = yield* sessionCwd.current(session.id)
       const loaded = yield* Effect.all(
         {
@@ -261,8 +235,6 @@ const layer = Layer.effect(
         // prompt-cache prefix: user-level catalog and guidance, then project instructions, then
         // the date and environment, which vary by day and directory.
         instructions: Instructions.combine([
-          CodeModeInstructions.make(tools.codeModeCatalog),
-          CodeModeAgents.instructions(codeModeAgents && tools.codeModeCatalog !== undefined, delegate),
           loaded.references,
           loaded.machines,
           loaded.discovery,
@@ -274,7 +246,7 @@ const layer = Layer.effect(
           AgentInstructions.make(agent.info),
         ]),
         tools,
-        ...(mode.repl === true ? { replModeKey: CodeModeRepl.modeKey(mode.agents) } : {}),
+        readOnly,
       }
     })
 
@@ -312,6 +284,7 @@ const layer = Layer.effect(
         session: selection.session,
         agent: selection.agent,
         tools: selection.tools,
+        readOnly: selection.readOnly,
         ...(yield* primary(selection.session, selection.agent, selection.instructions)),
       }
     })
@@ -343,8 +316,6 @@ export const node = makeLocationNode({
   deps: [
     Agent.node,
     BlobStore.node,
-    CodeModeAgents.node,
-    CodeModeApi.node,
     Config.node,
     Model.node,
     Database.node,

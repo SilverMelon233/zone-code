@@ -19,7 +19,7 @@ const session = (id: string, input: Partial<SessionInfo> = {}) =>
     projectID: "project",
     title: id,
     time: { created: 1, updated: 1 },
-    location: { directory: "/repo" },
+    zone: { zone: "test", directory: "/repo" },
     ...input,
   }) as SessionInfo
 
@@ -34,7 +34,7 @@ const history = (directory: string, count: number) =>
   Array.from({ length: count }, (_, index) =>
     session(`${directory}-${String(index).padStart(5, "0")}`, {
       time: { created: now - (index + 1) * minute - 1000, updated: now - (index + 1) * minute },
-      location: { directory },
+      zone: { zone: "test", directory },
     }),
   )
 
@@ -69,8 +69,8 @@ describe("Home session index", () => {
       cursor: { next: "next" },
     }))
 
-    expect(ids(result.filter((item) => item.location.directory === "/quiet"))).toEqual(ids(quiet))
-    expect(ids(result.filter((item) => item.location.directory === "/busy"))).toEqual(
+    expect(ids(result.filter((item) => item.zone.directory === "/quiet"))).toEqual(ids(quiet))
+    expect(ids(result.filter((item) => item.zone.directory === "/busy"))).toEqual(
       ids(busy.slice(0, HOME_SESSION_INDEX_LIMIT + SESSION_RECENT_LIMIT)),
     )
   })
@@ -136,10 +136,10 @@ describe("Home session index parity with the complete index", () => {
 
   test("with new, re-timed, and unlisted-directory local sessions", async () => {
     const known = [
-      session("a-fresh", { time: { created: now, updated: now }, location: { directory: "/a" } }),
+      session("a-fresh", { time: { created: now, updated: now }, zone: { zone: "test", directory: "/a" } }),
       // A fetched session that fell outside retention but was updated locally.
       { ...complete[300], time: { created: now - 1, updated: now, idle: now } },
-      session("d-new", { time: { created: now, updated: now }, location: { directory: "/d" } }),
+      session("d-new", { time: { created: now, updated: now }, zone: { zone: "test", directory: "/d" } }),
     ]
 
     const result = view(await loaded(), known)

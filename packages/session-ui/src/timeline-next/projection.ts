@@ -24,22 +24,8 @@ import {
 } from "../timeline/turn-phase-machine"
 import { errorInfo } from "./errors"
 import { launchOf } from "../timeline/facts"
-import {
-  hidesActivity,
-  placeNotice,
-  placer,
-  placeScriptChange,
-  scriptChangeItems,
-  type Place,
-  type PlaceFactOf,
-} from "../timeline/place"
+import { hidesActivity, placeNotice, placer, type Place, type PlaceFactOf } from "../timeline/place"
 import { placeFacts } from "../timeline/projection"
-import {
-  executeFlattenedSignature,
-  flattenExecuteParts,
-  resolveExecutePart,
-  type FlattenedExecuteResult,
-} from "./codemode"
 import { noticeEvent, workKey, type TimelineEvent } from "./events"
 import { echoesUserShell, liveThinkingShows, movedInPlace, textShows } from "./rules"
 
@@ -84,8 +70,6 @@ type Input = {
   place: (content: Content, commentary?: boolean) => Place
   /** What placing a call reads, through a signal per call. */
   factOf?: PlaceFactOf
-  /** Flattens a Code Mode execute tool part into normal timeline parts when 1..K calls are present. */
-  flatten: (tool: Extract<Content, { type: "tool" }>) => FlattenedExecuteResult
 }
 
 // A field of the wrong type decodes as absent, so one bad field does not discard its neighbours.
@@ -118,22 +102,7 @@ export function createNextTimelineProjection(input: {
   queuedCompactionIDs?: Accessor<readonly string[]>
   /** Summarize each finished turn's changed files after it. */
   turnDiffs?: Accessor<boolean>
-  /**
-   * The server's `full_codemode` flag, off when left out: with it, each script is one Execute block whose changes show
-   * and count (unless `flattenCodeMode` is on); without it, scripts flatten into their calls and their changes neither
-   * show nor count.
-   */
-  scriptDiffs?: Accessor<boolean>
-  /**
-   * Flatten Code Mode `execute` scripts into native timeline rows even when `full_codemode` (`scriptDiffs`) is on,
-   * while keeping script file diff cards and edit deduplication active.
-   */
-  flattenCodeMode?: Accessor<boolean>
 }) {
-  const scriptDiffs = () => input.scriptDiffs?.() ?? false
-  const flattenCodeMode = () => input.flattenCodeMode?.() ?? false
-  const executeBlock = () => scriptDiffs() && !flattenCodeMode()
-
   const sessionMessageByID = createMemo(
     () => new Map(input.sessionMessages().map((message) => [message.id, message] as const)),
   )
@@ -164,46 +133,11 @@ export function createNextTimelineProjection(input: {
   )
 
   const textVisible = createMemo(() => new Map<Content, Accessor<boolean>>(textParts()))
-  const factOf = placeFacts(input.sessionMessages, scriptDiffs)
-
-  // Track each execute part's flattening signature through a signal so progress that keeps the same flattened rows
-  // (e.g. polling ×N increments or > K fan-out loops) never rebuilds the projection.
-  const executeParts = mapArray(
-    () =>
-      input
-        .sessionMessages()
-        .flatMap((message) =>
-          message.type === "assistant"
-            ? message.content.filter(
-                (content): content is Extract<Content, { type: "tool" }> =>
-                  content.type === "tool" && content.name === "execute",
-              )
-            : [],
-        ),
-    (tool) => {
-      const signatureOf = () => executeFlattenedSignature(tool, scriptDiffs(), executeBlock())
-      const [signature, setSignature] = createSignal(untrack(signatureOf))
-      createComputed(() => setSignature(signatureOf()))
-
-      return [
-        tool,
-        () => (signature(), untrack(() => flattenExecuteParts(tool, scriptDiffs(), executeBlock()))),
-      ] as const
-    },
-  )
-
-  const executeByTool = createMemo(
-    () => new Map<Extract<Content, { type: "tool" }>, Accessor<FlattenedExecuteResult>>(executeParts()),
-  )
+  const factOf = placeFacts(input.sessionMessages)
 
   const projection = createMemo(() => {
     const detail = input.timelineDetail()
     const place = placer(detail, "next", factOf)
-    const diffs = scriptDiffs()
-    const block = executeBlock()
-
-    const flatten = (tool: Extract<Content, { type: "tool" }>) =>
-      executeByTool().get(tool)?.() ?? flattenExecuteParts(tool, diffs, block)
 
     return constructRows({
       messages: input.sessionMessages(),
@@ -214,7 +148,6 @@ export function createNextTimelineProjection(input: {
       turnDiffs: input.turnDiffs?.() ?? false,
       place,
       factOf,
-      flatten,
       shows: (content) =>
         content.type === "tool"
           ? place(content).placement !== "hidden"
@@ -304,13 +237,11 @@ export function workedDuration(user: SessionMessageUser | undefined, steps: read
   return Math.max(0, end - start)
 }
 
-/** A part of an assistant message by its ID: a tool's own ID, a flattened execute call, or `<message>:<text|reasoning>:<n>`. */
+/** A part of an assistant message by its ID: a tool's own ID or `<message>:<text|reasoning>:<n>`. */
 export function resolveContent(message: SessionMessageInfo | undefined, partID: string): Content | undefined {
   if (message?.type !== "assistant") return undefined
 
-  return (
-    contentEntries(message).find((entry) => entry.id === partID)?.content ?? resolveExecutePart(message.content, partID)
-  )
+  return contentEntries(message).find((entry) => entry.id === partID)?.content
 }
 
 export function contentEntries(message: SessionMessageAssistant) {
@@ -358,19 +289,7 @@ function constructRows(input: Input) {
   const visible = (content: Content) =>
     !(commentary.has(content) && input.place(content, true).placement === "hidden") && input.shows(content)
 
-  const contentVisible = (content: Content) => {
-    if (content.type === "tool" && content.name === "execute") {
-      const flat = input.flatten(content)
-
-      if (flat.flattened)
-        return (
-          flat.parts.some((part) => visible(part.content)) ||
-          (input.detail.edit.placement !== "hidden" && (input.factOf?.(content).changes ?? 0) > 0)
-        )
-    }
-
-    return visible(content)
-  }
+  const contentVisible = (content: Content) => visible(content)
 
   const noticeShows = (message: Notice) => placeNotice(message, input.detail, "next") !== "hidden"
 
@@ -420,7 +339,6 @@ function constructRows(input: Input) {
         visible,
         commentary,
         input.place,
-        input.flatten,
         input.factOf,
       )
     }),
@@ -568,7 +486,6 @@ function turnRows(
   isVisible: (content: Content) => boolean,
   commentary: ReadonlySet<Content>,
   place: Input["place"],
-  flatten: Input["flatten"],
   factOf?: PlaceFactOf,
 ) {
   const rows: TimelineRow.TimelineRow[] = []
@@ -594,33 +511,11 @@ function turnRows(
   // segment so none of those rows cross it.
   const appendAssistantSegment = (messages: SessionMessageAssistant[]) => {
     const visibleRefs = messages.flatMap((message, messageIndex) =>
-      contentEntries(message).flatMap((entry) => {
-        if (entry.content.type === "tool" && entry.content.name === "execute") {
-          const flat = flatten(entry.content)
-
-          if (flat.flattened) {
-            const visibleParts = flat.parts.flatMap((part) =>
-              isVisible(part.content)
-                ? [{ messageID: message.id, messageIndex, partID: part.partID, content: part.content, script: false }]
-                : [],
-            )
-
-            const calls = visibleParts.filter((part) => !part.partID.endsWith(":error"))
-
-            const errors = visibleParts.filter((part) => part.partID.endsWith(":error"))
-
-            return [...calls, ...scriptChangeItems(message.id, messageIndex, entry.content, detail, factOf), ...errors]
-          }
-        }
-
-        return [
-          ...(isVisible(entry.content) && !(thinking?.messageID === message.id && thinking.partID === entry.id)
-            ? [{ messageID: message.id, messageIndex, partID: entry.id, content: entry.content, script: false }]
-            : []),
-          // A script's changes follow it, placed by the Edits setting even where the script itself hides.
-          ...scriptChangeItems(message.id, messageIndex, entry.content, detail, factOf),
-        ]
-      }),
+      contentEntries(message).flatMap((entry) =>
+        isVisible(entry.content) && !(thinking?.messageID === message.id && thinking.partID === entry.id)
+          ? [{ messageID: message.id, messageIndex, partID: entry.id, content: entry.content }]
+          : [],
+      ),
     )
 
     // While the turn runs, the thoughts it ends on read as Thinking until something else shows, since the model may
@@ -731,8 +626,8 @@ function turnRows(
 }
 
 // The thoughts a list of parts ends on, oldest first.
-function trailingThoughts<T extends { content: Content; script: boolean }>(refs: T[]) {
-  const start = refs.findLastIndex((ref) => ref.script || ref.content.type !== "reasoning") + 1
+function trailingThoughts<T extends { content: Content }>(refs: T[]) {
+  const start = refs.findLastIndex((ref) => ref.content.type !== "reasoning") + 1
 
   return refs.slice(start)
 }
@@ -833,7 +728,7 @@ function switchRows(run: SwitchRun) {
 
   const location = netSwitch(
     run.switches.filter((message) => message.type === "location-switched"),
-    (first, last) => first.previous?.location.directory === last.location.directory,
+    (first, last) => first.previous?.zone.directory === last.zone.directory,
   )
 
   const moved = location
@@ -1139,7 +1034,7 @@ function groupPartKey(ref: PartRef) {
 }
 
 function groupContent(
-  items: { messageID: string; partID: string; content: Content; script?: boolean }[],
+  items: { messageID: string; partID: string; content: Content }[],
   place: Input["place"],
   commentary: ReadonlySet<Content>,
   detail: TimelineDetail,
@@ -1171,13 +1066,11 @@ function groupContent(
     })
   }
 
-  const placed = items.map((item) =>
-    item.script ? placeScriptChange(detail) : place(item.content, commentary.has(item.content)),
-  )
+  const placed = items.map((item) => place(item.content, commentary.has(item.content)))
 
   items.forEach((item, index) => {
     const group = placed[index]!.group
-    const type = group !== "part" ? group : item.content.type === "reasoning" && !item.script ? "thought" : undefined
+    const type = group !== "part" ? group : item.content.type === "reasoning" ? "thought" : undefined
 
     if (type === "subagent") {
       flush()

@@ -3,7 +3,6 @@ export * as SessionBackground from "./background.js"
 import type { Kind, Status } from "@zonecode/schema/job"
 import { ShellPersistent } from "@zonecode/schema/shell-persistent"
 import { DateTime, Effect } from "effect"
-import { CodeModeAgents } from "../codemode/agents.js"
 import type { Database } from "../database/database.js"
 import type { Job } from "../job.js"
 import type { OutstandingItem } from "../job/recovery.js"
@@ -52,7 +51,6 @@ export const outstanding = Effect.fnUntraced(function* (
       descends(store, parents, recovery.kind === "subagent" ? recovery.parentSessionID : recovery.sessionID, sessionID),
   )
   const items: OutstandingItem[] = owned.map((recovery) => {
-    if (recovery.kind === "codemode") return recovery
     if (recovery.kind === "shell")
       return {
         kind: "shell" as const,
@@ -245,7 +243,7 @@ export const blocking = Effect.fnUntraced(function* (sessionID: SessionSchema.ID
     deps.active === undefined ? undefined : Effect.isEffect(deps.active) ? yield* deps.active : deps.active
   if (active && active.size > 0) {
     for (const activeID of active) {
-      if (activeID === sessionID || CodeModeAgents.isStopping(activeID)) continue
+      if (activeID === sessionID) continue
       const tracked = deps.jobs.get ? yield* deps.jobs.get(activeID) : undefined
       if (tracked?.status === "cancelled") continue
       if (!(yield* descends(deps.store, parents, activeID, sessionID))) continue

@@ -39,7 +39,7 @@ export async function readLocalImage(
   directory: string,
   path: string,
   signal: AbortSignal,
-  options?: { readonly lookup?: boolean; readonly missingIsEmpty?: boolean; readonly media?: boolean },
+  options?: { readonly lookup?: boolean; readonly missingIsEmpty?: boolean; readonly media?: boolean; readonly zone?: string },
 ): Promise<Blob | undefined> {
   const drive = /^[a-z]:[\\/]/i.test(path)
   const machine = isMachinePath(path)
@@ -62,7 +62,11 @@ export async function readLocalImage(
     return bytes ? new Blob([new Uint8Array(bytes)], { type }) : undefined
   }
 
-  const read = (request: ReturnType<typeof readTargets>[number]) => api.file.read(request, { signal })
+  const around = (target: ReturnType<typeof readTargets>[number]) => {
+    const zone = options?.zone ?? target.location.directory.replace(/^\/home\//, "")
+    return { zone, path: target.path }
+  }
+  const read = (request: ReturnType<typeof readTargets>[number]) => api.file.read(around(request), { signal })
   const [written, ...fallbacks] = readTargets(directory, path, !!options?.lookup)
 
   // A fallback runs only once the one before it failed. When none has the file, the path as written decides the error.

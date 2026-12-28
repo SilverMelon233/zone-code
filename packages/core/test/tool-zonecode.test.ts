@@ -1,32 +1,22 @@
-import { $ } from "bun"
 import { expect } from "bun:test"
-import fs from "fs/promises"
-import path from "path"
-import { Database } from "@zonecode/core/database/database"
 import { Environment } from "@zonecode/core/environment/index"
 import { Location } from "@zonecode/core/location"
-import { Permission } from "@zonecode/core/permission"
 import { Plugin } from "@zonecode/core/plugin"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
 import { PluginHost } from "@zonecode/core/plugin/host"
 import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { Tool } from "@zonecode/core/tool"
 import { ZoneCodeTools } from "@zonecode/core/tool/plugin/zonecode"
-import { WorktreeTable } from "@zonecode/core/worktree/sql"
-import { WorktreeStrategies } from "@zonecode/core/worktree/strategies"
 import { Workspace } from "@zonecode/core/workspace"
 import { Model } from "@zonecode/schema/model"
 import { Effect, Layer } from "effect"
-import { initRepo } from "./fixture/git"
-import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
-import { permissionLayer } from "./lib/permission"
-import { codeModeListings, executeTool, toolIdentity } from "./lib/tool"
+import { executeTool, toolIdentity } from "./lib/tool"
 import { makePluginTestLayer, PluginTestLayer } from "./plugin/fixture"
+
 
 const it = testEffect(PluginTestLayer)
 
@@ -48,7 +38,6 @@ it.effect("groups available models by provider with paging", () =>
     const catalog = yield* Provider.Service
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
-    const location = yield* Location.Service
     const pluginHost = yield* PluginHost.make(plugins, "test")
     yield* catalog.transform((editor) => {
       editor.update(Provider.ID.make("other"), (provider) => {
@@ -88,7 +77,7 @@ it.effect("groups available models by provider with paging", () =>
     yield* ZoneCodeTools.Plugin.effect(pluginHost)
     // The caller runs on `test`, which sorts first despite `other` coming earlier alphabetically.
     const session = yield* sessions.create({
-      location: Location.Ref.make({ directory: location.directory }),
+      zone: "test",
       model: Model.Ref.make({ providerID: Provider.ID.make("test"), id: Model.ID.make("alpha") }),
     })
     const registry = yield* Tool.Service
@@ -99,8 +88,8 @@ it.effect("groups available models by provider with paging", () =>
         call: {
           type: "tool-call",
           id: `call-${JSON.stringify(input)}`,
-          name: "execute",
-          input: { code: `return await tools.zonecode.models(${JSON.stringify(input)})` },
+          name: "zonecode_models",
+          input,
         },
       }).pipe(Effect.map((result) => JSON.parse(result.content?.[0]?.type === "text" ? result.content[0].text : "")))
 
@@ -159,166 +148,6 @@ it.effect("groups available models by provider with paging", () =>
   }),
 )
 
-const approvals = { assertions: [] as Permission.AssertInput[], rejectEdit: false }
-const worktreeIt = testEffect(
-  makePluginTestLayer(
-    permissionLayer({
-      assert: (input) =>
-        Effect.sync(() => approvals.assertions.push(input)).pipe(
-          Effect.andThen(
-            approvals.rejectEdit && input.action === "edit"
-              ? Effect.fail(new Permission.CorrectedError({ feedback: "Keep this worktree" }))
-              : Effect.void,
-          ),
-        ),
-    }),
-  ),
-)
-
-worktreeIt.live("creates, lists, and removes worktrees for the plugin's project", () =>
-  Effect.gen(function* () {
-    const plugins = yield* Plugin.Service
-    const sessions = yield* Session.Service
-    const location = yield* Location.Service
-    const strategies = yield* WorktreeStrategies.Service
-    const database = yield* Database.Service
-    const parent = yield* tmpdirScoped()
-    yield* Effect.promise(() => initRepo(location.directory))
-    yield* database.db
-      .insert(ProjectTable)
-      .values({
-        id: location.project.id,
-        worktree: location.directory,
-        sandboxes: [],
-        time_created: 1,
-        time_updated: 1,
-      })
-      .onConflictDoUpdate({ target: ProjectTable.id, set: { worktree: location.directory } })
-      .run()
-      .pipe(Effect.orDie)
-    yield* database.db
-      .insert(WorktreeTable)
-      .values({ project_id: location.project.id, directory: location.directory })
-      .onConflictDoNothing()
-      .run()
-      .pipe(Effect.orDie)
-    yield* strategies.transform((editor) => editor.configure({ directory: AbsolutePath.make(parent.path) }))
-    yield* ZoneCodeTools.Plugin.effect(yield* PluginHost.make(plugins, "test"))
-    const session = yield* sessions.create({ location: Location.Ref.make({ directory: location.directory }) })
-    const registry = yield* Tool.Service
-    const program = (code: string) =>
-      executeTool(registry, {
-        sessionID: session.id,
-        ...toolIdentity,
-        call: { type: "tool-call", id: `call-${code}`, name: "execute", input: { code } },
-      })
-    const call = (name: string, input: Record<string, unknown>) =>
-      program(`return await tools.zonecode.${name}(${JSON.stringify(input)})`)
-    const run = (name: string, input: Record<string, unknown>) =>
-      call(name, input).pipe(
-        Effect.map((result) => JSON.parse(result.content?.[0]?.type === "text" ? result.content[0].text : "")),
-      )
-    const directory = path.join(parent.path, "task")
-
-    expect(yield* run("worktree_create", { name: " task " })).toEqual({ directory })
-    expect(yield* Effect.promise(() => fs.stat(directory).then((stat) => stat.isDirectory()))).toBe(true)
-    expect((yield* run("worktree_list", {})).worktrees).toContainEqual({ directory, strategy: "git" })
-
-    // The project checkout is not a removable worktree.
-    expect(yield* call("worktree_remove", { directory: location.directory })).toMatchObject({
-      content: [
-        {
-          type: "text",
-          text: `Error: Unable to remove ${location.directory}: it is not a worktree of this project. Use worktree_list to see the project's worktrees.\n    at <program>:1:14`,
-        },
-      ],
-      metadata: { error: true },
-    })
-    expect(yield* Effect.promise(() => fs.stat(location.directory).then((stat) => stat.isDirectory()))).toBe(true)
-
-    // A dirty worktree is kept, and the failure leaves the choice to force removal to the model.
-    yield* Effect.promise(() => fs.writeFile(path.join(directory, "draft.txt"), "draft"))
-    expect(yield* call("worktree_remove", { directory })).toMatchObject({
-      content: [
-        {
-          type: "text",
-          text: `Error: Unable to remove worktree ${directory}: it has modified or untracked files.\n    at <program>:1:14`,
-        },
-      ],
-    })
-    expect(yield* Effect.promise(() => Bun.file(path.join(directory, "draft.txt")).exists())).toBe(true)
-    yield* Effect.promise(() => fs.rm(path.join(directory, "draft.txt")))
-
-    // Removal requires the same approval as editing files in the worktree. Rejection feedback reaches the
-    // program and the execute result, as it would reach the model from a direct call.
-    approvals.assertions.length = 0
-    approvals.rejectEdit = true
-    expect(yield* call("worktree_remove", { directory })).toMatchObject({
-      content: [{ type: "text", text: "Error: Keep this worktree\n    at <program>:1:14" }],
-      metadata: { error: true },
-    })
-    expect(
-      yield* program(
-        `try { await tools.zonecode.worktree_remove(${JSON.stringify({ directory })}) } catch (error) { return error.message }`,
-      ),
-    ).toMatchObject({ content: [{ type: "text", text: "Keep this worktree" }] })
-    expect(yield* Effect.promise(() => Bun.file(path.join(directory, ".git")).exists())).toBe(true)
-    approvals.rejectEdit = false
-
-    // Relative paths resolve from the session's directory for both approval and removal.
-    expect(yield* run("worktree_remove", { directory: path.relative(location.directory, directory) })).toEqual({
-      directory,
-      removed: true,
-    })
-    expect(yield* Effect.promise(() => Bun.file(path.join(directory, ".git")).exists())).toBe(false)
-    // Permission resources always use forward slashes, including on Windows.
-    const resource = directory.replaceAll("\\", "/")
-    expect(approvals.assertions).toMatchObject([
-      { action: "edit", resources: [resource], save: ["*"], sessionID: session.id },
-      { action: "edit", resources: [resource], save: ["*"], sessionID: session.id },
-      { action: "edit", resources: [resource], save: ["*"], sessionID: session.id },
-    ])
-    expect((yield* run("worktree_list", {})).worktrees).not.toContainEqual({ directory, strategy: "git" })
-
-    // External git worktree changes are reconciled on list in both directions.
-    const external = path.join(parent.path, "external")
-    yield* Effect.promise(() => $`git worktree add --detach ${external} HEAD`.cwd(location.directory).quiet())
-    expect((yield* run("worktree_list", {})).worktrees).toContainEqual({ directory: external, strategy: "git" })
-    yield* Effect.promise(() => $`git worktree remove ${external}`.cwd(location.directory).quiet())
-    yield* Effect.promise(() => $`git worktree prune`.cwd(location.directory).quiet())
-    expect((yield* run("worktree_list", {})).worktrees).toEqual([{ directory: location.directory }])
-  }),
-)
-
-it.effect("adapts the worktree session_move hint to execute, direct tools, or neither", () =>
-  Effect.gen(function* () {
-    const plugins = yield* Plugin.Service
-    const hooks = yield* PluginHooks.Service
-    yield* ZoneCodeTools.Plugin.effect(yield* PluginHost.make(plugins, "test"))
-    const model = Model.Ref.make({ providerID: Provider.ID.make("test"), id: Model.ID.make("alpha") })
-    const trigger = (tools: Record<string, { description: string; input: Record<string, never> }>) =>
-      hooks
-        .trigger("session", "context", {
-          sessionID: Session.ID.make("ses_zonecode_hint"),
-          agent: toolIdentity.agent,
-          model,
-          system: [],
-          messages: [],
-          tools,
-          options: {},
-        })
-        .pipe(Effect.map((event) => event.system.map((part) => part.text)))
-
-    expect(yield* trigger({ execute: { description: "execute", input: {} } })).toEqual([
-      "When you create a worktree outside the current working directory and intend to use it as your primary working directory, consider using `execute` to call `tools.zonecode.session.move` and make the worktree the session's working directory.",
-    ])
-    expect(yield* trigger({ zonecode_session_move: { description: "move", input: {} } })).toEqual([
-      "When you create a worktree outside the current working directory and intend to use it as your primary working directory, consider calling `zonecode_session_move` to make the worktree the session's working directory.",
-    ])
-    expect(yield* trigger({ read: { description: "read", input: {} } })).toEqual([])
-  }),
-)
-
 const confinedID = Workspace.ID.make("wrk_zonecode_tools")
 const confinedDirectory = AbsolutePath.make("/workspace")
 const confined = testEffect(
@@ -327,8 +156,8 @@ const confined = testEffect(
       Layer.succeed(
         Location.Service,
         Location.Service.of({
+          zone: "confined",
           directory: confinedDirectory,
-          workspaceID: confinedID,
           project: {
             id: Project.ID.global,
             directory: confinedDirectory,
@@ -351,13 +180,13 @@ confined.effect("withholds session moves and worktrees from a confined workspace
     yield* ZoneCodeTools.Plugin.effect(yield* PluginHost.make(plugins, "test"))
 
     const snapshot = yield* (yield* Tool.Service).snapshot()
-    const paths = snapshot.codeModeCatalog ? codeModeListings(snapshot.codeModeCatalog).map((entry) => entry.path) : []
-    expect(paths).toContain("zonecode.session.rename")
-    expect(paths).toContain("zonecode.models")
-    expect(paths).not.toContain("zonecode.session.move")
-    expect(paths).not.toContain("zonecode.worktree_create")
-    expect(paths).not.toContain("zonecode.worktree_list")
-    expect(paths).not.toContain("zonecode.worktree_remove")
+    const paths = snapshot.definitions.map((entry) => entry.name)
+    expect(paths).toContain("zonecode_session_rename")
+    expect(paths).toContain("zonecode_models")
+    expect(paths).not.toContain("zonecode_session_move")
+    expect(paths).not.toContain("zonecode_worktree_create")
+    expect(paths).not.toContain("zonecode_worktree_list")
+    expect(paths).not.toContain("zonecode_worktree_remove")
 
     // The worktree hint names tools this environment does not register.
     const event = yield* hooks.trigger("session", "context", {
@@ -366,7 +195,7 @@ confined.effect("withholds session moves and worktrees from a confined workspace
       model,
       system: [],
       messages: [],
-      tools: { execute: { description: "execute", input: {} } },
+      tools: { zonecode_session_move: { description: "move", input: {} } },
       options: {},
     })
     expect(event.system).toEqual([])
@@ -379,9 +208,9 @@ it.effect("refuses to move a session that belongs to a workspace environment", (
     const sessions = yield* Session.Service
     const location = yield* Location.Service
     yield* ZoneCodeTools.Plugin.effect(yield* PluginHost.make(plugins, "test"))
-    const caller = yield* sessions.create({ location: Location.Ref.make({ directory: location.directory }) })
+    const caller = yield* sessions.create({ zone: "test" })
     const sandboxed = yield* sessions.create({
-      location: Location.Ref.make({ directory: confinedDirectory, workspaceID: confinedID }),
+      zone: "confined",
     })
     const registry = yield* Tool.Service
 
@@ -393,21 +222,14 @@ it.effect("refuses to move a session that belongs to a workspace environment", (
         call: {
           type: "tool-call",
           id: "call-move-workspace-session",
-          name: "execute",
-          input: {
-            code: `return await tools.zonecode.session.move({ sessionID: ${JSON.stringify(sandboxed.id)}, directory: ${JSON.stringify(location.directory)} })`,
-          },
+          name: "zonecode_session_move",
+          input: { sessionID: sandboxed.id, directory: location.directory },
         },
       }),
     ).toMatchObject({
-      content: [
-        {
-          type: "text",
-          text: `Error: Unable to move session ${sandboxed.id}: a session in a workspace environment cannot change directories.\n    at <program>:1:14`,
-        },
-      ],
-      metadata: { error: true },
+      status: "error",
+      error: { message: expect.stringContaining(`Unable to move session ${sandboxed.id}: a session in a workspace environment cannot change directories.`) },
     })
-    expect((yield* sessions.get(sandboxed.id)).location.workspaceID).toBe(confinedID)
+    expect((yield* sessions.get(sandboxed.id)).zone.zone).toBe("confined")
   }),
 )

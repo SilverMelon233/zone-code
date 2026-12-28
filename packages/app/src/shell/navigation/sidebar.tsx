@@ -172,7 +172,7 @@ export function NavigationSessions(props: {
       // Sessions mode lists sessions, not tabs: select the session as the inbox does, without adding a tab.
       tabs.select({ type: "session", server: entry.server, sessionId: entry.session.id })
       entry.ctx.projects.touch(
-        entry.ctx.projects.forSession(entry.session)?.worktree ?? entry.session.location.directory,
+        entry.ctx.projects.forSession(entry.session)?.worktree ?? entry.session.zone.directory,
       )
     })
   }

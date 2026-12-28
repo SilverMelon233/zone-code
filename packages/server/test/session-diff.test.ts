@@ -10,7 +10,7 @@ import { SessionMessage } from "@zonecode/core/session/message"
 import { Money } from "@zonecode/schema/money"
 import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { Effect, Layer } from "effect"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
+import { tmpdir } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
@@ -80,7 +80,7 @@ it.live("serves turn diffs by user message with range validation", () =>
         )
         return { status: response.status, body: (await response.json()) as Record<string, unknown> }
       })
-    const created = yield* request("/api/session", { location: { directory: tmp.path } })
+    const created = yield* request("/api/session", { zone: tmp.zone })
     const sessionID = Session.ID.make((created.body.data as { id: string }).id)
     const diff = (query = "") => request(`/api/session/${sessionID}/diff${query}`)
 

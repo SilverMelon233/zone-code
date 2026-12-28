@@ -13,7 +13,7 @@ it.live("plugins archive sessions through session.update", () =>
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
     const context = yield* PluginHost.make(plugins, "test")
-    const session = yield* context.session.create()
+    const session = yield* context.session.create({ zone: "workspace" })
 
     yield* context.session.update({ sessionID: session.id, archived: true })
     const archived = yield* sessions.get(session.id)
@@ -29,7 +29,7 @@ it.live("plugins unarchive sessions through session.update", () =>
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
     const context = yield* PluginHost.make(plugins, "test")
-    const session = yield* context.session.create()
+    const session = yield* context.session.create({ zone: "workspace" })
     yield* sessions.archive(session.id)
 
     yield* context.session.update({ sessionID: session.id, archived: false })

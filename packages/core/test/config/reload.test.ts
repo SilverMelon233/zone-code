@@ -37,13 +37,13 @@ import { waitUntil } from "../lib/eventually"
 import { testEffect } from "../lib/effect"
 import { PluginTestLayer } from "../plugin/fixture"
 import { emptyCredentialNode, emptyWellknownNode } from "../fixture/config-nodes"
-import { location } from "../fixture/location"
+import { location, localWorkspaceConnector } from "../fixture/location"
 import { tmpdir } from "../fixture/tmpdir"
 
 const it = testEffect(
   Layer.merge(
     PluginTestLayer,
-    AppNodeBuilder.build(LayerNode.group([AppProcess.node, ShellSelect.node, Job.node, SubagentJob.node])),
+    AppNodeBuilder.build(LayerNode.group([AppProcess.node, ShellSelect.node, Job.node, SubagentJob.node]), [localWorkspaceConnector]),
   ),
 )
 const decode = Schema.decodeUnknownSync(Info)
@@ -120,8 +120,6 @@ describe("config plugin reloads", () => {
 
   for (const input of [
     { file: "zonecode.json", empty: false },
-    { file: ".zonecode/zonecode.json", empty: false },
-    { file: "../.zonecode/zonecode.jsonc", empty: true },
   ]) {
     it.live(`loads references when ${input.file} is first created and keeps watching it`, () =>
       Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
@@ -419,7 +417,7 @@ function liveConfig(directory: string, native?: Watcher.NativeInterface, options
   return AppNodeBuilder.build(LayerNode.group([Config.node, Bus.node, Reference.node, Global.node, Location.node]), [
     Config.node.replace(Config.configured({ ...options, debounce: Duration.millis(5) })),
     Location.node.replace(
-      Layer.succeed(Location.Service, Location.Service.of(location({ directory: AbsolutePath.make(directory) }))),
+      Layer.succeed(Location.Service, Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(directory) }))),
     ),
     Global.node.replace(
       Global.layerWith({ config: path.join(directory, "global"), home: path.join(directory, "home") }),
@@ -428,8 +426,7 @@ function liveConfig(directory: string, native?: Watcher.NativeInterface, options
     WellKnown.node.replace(emptyWellknownNode),
     ...(native
       ? [Watcher.node.replace(Watcher.layer().pipe(Layer.provide(Layer.succeed(Watcher.Native, native))))]
-      : []),
-  ])
+      : []), localWorkspaceConnector ])
 }
 
 function config(name: string) {

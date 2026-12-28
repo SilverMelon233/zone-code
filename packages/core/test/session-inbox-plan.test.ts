@@ -17,7 +17,7 @@ const move = (name: string, delivery: SessionInbox.Delivery) =>
     id: SessionMessage.ID.make(`msg_${name}`),
     type: "move",
     delivery,
-    payload: { location: Location.Ref.make({ directory: AbsolutePath.make("/moved") }), projectID: Project.ID.global },
+    payload: { zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }), projectID: Project.ID.global },
   }) as const
 
 const reaches = ["steer", "control", "input"] as const

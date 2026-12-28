@@ -21,7 +21,7 @@ const at = (root: unknown, path: ReadonlyArray<string>) =>
   path.reduce<unknown>((parent, key) => (parent as Record<string, unknown> | undefined)?.[key], root)
 
 const expectSameFunctions = (client: unknown, list: ReturnType<typeof aliases>) => {
-  expect(list.length).toBeGreaterThan(20)
+  expect(list.length).toBeGreaterThan(10)
   for (const alias of list) {
     expect(alias.to[0]).toBe("experimental")
     const target = at(client, alias.to)

@@ -12,11 +12,9 @@ import { Database } from "@zonecode/core/database/database"
 import { sqliteLayer } from "@zonecode/core/database/sqlite.workerd"
 import { Environment } from "@zonecode/core/environment/index"
 import { Environments } from "@zonecode/core/environments"
-import { Location } from "@zonecode/core/location"
 import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { Machines } from "@zonecode/core/machine/machines"
 import { Project } from "@zonecode/core/project"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionAsset } from "@zonecode/core/session/asset"
 import { SessionEvent } from "@zonecode/core/session/event"
@@ -33,6 +31,7 @@ import { promptLocationNode } from "./fixture/prompt-location"
 import { globalProjectNode } from "./lib/project"
 import { advance, drain } from "./lib/clock"
 import { testEffect } from "./lib/effect"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "./fixture/location"
 
 // Sandboxes whose files a test can make slow, failing or cold, each its own memory disk. `refused` and `offline` hold
 // `<id>:<path>`: a path the sandbox refuses, as one it may not read, or one it can't check while its link is down.
@@ -104,12 +103,9 @@ const it = testEffect(
       Environments.node.replace(Layer.succeed(Environments.Service, environments)),
       Database.node.replace(
         Database.configuredClient(Layer.suspend(() => sqliteLayer({ storage: makeDurableObjectStorage() }))),
-      ),
-    ],
-  ),
+      ), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
 )
 
-const directory = "/p"
 const reply = (text: string) =>
   JSON.stringify({
     time: { created: 110, completed: 120 },
@@ -125,10 +121,10 @@ const seed = (id: string, data = reply("Rendered `clip.mp4`"), type: "user" | "a
     const sessions = yield* Session.Service
     const db = (yield* Database.Service).db
     const environment = sandbox(id)
-    const session = yield* sessions.create({ location: Location.Ref.make({ directory: AbsolutePath.make(directory) }) })
+    const session = yield* sessions.create({ zone: "test" })
     yield* db
       .update(SessionTable)
-      .set({ workspace_id: Workspace.ID.make(id) })
+      .set({ workspace_id: Workspace.ID.make(id), directory: "/p" })
       .where(eq(SessionTable.id, session.id))
       .run()
     yield* db

@@ -508,7 +508,7 @@ describe("current session timeline rows", () => {
     expect(result.rows.map((row) => row._tag)).toEqual(["UserMessage", "Thinking", "Notice"])
   })
 
-  test.each(["shell", "execute", "subagent"])("does not hide active %s behind a preceding thought", (name) => {
+  test.each(["shell", "subagent"])("does not hide active %s behind a preceding thought", (name) => {
     const document = labDocument(
       [
         { type: "reasoning", text: "Finished thought", time: { created: 1, completed: 2 } },
@@ -535,7 +535,7 @@ describe("current session timeline rows", () => {
         content: [labTool("tool_read", "read", "completed", {})],
         time: { created: 2, completed: 3 },
       },
-      { id: "msg_moved", type: "location-switched", location: { directory: "/tmp/next" }, time: { created: 4 } },
+      { id: "msg_moved", type: "location-switched", zone: { zone: "next", directory: "/tmp/next" }, time: { created: 4 } },
     ] satisfies SessionMessageInfo[]
 
     const rows = Timeline.constructSessionMessageRows(
@@ -996,7 +996,7 @@ describe("current session timeline rows", () => {
     const source = [
       { id: "msg_user", type: "user", text: "inspect", time: { created: 1 } },
       assistant("msg_assistant_1", "read"),
-      assistant("msg_assistant_2", "execute"),
+      assistant("msg_assistant_2", "shell"),
       assistant("msg_assistant_3", "grep"),
     ] satisfies SessionMessageInfo[]
 
@@ -1309,7 +1309,7 @@ describe("current session timeline rows", () => {
     ])
   })
 
-  test.each(["shell", "execute", "subagent"])("keeps %s in an existing group throughout execution", (name) => {
+  test.each(["shell", "subagent"])("keeps %s in an existing group throughout execution", (name) => {
     const initial = createTimelineProjection({
       sessionMessages: labDocument([labTool("earlier", "read", "completed", {})]).messages,
       status: { type: "busy" },
@@ -1358,7 +1358,6 @@ describe("current session timeline rows", () => {
 
   test.each([
     { name: "shell", expanded: true, types: ["context", "part"] },
-    { name: "execute", expanded: true, types: ["context", "part"] },
     { name: "subagent", expanded: true, types: ["context"] },
     { name: "shell", separator: "text", types: ["context", "part", "part"] },
     { name: "shell", separator: "reasoning", showReasoning: true, types: ["context"] },

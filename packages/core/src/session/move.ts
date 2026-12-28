@@ -23,7 +23,6 @@ import { SessionModelTransport } from "./model-transport.js"
 import { SessionProjector } from "./projector.js"
 import { SessionRunner } from "./runner/index.js"
 import { SessionStore } from "./store.js"
-import { Workspace } from "../workspace.js"
 
 export class DestinationNotFoundError extends Schema.TaggedError<DestinationNotFoundError>()(
   "Session.DestinationNotFoundError",
@@ -44,7 +43,7 @@ export interface Interface {
   readonly move: (input: {
     sessionID: Session.ID
     directory: AbsolutePath
-    workspaceID?: Location.Ref["workspaceID"]
+    zone?: Location.Ref["zone"]
     delivery?: SessionInbox.Delivery
   }) => Effect.Effect<
     void,
@@ -68,7 +67,6 @@ const layer = Layer.effect(
     const modelTransport = yield* SessionModelTransport.Service
     const database = yield* Database.Service
     const bus = yield* Bus.Service
-    const workspaces = yield* Workspace.Service
 
     const get = Effect.fn("SessionMove.get")(function* (sessionID: Session.ID) {
       const session = yield* store.get(sessionID)
@@ -82,15 +80,13 @@ const layer = Layer.effect(
     ) {
       // A move stays in the session's workspace: the workspace cannot change and the
       // destination directory must remain inside the workspace's root.
-      if (input.workspaceID !== undefined && input.workspaceID !== session.location.workspaceID)
+      if (input.zone !== undefined && input.zone !== session.zone.zone)
         return yield* new DestinationUnavailableError({ directory: input.directory })
-      const workspaceID = session.location.workspaceID
-      const home = workspaceID
-        ? yield* workspaces.root(workspaceID).pipe(Effect.catchCause(() => Effect.undefined))
-        : undefined
+      const zone = session.zone.zone
+      const home = zone ? `/home/${zone}` : undefined
       // Resolved like a tool's path: `~`, `~/` and, on Windows, `~\` expand to the home directory.
       const requested = AbsolutePath.make(
-        FileAccess.resolvePath(session.location.directory, input.directory.trim(), global.home),
+        FileAccess.resolvePath(session.zone.directory, input.directory.trim(), global.home),
       )
       if (home && requested !== home && !requested.startsWith(`${home}/`))
         return yield* new DestinationUnavailableError({ directory: requested })
@@ -101,11 +97,11 @@ const layer = Layer.effect(
       const directory = AbsolutePath.make(yield* fs.resolve(requested))
       const project = yield* projects.resolve(directory)
       const destination: SessionInbox.MovePayload = {
-        location: Location.Ref.make({ directory, workspaceID }),
+        zone: Location.Ref.make({ directory, zone }),
         projectID: project.id,
         subpath: RelativePath.make(path.relative(project.directory, directory).replaceAll("\\", "/")),
       }
-      yield* locations.contextEffect(destination.location).pipe(
+      yield* locations.contextEffect(destination.zone).pipe(
         Effect.scoped,
         Effect.catchCause((cause) => {
           if (Cause.hasInterruptsOnly(cause))
@@ -120,7 +116,7 @@ const layer = Layer.effect(
 
     const sourceUnavailable = Effect.fn("SessionMove.sourceUnavailable")(function* (session: Session.Info) {
       if (yield* execution.isActive(session.id)) return false
-      if (!(yield* fs.isDir(session.location.directory))) return true
+      if (!(yield* fs.isDir(session.zone.directory))) return true
       return yield* SessionRunner.Service.pipe(
         instances.provide(session),
         Effect.as(false),
@@ -153,8 +149,8 @@ const layer = Layer.effect(
             // their step-boundary handoff. Recheck activity because one can start while the source is probed.
             if (
               (unavailable || !active) &&
-              latest.location.directory === session.location.directory &&
-              latest.location.workspaceID === session.location.workspaceID &&
+              latest.zone.directory === session.zone.directory &&
+              latest.zone.zone === session.zone.zone &&
               !(yield* execution.isActive(input.sessionID))
             ) {
               // Close the warm connection so the first turn in the destination reconnects
@@ -182,15 +178,15 @@ const layer = Layer.effect(
         // An admitted move rang the doorbell; a direct move rings nothing, so the Session only drains
         // work that already rang it (an idle move must not promote a parked notice into a new turn).
         yield* execution.poke(input.sessionID)
-        const children = yield* store.list({ directory: session.location.directory, parentID: session.id })
+        const children = yield* store.list({ directory: session.zone.directory, parentID: session.id })
         yield* Effect.forEach(
-          children.filter((child) => child.location.workspaceID === session.location.workspaceID),
+          children.filter((child) => child.zone.zone === session.zone.zone),
           (child) =>
             service
               .move({
                 sessionID: child.id,
-                directory: destination.location.directory,
-                workspaceID: session.location.workspaceID,
+                directory: destination.zone.directory,
+                zone: session.zone.zone,
                 delivery: input.delivery,
               })
               .pipe(
@@ -222,6 +218,5 @@ export const node = makeGlobalNode({
     Database.node,
     Bus.node,
     SessionProjector.node,
-    Workspace.node,
   ],
 })

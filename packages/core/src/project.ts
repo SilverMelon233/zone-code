@@ -181,8 +181,10 @@ function fromRow(row: typeof ProjectTable.$inferSelect): Info {
           color: row.icon_color ?? undefined,
         }
       : undefined
+  const zone = /^\/home\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)$/.exec(row.worktree)?.[1]
   return {
     id: row.id,
+    ...(zone ? { zone } : {}),
     canonical: row.worktree,
     vcs: row.vcs ?? undefined,
     name: row.name ?? undefined,
@@ -247,7 +249,10 @@ const layer = Layer.effect(
         if (remoteContext) {
           const inputDirID = directoryID(remoteContext.input)
           const rootDirID = directoryID(project.directory)
-          const staleDirIDs = [...new Set([inputDirID, rootDirID])].filter((id) => id !== project.id)
+          const previousID = project.previous
+          const staleDirIDs = [...new Set([inputDirID, rootDirID, ...(previousID ? [previousID] : [])])].filter(
+            (id) => id !== project.id,
+          )
           const candidates = [...new Set([...staleDirIDs, ID.global])].filter((id) => id !== project.id)
           if (candidates.length > 0 && project.id !== inputDirID) {
             const rows = yield* db
@@ -630,8 +635,9 @@ const layer = Layer.effect(
       | { readonly status: "failed"; readonly resolved: undefined }
 
     const remoteDiscover = Effect.fnUntraced(function* (workspaceID: Workspace.ID, input: AbsolutePath) {
-      // Never wake or provision a cold workspace just to inspect Git metadata.
-      if (!(yield* connector.connected(workspaceID)))
+      // Never wake or provision a cold workspace just to inspect Git metadata. Zone workspaces are
+      // always reachable through zone-daemon and need no provisioning, so inspect them directly.
+      if (!workspaceID.startsWith("zone:") && !workspaceID.startsWith("wrk_zone_") && !(yield* connector.connected(workspaceID)))
         return { status: "cold", resolved: undefined } satisfies RemoteDiscovery
       let failed = false
       const probe = Effect.gen(function* () {
@@ -678,7 +684,7 @@ const layer = Layer.effect(
           id: originID ?? rootID ?? directoryID(directory),
           directory,
           canonical: directory,
-          vcs: undefined,
+          vcs: { type: "git" as const, store: AbsolutePath.make(path.join(directory, ".git")) },
         } satisfies Resolved
       })
       const timed = yield* probe.pipe(Effect.timeoutOption(REMOTE_GIT_TIMEOUT))
@@ -698,6 +704,8 @@ const layer = Layer.effect(
           if (!Exit.isSuccess(exit)) return Duration.zero
           if (exit.value.status === "cold") return Duration.zero
           if (exit.value.status === "failed") return REMOTE_FAILURE_TTL
+          // A markerless directory may become a repository later (vcs.init); re-probe it.
+          if (exit.value.resolved === undefined) return Duration.zero
           return REMOTE_CACHE_TTL
         },
       },
@@ -735,8 +743,10 @@ const layer = Layer.effect(
     })
 
     const remoteResolve = Effect.fnUntraced(function* (workspaceID: Workspace.ID, input: AbsolutePath) {
-      // Never wake or provision a cold workspace just to inspect Git metadata.
-      if (!(yield* connector.connected(workspaceID))) return yield* rememberedRemote(workspaceID, input)
+      // Never wake or provision a cold workspace just to inspect Git metadata. Zone workspaces are
+      // always reachable through zone-daemon and need no provisioning, so inspect them directly.
+      if (!workspaceID.startsWith("zone:") && !workspaceID.startsWith("wrk_zone_") && !(yield* connector.connected(workspaceID)))
+        return yield* rememberedRemote(workspaceID, input)
       const key = `${workspaceID}\u0000${input}`
       const discovered = yield* Cache.get(remoteCache, key)
       if (discovered.status === "cold") return yield* rememberedRemote(workspaceID, input)

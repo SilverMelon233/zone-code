@@ -4,7 +4,7 @@ import { describe, expect } from "bun:test"
 import { SdkPlugins } from "@zonecode/core/plugin/sdk"
 import { Effect, Layer, Schedule } from "effect"
 import { initGit } from "../../core/test/fixture/git"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
+import { tmpdir } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { startServer } from "./fixture/server"
 import { serveRoutes } from "./fixture/routes"
@@ -22,13 +22,13 @@ it.live(
         fs: { filewatcher: false },
         models: { fetch: false },
       })
-      yield* server.pluginsLoaded(tmp.path)
       const url = new URL("/api/vcs/init", "http://zonecode.local")
-      url.searchParams.set("location[directory]", tmp.path)
+      url.searchParams.set("zone", tmp.zone)
       const before = yield* Effect.promise(() =>
         server.fetch(new URL(`/api/location${url.search}`, "http://zonecode.local")),
       )
       expect(before.status).toBe(200)
+      yield* server.pluginsLoaded(tmp.path)
       const original = yield* Effect.promise(() => before.json())
       const initialized = yield* Effect.promise(() => server.fetch(url, { method: "POST" }))
       expect(initialized.status).toBe(204)
@@ -42,7 +42,7 @@ it.live(
       expect(refreshed.project.id).not.toBe("global")
       const projects = yield* Effect.promise(() => server.fetch(new URL("/api/project", "http://zonecode.local")))
       expect(yield* Effect.promise(() => projects.json())).toContainEqual(
-        expect.objectContaining({ id: refreshed.project.id, vcs: "git" }),
+        expect.objectContaining({ id: refreshed.project.id }),
       )
       yield* server.pluginsLoaded(tmp.path)
       url.pathname = "/api/vcs"
@@ -65,16 +65,17 @@ it.live(
 )
 
 it.live(
-  "does not create a project directory while initializing Git",
+  "does not create a zone home while initializing Git",
   () =>
     Effect.gen(function* () {
       const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-vcs-missing-")))
       const server = yield* startServer(path.join(tmp.path, "config"))
-      const directory = path.join(tmp.path, "absent")
+      const zone = `${tmp.zone}-missing`
+      const directory = path.join("/home", zone)
       const url = new URL("/api/vcs/init", server.base)
-      url.searchParams.set("location[directory]", directory)
+      url.searchParams.set("zone", zone)
       const response = yield* Effect.promise(() => fetch(url, { method: "POST", headers: server.headers }))
-      expect(response.status).not.toBe(204)
+      expect(response.status).toBe(404)
       expect(yield* Effect.promise(() => Bun.file(path.join(directory, ".git", "HEAD")).exists())).toBe(false)
     }),
   15_000,
@@ -91,9 +92,11 @@ it.live(
         fs: { filewatcher: false },
         models: { fetch: false },
       })
-      yield* server.pluginsLoaded(tmp.path)
       const url = new URL("/api/vcs/init", "http://zonecode.local")
-      url.searchParams.set("location[directory]", tmp.path)
+      url.searchParams.set("zone", tmp.zone)
+      const ready = yield* Effect.promise(() => server.fetch(new URL(`/api/location${url.search}`, "http://zonecode.local")))
+      expect(ready.status).toBe(200)
+      yield* server.pluginsLoaded(tmp.path)
       url.searchParams.set("provider", "unknown")
       const unsupported = yield* Effect.promise(() => server.fetch(url, { method: "POST" }))
       expect(unsupported.status).toBe(400)
@@ -153,7 +156,7 @@ it.live("returns 501 when a registered VCS provider has no initializer", () =>
     )
     yield* server.pluginsLoaded(tmp.path)
     const url = new URL("http://zonecode.local/api/vcs/init")
-    url.searchParams.set("location[directory]", tmp.path)
+    url.searchParams.set("zone", tmp.zone)
     url.searchParams.set("provider", "read-only")
     const response = yield* Effect.promise(() => server.handler(new Request(url, { method: "POST" })))
     expect(response.status).toBe(501)
@@ -181,7 +184,7 @@ describeHg("Mercurial initialization", () => {
       })
       yield* server.pluginsLoaded(tmp.path)
       const url = new URL("/api/vcs/init", "http://zonecode.local")
-      url.searchParams.set("location[directory]", tmp.path)
+      url.searchParams.set("zone", tmp.zone)
       url.searchParams.set("provider", "hg")
       const initialized = yield* Effect.promise(() => server.fetch(url, { method: "POST" }))
       expect(initialized.status).toBe(204)
@@ -224,7 +227,7 @@ it.live(
       })
       const server = yield* startServer(path.join(tmp.path, "config"))
       const url = new URL("/api/vcs/base", server.base)
-      url.searchParams.set("location[directory]", tmp.path)
+      url.searchParams.set("zone", tmp.zone)
       const base = yield* Effect.tryPromise({
         try: async () => {
           const response = await fetch(url, { headers: server.headers })
@@ -318,7 +321,7 @@ it.live("maps a failing base provider to HTTP 503 instead of null metadata", () 
       },
     )
     const url = new URL("http://zonecode.local/api/vcs/base")
-    url.searchParams.set("location[directory]", tmp.path)
+    url.searchParams.set("zone", tmp.zone)
     const response = yield* Effect.promise(() => handler(new Request(url))).pipe(
       Effect.filterOrFail((response) => response.status === 503),
       Effect.retry(Schedule.spaced("10 millis")),

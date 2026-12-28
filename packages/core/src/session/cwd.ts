@@ -46,7 +46,7 @@ export const make = Effect.gen(function* () {
     if (cwd.environment.id === environment.id) return { absolute: cwd.absolute, environment }
     // Only the server's own Location may honor a cwd stored for another environment; a sandbox
     // Location stays inside its own environment rather than borrowing a local or paired-machine path.
-    if (environment.id !== Environment.localID || !environments) return undefined
+    if ((!environment.local && environment.id !== Environment.localID) || !environments) return undefined
     return { absolute: cwd.absolute, environment: yield* environments.get(cwd.environment.id) }
   })
 

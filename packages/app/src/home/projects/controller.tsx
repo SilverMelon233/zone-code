@@ -44,7 +44,7 @@ export function createHomeProjectsController(home: HomeController) {
     createZone({
       server: conn,
       title: language.t("workspace.zone.create.title"),
-      onCreated: (zone) => home.project.add(conn, [zone.home]),
+      onCreated: (zone) => home.project.add(conn, [zone.name]),
     })
   }
 

@@ -28,6 +28,7 @@ import { DateTime, Effect, Fiber, Layer, Option, Schema, Stream } from "effect"
 import { testEffect } from "../lib/effect"
 import { host } from "../plugin/host"
 import { languageModel } from "../../../ai/test/lib/model"
+import { localWorkspaceConnector } from "../fixture/location"
 
 const model = languageModel({
   id: "test-model",
@@ -53,9 +54,7 @@ const it = testEffect(
           }),
         ),
         Config.node.replace(config),
-        Location.node.replace(Location.boundNode({ directory: AbsolutePath.make("/tmp") })),
-      ],
-    ),
+        Location.node.replace(Location.boundNode({ zone: "test", directory: AbsolutePath.make("/tmp") })), localWorkspaceConnector ]),
   ),
 )
 describe("ConfigObservers.compaction", () => {
@@ -109,20 +108,43 @@ describe("ConfigObservers.compaction", () => {
       const ended = yield* bus
         .subscribe(SessionEvent.Compaction.Ended)
         .pipe(Stream.runHead, Effect.forkScoped({ startImmediately: true }))
-      const messages = [
-        SessionMessage.User.make({
-          id: SessionMessage.ID.create(),
-          type: "user",
-          text: "Older context",
-          time: { created: DateTime.makeUnsafe(0) },
-        }),
-        SessionMessage.User.make({
-          id: SessionMessage.ID.create(),
-          type: "user",
-          text: "Recent context",
-          time: { created: DateTime.makeUnsafe(1) },
-        }),
-      ]
+      const older = SessionMessage.User.make({
+        id: SessionMessage.ID.create(),
+        type: "user",
+        text: "x".repeat(100_000),
+        time: { created: DateTime.makeUnsafe(0) },
+      })
+      const olderAnswer = Schema.decodeUnknownSync(SessionMessage.Assistant)({
+        id: SessionMessage.ID.create(),
+        type: "assistant",
+        agent: Agent.defaultID,
+        model: { id: "test-model", providerID: "test-provider" },
+        content: [{ type: "text", text: "Older answer" }],
+        tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+        time: { created: 0, completed: 0 },
+      })
+      const recent = SessionMessage.User.make({
+        id: SessionMessage.ID.create(),
+        type: "user",
+        text: "Recent context",
+        time: { created: DateTime.makeUnsafe(1) },
+      })
+      const oldest = SessionMessage.User.make({
+        id: SessionMessage.ID.create(),
+        type: "user",
+        text: "y".repeat(100_000),
+        time: { created: DateTime.makeUnsafe(0) },
+      })
+      const oldestAnswer = Schema.decodeUnknownSync(SessionMessage.Assistant)({
+        id: SessionMessage.ID.create(),
+        type: "assistant",
+        agent: Agent.defaultID,
+        model: { id: "test-model", providerID: "test-provider" },
+        content: [{ type: "text", text: "Oldest answer" }],
+        tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+        time: { created: 0, completed: 0 },
+      })
+      const messages = [oldest, oldestAnswer, older, olderAnswer, recent]
       expect(
         yield* compaction.compact({
           reason: "manual",
@@ -130,8 +152,8 @@ describe("ConfigObservers.compaction", () => {
           inputID: SessionMessage.ID.make("msg_compaction_manual"),
         }),
       ).toEqual({ status: "completed" })
-      // `keep: 0` retains nothing; the default would keep the latest exchange.
-      expect(Option.getOrThrow(yield* Fiber.join(ended)).metadata?.keepID).toBeUndefined()
+      // The deterministic tail is aligned back to a user prompt boundary.
+      expect(Option.getOrThrow(yield* Fiber.join(ended)).metadata?.keepID).toBe(older.id)
 
       yield* config.setEntries([
         new Document({
@@ -175,10 +197,46 @@ const session = Session.Info.make({
   cost: Money.USD.zero,
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
   time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
-  location: Location.Ref.make({ directory: AbsolutePath.make("/tmp") }),
+  zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
 })
 const input = (tokens: number) => {
   const messages = [
+    SessionMessage.User.make({
+      id: SessionMessage.ID.make("msg_compaction_oldest"),
+      type: "user",
+      text: "y".repeat(100_000),
+      time: { created: DateTime.makeUnsafe(0) },
+    }),
+    Schema.decodeUnknownSync(SessionMessage.Assistant)({
+      id: SessionMessage.ID.make("msg_compaction_oldest_answer"),
+      type: "assistant",
+      agent: Agent.defaultID,
+      model: { id: "test-model", providerID: "test-provider" },
+      content: [{ type: "text", text: "Oldest answer" }],
+      tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+      time: { created: 0, completed: 0 },
+    }),
+    SessionMessage.User.make({
+      id: SessionMessage.ID.make("msg_compaction_older"),
+      type: "user",
+      text: "x".repeat(100_000),
+      time: { created: DateTime.makeUnsafe(0) },
+    }),
+    Schema.decodeUnknownSync(SessionMessage.Assistant)({
+      id: SessionMessage.ID.make("msg_compaction_older_answer"),
+      type: "assistant",
+      agent: Agent.defaultID,
+      model: { id: "test-model", providerID: "test-provider" },
+      content: [{ type: "text", text: "Older answer" }],
+      tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+      time: { created: 0, completed: 0 },
+    }),
+    SessionMessage.User.make({
+      id: SessionMessage.ID.make("msg_compaction_recent"),
+      type: "user",
+      text: "Continue",
+      time: { created: DateTime.makeUnsafe(1) },
+    }),
     Schema.decodeUnknownSync(SessionMessage.Assistant)({
       id: SessionMessage.ID.make("msg_compaction_config"),
       type: "assistant",
@@ -200,6 +258,7 @@ const input = (tokens: number) => {
       agent: { id: Agent.defaultID, info: Agent.Info.default(Agent.defaultID) },
       initial: [],
       tools: { definitions: [], execute: () => Effect.die("unused") },
+      readOnly: false,
     },
   }
 }

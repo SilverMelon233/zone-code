@@ -109,8 +109,8 @@ const detailedHost = host<CoreApp<SessionHistoryServices>, Action, unknown, Snap
           const map = yield* LocationServiceMap.Service
           const info = yield* store.get(sessionID)
           if (!info) return null
-          const ctxOpt = yield* map.contextEffectOption(info.location).pipe(Effect.scoped)
-          return { dir: info.location.directory, ctxOpt }
+          const ctxOpt = yield* map.contextEffectOption(info.zone).pipe(Effect.scoped)
+          return { dir: info.zone.directory, ctxOpt }
         }),
       )
       const baseReply = (await sessionHistoryAct(app, action)) as Record<string, unknown>
@@ -243,16 +243,16 @@ const detailedHost = host<CoreApp<SessionHistoryServices>, Action, unknown, Snap
             expectedTexts,
             childTexts,
             parentSame: JSON.stringify(parentTextsBefore) === JSON.stringify(parentTextsAfter),
-            childDir: shDirSlot(app, child.location.directory),
+            childDir: shDirSlot(app, child.zone.directory),
           }
         }
 
         if (action.op === "sh:openInt") {
           const info = yield* store.get(sessionID)
           if (!info) return { op: action.op, ok: false, errorTag: "Session.NotFoundError" }
-          const ctx = yield* map.contextEffect(info.location).pipe(Effect.scoped)
+          const ctx = yield* map.contextEffect(info.zone).pipe(Effect.scoped)
           const fibersByKey = getFibers(map)
-          const key = intKey(info.location.directory, sessionID)
+          const key = intKey(info.zone.directory, sessionID)
           const list = fibersByKey.get(key) ?? []
           fibersByKey.set(key, list)
           yield* Effect.gen(function* () {
@@ -303,7 +303,7 @@ const detailedHost = host<CoreApp<SessionHistoryServices>, Action, unknown, Snap
           const before = yield* store.get(sessionID)
           if (!before)
             return { op: action.op, targetDir: action.targetDir, ok: false, errorTag: "Session.NotFoundError" }
-          const oldDir = before.location.directory
+          const oldDir = before.zone.directory
           if (action.targetDir === "missing") {
             const res = yield* Effect.result(
               sessions.move({ sessionID, directory: AbsolutePath.make(path.join(app.home, "sh-does-not-exist")) }),
@@ -314,11 +314,11 @@ const detailedHost = host<CoreApp<SessionHistoryServices>, Action, unknown, Snap
               targetDir: action.targetDir,
               ok: res._tag === "Success",
               errorTag: res._tag === "Failure" ? shErrorTag(res.failure) : null,
-              stayed: after?.location.directory === oldDir,
+              stayed: after?.zone.directory === oldDir,
             }
           }
           const { db } = yield* Database.Service
-          const oldCtxOpt = yield* map.contextEffectOption(before.location).pipe(Effect.scoped)
+          const oldCtxOpt = yield* map.contextEffectOption(before.zone).pipe(Effect.scoped)
           const msgBefore = (yield* store.messages({ sessionID, order: "asc" }).pipe(Effect.orElseSucceed(() => [])))
             .length
           const inboxBefore = (yield* db
@@ -348,7 +348,7 @@ const detailedHost = host<CoreApp<SessionHistoryServices>, Action, unknown, Snap
             targetDir: action.targetDir,
             ok: res._tag === "Success",
             errorTag: res._tag === "Failure" ? shErrorTag(res.failure) : null,
-            dirAfter: after ? shDirSlot(app, after.location.directory) : null,
+            dirAfter: after ? shDirSlot(app, after.zone.directory) : null,
             msgBefore,
             msgAfter,
             inboxBefore,

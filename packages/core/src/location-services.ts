@@ -39,8 +39,8 @@ interface Key {
 /** The default selector: every Session shares its Location's default instance. */
 export function selector(locations: LocationServiceMap.Interface) {
   return Instance.Service.of({
-    provide: (session) => Effect.provide(locations.get(session.location)),
-    live: (session) => locations.has(session.location),
+    provide: (session) => Effect.provide(locations.get(session.zone)),
+    live: (session) => locations.has(session.zone),
   })
 }
 
@@ -205,7 +205,7 @@ export function buildLocationServiceMap(
                       Effect.suspend(() =>
                         Effect.logWarning("location still held after shutdown", {
                           directory: key.ref.directory,
-                          workspaceID: key.ref.workspaceID,
+                          zone: key.ref.zone,
                           instance: key.instance?.key,
                           holders: held.refCount,
                         }),

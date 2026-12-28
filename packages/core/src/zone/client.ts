@@ -30,6 +30,7 @@ import type { Driver, SpawnToFileInput } from "../environment/driver.js"
 
 /** Workspace IDs keep the `wrk_zone_<zone>` convention. */
 export const zoneIDPrefix = "wrk_zone_"
+export const ZONE_WORKSPACE_PREFIX = "zone:"
 
 export class ZoneError extends Error {
   constructor(message: string) {
@@ -39,12 +40,13 @@ export class ZoneError extends Error {
 }
 
 export const zoneOfWorkspace = (workspaceID: string): string | undefined => {
-  if (!workspaceID.startsWith(zoneIDPrefix)) return undefined
-  const name = workspaceID.slice(zoneIDPrefix.length)
+  const prefix = workspaceID.startsWith(ZONE_WORKSPACE_PREFIX) ? ZONE_WORKSPACE_PREFIX : zoneIDPrefix
+  if (!workspaceID.startsWith(prefix)) return undefined
+  const name = workspaceID.slice(prefix.length)
   return name.length > 0 ? name : undefined
 }
 
-export const workspaceOfZone = (zone: string): string => `${zoneIDPrefix}${zone}`
+export const workspaceOfZone = (zone: string): string => `${ZONE_WORKSPACE_PREFIX}${zone}`
 
 export interface ZoneDaemonConfig {
   readonly url?: string

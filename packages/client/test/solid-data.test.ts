@@ -20,7 +20,7 @@ const session = (viewed: number): SessionInfo => ({
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
   outcome: "succeeded",
   time: { created: 0, updated: 0, idle: 2, viewed },
-  location: { directory: "/project" },
+  zone: { zone: "project", directory: "/home/project" },
 })
 
 test("uses the configured initial window and retains normal cursor page sizes", async () => {
@@ -832,7 +832,7 @@ test("adopts cached directory-project sessions when their repository is resolved
     ...session(0),
     id: "ses_uncached",
     projectID: "repository",
-    location: { directory: "/unknown-alias" },
+    zone: { zone: "unknown-alias", directory: "/repo/app" },
     subpath: "app",
   }
   const api = ZoneCode.make({
@@ -860,25 +860,25 @@ test("adopts cached directory-project sessions when their repository is resolved
 
   try {
     const sessions: SessionInfo[] = [
-      { ...session(0), id: "ses_root", projectID: "directory-root", location: { directory: "/repo" } },
-      { ...session(0), id: "ses_nested", projectID: "directory-nested", location: { directory: "/repo/app" } },
+      { ...session(0), id: "ses_root", projectID: "directory-root", zone: { zone: "repo", directory: "/repo" } },
+      { ...session(0), id: "ses_nested", projectID: "directory-nested", zone: { zone: "repo", directory: "/repo/app" } },
       {
         ...session(0),
         id: "ses_alias",
         projectID: "directory-nested",
-        location: { directory: "/repo/alias/../app" },
+        zone: { zone: "repo", directory: "/repo/alias/../app" },
       },
-      { ...session(0), id: "ses_symlink", projectID: "directory-nested", location: { directory: "/shortcut" } },
+      { ...session(0), id: "ses_symlink", projectID: "directory-nested", zone: { zone: "repo", directory: "/shortcut" } },
       { ...refreshed, projectID: "directory-uncached" },
-      { ...session(0), id: "ses_global", projectID: "global", location: { directory: "/repo/legacy" } },
-      { ...session(0), id: "ses_escaped", projectID: "global", location: { directory: "/repo/../other" } },
-      { ...session(0), id: "ses_other", projectID: "other-repository", location: { directory: "/repo/vendor" } },
-      { ...session(0), id: "ses_sibling", projectID: "global", location: { directory: "/repo-other" } },
+      { ...session(0), id: "ses_global", projectID: "global", zone: { zone: "repo", directory: "/repo/legacy" } },
+      { ...session(0), id: "ses_escaped", projectID: "global", zone: { zone: "repo", directory: "/repo/../other" } },
+      { ...session(0), id: "ses_other", projectID: "other-repository", zone: { zone: "repo", directory: "/repo/vendor" } },
+      { ...session(0), id: "ses_sibling", projectID: "global", zone: { zone: "repo", directory: "/repo-other" } },
       {
         ...session(0),
         id: "ses_remote",
         projectID: "directory-root",
-        location: { directory: "/repo" },
+        zone: { zone: "repo", directory: "/repo" },
       },
     ]
     sessions.forEach((item) => setup.data.session.remember(item))
@@ -926,7 +926,7 @@ test("adopts cached directory-project sessions when their repository is resolved
   }
 })
 
-test("refreshes global credential events across every loaded location", async () => {
+test("refreshes global credential events across every loaded zone", async () => {
   const listeners = new Set<Parameters<CreateDataInput["event"]["listen"]>[0]>()
   const requests: URL[] = []
   const api = ZoneCode.make({
@@ -935,11 +935,12 @@ test("refreshes global credential events across every loaded location", async ()
       const request = input instanceof Request ? input : new Request(input, init)
       const url = new URL(request.url)
       requests.push(url)
-      const directory = url.searchParams.get("location[directory]") ?? "/project"
+      const zone = url.searchParams.get("zone") ?? "project"
       return Response.json({
-        location: {
-          directory,
-          project: { id: "project", directory, canonical: directory },
+        zone: {
+          zone,
+          directory: `/home/${zone}`,
+          project: { id: "project", directory: `/home/${zone}`, canonical: `/home/${zone}` },
         },
         data: [],
       })
@@ -960,7 +961,10 @@ test("refreshes global credential events across every loaded location", async ()
     }),
     dispose,
   }))
-  const locations = [{ directory: "/project" }, { directory: "/other" }]
+  const locations = [
+    { zone: "project", directory: "/home/project" },
+    { zone: "other", directory: "/home/other" },
+  ]
 
   try {
     await Promise.all(
@@ -982,9 +986,9 @@ test("refreshes global credential events across every loaded location", async ()
     }
     listeners.forEach((listener) => listener({ name: updated.type, details: updated }))
     await wait(() => requests.length === 2)
-    expect(requests.map((url) => [url.pathname, url.searchParams.get("location[directory]")])).toEqual([
-      ["/api/integration", "/project"],
-      ["/api/integration", "/other"],
+    expect(requests.map((url) => [url.pathname, url.searchParams.get("zone")])).toEqual([
+      ["/api/integration", "project"],
+      ["/api/integration", "other"],
     ])
     requests.length = 0
 
@@ -997,12 +1001,12 @@ test("refreshes global credential events across every loaded location", async ()
       }
       listeners.forEach((listener) => listener({ name: switched.type, details: switched }))
       await wait(() => requests.length === 4)
-      expect(requests.map((url) => [url.pathname, url.searchParams.get("location[directory]")])).toEqual(
+      expect(requests.map((url) => [url.pathname, url.searchParams.get("zone")])).toEqual(
         expect.arrayContaining([
-          ["/api/model", "/project"],
-          ["/api/provider", "/project"],
-          ["/api/model", "/other"],
-          ["/api/provider", "/other"],
+          ["/api/model", "project"],
+          ["/api/provider", "project"],
+          ["/api/model", "other"],
+          ["/api/provider", "other"],
         ]),
       )
       locations.forEach((location, index) =>
@@ -1016,7 +1020,7 @@ test("refreshes global credential events across every loaded location", async ()
 })
 
 for (const resource of ["provider", "model"] as const) {
-  test(`refreshes ${resource} values only at the location named by ${resource}.updated`, async () => {
+  test(`refreshes ${resource} values only at the zone named by ${resource}.updated`, async () => {
     const listeners = new Set<Parameters<CreateDataInput["event"]["listen"]>[0]>()
     const requests: URL[] = []
     const current = { name: "Before" }
@@ -1026,11 +1030,15 @@ for (const resource of ["provider", "model"] as const) {
         const request = input instanceof Request ? input : new Request(input, init)
         const url = new URL(request.url)
         requests.push(url)
-        const directory = url.searchParams.get("location[directory]") ?? "/project"
+        const zoneName = url.searchParams.get("zone") ?? "project"
         if (url.pathname !== "/api/provider" && url.pathname !== "/api/model")
           throw new Error(`Unexpected request: ${request.url}`)
         return Response.json({
-          location: { directory, project: { id: directory, directory, canonical: directory } },
+          zone: {
+            zone: zoneName,
+            directory: `/home/${zoneName}`,
+            project: { id: zoneName, directory: `/home/${zoneName}`, canonical: `/home/${zoneName}` },
+          },
           data:
             url.pathname === "/api/provider"
               ? [{ id: "company", name: current.name, activation: "enabled", package: "aisdk:@ai-sdk/openai" }]
@@ -1053,8 +1061,8 @@ for (const resource of ["provider", "model"] as const) {
       }),
       dispose,
     }))
-    const project = { directory: "/project" }
-    const other = { directory: "/other" }
+    const project = { zone: "project", directory: "/home/project" }
+    const other = { zone: "other", directory: "/home/other" }
     const unaffected = resource === "provider" ? "model" : "provider"
 
     try {
@@ -1072,14 +1080,14 @@ for (const resource of ["provider", "model"] as const) {
         id: `evt_${resource}_updated`,
         created: 1,
         type: `${resource}.updated`,
-        location: project,
+        zone: project,
         data: {},
       }
       listeners.forEach((listener) => listener({ name: event.type, details: event }))
 
       await wait(() => setup.data.location[resource].list(project)?.[0]?.name === "After")
-      expect(requests.map((url) => [url.pathname, url.searchParams.get("location[directory]")])).toEqual([
-        [`/api/${resource}`, "/project"],
+      expect(requests.map((url) => [url.pathname, url.searchParams.get("zone")])).toEqual([
+        [`/api/${resource}`, "project"],
       ])
       expect(setup.data.location[unaffected].list(project)).toBe(untouchedResource)
       expect(setup.data.location[resource].list(other)).toBe(untouchedLocation)
@@ -1091,7 +1099,7 @@ for (const resource of ["provider", "model"] as const) {
   })
 }
 
-test("ignores catalog updates for unloaded locations while refreshing loaded locations", async () => {
+test("ignores catalog updates for unloaded zones while refreshing loaded zones", async () => {
   const listeners = new Set<Parameters<CreateDataInput["event"]["listen"]>[0]>()
   const requests: Array<[string, string | null]> = []
   const current = { version: "v1" }
@@ -1100,25 +1108,29 @@ test("ignores catalog updates for unloaded locations while refreshing loaded loc
     fetch: async (input, init) => {
       const request = input instanceof Request ? input : new Request(input, init)
       const url = new URL(request.url)
-      const directory = url.searchParams.get("location[directory]") ?? "/project"
-      requests.push([url.pathname, directory])
-      const location = { directory, project: { id: directory, directory, canonical: directory } }
+      const zoneName = url.searchParams.get("zone") ?? "project"
+      requests.push([url.pathname, zoneName])
+      const zone = {
+        zone: zoneName,
+        directory: `/home/${zoneName}`,
+        project: { id: zoneName, directory: `/home/${zoneName}`, canonical: `/home/${zoneName}` },
+      }
       if (url.pathname === "/api/vcs")
-        return Response.json({ location, data: { branch: { current: "main", default: "main" } } })
+        return Response.json({ zone, data: { branch: { current: "main", default: "main" } } })
       if (url.pathname === "/api/provider")
         return Response.json({
-          location,
+          zone,
           data: [{ id: "company", name: current.version, activation: "enabled", package: "aisdk:@ai-sdk/openai" }],
         })
-      if (url.pathname === "/api/model") return Response.json({ location, data: [modelInfo(current.version)] })
+      if (url.pathname === "/api/model") return Response.json({ zone, data: [modelInfo(current.version)] })
       if (url.pathname === "/api/command")
         return Response.json({
-          location,
+          zone,
           data: [{ name: current.version, source: "command", template: "run", hints: [] }],
         })
       if (url.pathname === "/api/agent")
         return Response.json({
-          location,
+          zone,
           data: [
             {
               id: current.version,
@@ -1149,9 +1161,9 @@ test("ignores catalog updates for unloaded locations while refreshing loaded loc
     dispose,
   }))
   const emit = (details: ZoneCodeEvent) => listeners.forEach((listener) => listener({ name: details.type, details }))
-  const loaded = { directory: "/project" }
-  const vcsOnly = { directory: "/vcs-only" }
-  const unloaded = { directory: "/unloaded" }
+  const loaded = { zone: "project", directory: "/home/project" }
+  const vcsOnly = { zone: "vcs-only", directory: "/home/vcs-only" }
+  const unloaded = { zone: "unloaded", directory: "/home/unloaded" }
 
   try {
     await Promise.all([
@@ -1166,14 +1178,14 @@ test("ignores catalog updates for unloaded locations while refreshing loaded loc
 
     for (const location of [vcsOnly, unloaded]) {
       for (const type of ["provider.updated", "model.updated", "command.updated", "agent.updated"] as const) {
-        emit({ id: `evt_${type}_${location.directory}`, created: 1, type, location, data: {} })
+        emit({ id: `evt_${type}_${location.zone}`, created: 1, type, zone: location, data: {} })
       }
     }
     await turn()
     expect(requests).toEqual([])
 
     for (const type of ["provider.updated", "model.updated", "command.updated", "agent.updated"] as const) {
-      emit({ id: `evt_${type}_loaded`, created: 2, type, location: loaded, data: {} })
+      emit({ id: `evt_${type}_loaded`, created: 2, type, zone: loaded, data: {} })
     }
     await wait(
       () =>
@@ -1183,17 +1195,17 @@ test("ignores catalog updates for unloaded locations while refreshing loaded loc
         setup.data.location.agent.list(loaded)?.[0]?.id === "v2",
     )
     expect(requests).toEqual([
-      ["/api/provider", "/project"],
-      ["/api/model", "/project"],
-      ["/api/command", "/project"],
-      ["/api/agent", "/project"],
+      ["/api/provider", "project"],
+      ["/api/model", "project"],
+      ["/api/command", "project"],
+      ["/api/agent", "project"],
     ])
   } finally {
     setup.dispose()
   }
 })
 
-test("an agent update without a location refreshes the agents of every loaded location", async () => {
+test("an agent update without a zone refreshes the agents of every loaded zone", async () => {
   const listeners = new Set<Parameters<CreateDataInput["event"]["listen"]>[0]>()
   const requests: string[] = []
   const current = { agent: "build" }
@@ -1201,11 +1213,15 @@ test("an agent update without a location refreshes the agents of every loaded lo
     baseUrl: "http://zonecode.local",
     fetch: async (input, init) => {
       const url = new URL((input instanceof Request ? input : new Request(input, init)).url)
-      const directory = url.searchParams.get("location[directory]") ?? "/project"
-      requests.push(`${url.pathname} ${directory}`)
+      const zoneName = url.searchParams.get("zone") ?? "project"
+      requests.push(`${url.pathname} ${zoneName}`)
       if (url.pathname !== "/api/agent") throw new Error(`Unexpected request: ${url}`)
       return Response.json({
-        location: { directory, project: { id: directory, directory, canonical: directory } },
+        zone: {
+          zone: zoneName,
+          directory: `/home/${zoneName}`,
+          project: { id: zoneName, directory: `/home/${zoneName}`, canonical: `/home/${zoneName}` },
+        },
         data: [
           {
             id: current.agent,
@@ -1234,8 +1250,8 @@ test("an agent update without a location refreshes the agents of every loaded lo
     }),
     dispose,
   }))
-  const project = { directory: "/project" }
-  const other = { directory: "/other" }
+  const project = { zone: "project", directory: "/home/project" }
+  const other = { zone: "other", directory: "/home/other" }
 
   try {
     await Promise.all([setup.data.location.agent.sync(project), setup.data.location.agent.sync(other)])
@@ -1248,7 +1264,7 @@ test("an agent update without a location refreshes the agents of every loaded lo
         setup.data.location.agent.list(project)?.[0]?.id === "orchestrator" &&
         setup.data.location.agent.list(other)?.[0]?.id === "orchestrator",
     )
-    expect(requests.toSorted()).toEqual(["/api/agent /other", "/api/agent /project"])
+    expect(requests.toSorted()).toEqual(["/api/agent other", "/api/agent project"])
   } finally {
     setup.dispose()
   }
@@ -1270,7 +1286,11 @@ test("revalidates model discovery when an update overtakes an in-flight model li
         await release.promise
       }
       return Response.json({
-        location: { directory: "/project" },
+        zone: {
+          zone: "project",
+          directory: "/home/project",
+          project: { id: "project", directory: "/home/project", canonical: "/home/project" },
+        },
         data: [modelInfo(initial ? "Before discovery" : "Discovered model")],
       })
     },
@@ -1292,19 +1312,20 @@ test("revalidates model discovery when an update overtakes an in-flight model li
   }))
 
   try {
-    const initial = setup.data.location.model.sync()
+    const project = { zone: "project", directory: "/home/project" }
+    const initial = setup.data.location.model.sync(project)
     await started.promise
     const event: ZoneCodeEvent = {
       id: "evt_models_discovered",
       created: 1,
       type: "model.updated",
-      location: { directory: "/project" },
+      zone: project,
       data: {},
     }
     listeners.forEach((listener) => listener({ name: event.type, details: event }))
     release.resolve()
     await initial
-    await wait(() => setup.data.location.model.list()?.[0]?.name === "Discovered model")
+    await wait(() => setup.data.location.model.list(project)?.[0]?.name === "Discovered model")
     expect(requests).toBe(2)
   } finally {
     release.resolve()
@@ -1312,7 +1333,7 @@ test("revalidates model discovery when an update overtakes an in-flight model li
   }
 })
 
-test("refreshes references for the location an update names", async () => {
+test("refreshes references for the zone an update names", async () => {
   const listeners = new Set<Parameters<CreateDataInput["event"]["listen"]>[0]>()
   const requests: URL[] = []
   const api = ZoneCode.make({
@@ -1321,11 +1342,12 @@ test("refreshes references for the location an update names", async () => {
       const request = input instanceof Request ? input : new Request(input, init)
       const url = new URL(request.url)
       requests.push(url)
-      const directory = url.searchParams.get("location[directory]") ?? "/project"
+      const zoneName = url.searchParams.get("zone") ?? "project"
       return Response.json({
-        location: {
-          directory,
-          project: { id: "project", directory, canonical: directory },
+        zone: {
+          zone: zoneName,
+          directory: `/home/${zoneName}`,
+          project: { id: "project", directory: `/home/${zoneName}`, canonical: `/home/${zoneName}` },
         },
         data: [],
       })
@@ -1346,7 +1368,7 @@ test("refreshes references for the location an update names", async () => {
     }),
     dispose,
   }))
-  const other = { directory: "/other" }
+  const other = { zone: "other", directory: "/home/other" }
 
   try {
     await Promise.all([setup.data.location.reference.sync(), setup.data.location.reference.sync(other)])
@@ -1356,15 +1378,12 @@ test("refreshes references for the location an update names", async () => {
       id: "evt_reference.updated",
       created: 1,
       type: "reference.updated",
-      location: other,
+      zone: other,
       data: {},
     }
     listeners.forEach((listener) => listener({ name: updated.type, details: updated }))
     await wait(() => requests.length === 1)
-    expect([requests[0]!.pathname, requests[0]!.searchParams.get("location[directory]")]).toEqual([
-      "/api/reference",
-      "/other",
-    ])
+    expect([requests[0]!.pathname, requests[0]!.searchParams.get("zone")]).toEqual(["/api/reference", "other"])
   } finally {
     setup.dispose()
   }
@@ -1372,12 +1391,20 @@ test("refreshes references for the location an update names", async () => {
 
 test("reloads VCS info when the branch changes", async () => {
   const listeners = new Set<Parameters<CreateDataInput["event"]["listen"]>[0]>()
-  const location = { directory: "/worktree", project: { id: "project", directory: "/worktree", canonical: "/main" } }
-  // A location's first read can land before its VCS provider loads, and so has no branches.
+  const location = { zone: "worktree", directory: "/home/worktree" }
+  const info = {
+    zone: location,
+    project: { id: "project", directory: "/home/worktree", canonical: "/home/worktree" },
+  }
+  // A zone's first read can land before its VCS provider loads, and so has no branches.
   const responses = [{ branch: {} }, { provider: "git", branch: { current: "feature", default: "dev" } }]
   const api = ZoneCode.make({
     baseUrl: "http://zonecode.local",
-    fetch: async () => Response.json({ location, data: responses.shift() }),
+    fetch: async (input) => {
+      const url = new URL(input instanceof Request ? input.url : String(input))
+      if (url.pathname === "/api/location") return Response.json(info)
+      return Response.json({ zone: location, data: responses.shift() })
+    },
   })
   const setup = createRoot((dispose) => ({
     data: createData({
@@ -1396,19 +1423,22 @@ test("reloads VCS info when the branch changes", async () => {
   }))
 
   try {
-    await setup.data.location.vcs.sync()
-    expect(setup.data.location.vcs.info()).toEqual({ branch: {} })
+    await setup.data.location.vcs.sync(location)
+    expect(setup.data.location.vcs.info(location)).toEqual({ branch: {} })
 
     const updated: ZoneCodeEvent = {
       id: "evt_vcs.branch.updated",
       created: 1,
       type: "vcs.branch.updated",
-      location: { directory: location.directory },
+      zone: location,
       data: { branch: "feature" },
     }
     listeners.forEach((listener) => listener({ name: updated.type, details: updated }))
-    await wait(() => setup.data.location.vcs.info()?.provider === "git")
-    expect(setup.data.location.vcs.info()).toEqual({ provider: "git", branch: { current: "feature", default: "dev" } })
+    await wait(() => setup.data.location.vcs.info(location)?.provider === "git")
+    expect(setup.data.location.vcs.info(location)).toEqual({
+      provider: "git",
+      branch: { current: "feature", default: "dev" },
+    })
   } finally {
     setup.dispose()
   }
@@ -1416,7 +1446,11 @@ test("reloads VCS info when the branch changes", async () => {
 
 test("preserves sibling catalogs through location preload, branch, shell, and websearch updates", async () => {
   const listeners = new Set<Parameters<CreateDataInput["event"]["listen"]>[0]>()
-  const location = { directory: "/project", project: { id: "project", directory: "/project", canonical: "/project" } }
+  const location = { zone: "project", directory: "/home/project" }
+  const info = {
+    ...location,
+    project: { id: "project", directory: "/home/project", canonical: "/home/project" },
+  }
   const requests: string[] = []
   let branch = "main"
   const api = ZoneCode.make({
@@ -1426,17 +1460,33 @@ test("preserves sibling catalogs through location preload, branch, shell, and we
       requests.push(pathname)
       if (pathname === "/api/session/active") return Response.json({})
       if (pathname === "/api/project") return Response.json([])
-      if (pathname === "/api/location") return Response.json(location)
+      if (pathname === "/api/zone")
+        return Response.json({
+          data: [
+            {
+              name: "project",
+              home: "/home/project",
+              workspaceID: "wrk_zone_project",
+              memoryMax: 0,
+              cpuMax: 0,
+              pidsMax: 0,
+            },
+          ],
+        })
+      if (pathname === "/api/location") return Response.json(info)
       if (pathname === "/api/vcs")
-        return Response.json({ location, data: { branch: { current: branch, default: "main" } } })
+        return Response.json({ zone: location, data: { branch: { current: branch, default: "main" } } })
       if (pathname === "/api/reference")
         return Response.json({
-          location,
+          zone: location,
           data: [{ name: "docs", path: "/docs", source: { type: "local", path: "/docs" } }],
         })
       if (pathname === "/api/websearch/provider")
-        return Response.json({ location, data: [{ id: "search", name: "Search" }] })
-      throw new Error(`Unexpected request: ${pathname}`)
+        return Response.json({ zone: location, data: [{ id: "search", name: "Search" }] })
+      if (pathname === "/api/websearch") return Response.json({ zone: location, data: { results: [] } })
+      if (pathname === "/api/form") return Response.json({ zone: location, data: [] })
+      if (pathname === "/api/experimental/flag") return Response.json({ zone: location, data: {} })
+      return Response.json({ zone: location, data: [] })
     },
   })
   const setup = createRoot((dispose) => ({
@@ -1454,6 +1504,8 @@ test("preserves sibling catalogs through location preload, branch, shell, and we
     dispose,
   }))
   const emit = (details: ZoneCodeEvent) => listeners.forEach((listener) => listener({ name: details.type, details }))
+  // The client needs the resolved default zone before server.connected syncs it.
+  await setup.data.location.syncInfo()
   const shell = {
     id: "sh_first",
     status: "running" as const,
@@ -1467,37 +1519,41 @@ test("preserves sibling catalogs through location preload, branch, shell, and we
 
   try {
     // A live event may arrive before any location reads have populated this key.
-    emit({ type: "shell.created", location, data: { info: shell } })
+    emit({ type: "shell.created", zone: location, data: { info: shell } })
     expect(setup.data.shell.get(shell.id)).toMatchObject(shell)
     const first = setup.data.shell.get(shell.id)
-    await Promise.all([setup.data.location.reference.sync(), setup.data.location.vcs.sync()])
-    const references = setup.data.location.reference.list()
+    await Promise.all([
+      setup.data.location.reference.sync(location),
+      setup.data.location.vcs.sync(location),
+    ])
+    const references = setup.data.location.reference.list(location)
     expect(references?.map((reference) => [reference.name, reference.path])).toEqual([["docs", "/docs"]])
     expect(setup.data.shell.get(shell.id)).toBe(first)
 
     branch = "feature"
-    emit({ type: "vcs.branch.updated", location, data: { branch: "feature" } })
-    await wait(() => setup.data.location.vcs.info()?.branch.current === "feature")
-    expect(setup.data.location.vcs.info()?.branch).toEqual({ current: "feature", default: "main" })
-    expect(setup.data.location.reference.list()).toBe(references)
-    emit({ type: "shell.created", location, data: { info: { ...shell, id: "sh_second" } } })
-    expect(setup.data.shell.list().map((shell) => shell.id)).toEqual(["sh_first", "sh_second"])
-    expect(setup.data.location.reference.list()).toBe(references)
-    emit({ type: "shell.deleted", location, data: { id: "sh_second" } })
-    expect(setup.data.shell.list().map((shell) => shell.id)).toEqual(["sh_first"])
+    emit({ type: "vcs.branch.updated", zone: location, data: { branch: "feature" } })
+    await wait(() => setup.data.location.vcs.info(location)?.branch.current === "feature")
+    expect(setup.data.location.vcs.info(location)?.branch).toEqual({ current: "feature", default: "main" })
+    expect(setup.data.location.reference.list(location)).toBe(references)
+    emit({ type: "shell.created", zone: location, data: { info: { ...shell, id: "sh_second" } } })
+    expect(setup.data.shell.list(location).map((shell) => shell.id)).toEqual(["sh_first", "sh_second"])
+    expect(setup.data.location.reference.list(location)).toBe(references)
+    emit({ type: "shell.deleted", zone: location, data: { id: "sh_second" } })
+    expect(setup.data.shell.list(location).map((shell) => shell.id)).toEqual(["sh_first"])
     expect(setup.data.shell.get(shell.id)).toBe(first)
-    expect(setup.data.location.reference.list()).toBe(references)
+    expect(setup.data.location.reference.list(location)).toBe(references)
 
-    await setup.data.location.websearch.refresh()
-    expect(setup.data.location.websearch.list()).toEqual([{ id: "search", name: "Search" }])
-    expect(setup.data.location.reference.list()).toBe(references)
+    await setup.data.location.websearch.refresh(location)
+    expect(setup.data.location.websearch.list(location)).toEqual([{ id: "search", name: "Search" }])
+    expect(setup.data.location.reference.list(location)).toBe(references)
     emit({ type: "server.connected", data: {} })
-    await wait(() => setup.data.location.info() !== undefined)
-    expect(setup.data.location.info()).toMatchObject(location)
-    expect(setup.data.location.reference.list()).toBe(references)
+    await wait(() => setup.data.location.info(location) !== undefined)
+    expect(setup.data.location.info(location)).toMatchObject(location)
+    expect(setup.data.location.reference.list(location)).toBe(references)
     expect(setup.data.shell.get(shell.id)).toBe(first)
-    expect(setup.data.location.vcs.info()?.branch).toEqual({ current: "feature", default: "main" })
+    expect(setup.data.location.vcs.info(location)?.branch).toEqual({ current: "feature", default: "main" })
     expect(requests.toSorted()).toEqual([
+      "/api/location",
       "/api/location",
       "/api/project",
       "/api/reference",
@@ -1506,6 +1562,7 @@ test("preserves sibling catalogs through location preload, branch, shell, and we
       "/api/vcs",
       "/api/vcs",
       "/api/websearch/provider",
+      "/api/zone",
     ])
   } finally {
     setup.dispose()
@@ -1533,7 +1590,7 @@ test("reports optimistic sessions as creating until the request settles", async 
   }))
 
   try {
-    const created = setup.data.session.create({ id: "ses_refresh", location: { directory: "/project" } })
+    const created = setup.data.session.create({ id: "ses_refresh", zone: "project" })
     expect(setup.data.session.creating(created.id)).toBe(true)
     release.resolve()
     await created.request
@@ -1914,7 +1971,7 @@ test.each([
   const setup = transcript(notes(item.created ? 11 : 1, 35))
   try {
     if (item.created === "here")
-      await setup.data.session.create({ id: "ses_refresh", location: { directory: "/project" } }).request
+      await setup.data.session.create({ id: "ses_refresh", zone: "project" }).request
     if (item.created === "event")
       setup.emit({
         id: "evt_created",
@@ -1924,7 +1981,7 @@ test.each([
         data: {
           sessionID: "ses_refresh",
           projectID: "project",
-          location: { directory: "/project" },
+          zone: { zone: "project", directory: "/home/project" },
           slug: "refresh",
           version: "2",
         },
@@ -2215,8 +2272,13 @@ function activityFixture(read: () => Response | Promise<Response>, sessions: Ses
       const known = sessions.find((item) => path === `/api/session/${item.id}`)
       if (known) return Response.json({ data: known })
       if (path === "/api/project") return Response.json([])
-      if (path === "/api/location") return Response.json({ directory: "/project" })
-      return Response.json({ location: { directory: "/project" }, data: { branch: "main" } })
+      if (path === "/api/location")
+        return Response.json({
+          zone: "project",
+          directory: "/home/project",
+          project: { id: "project", directory: "/home/project", canonical: "/home/project" },
+        })
+      return Response.json({ zone: { zone: "project", directory: "/home/project" }, data: { branch: "main" } })
     },
   })
   return createRoot((dispose) => ({
@@ -2247,7 +2309,7 @@ function stream() {
       id: `evt_${++seq}`,
       created: seq,
       type,
-      location: { directory: "/project" },
+      zone: { zone: "project", directory: "/home/project" },
       durable: type.endsWith(".delta")
         ? undefined
         : {
@@ -3002,7 +3064,7 @@ test("session.model.selected replaces the stored model without keeping a stale v
           model: { providerID: "provider-a", id: "model-one", variant: "high" },
           cost: 0,
           tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-          location: { directory: "/project" },
+          zone: { zone: "project", directory: "/home/project" },
           metadata: {},
           time: { created: 1, updated: 1 },
         },

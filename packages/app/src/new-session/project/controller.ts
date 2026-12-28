@@ -61,7 +61,7 @@ export function createComposerProjectControls(props: { draftId: string }) {
     })
   })
 
-  const selectProject = (directory: string, serverKey?: string) => {
+  const selectProject = (zone: string, directory: string, serverKey?: string) => {
     const connection = serverKey
       ? servers.list.find((connection) => ServerConnection.key(connection) === serverKey)
       : projectServer()
@@ -71,6 +71,7 @@ export function createComposerProjectControls(props: { draftId: string }) {
     global.serverCtx(ServerConnection.key(connection))?.projects.touch(directory)
     tabs.updateDraft(props.draftId, {
       server: ServerConnection.key(connection),
+      zone,
       directory,
     })
   }
@@ -85,8 +86,8 @@ export function createComposerProjectControls(props: { draftId: string }) {
       server: connection,
       title,
       onCreated: (zone) => {
-        void global.serverCtx(ServerConnection.key(connection))?.projects.add(zone.home)
-        selectProject(zone.home, serverKey)
+        void global.serverCtx(ServerConnection.key(connection))?.projects.add(zone.name, zone.home)
+        selectProject(zone.name, zone.home, serverKey)
       },
     })
   }
@@ -94,6 +95,7 @@ export function createComposerProjectControls(props: { draftId: string }) {
   return createMemo<PromptProjectControls>(() => ({
     available: projects(),
     servers: servers.visible.length > 1 ? ready().map(promptServer) : undefined,
+    zone: location().zone,
     directory: location().directory,
     projectID: location().current?.project.id,
     server: servers.visible.length > 1 ? ServerConnection.key(projectServer()) : undefined,

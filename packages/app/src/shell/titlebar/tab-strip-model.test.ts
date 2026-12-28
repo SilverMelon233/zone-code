@@ -10,7 +10,7 @@ import type { TabStripSection } from "./tab-strip"
 
 const SERVER = ServerConnection.Key.make("local\nhttp://localhost:4096")
 
-const LOCATION = { directory: "/project" }
+const LOCATION = { zone: "project", directory: "/project" }
 
 const sessionInfo = (id: string, title = `Session ${id}`, extra: Partial<SessionInfo> = {}): SessionInfo => ({
   id,
@@ -19,7 +19,7 @@ const sessionInfo = (id: string, title = `Session ${id}`, extra: Partial<Session
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
   time: { created: 1, updated: 1 },
   title,
-  location: LOCATION,
+  zone: LOCATION,
   ...extra,
 })
 
@@ -287,7 +287,7 @@ describe("createTabStripModel", () => {
       const a = sessionTab("ses_a")
       const b = sessionTab("ses_b")
       const c = sessionTab("ses_c")
-      const draft: Tab = { type: "draft", server: SERVER, draftID: "draft_1", directory: LOCATION.directory }
+      const draft: Tab = { type: "draft", server: SERVER, draftID: "draft_1", zone: LOCATION.zone, directory: LOCATION.directory }
 
       server.data.session.remember(sessionInfo("ses_a", "A"))
       server.data.session.remember(sessionInfo("ses_b", "B"))

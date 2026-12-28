@@ -656,7 +656,7 @@ async function run(name: string, scenario: Scenario) {
 
 function snapshotLayer(data: string, directory: string) {
   return AppNodeBuilder.build(Snapshot.node, [
-    Location.node.replace(Location.boundNode(Location.Ref.make({ directory: AbsolutePath.make(directory) }))),
+    Location.node.replace(Location.boundNode(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) }))),
     Global.node.replace(Global.layerWith({ data, config: path.join(data, "config") })),
   ])
 }

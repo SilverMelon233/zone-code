@@ -49,7 +49,7 @@ const seedSessions = (rows: { id: string; updated: number; title?: string }[]) =
         yield* bus.publish(SessionEvent.Created, {
           sessionID,
           projectID: Project.ID.global,
-          location: { directory },
+          zone: { zone: "test", directory },
           slug: "store-test",
           version: "test",
         })
@@ -251,7 +251,7 @@ describe("SessionStore", () => {
       expect(yield* search("zonecode")).toEqual(["ses_ascii"])
       expect(yield* search("ZONECODE")).toEqual(["ses_ascii"])
       expect(yield* search("тест%сия")).toEqual(["ses_cyrillic"])
-      expect(yield* search("OP_NCODE")).toEqual(["ses_ascii"])
+      expect(yield* search("ZONE_ODE")).toEqual(["ses_ascii"])
       expect(yield* search("100%")).toEqual(["ses_percent"])
       expect(yield* search("file_name")).toEqual(["ses_underscore"])
       expect(yield* search("[DRAFT]")).toEqual(["ses_underscore"])

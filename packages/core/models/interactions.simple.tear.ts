@@ -205,8 +205,8 @@ export function awaitFibers(fibers: readonly Fiber.Fiber<unknown, unknown>[]): E
 export function buildInteractionsLayer(ctx: CoreAppCtx): Layer.Layer<InteractionsServices> {
   const dir = AbsolutePath.make(ctx.dir("int-default"))
   const location = Location.Service.of({
+    zone: "test",
     directory: dir,
-    workspaceID: undefined,
     project: { id: Project.ID.global, directory: dir, canonical: dir },
     vcs: undefined,
   })

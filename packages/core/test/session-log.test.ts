@@ -6,7 +6,6 @@ import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Bus } from "@zonecode/core/bus"
 import { Event } from "@zonecode/schema/event"
-import { Location } from "@zonecode/core/location"
 import { Project } from "@zonecode/core/project"
 import { ProjectTable } from "@zonecode/core/project/sql"
 import { AbsolutePath } from "@zonecode/core/schema"
@@ -17,6 +16,7 @@ import { SessionStore } from "@zonecode/core/session/store"
 import { SessionTable } from "@zonecode/core/session/sql"
 import { testEffect } from "./lib/effect"
 import { globalProjectNode } from "./lib/project"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 const it = testEffect(
   AppNodeBuilder.build(
@@ -24,17 +24,14 @@ const it = testEffect(
     [
       Bus.node.replace(Bus.configured({ persist: true })),
       Project.node.replace(globalProjectNode),
-      SessionExecution.node.replace(SessionExecution.noopLayer),
-    ],
-  ),
+      SessionExecution.node.replace(SessionExecution.noopLayer), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
-const location = Location.Ref.make({ directory: AbsolutePath.make("/project") })
 
 describe("Session.log", () => {
   it.effect("replays public session events and marks synced at the aggregate watermark", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
-      const created = yield* session.create({ location })
+      const created = yield* session.create({ zone: "test" })
       yield* session.rename({ sessionID: created.id, title: "session.renamed" })
 
       const items = Array.from(yield* Stream.runCollect(session.log({ sessionID: created.id })))
@@ -47,7 +44,7 @@ describe("Session.log", () => {
   it.effect("continues with live public events when following", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
-      const created = yield* session.create({ location })
+      const created = yield* session.create({ zone: "test" })
       const fiber = yield* session
         .log({ sessionID: created.id, after: Event.Seq.make(0), follow: true })
         .pipe(Stream.take(2), Stream.runCollect, Effect.forkScoped)
@@ -77,7 +74,7 @@ describe("Session.log", () => {
       })
       const session = yield* Session.Service
       const bus = yield* Bus.Service
-      const created = yield* session.create({ location })
+      const created = yield* session.create({ zone: "test" })
       yield* session.switchAgent({ sessionID: created.id, agent: Agent.ID.make("one") })
       // Not in the durable manifest, so reads must skip it without failing.
       yield* bus.publish(GapEvent, { sessionID: created.id, value: "filtered" })

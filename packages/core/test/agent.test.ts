@@ -11,11 +11,11 @@ import { Permission } from "@zonecode/core/permission"
 import { AgentPlugin } from "@zonecode/core/plugin/agent"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Global } from "@zonecode/util/global"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { testEffect } from "./lib/effect"
 import { agentHost, host } from "./plugin/host"
 
-const testLocation = location({ directory: AbsolutePath.make("/project") })
+const testLocation = location({ zone: "test", directory: AbsolutePath.make("/project") })
 const locationLayer = Layer.succeed(Location.Service, Location.Service.of(testLocation))
 const global = Global.make({ data: "/data", config: "/config", tmp: "/tmp/zonecode" })
 const globalLayer = Layer.succeed(Global.Service, Global.Service.of(global))
@@ -24,8 +24,7 @@ const it = testEffect(
   AppNodeBuilder.build(LayerNode.group([Agent.node, Bus.node, Location.node, Flag.node]), [
     Global.node.replace(globalLayer),
     Location.node.replace(locationLayer),
-    Flag.node.replace(Flag.testLayer()),
-  ]) as unknown as Layer.Layer<unknown, never>,
+    Flag.node.replace(Flag.testLayer()), localWorkspaceConnector ]) as unknown as Layer.Layer<unknown, never>,
 )
 
 describe("Agent", () => {
@@ -40,7 +39,7 @@ describe("Agent", () => {
 
       yield* agent.transform((editor) => editor.update(Agent.ID.make("reviewer"), () => {}))
 
-      expect(yield* Fiber.join(updated)).toMatchObject([{ location: { directory: testLocation.directory } }])
+      expect(yield* Fiber.join(updated)).toMatchObject([{ zone: { zone: "test", directory: AbsolutePath.make("/project") } }])
     }),
   )
 

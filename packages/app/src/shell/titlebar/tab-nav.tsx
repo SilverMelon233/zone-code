@@ -222,7 +222,7 @@ export function TabNavItem(
 
     if (!session) return
 
-    return displayName(project() ?? { worktree: session.location.directory })
+    return displayName(project() ?? { worktree: session.zone.directory })
   })
 
   const previewPath = createMemo(() => {
@@ -230,7 +230,7 @@ export function TabNavItem(
 
     if (!session) return
     const home = serverCtx()?.sync.data.path.home
-    const directory = session.location.directory
+    const directory = session.zone.directory
 
     if (!home || !directory.startsWith(home) || !/^([/\\]|$)/.test(directory.slice(home.length))) return directory
 
@@ -575,7 +575,7 @@ export function TabNavItem(
       >
         <span data-slot="project-avatar-slot" class="flex size-4 shrink-0 items-center justify-center">
           <Show
-            when={props.session?.location.directory ?? props.fallbackDirectory}
+            when={props.session?.zone.directory ?? props.fallbackDirectory}
             fallback={
               <span class="block size-4 rounded-[3px] border border-v2-border-border-muted" aria-hidden="true" />
             }

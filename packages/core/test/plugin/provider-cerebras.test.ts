@@ -28,7 +28,7 @@ describe("CerebrasPlugin", () => {
       yield* addPlugin()
       expect((yield* catalog.get(Provider.ID.make("cerebras")))?.headers).toEqual({
         Existing: "1",
-        "X-Cerebras-3rd-Party-Integration": "zonecode",
+        "X-Cerebras-3rd-Party-Integration": "opencode",
       })
     }),
   )
@@ -55,7 +55,7 @@ describe("CerebrasPlugin", () => {
       yield* addPlugin()
       expect((yield* catalog.get(providerID))?.headers).toEqual({
         Existing: "1",
-        "X-Cerebras-3rd-Party-Integration": "zonecode",
+        "X-Cerebras-3rd-Party-Integration": "opencode",
       })
     }),
   )

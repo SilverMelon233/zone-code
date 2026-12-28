@@ -575,8 +575,8 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
   const language = useLanguage()
   const data = useData()
   const location = useWorkspaceLocation()
-  const integrations = useIntegrations(() => location().directory)
-  const accountActions = useProviderAccountActions(() => location().directory)
+  const integrations = useIntegrations(() => location().ref)
+  const accountActions = useProviderAccountActions(() => location().zone)
 
   const controller = createModelSelectorController({
     model: props.model,

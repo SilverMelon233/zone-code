@@ -494,7 +494,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/location`,
-            query: { location: input?.["location"] },
+            query: { zone: input?.["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
@@ -519,7 +519,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/agent`,
-            query: { location: input?.["location"] },
+            query: { zone: input?.["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
@@ -531,7 +531,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/agent/${encodeURIComponent(input.agentID)}`,
-            query: { location: input["location"] },
+            query: { zone: input["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
@@ -562,21 +562,20 @@ export function make(options: ClientOptions) {
           },
           requestOptions,
         ),
-      create: (input?: SessionCreateInput, requestOptions?: RequestOptions) =>
+      create: (input: SessionCreateInput, requestOptions?: RequestOptions) =>
         request<{ readonly data: SessionCreateOutput }>(
           {
             method: "POST",
             path: `/api/session`,
             body: {
-              id: input?.["id"],
-              parentID: input?.["parentID"],
-              title: input?.["title"],
-              agent: input?.["agent"],
-              model: input?.["model"],
-              zone: input?.["zone"],
-              location: input?.["location"],
-              metadata: input?.["metadata"],
-              permissions: input?.["permissions"],
+              id: input["id"],
+              parentID: input["parentID"],
+              title: input["title"],
+              agent: input["agent"],
+              model: input["model"],
+              zone: input["zone"],
+              metadata: input["metadata"],
+              permissions: input["permissions"],
             },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
@@ -675,7 +674,7 @@ export function make(options: ClientOptions) {
           {
             method: "POST",
             path: `/api/session/${encodeURIComponent(input.sessionID)}/move`,
-            body: { directory: input["directory"], workspaceID: input["workspaceID"], delivery: input["delivery"] },
+            body: { zone: input["zone"], delivery: input["delivery"] },
             successStatus: 204,
             declaredStatuses: [400, 401, 404],
             empty: true,
@@ -1016,7 +1015,7 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/experimental/session/import`,
-              body: { info: input["info"], messages: input["messages"], location: input["location"] },
+              body: { info: input["info"], messages: input["messages"], zone: input["zone"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404, 409],
               empty: false,
@@ -1297,7 +1296,7 @@ export function make(options: ClientOptions) {
               {
                 method: "POST",
                 path: `/api/experimental/integration/wellknown`,
-                query: { location: input["location"] },
+                query: { zone: input["zone"] },
                 body: { url: input["url"] },
                 successStatus: 204,
                 declaredStatuses: [400, 401, 404],
@@ -1313,7 +1312,7 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/experimental/fs/write`,
-              query: { location: input["location"], path: input["path"] },
+              query: { zone: input["zone"], path: input["path"] },
               body: input["payload"],
               successStatus: 200,
               declaredStatuses: [400, 401, 404, 503],
@@ -1327,7 +1326,7 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/experimental/fs/watch`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               body: { path: input["path"] },
               successStatus: 204,
               declaredStatuses: [400, 401, 404, 503],
@@ -1340,7 +1339,7 @@ export function make(options: ClientOptions) {
             {
               method: "DELETE",
               path: `/api/experimental/fs/watch`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               body: { path: input["path"] },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
@@ -1448,7 +1447,7 @@ export function make(options: ClientOptions) {
             {
               method: "GET",
               path: `/api/experimental/artifacts/providers`,
-              query: { location: input?.["location"] },
+              query: { zone: input?.["zone"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 403, 404, 503],
               empty: false,
@@ -1460,7 +1459,7 @@ export function make(options: ClientOptions) {
             {
               method: "GET",
               path: `/api/experimental/artifacts`,
-              query: { location: input?.["location"], sessionID: input?.["sessionID"], provider: input?.["provider"] },
+              query: { zone: input?.["zone"], sessionID: input?.["sessionID"], provider: input?.["provider"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 403, 404, 503],
               empty: false,
@@ -1472,7 +1471,7 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/experimental/artifacts`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               body: {
                 title: input["title"],
                 files: input["files"],
@@ -1492,7 +1491,7 @@ export function make(options: ClientOptions) {
             {
               method: "GET",
               path: `/api/experimental/artifacts/${encodeURIComponent(input.artifactID)}`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 403, 404, 503],
               empty: false,
@@ -1504,7 +1503,7 @@ export function make(options: ClientOptions) {
             {
               method: "PATCH",
               path: `/api/experimental/artifacts/${encodeURIComponent(input.artifactID)}`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               body: {
                 title: input["title"],
                 files: input["files"],
@@ -1522,7 +1521,7 @@ export function make(options: ClientOptions) {
             {
               method: "DELETE",
               path: `/api/experimental/artifacts/${encodeURIComponent(input.artifactID)}`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               successStatus: 204,
               declaredStatuses: [400, 401, 403, 404, 503],
               empty: true,
@@ -1534,7 +1533,7 @@ export function make(options: ClientOptions) {
             {
               method: "GET",
               path: `/api/experimental/artifacts/${encodeURIComponent(input.artifactID)}/view/${encodePath(input.path)}`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 403, 404, 503],
               empty: false,
@@ -1892,7 +1891,7 @@ export function make(options: ClientOptions) {
             {
               method: "GET",
               path: `/api/experimental/usage/limits`,
-              query: { location: input?.["location"] },
+              query: { zone: input?.["zone"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404, 503],
               empty: false,
@@ -1906,7 +1905,7 @@ export function make(options: ClientOptions) {
             {
               method: "GET",
               path: `/api/experimental/flag`,
-              query: { location: input?.["location"] },
+              query: { zone: input?.["zone"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
               empty: false,
@@ -1949,7 +1948,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/model`,
-            query: { location: input?.["location"], types: input?.["types"] },
+            query: { zone: input?.["zone"], types: input?.["types"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404, 503],
             empty: false,
@@ -1961,7 +1960,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/model/default`,
-            query: { location: input?.["location"] },
+            query: { zone: input?.["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404, 503],
             empty: false,
@@ -1975,7 +1974,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/provider`,
-            query: { location: input?.["location"] },
+            query: { zone: input?.["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404, 503],
             empty: false,
@@ -1987,7 +1986,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/provider/${encodeURIComponent(input.providerID)}`,
-            query: { location: input["location"] },
+            query: { zone: input["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404, 503],
             empty: false,
@@ -2001,7 +2000,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/integration`,
-            query: { location: input?.["location"] },
+            query: { zone: input?.["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
@@ -2013,7 +2012,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/integration/${encodeURIComponent(input.integrationID)}`,
-            query: { location: input["location"] },
+            query: { zone: input["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
@@ -2026,7 +2025,7 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/key`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               body: { key: input["key"], answer: input["answer"], label: input["label"] },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
@@ -2039,7 +2038,7 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/external`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               body: { methodID: input["methodID"], answer: input["answer"], label: input["label"] },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
@@ -2054,7 +2053,7 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/oauth`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               body: { methodID: input["methodID"], answer: input["answer"], label: input["label"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
@@ -2067,7 +2066,7 @@ export function make(options: ClientOptions) {
             {
               method: "GET",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/oauth/${encodeURIComponent(input.attemptID)}`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
               empty: false,
@@ -2079,7 +2078,7 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/oauth/${encodeURIComponent(input.attemptID)}/complete`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               body: { code: input["code"] },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
@@ -2092,7 +2091,7 @@ export function make(options: ClientOptions) {
             {
               method: "DELETE",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/oauth/${encodeURIComponent(input.attemptID)}`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
               empty: true,
@@ -2106,7 +2105,7 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/command`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               body: { methodID: input["methodID"], label: input["label"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
@@ -2119,7 +2118,7 @@ export function make(options: ClientOptions) {
             {
               method: "GET",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/command/${encodeURIComponent(input.attemptID)}`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
               empty: false,
@@ -2131,7 +2130,7 @@ export function make(options: ClientOptions) {
             {
               method: "DELETE",
               path: `/api/integration/${encodeURIComponent(input.integrationID)}/connect/command/${encodeURIComponent(input.attemptID)}`,
-              query: { location: input["location"] },
+              query: { zone: input["zone"] },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
               empty: true,
@@ -2272,7 +2271,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/form`,
-            query: { location: input?.["location"] },
+            query: { zone: input?.["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
@@ -2287,7 +2286,7 @@ export function make(options: ClientOptions) {
             {
               method: "GET",
               path: `/api/permission/request`,
-              query: { location: input?.["location"] },
+              query: { zone: input?.["zone"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
               empty: false,
@@ -2393,7 +2392,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/fs/read/${encodePath(input.path)}`,
-            query: { location: input["location"] },
+            query: { zone: input["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404, 503],
             empty: false,
@@ -2406,7 +2405,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/fs/list`,
-            query: { location: input?.["location"], path: input?.["path"] },
+            query: { zone: input?.["zone"], path: input?.["path"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404, 503],
             empty: false,
@@ -2418,7 +2417,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/fs/find`,
-            query: { location: input["location"], query: input["query"], type: input["type"], limit: input["limit"] },
+            query: { zone: input["zone"], query: input["query"], type: input["type"], limit: input["limit"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404, 503],
             empty: false,
@@ -2432,7 +2431,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/command`,
-            query: { location: input?.["location"] },
+            query: { zone: input?.["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
@@ -2446,7 +2445,7 @@ export function make(options: ClientOptions) {
           {
             method: "POST",
             path: `/api/rpc/${encodeURIComponent(input.rpcID)}/${encodeURIComponent(input.method)}`,
-            query: { location: input["location"] },
+            query: { zone: input["zone"] },
             body: { input: input["input"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404, 500],
@@ -2475,7 +2474,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/shell`,
-            query: { location: input?.["location"] },
+            query: { zone: input?.["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
@@ -2487,7 +2486,7 @@ export function make(options: ClientOptions) {
           {
             method: "POST",
             path: `/api/shell`,
-            query: { location: input["location"] },
+            query: { zone: input["zone"] },
             body: {
               command: input["command"],
               cwd: input["cwd"],
@@ -2505,7 +2504,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/shell/${encodeURIComponent(input.id)}`,
-            query: { location: input["location"] },
+            query: { zone: input["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
@@ -2517,7 +2516,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/shell/${encodeURIComponent(input.id)}/output`,
-            query: { location: input["location"], cursor: input["cursor"], limit: input["limit"] },
+            query: { zone: input["zone"], cursor: input["cursor"], limit: input["limit"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
@@ -2529,7 +2528,7 @@ export function make(options: ClientOptions) {
           {
             method: "DELETE",
             path: `/api/shell/${encodeURIComponent(input.id)}`,
-            query: { location: input["location"] },
+            query: { zone: input["zone"] },
             successStatus: 204,
             declaredStatuses: [400, 401, 404],
             empty: true,
@@ -2543,7 +2542,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/reference`,
-            query: { location: input?.["location"] },
+            query: { zone: input?.["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
@@ -2613,7 +2612,7 @@ export function make(options: ClientOptions) {
           {
             method: "POST",
             path: `/api/vcs/init`,
-            query: { location: input?.["location"], provider: input?.["provider"] },
+            query: { zone: input?.["zone"], provider: input?.["provider"] },
             successStatus: 204,
             declaredStatuses: [400, 401, 404, 409, 501, 503],
             empty: true,
@@ -2625,7 +2624,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/vcs`,
-            query: { location: input?.["location"] },
+            query: { zone: input?.["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
@@ -2637,7 +2636,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/vcs/base`,
-            query: { location: input?.["location"] },
+            query: { zone: input?.["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404, 503],
             empty: false,
@@ -2649,7 +2648,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/vcs/status`,
-            query: { location: input?.["location"] },
+            query: { zone: input?.["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
@@ -2662,7 +2661,7 @@ export function make(options: ClientOptions) {
             {
               method: "GET",
               path: `/api/vcs/branch`,
-              query: { location: input?.["location"], search: input?.["search"], limit: input?.["limit"] },
+              query: { zone: input?.["zone"], search: input?.["search"], limit: input?.["limit"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
               empty: false,
@@ -2676,7 +2675,7 @@ export function make(options: ClientOptions) {
             method: "GET",
             path: `/api/vcs/diff`,
             query: {
-              location: input["location"],
+              zone: input["zone"],
               mode: input["mode"],
               base: input["base"],
               context: input["context"],
@@ -2719,7 +2718,7 @@ export function make(options: ClientOptions) {
             {
               method: "DELETE",
               path: `/api/debug/location`,
-              query: { location: input?.["location"] },
+              query: { zone: input?.["zone"] },
               successStatus: 204,
               declaredStatuses: [400, 401],
               empty: true,
@@ -2734,7 +2733,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/websearch/provider`,
-            query: { location: input?.["location"] },
+            query: { zone: input?.["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404, 503],
             empty: false,
@@ -2746,7 +2745,7 @@ export function make(options: ClientOptions) {
           {
             method: "POST",
             path: `/api/websearch`,
-            query: { location: input["location"] },
+            query: { zone: input["zone"] },
             body: { query: input["query"], providerID: input["providerID"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404, 503],
@@ -2761,7 +2760,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/config`,
-            query: { location: input?.["location"] },
+            query: { zone: input?.["zone"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,

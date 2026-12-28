@@ -92,7 +92,7 @@ export function useProjectStart() {
 
     if (next.type === "new") {
       global.serverCtx(server)?.projects.touch(next.project.worktree)
-      void tabs.newDraft({ server, directory: next.project.worktree, draftID })
+      void tabs.newDraft({ server, zone: next.project.zone ?? "", directory: next.project.worktree, draftID })
 
       return true
     }
@@ -101,7 +101,7 @@ export function useProjectStart() {
       server: conn,
       title: language.t("workspace.zone.create.title"),
       onCreated: (zone) => {
-        void global.serverCtx(server)?.projects.add(zone.home)
+        void global.serverCtx(server)?.projects.add(zone.name, zone.home)
       },
     })
 

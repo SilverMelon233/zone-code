@@ -13,7 +13,6 @@ import { App } from "@zonecode/core/app"
 import { Credential } from "@zonecode/core/credential"
 import { Integration } from "@zonecode/core/integration"
 import { KV } from "@zonecode/core/kv"
-import { Location } from "@zonecode/core/location"
 import { Model } from "@zonecode/core/model"
 import { ModelsDev } from "@zonecode/core/models-dev"
 import { ModelResolver } from "@zonecode/core/model-resolver"
@@ -829,8 +828,7 @@ describe("ChatGPTPlugin", () => {
       })
       expect(direct.hasHttpHooks).toBe(false)
       const sessions = yield* Session.Service
-      const location = yield* Location.Service
-      const parent = yield* sessions.create({ location: { directory: location.directory } })
+      const parent = yield* sessions.create({ zone: "test" })
       const child = yield* sessions.create({ parentID: parent.id })
       expect((yield* request(Provider.ID.openai, "https://api.openai.com/v1", child.id)).headers).toEqual({
         "session-id": parent.id,

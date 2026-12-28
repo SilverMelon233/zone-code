@@ -20,7 +20,7 @@ import { PluginSupervisor } from "@zonecode/core/plugin/supervisor"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { ConfigObservers } from "@zonecode/core/config/plugin/observers"
 import { initRepo } from "../fixture/git"
-import { location } from "../fixture/location"
+import { location, localWorkspaceConnector } from "../fixture/location"
 import { tmpdir } from "../fixture/tmpdir"
 import { testEffect } from "../lib/effect"
 import { host } from "../plugin/host"
@@ -28,7 +28,7 @@ import { host } from "../plugin/host"
 type WatcherEvent = { file: string; event: "add" | "change" | "unlink" }
 const describeNative = process.env.CI ? describe.skip : describe
 
-const it = testEffect(AppNodeBuilder.build(LayerNode.group([FSUtil.node, Bus.node])))
+const it = testEffect(AppNodeBuilder.build(LayerNode.group([FSUtil.node, Bus.node]), [localWorkspaceConnector]))
 
 const configLayer = Config.testLayer()
 
@@ -113,7 +113,7 @@ describe("Watcher lifecycle", () => {
         const updates = yield* watcher.subscribe({ path: path.join(directory, "missing", "a.ts"), type: "file" })
         expect(Option.isNone(yield* Stream.runHead(updates))).toBe(true)
         expect(errors).toEqual([])
-      }).pipe(Effect.provide(AppNodeBuilder.build(Watcher.node)), Effect.provide(Logger.layer([logger]))),
+      }).pipe(Effect.provide(AppNodeBuilder.build(Watcher.node, [localWorkspaceConnector])), Effect.provide(Logger.layer([logger]))),
     )
   })
 
@@ -131,7 +131,7 @@ describe("Watcher lifecycle", () => {
         })
         expect(Option.isNone(yield* Stream.runHead(updates))).toBe(true)
         expect(errors).toHaveLength(1)
-      }).pipe(Effect.provide(AppNodeBuilder.build(Watcher.node)), Effect.provide(Logger.layer([logger]))),
+      }).pipe(Effect.provide(AppNodeBuilder.build(Watcher.node, [localWorkspaceConnector])), Effect.provide(Logger.layer([logger]))),
     )
   })
 
@@ -870,7 +870,7 @@ function provide(
 ) {
   const locationLayer = Layer.succeed(
     Location.Service,
-    Location.Service.of(location({ directory: AbsolutePath.make(directory) }, { vcs })),
+    Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(directory) }, { vcs })),
   )
   const built = AppNodeBuilder.build(
     LayerNode.group([PluginSupervisor.node, LocationWatcher.node, LocationWatcherPolicy.node, Bus.node, Config.node]),
@@ -879,9 +879,7 @@ function provide(
       Location.node.replace(locationLayer),
       plugins ?? PluginSupervisor.node.replace(Layer.empty),
       ...(watcher ? ([Watcher.node.replace(watcher)] as const) : []),
-      ...replacements,
-    ],
-  )
+      ...replacements, localWorkspaceConnector ])
   return Effect.provide(built)
 }
 
@@ -1212,7 +1210,7 @@ describeNative("LocationWatcher", () => {
         const event = yield* Fiber.join(update).pipe(Effect.ensuring(Fiber.interrupt(writes)))
 
         expect(event.valueOrUndefined?.path).toBe(target)
-      }).pipe(Effect.provide(AppNodeBuilder.build(Watcher.node))),
+      }).pipe(Effect.provide(AppNodeBuilder.build(Watcher.node, [localWorkspaceConnector]))),
     ),
   )
 
@@ -1234,7 +1232,7 @@ describeNative("LocationWatcher", () => {
         const event = yield* Fiber.join(update).pipe(Effect.ensuring(Fiber.interrupt(creates)))
 
         expect(event.valueOrUndefined?.path).toBe(target)
-      }).pipe(Effect.provide(AppNodeBuilder.build(Watcher.node))),
+      }).pipe(Effect.provide(AppNodeBuilder.build(Watcher.node, [localWorkspaceConnector]))),
     ),
   )
 
@@ -1302,7 +1300,7 @@ describeNative("LocationWatcher", () => {
               ),
           })
         }),
-      ).pipe(Layer.provide(AppNodeBuilder.build(Watcher.node)))
+      ).pipe(Layer.provide(AppNodeBuilder.build(Watcher.node, [localWorkspaceConnector])))
       return yield* withTmp(
         (directory) =>
           Effect.gen(function* () {

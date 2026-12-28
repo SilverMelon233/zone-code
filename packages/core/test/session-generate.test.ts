@@ -59,6 +59,7 @@ import { Effect, Fiber, Layer, Schema, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { testEffect } from "./lib/effect"
 import { languageModel } from "../../ai/test/lib/model"
+import { localWorkspaceConnector } from "./fixture/location"
 
 const requests: LLMRequest[] = []
 const options: Array<StreamOptions | undefined> = []
@@ -130,16 +131,6 @@ const references = Layer.mock(ReferenceInstructions.Service, { load: () => Effec
 const tools = Layer.mock(Tool.Service, {
   snapshot: () =>
     Effect.succeed({
-      codeModeCatalog: {
-        tools: [
-          {
-            type: "tool",
-            name: "captured.lookup",
-            description: "Captured Code Mode catalog",
-            signature: "tools.captured.lookup(): Promise<string>",
-          },
-        ],
-      },
       definitions: [ToolDefinition.make({ name: "lookup", description: "Lookup", inputSchema: { type: "object" } })],
       execute: () => Effect.die(new Error("unused")),
     }),
@@ -171,9 +162,7 @@ const it = testEffect(
       ReferenceInstructions.node.replace(references),
       PluginSupervisor.node.replace(Layer.empty),
       Tool.node.replace(tools),
-      Location.node.replace(Location.boundNode({ directory: AbsolutePath.make("/project") })),
-    ],
-  ),
+      Location.node.replace(Location.boundNode({ zone: "test", directory: AbsolutePath.make("/project") })), localWorkspaceConnector ]),
 )
 
 // Session history generation must leave untouched; usage accounting is checked separately.
@@ -248,6 +237,7 @@ const setup = Effect.gen(function* () {
       project_id: (yield* projects.resolve(AbsolutePath.make("/project"))).id,
       slug: "generate-test",
       directory: "/project",
+      workspace_id: "zone:test" as any,
       title: "Generate test",
       version: "test",
       agent: Agent.ID.make("build"),
@@ -375,9 +365,6 @@ it.effect(
       )
       expect(instructionUpdates).toHaveLength(1)
       expect(instructionUpdates?.[0]).toContain("Changed context")
-      expect(instructionUpdates?.[0]).toContain(
-        "Other tools (look up the signature with `search(...)` before calling):\n- tools.captured.lookup // Captured Code Mode catalog",
-      )
       expect(userTexts(requests[0])).toEqual([
         "Existing durable context",
         "Summarize privately",

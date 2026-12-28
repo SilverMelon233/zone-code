@@ -30,7 +30,6 @@ import { Reference } from "../reference.js"
 import { Rpc } from "../rpc.js"
 import { AbsolutePath, type DeepMutable } from "../schema.js"
 import { Tool } from "../tool.js"
-import { Workspace } from "../workspace.js"
 import { Vcs } from "../vcs.js"
 import { WebSearch } from "../websearch.js"
 import { Worktree } from "../worktree.js"
@@ -84,19 +83,20 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (_plugi
   const locationInfo = (current: Location.Interface = location) =>
     new Location.Info({
       directory: current.directory,
-      workspaceID: current.workspaceID,
+      zone: current.zone,
       project: current.project,
     })
-  const locationRef = (input?: { readonly location?: { readonly directory?: string; readonly workspace?: string } }) =>
-    input?.location === undefined
-      ? undefined
-      : Location.Ref.make({
-          directory: AbsolutePath.make(input.location.directory ?? location.directory),
-          workspaceID:
-            input.location.workspace === undefined ? location.workspaceID : Workspace.ID.make(input.location.workspace),
-        })
+  const locationRef = (input?: { readonly zone?: string; readonly location?: { readonly directory?: string; readonly workspace?: string } }) =>
+    input?.zone !== undefined
+      ? Location.Ref.make({ zone: input.zone, directory: AbsolutePath.make(`/home/${input.zone}`) })
+      : input?.location === undefined
+        ? undefined
+        : Location.Ref.make({
+            directory: AbsolutePath.make(input.location.directory ?? location.directory),
+            zone: input.location.workspace ?? location.zone,
+          })
   const isCurrentLocation = (ref: Location.Ref) =>
-    ref.directory === location.directory && ref.workspaceID === location.workspaceID
+    ref.directory === location.directory && ref.zone === location.zone
   // Reads a service in the Location the input names, or this plugin's own when it names none.
   const fromLocation = <I, S, A, E>(
     input: Parameters<typeof locationRef>[0],
@@ -106,9 +106,9 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (_plugi
   ) => {
     const ref = locationRef(input)
     if (!ref || isCurrentLocation(ref))
-      return use(current).pipe(Effect.map((data) => ({ location: locationInfo(), data })))
+      return use(current).pipe(Effect.map((data) => ({ zone: locationInfo(), data })))
     return Effect.gen(function* () {
-      return { location: locationInfo(yield* Location.Service), data: yield* use(yield* service) }
+      return { zone: locationInfo(yield* Location.Service), data: yield* use(yield* service) }
     }).pipe(Effect.provide(locations.get(ref)))
   }
 
@@ -128,10 +128,10 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (_plugi
     Schema.decodeUnknownEffect(Session.ID)(sessionID).pipe(
       Effect.flatMap(sessions.get),
       Effect.flatMap((session) =>
-        isCurrentLocation(session.location)
+        isCurrentLocation(session.zone)
           ? // Plugin callbacks may run outside this Location; its form events must still carry it.
             use(forms).pipe(Effect.provideService(Location.Service, location))
-          : Effect.flatMap(Form.Service, use).pipe(Effect.provide(locations.get(session.location))),
+          : Effect.flatMap(Form.Service, use).pipe(Effect.provide(locations.get(session.zone))),
       ),
     )
   const ownedForm = (forms: Form.Interface, sessionID: string, formID: Form.ID) =>
@@ -307,7 +307,7 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (_plugi
             id: input.id,
             type: "plugin" as const,
             sessionID: session.id,
-            directory: session.location.directory,
+            directory: session.zone.directory,
             time: yield* Clock.currentTimeMillis,
             title: input.title ?? (session.title || "ZoneCode"),
             body: input.body,
@@ -567,13 +567,7 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (_plugi
           model: input?.model,
           metadata: input?.metadata,
           permissions: input?.permissions,
-          ...(input?.parentID === undefined
-            ? {
-                location:
-                  input?.location ??
-                  Location.Ref.make({ directory: location.directory, workspaceID: location.workspaceID }),
-              }
-            : { parentID: input.parentID }),
+          ...(input?.parentID === undefined ? { zone: input.zone } : { parentID: input.parentID }),
         }),
       get: (input) => sessions.get(input.sessionID),
       remove: (input) => sessions.remove(input.sessionID),
@@ -593,7 +587,13 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (_plugi
         if (input.archived !== undefined)
           yield* (input.archived ? sessions.archive : sessions.unarchive)(input.sessionID)
       }),
-      move: sessions.move,
+      move: (input) =>
+        sessions.move({
+          sessionID: input.sessionID,
+          directory: input.zone.directory,
+          zone: input.zone.zone,
+          delivery: input.delivery,
+        }),
       synthetic: sessions.synthetic,
       interrupt: (input) =>
         sessions

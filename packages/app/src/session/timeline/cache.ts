@@ -188,7 +188,7 @@ export function createTimelineCache(
 
     if (id) {
       const previous = keys.get(id)
-      const directory = untrack(session.data.info)?.location.directory
+      const directory = untrack(session.data.info)?.zone.directory
 
       if (previous && previous.key !== key && previous.directory !== directory) cache.delete(previous.key)
       keys.set(id, { key, directory })

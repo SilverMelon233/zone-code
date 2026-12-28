@@ -23,9 +23,6 @@ const wireReady: [JsonShape<ZoneCodeEvent>] extends [JsonShape<ZoneCodeEventEnco
 
 test("classifies public events by type", () => {
   expect(isZoneCodeEvent({ type: "server.connected" })).toBe(true)
-  expect(isZoneCodeEvent({ type: "mcp.status.changed" })).toBe(true)
-  expect(isZoneCodeEvent({ type: "mcp.resources.changed" })).toBe(true)
-  expect(isZoneCodeEvent({ type: "mcp.tools.changed" })).toBe(false)
   expect(isZoneCodeEvent({ type: "acme.updated" })).toBe(false)
 })
 

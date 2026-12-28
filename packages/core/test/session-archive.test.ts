@@ -3,9 +3,7 @@ import { Bus } from "@zonecode/core/bus"
 import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { EventTable } from "@zonecode/core/event/sql"
-import { Location } from "@zonecode/core/location"
 import { Project } from "@zonecode/core/project"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionEvent } from "@zonecode/core/session/event"
 import { SessionExecution } from "@zonecode/core/session/execution"
@@ -16,6 +14,7 @@ import { Effect } from "effect"
 import { eq } from "drizzle-orm"
 import { testEffect } from "./lib/effect"
 import { globalProjectNode } from "./lib/project"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 const it = testEffect(
   AppNodeBuilder.build(
@@ -23,18 +22,15 @@ const it = testEffect(
     [
       Bus.node.replace(Bus.configured({ persist: true })),
       Project.node.replace(globalProjectNode),
-      SessionExecution.node.replace(SessionExecution.noopLayer),
-    ],
-  ),
+      SessionExecution.node.replace(SessionExecution.noopLayer), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
-const location = Location.Ref.make({ directory: AbsolutePath.make("/project") })
 
 describe("Session.archive", () => {
   it.effect("archives and unarchives through one durable event each", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
       const { db } = yield* Database.Service
-      const created = yield* session.create({ location })
+      const created = yield* session.create({ zone: "test" })
       expect(created.time.archived).toBeUndefined()
 
       yield* session.archive(created.id)
@@ -58,8 +54,8 @@ describe("Session.archive", () => {
   it.effect("filters listed sessions by archive state", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
-      const active = yield* session.create({ location })
-      const archived = yield* session.create({ location })
+      const active = yield* session.create({ zone: "test" })
+      const archived = yield* session.create({ zone: "test" })
       yield* session.archive(archived.id)
 
       const ids = (input?: Session.ListInput) =>

@@ -468,7 +468,7 @@ export const layer = (options?: Options) =>
       const reconcile = Effect.fn("Config.reconcileWatches")(function* (sources: ConfigDiscovery.Sources) {
         // Config.node builds concurrently with FileSystem.node; skip watching ancestor/global roots when a local
         // location directory is missing so failed Location boots do not subscribe before FileSystem rejects them.
-        if (location.workspaceID === undefined && host.available && !(yield* fs.isDir(location.directory))) {
+        if (location.zone === undefined && host.available && !(yield* fs.isDir(location.directory))) {
           yield* FiberMap.clear(watched)
           return
         }

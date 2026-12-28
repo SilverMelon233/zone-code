@@ -1,7 +1,7 @@
 import { expect } from "bun:test"
 import fs from "fs/promises"
 import { Effect } from "effect"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
@@ -27,7 +27,7 @@ it.live("lists no pending permissions for a Session whose Location is not live, 
 
     // A subagent whose worktree was deleted must not boot or 404.
     const deleted = yield* tmpdirScoped()
-    const created = yield* request("/api/session", { location: { directory: deleted.path } })
+    const created = yield* request("/api/session", { zone: deleted.zone })
     const orphan = (created.body as { data: { id: string } }).data.id
     yield* Effect.promise(() => fs.rm(deleted.path, { recursive: true, force: true }))
     expect(yield* request(`/api/session/${orphan}/permission`)).toEqual({ status: 200, body: { data: [] } })

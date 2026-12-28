@@ -22,6 +22,7 @@ const missing = new Map<string, true>()
 export function createShellFollower(input: {
   id: string
   directory: string
+  zone?: string
   running: boolean
   load: (input: ShellOutputInput) => Promise<ShellOutputOutput>
   onOutput: (output: string) => void
@@ -62,7 +63,7 @@ export function createShellFollower(input: {
 
     const attempt = effect.attempt
     timer = setTimeout(() => dispatch({ type: "read.failed", attempt }), SHELL_READ_TIMEOUT_MS)
-    void input.load({ id: input.id, location: { directory: input.directory }, cursor: effect.cursor }).then(
+    void input.load({ id: input.id, zone: input.zone ?? input.directory, cursor: effect.cursor }).then(
       (response) => dispatch({ type: "read.succeeded", attempt, page: response.data }),
       (cause: unknown) => dispatch({ type: isShellNotFoundError(cause) ? "read.missing" : "read.failed", attempt }),
     )

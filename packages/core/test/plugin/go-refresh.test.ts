@@ -21,9 +21,10 @@ import { offlineModels } from "../fixture/models"
 import { tmpdirScoped } from "../fixture/tmpdir"
 import { eventually } from "../lib/eventually"
 import { testEffect } from "../lib/effect"
+import { localWorkspaceConnector } from "../fixture/location"
 
 const it = testEffect(
-  AppNodeBuilder.build(LayerNode.group([Database.node, Credential.node]), [Global.node.replace(tempGlobalLayer)]),
+  AppNodeBuilder.build(LayerNode.group([Database.node, Credential.node]), [Global.node.replace(tempGlobalLayer), localWorkspaceConnector ]),
 )
 
 const goUsage = {
@@ -55,7 +56,7 @@ describe("Go activation in a location", () => {
       )
       const credentials = yield* Credential.Service
       yield* credentials.create({
-        integrationID: Integration.ID.make("zonecode"),
+        integrationID: Integration.ID.make("opencode"),
         value: Credential.Key.make({
           type: "key",
           key: "secret",
@@ -84,7 +85,7 @@ describe("Go activation in a location", () => {
       ]
 
       yield* Effect.gen(function* () {
-        const context = yield* instances.contextEffect(Location.Ref.make({ directory: AbsolutePath.make(directory.path) }))
+        const context = yield* instances.contextEffect(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory.path) }))
         yield* Context.get(context, Plugin.Service).awaitActivation
         expect(state.configs).toBe(1)
 

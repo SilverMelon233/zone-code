@@ -18,7 +18,7 @@ const compact = (s: string, max = 48) => s.replace(/\s+/g, " ").trim().slice(0, 
 export const estimateTokens = (chars: number, cpt = 4.0) => (chars > 0 ? Math.round(chars / cpt) : 0)
 
 export const promptCharsPerToken = (source: string) =>
-  source === "core/codemode" || source.startsWith("tool/") || source.startsWith("api/") ? 3.5 : 4.0
+  source.startsWith("tool/") || source.startsWith("api/") ? 3.5 : 4.0
 
 export const isGlobalAgentsPath = (rawPath: string, paths: GlobalPaths) => {
   const n = norm(rawPath)
@@ -29,8 +29,6 @@ export const isGlobalAgentsPath = (rawPath: string, paths: GlobalPaths) => {
 }
 
 const SOURCE_BUCKET: Readonly<Record<string, BucketID>> = {
-  "core/codemode": "cm_catalog",
-  "core/codemode-agents": "cm_catalog",
   "core/instructions": "agents_local",
   "core/cwd-instructions": "agents_local",
 }
@@ -43,36 +41,16 @@ export function classifyToolCall(
   metadata: unknown,
 ): { readonly cat: BucketID; readonly label: string; readonly isCm: boolean } {
   const inp = isRecord(input) ? input : undefined
-  if (name === "execute") {
-    const calls = isRecord(metadata) && Array.isArray(metadata.toolCalls) ? metadata.toolCalls : []
-    const kinds = new Set<"files" | "shell" | "other">()
-    let path = "",
-      cmd = "",
-      tool = ""
-    for (const c of calls) {
-      if (!isRecord(c)) continue
-      const inner = str(c.tool)
-      if (!tool && inner) tool = inner
-      const ci = isRecord(c.input) ? c.input : undefined
-      if (!path) path = str(ci?.path)
-      if (!cmd) cmd = str(ci?.command)
-      kinds.add(FILE_INNER.has(inner) ? "files" : SHELL_TOOLS.has(inner) ? "shell" : "other")
-    }
-    if (kinds.size === 1 && kinds.has("files")) return { cat: "files", label: path || "execute", isCm: false }
-    if (kinds.size === 1 && kinds.has("shell")) return { cat: "shell", label: compact(cmd) || "shell", isCm: false }
-    return { cat: "codemode", label: tool ? `execute (${tool})` : "execute", isCm: true }
-  }
   if (name === "subagent" || name === "task")
     return { cat: "agents", label: compact(str(inp?.description)) || name, isCm: false }
   if (FILE_DIRECT.has(name))
     return { cat: "files", label: str(inp?.path) || str(inp?.filePath) || str(inp?.pattern) || name, isCm: false }
   if (SHELL_TOOLS.has(name)) return { cat: "shell", label: compact(str(inp?.command)) || "shell", isCm: false }
-  return { cat: "codemode", label: name, isCm: true }
+  return { cat: "baseline", label: name, isCm: false }
 }
 
 const SYNTHETIC_SRC: Readonly<Record<string, readonly [BucketID, number]>> = {
   subagent: ["agents", 4.0],
-  codemode: ["codemode", 3.5],
   shell: ["shell", 3.5],
 }
 

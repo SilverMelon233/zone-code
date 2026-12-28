@@ -18,6 +18,7 @@ export const Draft = Persistence.struct({
   type: Schema.Literal("draft"),
   draftID: Schema.String,
   server: ServerKey,
+  zone: Schema.String,
   directory: Schema.String,
   worktree: Persistence.optional(Schema.String),
   branch: Persistence.optional(Schema.String),

@@ -4,7 +4,7 @@ import { createData, type CreateDataInput } from "../src/solid"
 import { ZoneCode, type JobInfo, type ZoneCodeEvent } from "../src/promise"
 
 const job = (id: string, status: JobInfo["status"] = "running", sessionID = "ses_root"): JobInfo => ({
-  kind: "codemode",
+  kind: "shell",
   id,
   sessionID,
   status,

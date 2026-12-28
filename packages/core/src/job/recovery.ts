@@ -32,18 +32,15 @@ const subagent = {
   description: Schema.String,
 }
 
-const CodeMode = Schema.Struct({ kind: Schema.Literal("codemode"), sessionID: SessionSchema.ID, jobID: Schema.String })
 export const OutstandingItem = Schema.Union([
   Shell,
   Image,
   Video,
-  CodeMode,
   Schema.Struct({ ...subagent, sessionID: SessionSchema.ID }),
 ])
 export type OutstandingItem = typeof OutstandingItem.Type
 
 export const RecoverySchema = Schema.Union([
-  CodeMode,
   Shell,
   Image,
   Schema.Struct({

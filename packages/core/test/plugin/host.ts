@@ -22,6 +22,7 @@ export function host(overrides: Overrides = {}): Plugin.Context {
     location:
       overrides.location ??
       new Location.Info({
+        zone: "test",
         directory: AbsolutePath.make("/workspace"),
         project: {
           id: Project.ID.global,
@@ -209,7 +210,8 @@ export function agentHost(agent: Agent.Interface): Plugin.Context["agent"] {
         Effect.flatMap((value) =>
           value
             ? Effect.succeed({
-                location: new Location.Info({
+                zone: new Location.Info({
+                  zone: "test",
                   directory: AbsolutePath.make("/"),
                   project: {
                     id: Project.ID.make("test"),
@@ -455,6 +457,7 @@ export function integrationHost(integration: Integration.Interface): Plugin.Cont
 
 export function webSearchHost(websearch: WebSearch.Interface): Plugin.Context["websearch"] {
   const location = Location.Info.make({
+    zone: "test",
     directory: AbsolutePath.make("/tmp/websearch-test"),
     project: {
       id: Project.ID.make("websearch-test"),
@@ -463,11 +466,11 @@ export function webSearchHost(websearch: WebSearch.Interface): Plugin.Context["w
     },
   })
   return {
-    providers: () => websearch.providers().pipe(Effect.map((data) => ({ location, data }))),
+    providers: () => websearch.providers().pipe(Effect.map((data) => ({ zone: location, data }))),
     query: (input) =>
       websearch
         .query({ query: input.query, providerID: input.providerID && WebSearch.ID.make(input.providerID) })
-        .pipe(Effect.map((data) => ({ location, data }))),
+        .pipe(Effect.map((data) => ({ zone: location, data }))),
     reload: websearch.reload,
     transform: (callback) =>
       websearch.transform((editor) => {
@@ -512,7 +515,8 @@ function agentInfo(value: Agent.Info) {
 
 function located<A>(data: A) {
   return {
-    location: new Location.Info({
+    zone: new Location.Info({
+      zone: "test",
       directory: AbsolutePath.make("/"),
       project: {
         id: Project.ID.make("test"),

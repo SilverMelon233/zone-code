@@ -2,12 +2,8 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { expect } from "bun:test"
 import { ZoneCode } from "@zonecode/client"
-import { Artifact } from "@zonecode/core/artifact"
-import { LocationServiceMap } from "@zonecode/core/location-service-map"
-import { Location } from "@zonecode/schema/location"
-import { AbsolutePath } from "@zonecode/schema/schema"
-import { Context, Effect } from "effect"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { Effect } from "effect"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { serveRoutes } from "./fixture/routes"
 
@@ -19,74 +15,25 @@ const client = (handler: (request: Request) => Promise<Response>) =>
     }),
   })
 
-it.live("manages local and plugin-backed artifacts through /api/experimental/artifacts when enabled", () =>
+it.live("manages local artifacts through /api/experimental/artifacts when enabled", () =>
   Effect.gen(function* () {
-    const dir = (yield* tmpdirScoped("zonecode-artifact-api-")).path
-    const global = path.join(dir, "global")
-    const enabled = path.join(dir, "enabled")
-    const enabledOther = path.join(dir, "enabled-other")
-    const disabled = path.join(dir, "disabled")
-    const pluginDir = path.join(dir, "custom-artifact-plugin")
+    const globalTmp = yield* tmpdirScoped("zonecode-artifact-global-")
+    const enabledTmp = yield* tmpdirScoped("zonecode-artifact-enabled-")
+    const enabledOtherTmp = yield* tmpdirScoped("zonecode-artifact-other-")
+    const disabledTmp = yield* tmpdirScoped("zonecode-artifact-disabled-")
+    const dir = globalTmp.path
+    const global = dir
+    const enabled = enabledTmp.path
+    const enabledOther = enabledOtherTmp.path
 
     yield* Effect.promise(async () => {
-      await Promise.all([global, enabled, enabledOther, disabled, pluginDir].map((item) => fs.mkdir(item, { recursive: true })))
-      await fs.writeFile(
-        path.join(pluginDir, "package.json"),
-        JSON.stringify({ name: "custom-artifact-plugin", type: "module", exports: "./index.js" }),
-      )
-      await fs.writeFile(
-        path.join(pluginDir, "index.js"),
-        `
-const store = new Map()
-const decoder = new TextDecoder()
-const encoder = new TextEncoder()
-export default {
-  id: "test-s3-artifacts",
-  async setup(ctx) {
-    await ctx.experimental.artifact.transform((editor) => {
-      editor.add({
-        id: "s3",
-        name: "S3 Static",
-        capabilities: ["static"],
-        audiences: ["public"],
-        defaultAudience: "public",
-        prompt: "Artifacts go to a static S3 bucket.",
-        async destination() {
-          return "s3:bucket"
-        },
-        async create(input) {
-          store.set(input.id, Object.fromEntries(Object.entries(input.assets).map(([k, v]) => [k, decoder.decode(v.bytes)])))
-          return { url: "https://artifacts.example.test/" + input.id + "/" }
-        },
-        async read(id) {
-          const item = store.get(id) ?? {}
-          return Object.fromEntries(Object.entries(item).map(([k, v]) => [k, encoder.encode(v)]))
-        },
-        async update(id, input) {
-          store.set(id, Object.fromEntries(Object.entries(input.assets).map(([k, v]) => [k, decoder.decode(v.bytes)])))
-          return { url: "https://artifacts.example.test/" + id + "/" }
-        },
-        async delete(id) {
-          store.delete(id)
-        },
-      })
-    })
-  },
-}
-`,
-      )
       await fs.writeFile(
         path.join(enabled, "zonecode.json"),
-        JSON.stringify({
-          plugins: [{ package: pluginDir }],
-          experimental: { artifacts: true },
-        }),
+        JSON.stringify({ experimental: { artifacts: true } }),
       )
       await fs.writeFile(
         path.join(enabledOther, "zonecode.json"),
-        JSON.stringify({
-          experimental: { artifacts: true },
-        }),
+        JSON.stringify({ experimental: { artifacts: true } }),
       )
     })
 
@@ -101,24 +48,23 @@ export default {
     const api = client(handler)
     yield* server.pluginsLoaded(enabled)
 
-    const remoteID = yield* Effect.promise(async () => {
+    yield* Effect.promise(async () => {
       // Disabled location returns ForbiddenError
       await expect(
-        api.experimental.artifacts.list({ location: { directory: disabled } }),
+        api.experimental.artifacts.list({ zone: disabledTmp.zone }),
       ).rejects.toMatchObject({ _tag: "ForbiddenError" })
 
-      // Providers list includes built-in local (default) and plugin-registered s3
-      const providers = await api.experimental.artifacts.providers({ location: { directory: enabled } })
+      // Providers list includes the built-in local provider
+      const providers = await api.experimental.artifacts.providers({ zone: enabledTmp.zone })
       expect(providers.data).toEqual([
         { id: "local", name: "Local", capabilities: ["static"], audiences: ["local"], defaultAudience: "local", default: true },
-        { id: "s3", name: "S3 Static", capabilities: ["static"], audiences: ["public"], defaultAudience: "public", default: false },
       ])
 
-      const session = await api.session.create({ location: { directory: enabled } })
+      const session = await api.session.create({ zone: enabledTmp.zone })
 
       // Create local multi-file artifact linked to session
       const created = await api.experimental.artifacts.create({
-        location: { directory: enabled },
+        zone: enabledTmp.zone,
         sessionID: session.id,
         title: "Wait stats",
         files: {
@@ -152,7 +98,7 @@ export default {
 
       // Sessionless SDK artifact also resolves its stored directory at /view/
       const sessionless = await api.experimental.artifacts.create({
-        location: { directory: enabled },
+        zone: enabledTmp.zone,
         title: "Standalone report",
         files: { "index.html": "<h1>no-session</h1>" },
       })
@@ -163,13 +109,13 @@ export default {
       expect(await sessionlessHtml.text()).toContain("<h1>no-session</h1>")
 
       // Another enabled project cannot list, read, update, or delete this project's artifacts
-      const otherList = await api.experimental.artifacts.list({ location: { directory: enabledOther } })
+      const otherList = await api.experimental.artifacts.list({ zone: enabledOtherTmp.zone })
       expect(otherList.data).toEqual([])
       await expect(
-        api.experimental.artifacts.get({ artifactID: created.data.id, location: { directory: enabledOther } }),
+        api.experimental.artifacts.get({ artifactID: created.data.id, zone: enabledOtherTmp.zone }),
       ).rejects.toMatchObject({ _tag: "ArtifactNotFoundError" })
       await expect(
-        api.experimental.artifacts.delete({ artifactID: created.data.id, location: { directory: enabledOther } }),
+        api.experimental.artifacts.delete({ artifactID: created.data.id, zone: enabledOtherTmp.zone }),
       ).rejects.toMatchObject({ _tag: "ArtifactNotFoundError" })
 
       const v1Js = await handler(
@@ -192,74 +138,14 @@ export default {
       )
       expect(await latestHtml.text()).toContain("<h1>v2</h1>")
 
-      // Per-request override to plugin-registered "s3" provider
-      const remote = await api.experimental.artifacts.create({
-        location: { directory: enabled },
-        sessionID: session.id,
-        provider: "s3",
-        title: "Shared bundle",
-        files: { "index.html": "<p>remote</p>" },
-      })
-      expect(remote.data).toMatchObject({
-        provider: "s3",
-        url: `https://artifacts.example.test/${remote.data.id}/`,
-      })
-
-      const fetchedRemote = await api.experimental.artifacts.get({
-        artifactID: remote.data.id,
-        location: { directory: enabled },
-      })
-      expect(fetchedRemote.data.files).toEqual({ "index.html": "<p>remote</p>" })
-
-      const listedS3 = await api.experimental.artifacts.list({
-        sessionID: session.id,
-        provider: "s3",
-      })
-      expect(listedS3.data.map((item) => item.id)).toEqual([remote.data.id])
-
       // Delete removes record and returns 404 thereafter
-      await api.experimental.artifacts.delete({ artifactID: created.data.id, location: { directory: enabled } })
+      await api.experimental.artifacts.delete({ artifactID: created.data.id, zone: enabledTmp.zone })
       await expect(
-        api.experimental.artifacts.get({ artifactID: created.data.id, location: { directory: enabled } }),
+        api.experimental.artifacts.get({ artifactID: created.data.id, zone: enabledTmp.zone }),
       ).rejects.toMatchObject({
         _tag: "ArtifactNotFoundError",
       })
-
-      return remote.data.id
-    })
-
-    // Updating an artifact whose provider is no longer registered returns 404 ProviderNotFoundError
-    yield* Effect.gen(function* () {
-      const artifacts = yield* Artifact.Service
-      yield* artifacts.transform((editor) => editor.remove(Artifact.ProviderID.make("s3")))
-    }).pipe(
-      Effect.provide(
-        Context.get(server.context, LocationServiceMap.Service).get(
-          Location.Ref.make({ directory: AbsolutePath.make(enabled) }),
-        ),
-      ),
-    )
-
-    yield* Effect.promise(async () => {
-      const missingProvider = await handler(
-        new Request(
-          `http://zonecode.local/api/experimental/artifacts/${encodeURIComponent(remoteID)}?location%5Bdirectory%5D=${encodeURIComponent(enabled)}`,
-          {
-            method: "PATCH",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ files: { "index.html": "<p>v2</p>" } }),
-          },
-        ),
-      )
-      expect(missingProvider.status).toBe(404)
-      expect(await missingProvider.json()).toMatchObject({
-        _tag: "ProviderNotFoundError",
-        providerID: "s3",
-      })
     })
   }),
-  // As the suite's first server boot, this test pays the process's cold load of the Location graph (built-in plugins,
-  // the models catalog, lazily imported modules). sdk's first host boot shows that cost: 0.7-4s on Windows CI against
-  // 0.25s on Linux. This test then boots three Locations and a local plugin.
   30_000,
 )

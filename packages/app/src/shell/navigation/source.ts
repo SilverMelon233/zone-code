@@ -154,6 +154,7 @@ export function createNavigationSource() {
           draftID: tab.draftID,
           server: tab.server,
           projectID: global.serverCtx(tab.server)?.projects.forDirectory(tab.directory)?.id,
+          zone: tab.zone,
           directory: tab.directory,
           preview: text.split("\n")[0] ?? "",
           // Drafts carry no time; a later tab is a newer draft.
@@ -241,7 +242,7 @@ function navSession(
 
   const requestSince = request && (state.requestTimes[`${server}\0${request.id}`] ?? run ?? session.time.updated)
 
-  const vcs = ctx.data.location.vcs.info(session.location)
+  const vcs = ctx.data.location.vcs.info(session.zone)
 
   return {
     key: navigationKey(server, session.id),
@@ -249,10 +250,11 @@ function navSession(
     server,
     title: sessionLabel(session),
     projectID: session.projectID ?? undefined,
-    directory: session.location.directory,
+    zone: session.zone.zone,
+    directory: session.zone.directory,
     worktree:
-      project && pathKey(project.worktree) !== pathKey(session.location.directory)
-        ? session.location.directory
+      project && pathKey(project.worktree) !== pathKey(session.zone.directory)
+        ? session.zone.directory
         : undefined,
     branch: vcs?.branch.current ?? undefined,
     detached: vcs?.provider === "git" && !vcs.branch.current,

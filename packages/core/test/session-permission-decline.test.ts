@@ -39,8 +39,8 @@ import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
 import { Context, Effect, Layer, Stream } from "effect"
 import { tempGlobalLayer } from "./fixture/global"
+import { localWorkspaceConnector, memoryWorkspaceNode } from "./fixture/location"
 import { offlineModels } from "./fixture/models"
-import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 import { eventually } from "./lib/eventually"
 import { registerToolPlugin } from "./lib/tool"
@@ -118,9 +118,8 @@ const modelLayer = Layer.succeed(
 
 const llmLayer = TestLLM.layer({ fallback: TestLLM.text("unexpected request", "unexpected") })
 
-const harness = Effect.fnUntraced(function* (full = false) {
-  const dir = yield* tmpdirScoped()
-  const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+const harness = Effect.fnUntraced(function* () {
+  const location = Location.Ref.make({ zone: "zone", directory: AbsolutePath.make("/home/zone") })
   const global = yield* Layer.buildWithScope(tempGlobalLayer, yield* Effect.scope)
   const llmContext = yield* Layer.buildWithScope(llmLayer, yield* Effect.scope)
   const context = yield* Layer.buildWithScope(
@@ -128,10 +127,12 @@ const harness = Effect.fnUntraced(function* (full = false) {
       Database.node.replace(Database.configured({ path: ":memory:" })),
       Global.node.replace(Layer.succeedContext(global)),
       offlineModels,
-      Flag.node.replace(Flag.testLayer([], { overrides: full ? "full_codemode" : "-full_codemode" })),
+      Flag.node.replace(Flag.testLayer([], {})),
       PluginSupervisor.node.replace(pluginSupervisor),
       LayerNodePlatform.aiClient.replace(Layer.succeedContext(llmContext)),
       SessionRunnerModel.node.replace(modelLayer),
+      localWorkspaceConnector,
+      memoryWorkspaceNode,
     ]),
     yield* Effect.scope,
   )
@@ -140,7 +141,7 @@ const harness = Effect.fnUntraced(function* (full = false) {
   yield* Plugin.Service.use((plugins) => plugins.awaitActivation).pipe(Effect.provide(services))
   const sessions = Context.get(context, Session.Service)
   const parent = yield* sessions.create({
-    location,
+    zone: "zone",
     model: Model.Ref.make({ id: Model.ID.make("build"), providerID: Provider.ID.make("test") }),
   })
   return {
@@ -205,11 +206,11 @@ describe("location reload during a model request", () => {
     content: [{ type: "text", text: expect.stringContaining("The location reloaded while you were working.") }],
   }
   const success = { type: "text", value: expect.stringMatching(/^hello\s*$/) }
-  for (const mode of ["shell", "execute", "full_codemode"] as const) {
+  for (const mode of ["shell"] as const) {
     for (const effect of ["allow", "ask"] as const) {
       e2e.live(`handles ${mode} with ${effect} permission`, () =>
         Effect.gen(function* () {
-          const h = yield* harness(mode === "full_codemode")
+          const h = yield* harness()
           const sessionID = h.parent.id
           yield* h.sessions.setPermissions({
             sessionID,
@@ -217,11 +218,7 @@ describe("location reload during a model request", () => {
           })
           const gate = yield* h.llm.gate()
           yield* h.llm.push(
-            mode === "shell"
-              ? TestLLM.toolCall("call-shell", "shell", { command: "echo hello" })
-              : TestLLM.toolCall("call-shell", "execute", {
-                  code: 'return (await tools.shell({command:"echo hello"})).output.trim()',
-                }),
+            TestLLM.toolCall("call-shell", "shell", { command: "echo hello" }),
             TestLLM.text("done", "answer"),
           )
           yield* h.sessions.prompt({ sessionID, text: "Run it" })
@@ -232,13 +229,8 @@ describe("location reload during a model request", () => {
 
           const requests = yield* h.llm.requests()
           expect(requests).toHaveLength(2)
-          const result =
-            effect === "allow"
-              ? success
-              : mode === "shell"
-                ? cancelled
-                : { type: "text", value: expect.stringContaining("location shut down") }
-          if (effect === "ask" && mode === "shell") {
+          const result = effect === "allow" ? success : cancelled
+          if (effect === "ask") {
             expect(requests[1].messages.slice(-2)).toMatchObject([
               { role: "tool", content: [{ result }] },
               reloadNotice,

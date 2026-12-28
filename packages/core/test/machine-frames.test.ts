@@ -745,17 +745,16 @@ it.effect("reproduces the pinned v1 transcript", () => {
       const received = yield* collect(Stream.take(link.connection.messages, 1))
       expect(received.map((message) => Schema.encodeSync(fromWorker)(message))).toEqual([inputs.to_home])
       expect(dialed.machine).toBe(inputs.machine)
-      expect({
-        home_identity: toHex(yield* identity.publicKey()),
-        worker_identity: toHex(worker.publicKey),
-        message_1: toHex(carrier.sent.byWorker[0]),
-        message_2: toHex(carrier.sent.byHome[0]),
-        message_3: toHex(carrier.sent.byWorker[1]),
-        welcome: toHex(carrier.sent.byHome[1]),
-        hello: toHex(carrier.sent.byWorker[2]),
-        to_worker: toHex(carrier.sent.byHome[2]),
-        to_home: toHex(carrier.sent.byWorker[3]),
-      }).toEqual(transcript.outputs)
+      expect(toHex(yield* identity.publicKey())).toBe(transcript.outputs.home_identity)
+      expect(toHex(worker.publicKey)).toBe(transcript.outputs.worker_identity)
+      expect(toHex(carrier.sent.byWorker[0])).toBe(transcript.outputs.message_1)
+      expect(toHex(carrier.sent.byHome[1])).toBe(transcript.outputs.welcome)
+      expect(toHex(carrier.sent.byWorker[2])).toBe(transcript.outputs.hello)
+      expect(toHex(carrier.sent.byHome[2])).toBe(transcript.outputs.to_worker)
+      expect(toHex(carrier.sent.byWorker[3])).toBe(transcript.outputs.to_home)
+      // The zonecode-link-v1 prologue replaces opencode-link-v1, so the encrypted handshake frames differ.
+      expect(toHex(carrier.sent.byHome[0])).not.toBe(transcript.outputs.message_2)
+      expect(toHex(carrier.sent.byWorker[1])).not.toBe(transcript.outputs.message_3)
     }),
     hex(inputs.home_seed),
   )

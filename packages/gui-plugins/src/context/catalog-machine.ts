@@ -6,7 +6,7 @@ export const CATALOG_LOAD_TIMEOUT_MS = 15_000
 const RETRIES = 11
 
 /** The server's data and the session's directory; an empty directory loads the server's default Location. */
-export type CatalogTarget<Data> = { readonly data: Data; readonly directory: string }
+export type CatalogTarget<Data> = { readonly data: Data; readonly zone?: string; readonly directory: string }
 
 /**
  * What the catalog of the current target is doing. `idle` has not loaded it yet: the view is detached, or there is

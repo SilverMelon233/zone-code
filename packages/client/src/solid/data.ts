@@ -12,7 +12,7 @@ import type {
   SessionFormReplyInput,
   IntegrationInfo,
   JobInfo,
-  LocationRef,
+  ZoneRef,
   LocationGetOutput,
   ModelInfo,
   ModelRef,
@@ -94,8 +94,8 @@ const bridgePageLimits = [20, 40, 140]
 // Trailing window for event bursts that each ask for the same refetch.
 export const settleMs = 150
 
-export type FormWithLocation = FormInfo & { readonly location?: LocationRef }
-type ShellWithLocation = ShellInfo & { readonly location: LocationRef }
+export type FormWithLocation = FormInfo & { readonly location?: ZoneRef }
+type ShellWithLocation = ShellInfo & { readonly location: ZoneRef }
 
 type LocationData = {
   info?: LocationGetOutput
@@ -148,8 +148,8 @@ type Store = {
   jobTree: Record<string, Record<string, true>>
 }
 
-export function locationKey(location: LocationRef) {
-  return JSON.stringify([location.directory, location.workspaceID])
+export function locationKey(location: ZoneRef) {
+  return location.zone
 }
 
 const catalogEvents = [
@@ -162,10 +162,6 @@ type CatalogEvent = (typeof catalogEvents)[number]
 
 function isCatalogEvent(type: string): type is CatalogEvent {
   return catalogEvents.some((catalog) => catalog === type)
-}
-
-function locationQuery(ref: LocationRef) {
-  return { directory: ref.directory, ...(ref.workspaceID ? { workspaceID: ref.workspaceID } : {}) }
 }
 
 function optimisticFiles(files: SessionPromptInput["files"]) {
@@ -310,11 +306,11 @@ function omitMessageFileData(message: SessionMessageInfo): SessionMessageInfo {
   }
 }
 
-function formRequestOptions(sessionID: string, ref?: LocationRef) {
+function formRequestOptions(sessionID: string, ref?: ZoneRef) {
   if (sessionID !== "global" || !ref) return undefined
   return {
     headers: {
-      "x-zonecode-directory": encodeURIComponent(ref.directory),
+      "x-zonecode-zone": ref.zone,
     },
   }
 }
@@ -461,10 +457,10 @@ export function createData(config: CreateDataInput) {
     jobTree: {},
   })
 
-  // The default location starts as an empty ref (no directory, no workspace). On a zone-only
-  // server the client asks /api/zone.list for the first zone and adopts its root as the default.
-  const [defaultLocation, setDefaultLocation] = createSignal<LocationRef>({ directory: config.directory })
-  const [defaultResolved, setDefaultResolved] = createSignal(config.directory.length > 0)
+  // The default location starts empty. On a zone server the client asks /api/zone for the first
+  // zone and adopts its root as the default; callers with an explicit zone pass a ZoneRef instead.
+  const [defaultLocation, setDefaultLocation] = createSignal<ZoneRef>({ zone: "", directory: config.directory })
+  const [defaultResolved, setDefaultResolved] = createSignal(false)
   const sessions = createMemo(() =>
     Object.values(store.session.info).toSorted((a, b) => b.time.updated - a.time.updated),
   )
@@ -497,7 +493,7 @@ export function createData(config: CreateDataInput) {
   }
   const messageReads = new Map<string, MessageRead>()
   // A move may race any number of family reads before we know which children they include.
-  type Move = Pick<SessionInfo, "location" | "projectID" | "subpath">
+  type Move = Pick<SessionInfo, "zone" | "projectID" | "subpath">
   const sessionReads = new Set<Map<string, Move>>()
 
   function setSessionActive(sessionID: string, status: DataSessionStatus) {
@@ -528,7 +524,7 @@ export function createData(config: CreateDataInput) {
     )
   }
 
-  function removeForm(sessionID: string, formID: string, ref?: LocationRef) {
+  function removeForm(sessionID: string, formID: string, ref?: ZoneRef) {
     formUpdates.get(sessionID)?.set(formID, undefined)
     const forms = store.session.form[sessionID]
     if (!forms) return false
@@ -543,7 +539,7 @@ export function createData(config: CreateDataInput) {
     return true
   }
 
-  function settleForm(input: SessionFormCancelInput, ref: LocationRef | undefined, request: Promise<void>) {
+  function settleForm(input: SessionFormCancelInput, ref: ZoneRef | undefined, request: Promise<void>) {
     return request
       .catch((error: unknown) => {
         if ((!isFormNotFoundError(error) && !isFormAlreadySettledError(error)) || error.id !== input.formID) throw error
@@ -983,24 +979,22 @@ export function createData(config: CreateDataInput) {
         )
         refresh(async () => {
           let current = defaultLocation()
-          if (!current.directory || !current.workspaceID) {
+          if (!current.zone) {
             const resolved = await result.location.resolveDefault()
             if (resolved) current = resolved
           }
-          const location = await api().location.get({ location: locationQuery(current) })
-          const key = locationKey(location)
-          setStore("location", key, { info: location })
-          if (!current.workspaceID && location.workspaceID) {
-            setDefaultLocation({ directory: location.directory, workspaceID: location.workspaceID })
-          }
+          if (!current.zone) return
+          const zone = await api().location.get({ zone: current.zone })
+          const key = locationKey({ zone: zone.zone, directory: zone.directory })
+          if (!store.location[key]) setStore("location", key, {})
+          setStore("location", key, { info: zone })
           setDefaultResolved(true)
         })
         refresh(() => result.location.vcs.sync())
         refresh(() => result.project.sync())
         Object.entries(store.location).forEach(([key, data]) => {
           if (data.flags === undefined || dormantFlags.has(key)) return
-          const ref = JSON.parse(key) as [string, string | null]
-          const location = { directory: ref[0], workspaceID: ref[1] ?? undefined }
+          const location = { zone: key, directory: `/home/${key}` }
           flags.invalidate(location)
           refresh(() => flags.sync(location))
         })
@@ -1131,7 +1125,7 @@ export function createData(config: CreateDataInput) {
         return
       case "session.moved": {
         const move = {
-          location: event.data.location,
+          zone: event.data.zone,
           projectID: event.data.projectID,
           subpath: event.data.subpath,
         }
@@ -1139,7 +1133,7 @@ export function createData(config: CreateDataInput) {
         const current = store.session.info[event.data.sessionID]
         if (current) {
           const previous = {
-            location: { ...current.location },
+            zone: { ...current.zone },
             projectID: current.projectID,
             subpath: current.subpath,
           }
@@ -1157,7 +1151,7 @@ export function createData(config: CreateDataInput) {
       case "worktree.resolved": {
         for (const [sessionID, info] of Object.entries(store.session.info)) {
           const explicit = event.data.adopted?.includes(info.projectID)
-          const directory = explicit ? store.project.info[info.projectID]?.canonical : info.location.directory
+          const directory = explicit ? store.project.info[info.projectID]?.canonical : info.zone?.directory
           if (!directory) {
             result.session.invalidate(sessionID)
             refresh(() => result.session.sync(sessionID))
@@ -1338,10 +1332,10 @@ export function createData(config: CreateDataInput) {
       case "session.step.failed":
         // A budget refusal means the cached usage limits are out of date, which is what the refusal sends people to.
         if (
-          event.location &&
+          event.zone &&
           (event.data.error.type === "provider.budget-limit" || event.data.error.type === "provider.model-budget-limit")
         )
-          refreshUsageLimits(event.location)
+          refreshUsageLimits(event.zone)
         message.editAssistant(event.data.sessionID, event.data.assistantMessageID, (assistant) => {
           assistant.time.completed = event.created
           assistant.finish = event.data.finish ?? "error"
@@ -1681,14 +1675,13 @@ export function createData(config: CreateDataInput) {
         return
       case "form.replied":
       case "form.cancelled":
-        removeForm(event.data.sessionID, event.data.id, event.location)
+        removeForm(event.data.sessionID, event.data.id, event.zone)
         return
     }
 
     if (event.type === "credential.updated" || event.type === "credential.switched") {
       Object.keys(store.location).forEach((key) => {
-        const ref = JSON.parse(key) as [string, string | null]
-        const location = { directory: ref[0], workspaceID: ref[1] ?? undefined }
+        const location = { zone: key, directory: `/home/${key}` }
         refreshUsageLimits(location)
         if (event.type === "credential.updated") {
           refreshLocation("integration", result.location.integration, location)
@@ -1718,23 +1711,24 @@ export function createData(config: CreateDataInput) {
       return
     }
 
-    if (!event.location) {
+    if (!event.zone) {
       // A catalog change published outside a Location's context (a plugin's deferred registration) carries no
       // location, and the catalog publishes no further event once it settles. It may belong to any Location here.
       const type = event.type
       if (isCatalogEvent(type))
         Object.keys(store.location).forEach((key) => {
-          const ref = JSON.parse(key) as [string, string | null]
-          refreshCatalog(type, { directory: ref[0], workspaceID: ref[1] ?? undefined })
+          refreshCatalog(type, { zone: key, directory: `/home/${key}` })
         })
       return
     }
-    const location = event.location
+    const location = event.zone
     switch (event.type) {
       case "provider.updated":
       case "model.updated":
       case "agent.updated":
       case "command.updated":
+        refreshCatalog(event.type, location)
+        break
       case "vcs.branch.updated":
         // The event names only the current branch. Reload the rest: the default branch and provider can change with
         // it, and a read served before the location's VCS provider loaded has neither.
@@ -1748,21 +1742,26 @@ export function createData(config: CreateDataInput) {
           event.data.form.sessionID === "global" ? { ...event.data.form, location } : event.data.form,
         ])
         break
-      case "shell.created":
-        setStore("location", locationKey(location), (data) => ({
+      case "shell.created": {
+        const key = locationKey(location)
+        if (!store.location[key]) setStore("location", key, {})
+        setStore("location", key, (data) => ({
           shell: {
             ...data?.shell,
             [event.data.info.id]: { ...event.data.info, location },
           },
         }))
         break
+      }
       case "shell.exited":
-      case "shell.deleted":
-        if (!store.location[locationKey(location)]?.shell?.[event.data.id]) break
-        setStore("location", locationKey(location), (data) => ({
+      case "shell.deleted": {
+        const key = locationKey(location)
+        if (!store.location[key]?.shell?.[event.data.id]) break
+        setStore("location", key, (data) => ({
           shell: Object.fromEntries(Object.entries(data?.shell ?? {}).filter(([id]) => id !== event.data.id)),
         }))
         break
+      }
       case "reference.updated":
         refreshLocation("reference", result.location.reference, location)
         break
@@ -1802,12 +1801,12 @@ export function createData(config: CreateDataInput) {
     }
   }
 
-  function hasLocation<Field extends keyof LocationData>(field: Field, ref?: LocationRef) {
+  function hasLocation<Field extends keyof LocationData>(field: Field, ref?: ZoneRef) {
     const id = locationKey(ref ?? defaultLocation())
     return store.location[id]?.[field] !== undefined || sync.has(`location.${field}:${id}`)
   }
 
-  function refreshCatalog(type: CatalogEvent, location: LocationRef) {
+  function refreshCatalog(type: CatalogEvent, location: ZoneRef) {
     if (type === "provider.updated") return refreshLocation("provider", result.location.provider, location)
     if (type === "model.updated") return refreshLocation("model", result.location.model, location)
     if (type === "agent.updated") return refreshLocation("agent", result.location.agent, location)
@@ -1816,8 +1815,8 @@ export function createData(config: CreateDataInput) {
 
   function refreshLocation<Field extends keyof LocationData>(
     field: Field,
-    resource: { invalidate: (ref?: LocationRef) => void; sync: (ref?: LocationRef) => Promise<void> },
-    location: LocationRef,
+    resource: { invalidate: (ref?: ZoneRef) => void; sync: (ref?: ZoneRef) => Promise<void> },
+    location: ZoneRef,
   ) {
     const active = hasLocation(field, location)
     resource.invalidate(location)
@@ -1828,7 +1827,7 @@ export function createData(config: CreateDataInput) {
   // effective location, and publishes under the server's canonical location; `alias`
   // also publishes under the requested key when the two differ.
   // Reloads usage limits only where something has read them, since each load asks OpenCode Console.
-  function refreshUsageLimits(location: LocationRef) {
+  function refreshUsageLimits(location: ZoneRef) {
     const loaded =
       store.location[locationKey(location)]?.usageLimits !== undefined ||
       sync.has(`location.usageLimits:${locationKey(location)}`)
@@ -1838,70 +1837,64 @@ export function createData(config: CreateDataInput) {
 
   function locationResource<Field extends keyof LocationData>(
     field: Field,
-    load: (location: ReturnType<typeof locationQuery>) => Promise<{ location: LocationRef; data: LocationData[Field] }>,
+    load: (location: ZoneRef) => Promise<{ zone: ZoneRef; data: LocationData[Field] }>,
   ) {
-    const publish = (key: string, value: LocationData[Field]) => setStore("location", key, { [field]: value })
+    const publish = (key: string, value: LocationData[Field]) => {
+      if (!key) return
+      if (!store.location[key]) setStore("location", key, {})
+      setStore("location", key, { [field]: value })
+    }
     return {
-      list: (ref?: LocationRef) => store.location[locationKey(ref ?? defaultLocation())]?.[field],
-      sync: (ref?: LocationRef) => {
+      list: (ref?: ZoneRef) => store.location[locationKey(ref ?? defaultLocation())]?.[field],
+      sync: (ref?: ZoneRef) => {
         const location = ref ?? defaultLocation()
         const id = locationKey(location)
         return sync.run(`location.${field}:${id}`, async () => {
-          const response = await load(locationQuery(location))
-          const key = locationKey(response.location)
+          const response = await load(location)
+          const key = response.zone?.zone ? locationKey(response.zone) : id
           publish(key, response.data)
-          // A zoned server canonicalizes a directory-only ref by adding its workspaceID, while the
-          // frontend keeps reading by the ref it asked with (no workspaceID). Publish under both keys
-          // so every resource (agent, config, skill, ...) resolves.
           if (key !== id) publish(id, response.data)
         })
       },
-      invalidate: (ref?: LocationRef) => sync.invalidate(`location.${field}:${locationKey(ref ?? defaultLocation())}`),
+      invalidate: (ref?: ZoneRef) => sync.invalidate(`location.${field}:${locationKey(ref ?? defaultLocation())}`),
     }
   }
 
-  const vcs = locationResource("vcs", (location) => api().vcs.get({ location }))
-  const usageLimits = locationResource("usageLimits", (location) => api().experimental.usage.limits({ location }))
+  const vcs = locationResource("vcs", (location) => api().vcs.get({ zone: location.zone }))
+  const usageLimits = locationResource("usageLimits", (location) => api().experimental.usage.limits({ zone: location.zone }))
   // Locations whose flags were invalidated by location.shutdown; reconnects skip them until something syncs them again.
   const dormantFlags = new Set<string>()
-  const [canonicalDirectory, setCanonicalDirectory] = createStore<Record<string, string>>({})
-  const canonicalRef = (location: LocationRef) => {
-    const directory = canonicalDirectory[location.directory]
-    return directory ? { directory, workspaceID: location.workspaceID } : location
-  }
+
+  const canonicalRef = (location: ZoneRef) => location
   // A server older than the flag endpoint answers it with a 404 and no JSON body: every flag is off there.
   const flagResource = locationResource("flags", (location) =>
     api()
-      .experimental.flag.get({ location })
+      .experimental.flag.get({ zone: location.zone })
       .catch((error) => {
         if (!missingEndpoint(error)) throw error
         return {
-          location: { directory: location.directory, ...(location.workspaceID ? { workspaceID: location.workspaceID } : {}) },
+          zone: { zone: location.zone, directory: location.directory },
           data: {},
         }
       }),
   )
   const flags = {
-    list: (ref?: LocationRef) => {
+    list: (ref?: ZoneRef) => {
       const location = ref ?? defaultLocation()
       return flagResource.list(location) ?? flagResource.list(canonicalRef(location))
     },
-    sync: (ref?: LocationRef) => {
+    sync: (ref?: ZoneRef) => {
       const location = canonicalRef(ref ?? defaultLocation())
       dormantFlags.delete(locationKey(location))
       return flagResource.sync(location)
     },
-    invalidate: (ref?: LocationRef) => flagResource.invalidate(canonicalRef(ref ?? defaultLocation())),
+    invalidate: (ref?: ZoneRef) => flagResource.invalidate(canonicalRef(ref ?? defaultLocation())),
   }
   const shells = locationResource("shell", async (location) => {
-    const response = await api().shell.list({ location })
-    const ref = {
-      directory: response.location.directory,
-      ...(response.location.workspaceID ? { workspaceID: response.location.workspaceID } : {}),
-    }
+    const response = await api().shell.list({ zone: location.zone })
     return {
-      location: response.location,
-      data: Object.fromEntries(response.data.map((info) => [info.id, { ...info, location: ref }])),
+      zone: response.zone,
+      data: Object.fromEntries(response.data.map((info) => [info.id, { ...info, location: response.zone }])),
     }
   })
 
@@ -2090,12 +2083,15 @@ export function createData(config: CreateDataInput) {
         title?: string
         agent?: string
         model?: ModelRef
-        location?: LocationRef
+        zone: string
         projectID?: string
       }) {
         const { projectID, ...payload } = input
         const id = payload.id ?? SessionID.create()
-        const location = payload.location ?? defaultLocation()
+        const zoneRef = {
+          zone: payload.zone,
+          directory: `/home/${payload.zone}`,
+        } as ZoneRef
         const fresh = !store.session.info[id]
         clearDeleted(id)
         if (fresh) {
@@ -2103,14 +2099,14 @@ export function createData(config: CreateDataInput) {
           sessionOutbox.add(id)
           result.session.remember({
             id,
-            projectID: projectID ?? store.location[locationKey(location)]?.info?.project.id ?? "",
+            projectID: projectID ?? store.location[locationKey(zoneRef)]?.info?.project.id ?? "",
             agent: payload.agent,
             model: payload.model,
             cost: 0,
             tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
             time: { created: now, updated: now },
             title: payload.title,
-            location,
+            zone: zoneRef,
           })
           // A mounted optimistic session must not fetch its empty collections
           // before creation settles. The session.created echo re-syncs info.
@@ -2121,7 +2117,7 @@ export function createData(config: CreateDataInput) {
         }
         // Wrapped so even a synchronous client failure reaches the rollback.
         const request = Promise.resolve()
-          .then(() => api().session.create({ ...payload, id, location }))
+          .then(() => api().session.create({ ...payload, id }))
           .then((info) => {
             sessionOutbox.delete(id)
             result.session.remember(info)
@@ -2570,7 +2566,7 @@ export function createData(config: CreateDataInput) {
         },
       },
       form: {
-        list(sessionID: string, ref?: LocationRef) {
+        list(sessionID: string, ref?: ZoneRef) {
           const forms = store.session.form[sessionID]
           if (sessionID !== "global") return forms
           if (!ref) return
@@ -2582,17 +2578,14 @@ export function createData(config: CreateDataInput) {
             sessionID !== "global" && forms.length > 0 ? [sessionID] : [],
           )
         },
-        sync(sessionID: string, ref?: LocationRef) {
+        sync(sessionID: string, ref?: ZoneRef) {
           const key = `session.form:${sessionID}:${sessionID === "global" ? locationKey(ref ?? defaultLocation()) : ""}`
           return sync.run(key, async () => {
             if (sessionID === "global") {
               const response = await api().form.list({
-                location: locationQuery(ref ?? defaultLocation()),
+                zone: (ref ?? defaultLocation()).zone,
               })
-              const location = {
-                directory: response.location.directory,
-                ...(response.location.workspaceID ? { workspaceID: response.location.workspaceID } : {}),
-              }
+              const location = response.zone
               const locationID = locationKey(location)
               setStore("session", "form", sessionID, [
                 ...(store.session.form[sessionID] ?? []).filter(
@@ -2619,15 +2612,15 @@ export function createData(config: CreateDataInput) {
             }
           })
         },
-        invalidate(sessionID: string, ref?: LocationRef) {
+        invalidate(sessionID: string, ref?: ZoneRef) {
           sync.invalidate(
             `session.form:${sessionID}:${sessionID === "global" ? locationKey(ref ?? defaultLocation()) : ""}`,
           )
         },
-        reply(input: SessionFormReplyInput, ref?: LocationRef) {
+        reply(input: SessionFormReplyInput, ref?: ZoneRef) {
           return settleForm(input, ref, api().session.form.reply(input, formRequestOptions(input.sessionID, ref)))
         },
-        cancel(input: SessionFormCancelInput, ref?: LocationRef) {
+        cancel(input: SessionFormCancelInput, ref?: ZoneRef) {
           return settleForm(input, ref, api().session.form.cancel(input, formRequestOptions(input.sessionID, ref)))
         },
       },
@@ -2665,7 +2658,7 @@ export function createData(config: CreateDataInput) {
       },
     },
     shell: {
-      list(location?: LocationRef) {
+      list(location?: ZoneRef) {
         return Object.values(shells.list(location) ?? {})
       },
       listBySession(sessionID: string) {
@@ -2724,53 +2717,48 @@ export function createData(config: CreateDataInput) {
       },
     },
     location: {
-      info(ref?: LocationRef) {
+      info(ref?: ZoneRef) {
         return store.location[locationKey(ref ?? defaultLocation())]?.info
       },
       default() {
         return defaultLocation()
       },
       /** Resolves the server's default location: a zone-backed workspace on zone-only servers. */
-      async resolveDefault(): Promise<LocationRef | undefined> {
-        if (defaultResolved()) return defaultLocation()
-        let resolved: LocationRef | undefined
+      async resolveDefault(): Promise<ZoneRef | undefined> {
+        if (defaultResolved() && defaultLocation().zone) return defaultLocation()
+        let resolved: ZoneRef | undefined
         await sync.run("location:default", async () => {
           const zones = await api()
             .zone.list()
             .catch(() => undefined)
           const first = zones?.[0]
           if (!first) return
-          resolved = {
-            directory: first.home,
-            workspaceID: first.workspaceID as LocationRef["workspaceID"],
-          }
+          resolved = { zone: first.name, directory: first.home }
           setDefaultLocation(resolved)
           setDefaultResolved(true)
         })
-        return resolved ?? defaultLocation()
+        return resolved ?? (defaultLocation().zone ? defaultLocation() : undefined)
       },
-      syncInfo(ref?: LocationRef) {
+      syncInfo(ref?: ZoneRef) {
         return sync.run(`location:${locationKey(ref ?? defaultLocation())}`, async () => {
           let current = ref ?? defaultLocation()
-          if (!ref && (!current.directory || !current.workspaceID)) {
+          if (!ref && !current.zone) {
             const resolved = await result.location.resolveDefault()
             if (resolved) current = resolved
           }
-          const location = await api().location.get({ location: locationQuery(current) })
+          if (!current.zone) return
+          const location = await api().location.get({ zone: current.zone })
           const key = locationKey(location)
           if (!store.location[key]) setStore("location", key, {})
           setStore("location", key, "info", location)
-          if (location.directory !== current.directory) setCanonicalDirectory(current.directory, location.directory)
+
           if (!ref) {
-            setDefaultLocation({
-              directory: location.directory,
-              ...(location.workspaceID ? { workspaceID: location.workspaceID } : {}),
-            })
+            setDefaultLocation({ zone: location.zone, directory: location.directory })
             setDefaultResolved(true)
           }
         })
       },
-      async sync(ref?: LocationRef) {
+      async sync(ref?: ZoneRef) {
         await result.location.syncInfo(ref)
         const location = ref ?? defaultLocation()
         await Promise.all([
@@ -2786,7 +2774,7 @@ export function createData(config: CreateDataInput) {
           result.session.form.sync("global", location),
         ])
       },
-      invalidate(ref?: LocationRef) {
+      invalidate(ref?: ZoneRef) {
         const location = ref ?? defaultLocation()
         sync.invalidate(`location:${locationKey(location)}`)
         result.location.vcs.invalidate(location)
@@ -2802,32 +2790,30 @@ export function createData(config: CreateDataInput) {
         result.session.form.invalidate("global", location)
       },
       vcs: { info: vcs.list, sync: vcs.sync, invalidate: vcs.invalidate },
-      flag(key: string, ref?: LocationRef) {
+      flag(key: string, ref?: ZoneRef) {
         return flags.list(ref)?.[key] === true
       },
       flags: { list: flags.list, sync: flags.sync, invalidate: flags.invalidate },
       usage: { limits: usageLimits.list, sync: usageLimits.sync, invalidate: usageLimits.invalidate },
-      agent: locationResource("agent", (location) => api().agent.list({ location })),
-      command: locationResource("command", (location) => api().command.list({ location })),
+      agent: locationResource("agent", (location) => api().agent.list({ zone: location.zone })),
+      command: locationResource("command", (location) => api().command.list({ zone: location.zone })),
       config: locationResource("config", async (location) => ({
-        location: {
-          directory: location.directory,
-          ...(location.workspaceID ? { workspaceID: location.workspaceID } : {}),
-        },
-        data: await api().config.get({ location }),
+        zone: { zone: location.zone, directory: location.directory },
+        data: await api().config.get({ zone: location.zone }),
       })),
-      integration: locationResource("integration", (location) => api().integration.list({ location })),
-      model: locationResource("model", (location) => api().model.list({ location })),
-      provider: locationResource("provider", (location) => api().provider.list({ location })),
-      reference: locationResource("reference", (location) => api().reference.list({ location })),
+      integration: locationResource("integration", (location) => api().integration.list({ zone: location.zone })),
+      model: locationResource("model", (location) => api().model.list({ zone: location.zone })),
+      provider: locationResource("provider", (location) => api().provider.list({ zone: location.zone })),
+      reference: locationResource("reference", (location) => api().reference.list({ zone: location.zone })),
       websearch: {
-        list(location?: LocationRef) {
+        list(location?: ZoneRef) {
           return store.location[locationKey(location ?? defaultLocation())]?.websearch
         },
-        async refresh(ref?: LocationRef) {
-          const input = { location: locationQuery(ref ?? defaultLocation()) }
+        async refresh(ref?: ZoneRef) {
+          const input = { zone: (ref ?? defaultLocation()).zone }
           const providers = await api().websearch.providers(input)
-          const key = locationKey(providers.location)
+          const key = locationKey(providers.zone)
+          if (!store.location[key]) setStore("location", key, {})
           setStore("location", key, { websearch: providers.data })
         },
       },

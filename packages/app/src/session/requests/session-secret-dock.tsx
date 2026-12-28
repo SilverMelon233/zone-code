@@ -1,4 +1,4 @@
-import type { EnvSecretScope, ExperimentalSecretSetInput, FormInfo, LocationRef } from "@zonecode/client/promise"
+import type { EnvSecretScope, ExperimentalSecretSetInput, FormInfo, ZoneRef } from "@zonecode/client/promise"
 import { Button } from "@zonecode/ui/button"
 import { Icon } from "@zonecode/ui/icon"
 import { Tooltip } from "@zonecode/ui/tooltip"
@@ -22,7 +22,7 @@ const SecretFormMetadata = Schema.Struct({
 const decodeMetadata = Schema.decodeUnknownOption(SecretFormMetadata)
 
 export function SessionSecretDock(props: {
-  request: FormInfo & { location?: LocationRef }
+  request: FormInfo & { zone?: ZoneRef }
   onSubmit: () => void
 }) {
   const language = useLanguage()
@@ -98,7 +98,7 @@ export function SessionSecretDock(props: {
             formID: props.request.id,
             answer: { status: "saved", scope: chosenScope },
           },
-          props.request.location,
+          props.request.zone,
         )
       })
       .then(
@@ -126,7 +126,7 @@ export function SessionSecretDock(props: {
           sessionID: props.request.sessionID,
           formID: props.request.id,
         },
-        props.request.location,
+        props.request.zone,
       ),
     ).then(
       () => {

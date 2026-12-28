@@ -19,7 +19,7 @@ export const start = Effect.fn("SessionShell.start")(function* (input: { session
   }).pipe(instances.provide(input.session))
   const info = yield* context.shell.create({
     command: input.command,
-    cwd: context.cwd?.absolute ?? input.session.location.directory,
+    cwd: context.cwd?.absolute ?? input.session.zone.directory,
     environment: context.cwd?.environment,
     timeout: 0,
     metadata: { sessionID: input.session.id, background: true },

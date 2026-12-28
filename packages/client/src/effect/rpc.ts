@@ -50,7 +50,7 @@ export function make<CallError, EventError>(
                 rpcID: definition.id,
                 method: name,
                 input,
-                location: options?.location,
+                zone: options?.zone,
               },
               options,
             )

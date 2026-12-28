@@ -126,6 +126,7 @@ export function NavigationLayoutDialog(props: { layout: RowLayout; onSave: (layo
       server: sample.server ?? LOCAL,
       title: language.t(sample.pinned ? "navigation.section.pinned" : `navigation.status.${sample.status}`),
       projectID: undefined,
+      zone: "zonecode",
       directory: "/zonecode",
       worktree: "worktree" in sample ? sample.worktree : undefined,
       branch: sample.branch,

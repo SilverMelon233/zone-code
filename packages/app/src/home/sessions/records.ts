@@ -25,7 +25,7 @@ export function buildHomeSessionRecords(input: {
   const directories = selected ? new Set(selected.map(pathKey)) : undefined
 
   const sessions = directories
-    ? input.sessions().filter((session) => directories.has(pathKey(session.location.directory)))
+    ? input.sessions().filter((session) => directories.has(pathKey(session.zone.directory)))
     : input.sessions()
 
   return [...new Map(sessions.map((session) => [session.id, session] as const)).values()]
@@ -34,7 +34,7 @@ export function buildHomeSessionRecords(input: {
       const project = input.resolveProject?.(session) ??
         homeProjectForSession(session, input.projects()) ?? {
           id: session.projectID,
-          worktree: session.location.directory,
+          worktree: session.zone.directory,
         }
 
       return { session, project, projectName: displayName(project) }
@@ -47,7 +47,7 @@ export function homeProjectForSession<T extends { id?: string; worktree: string;
   session: SessionInfo,
   projects: readonly T[],
 ) {
-  const directory = pathKey(session.location.directory)
+  const directory = pathKey(session.zone.directory)
 
   return (
     projects.find(

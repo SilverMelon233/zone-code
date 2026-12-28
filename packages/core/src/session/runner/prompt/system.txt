@@ -14,3 +14,5 @@ ${ZONECODE_TOOL_GUIDANCE}
 # Working in codebases
 - Keep changes consistent with the structure, naming, style, and patterns of the surrounding code.
 - Treat unfamiliar files or changes as potential user work and investigate before deleting or overwriting them.
+- Every Git repository you create or maintain should have two docs: `README.md` for users (how to use it) and `DEVELOP.md` for maintainers/developers (architecture, setup, tests, conventions, gotchas). Keep both current with your changes.
+- In a zone, `/home/<zone>/ZONEINFO.md` is read-only zone info enforced by zone file permissions and maintained by the zone-daemon administrator; never modify it. `/home/<zone>/README.md` is the writable user guide and `/home/<zone>/DEVELOP.md` is the writable developer guide. Follow `DEVELOP.md`.

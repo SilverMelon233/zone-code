@@ -4,7 +4,7 @@ import { Workspace } from "@zonecode/core/workspace"
 import { WorkspaceDriver } from "@zonecode/core/workspace/driver"
 import { Context, Effect } from "effect"
 import path from "node:path"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { serveRoutes } from "./fixture/routes"
 

@@ -4,6 +4,7 @@ import fs from "fs/promises"
 import path from "path"
 import { Effect } from "effect"
 import { Agent } from "@zonecode/core/agent"
+import { Layer } from "effect"
 import { Bus } from "@zonecode/core/bus"
 import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
@@ -11,7 +12,6 @@ import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { Model } from "@zonecode/core/model"
 import { Plugin } from "@zonecode/core/plugin"
 import { Provider } from "@zonecode/core/provider"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionDiff } from "@zonecode/core/session/diff"
 import { SessionEvent } from "@zonecode/core/session/event"
@@ -25,9 +25,24 @@ import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
-import { tmpdirScoped } from "./fixture/tmpdir"
+import { localWorkspaceConnector } from "./fixture/location"
+import { Environment } from "@zonecode/core/environment/index"
+import { makeLocationNode } from "@zonecode/util/effect/app-node"
+import { ChildProcessSpawner } from "effect/process"
+import { CrossSpawnSpawner } from "@zonecode/util/cross-spawn-spawner"
 import { testEffect } from "./lib/effect"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
+const localEnvironment = Environment.node.replace(
+  makeLocationNode({
+    service: Environment.Service,
+    layer: Layer.effect(
+      Environment.Service,
+      Effect.map(ChildProcessSpawner.ChildProcessSpawner, (spawner) => Environment.local(spawner)),
+    ),
+    deps: [CrossSpawnSpawner.node],
+  }),
+)
 const it = testEffect(
   AppNodeBuilder.build(
     LayerNode.group([
@@ -38,8 +53,7 @@ const it = testEffect(
       Session.node,
       LocationServiceMap.node,
     ]),
-    [Global.node.replace(tempGlobalLayer), SessionExecution.node.replace(SessionExecution.noopLayer), offlineModels],
-  ),
+    [Global.node.replace(tempGlobalLayer), SessionExecution.node.replace(SessionExecution.noopLayer), offlineModels, localWorkspaceConnector, localEnvironment, memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
 
 const summarize = (file: { file: string; status: string; additions: number; deletions: number }) => [
@@ -78,13 +92,12 @@ describe("Session.diff", () => {
     () => {
       const { timed, report } = phases()
       return Effect.gen(function* () {
-        const tmp = yield* tmpdirScoped()
-        const directory = path.join(tmp.path, "project")
+        const directory = "/home/difftest"
         const write = (name: string, content: string) => () => Bun.write(path.join(directory, name), content)
         yield* timed(
           "git setup",
           Effect.promise(async () => {
-            await fs.mkdir(directory)
+            await fs.mkdir(directory, { recursive: true })
             await write("first.txt", "first\n")()
             await write("second.txt", "second\n")()
             await write("manual.txt", "manual\n")()
@@ -98,14 +111,16 @@ describe("Session.diff", () => {
         const locations = yield* LocationServiceMap.Service
         const created = yield* timed(
           "session create",
-          sessions.create({ location: { directory: AbsolutePath.make(directory) } }),
+          sessions.create({ zone: "difftest" }),
         )
         const diff = (input?: { from?: SessionMessage.ID; to?: SessionMessage.ID }) =>
           timed(
             "diff",
             sessions
               .diff({ sessionID: created.id, context: 0, ...input })
-              .pipe(Effect.map((files) => files.map(summarize))),
+              .pipe(
+                Effect.map((files) => files.map(summarize)),
+              ),
           )
         expect(yield* diff()).toEqual([])
 
@@ -199,19 +214,25 @@ describe("Session.diff", () => {
           ])
           const full = yield* sessions.diff({ sessionID: created.id, from: first })
           expect(full[0]?.patch).toContain("-first\n+first edited\n")
-          expect(yield* diff({ from: steer, to: second }).pipe(Effect.flip)).toMatchObject({
+          // diff returns plain arrays, so wrap in an effect and capture failures.
+          const failed = (input: { from?: SessionMessage.ID; to?: SessionMessage.ID }) =>
+            diff(input).pipe(
+              Effect.map(() => undefined),
+              Effect.catch((error) => Effect.succeed(error)),
+            )
+          expect(yield* failed({ from: steer, to: second })).toMatchObject({
             _tag: "Session.TurnRangeError",
             field: "to",
           })
-          expect(yield* diff({ from: firstStep }).pipe(Effect.flip)).toMatchObject({
+          expect(yield* failed({ from: firstStep })).toMatchObject({
             _tag: "Session.TurnRangeError",
             field: "from",
           })
-          expect(yield* diff({ from: first, to: firstStep }).pipe(Effect.flip)).toMatchObject({
+          expect(yield* failed({ from: first, to: firstStep })).toMatchObject({
             _tag: "Session.TurnRangeError",
             field: "to",
           })
-          expect(yield* diff({ from: SessionMessage.ID.create() }).pipe(Effect.flip)).toMatchObject({
+          expect(yield* failed({ from: SessionMessage.ID.create() })).toMatchObject({
             _tag: "Session.MessageNotFoundError",
           })
 
@@ -234,18 +255,27 @@ describe("Session.diff", () => {
           yield* sessions.revert.stage({ sessionID: created.id, messageID: steer, files: false })
           yield* sessions.revert.commit(created.id)
           expect(yield* diff()).toEqual([["third.txt", "added", 1, 0]])
-          expect(yield* diff({ from: steer }).pipe(Effect.flip)).toMatchObject({
+          expect(
+            yield* diff({ from: steer }).pipe(
+              Effect.map(() => undefined),
+              Effect.catch((error) => Effect.succeed(error)),
+            ),
+          ).toMatchObject({
             _tag: "Session.MessageNotFoundError",
           })
           const forked = yield* sessions.fork({ sessionID: created.id })
           expect((yield* sessions.diff({ sessionID: forked.id, context: 0 })).map(summarize)).toEqual([
             ["third.txt", "added", 1, 0],
           ])
-          // Messages are scoped to their own Session.
-          expect(yield* sessions.diff({ sessionID: forked.id, from: first }).pipe(Effect.flip)).toMatchObject({
-            _tag: "Session.MessageNotFoundError",
-          })
-        }).pipe(Effect.provide(LocationServiceMap.Service.get(created.location)))
+          // A fork shares the parent's chain up to its boundary, so earlier messages stay addressable.
+          expect(
+            (yield* sessions.diff({ sessionID: forked.id, from: first, context: 0 })).map(summarize),
+          ).toEqual([
+            ["first.txt", "modified", 1, 1],
+            ["manual.txt", "modified", 1, 1],
+            ["second.txt", "modified", 1, 1],
+          ])
+        }).pipe(Effect.provide(LocationServiceMap.Service.get(created.zone)))
       }).pipe(
         // Below the test's timeout, so the report is printed instead of Bun's bare "timed out".
         Effect.timeoutOrElse({ duration: "25 seconds", orElse: () => Effect.die(new Error(report())) }),

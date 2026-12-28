@@ -5,7 +5,6 @@ import { ToolFailure } from "@zonecode/ai/effect"
 import { FileDiff } from "@zonecode/schema/file-diff"
 import { Effect, Result, Schema } from "effect"
 import { Bom } from "@zonecode/util/bom"
-import { Flag } from "../../flag.js"
 import { toolFailure } from "../runtime.js"
 import { Environment } from "../../environment/index.js"
 import { Formatter } from "../../formatter.js"
@@ -55,22 +54,12 @@ export const Plugin = {
     const fileMutation = yield* FileMutation.Service
     const formatter = yield* Formatter.Service
     const permission = yield* Permission.Service
-    const flags = yield* Flag.Service
 
     yield* ctx.tool
       .transform((editor) =>
         editor.add({
           name,
-          options: flags.current().full_codemode.enabled
-            ? {
-                codemode: {
-                  pinned: true,
-                  description:
-                    "Apply multi-file edits inside `*** Begin Patch` ... `*** End Patch`. Start each operation with `*** Add File: <path>` (every content line prefixed with `+`), `*** Delete File: <path>`, or `*** Update File: <path>` (optional `*** Move to: <path>`, then `@@ [context]` hunks with space/`-`/`+` line prefixes).",
-                },
-                permission: "edit",
-              }
-            : { codemode: false, permission: "edit" },
+          options: { permission: "edit" },
           description: DESCRIPTION,
           input: Input,
           freeform: { type: "lark", grammar: GRAMMAR },

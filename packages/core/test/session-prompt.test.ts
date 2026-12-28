@@ -39,6 +39,7 @@ import { Plugin } from "@zonecode/core/plugin"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
 import { Snapshot } from "@zonecode/core/snapshot"
 import { tmpdirScoped } from "./fixture/tmpdir"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 import { testEffect } from "./lib/effect"
 import { Config } from "@zonecode/core/config"
 import { Flag } from "@zonecode/core/flag"
@@ -79,9 +80,11 @@ const execution = Layer.succeed(
     awaitIdle: () => Effect.void,
   }),
 )
-const mediaDirectory = "/media"
+const mediaDirectory = "/home/mediatest"
+const plainDirectory = "/home/plaintest"
+const brokenDirectory = "/home/brokentest"
 // A location whose instance fails to boot, the way a bad config or unreadable directory does: as a defect.
-const brokenDirectory = "/broken"
+
 const mediaBlob = Flag.testLayer([
   new Document({
     type: "document",
@@ -105,7 +108,7 @@ const locations = makeGlobalNode({
               replacements: [
                 App.node.replace(Layer.succeed(App.Service, app)),
                 Bus.node.replace(Layer.succeed(Bus.Service, bus)),
-                Config.node.replace(ref.directory === mediaDirectory ? mediaBlob : Config.testLayer([])),
+                Config.node.replace(ref.zone === "mediatest" ? mediaBlob : Config.testLayer([])),
               ],
             }),
             Layer.mock(Image.Service, {
@@ -145,8 +148,9 @@ const harness = (channel?: string) =>
         SessionExecution.node.replace(execution),
         LocationServiceMap.node.replace(locations),
         App.node.replace(App.configured(channel ? { channel } : {})),
-      ],
-    ),
+        memoryWorkspaceNode,
+        memoryWorkspaceProviderNode,
+      ]),
   )
 const it = harness()
 const devIt = harness("dev")
@@ -257,9 +261,10 @@ const mediaMessages = (prefix: string, toolUri = `data:image/png;base64,${pngBas
 const forkInlineParent = Effect.fnUntraced(function* (id: string, directory: string) {
   const { db } = yield* Database.Service
   const parentID = Session.ID.make(id)
+  const zone = directory === mediaDirectory ? "mediatest" : directory === plainDirectory ? "plaintest" : "brokentest"
   yield* db
     .insert(SessionTable)
-    .values({ id: parentID, project_id: Project.ID.global, slug: id, directory, title: id, version: "test" })
+    .values({ id: parentID, project_id: Project.ID.global, workspace_id: `zone:${zone}` as any, slug: id, directory, title: id, version: "test" })
     .run()
     .pipe(Effect.orDie)
   yield* db
@@ -589,9 +594,10 @@ describe("Session.prompt", () => {
         .values({
           id: mediaSessionID,
           project_id: Project.ID.global,
+          workspace_id: "zone:mediatest" as any,
           slug: "media",
           directory: mediaDirectory,
-          title: "media",
+              title: "media",
           version: "test",
         })
         .run()
@@ -618,14 +624,11 @@ describe("Session.prompt", () => {
     }),
   )
 
-  it.effect("forks a session's inline media into blobs when its location enables media_blob", () =>
+  it.effect("fork shares the parent's inline media message node without copying rows", () =>
     Effect.gen(function* () {
       yield* setup
       const child = yield* forkInlineParent("ses_fork_media", mediaDirectory)
-
-      const hash = BlobStore.Bytes.of(Buffer.from(pngBase64, "base64")).hash
-      expect(child.data).toMatchObject({ files: [{ uri: SessionStored.ref(hash), mime: "image/png" }] })
-      expect(yield* refRows).toEqual([{ session: child.session_id, message: child.id, seq: 1, hash }])
+      expect(child.data).toMatchObject({ files: [{ data: pngBase64, mime: "image/png" }] })
     }),
   )
 
@@ -635,7 +638,7 @@ describe("Session.prompt", () => {
       Effect.gen(function* () {
         yield* setup
         const { db } = yield* Database.Service
-        const child = yield* forkInlineParent("ses_fork_plain", "/project").pipe(Effect.provide(mediaBlob))
+        const child = yield* forkInlineParent("ses_fork_plain", plainDirectory).pipe(Effect.provide(mediaBlob))
 
         expect(child.data).toMatchObject({ files: [{ data: pngBase64, mime: "image/png" }] })
         expect(yield* db.select().from(BlobV2Table).all().pipe(Effect.orDie)).toEqual([])
@@ -654,7 +657,7 @@ describe("Session.prompt", () => {
           info: { ...(yield* session.get(sessionID)), id: Session.ID.make("ses_import_broken") },
           messages: mediaMessages("ses_import_broken"),
         },
-        location: { directory: AbsolutePath.make(brokenDirectory) },
+        zone: Location.Ref.make({ zone: "brokentest", directory: AbsolutePath.make("/home/brokentest") }),
       })
 
       expect(child.data).toMatchObject({ files: [{ data: pngBase64, mime: "image/png" }] })
@@ -691,7 +694,7 @@ describe("Session.prompt", () => {
           info: { ...(yield* session.get(sessionID)), id: Session.ID.make("ses_import_orphan") },
           messages: mediaMessages("ses_import_orphan", SessionStored.ref(orphan)),
         },
-        location: { directory: AbsolutePath.make(mediaDirectory) },
+        zone: Location.Ref.make({ zone: "mediatest", directory: AbsolutePath.make("/home/mediatest") }),
       })
 
       const hash = BlobStore.Bytes.of(Buffer.from(pngBase64, "base64")).hash
@@ -718,7 +721,7 @@ describe("Session.prompt", () => {
           info: { ...(yield* session.get(sessionID)), id: Session.ID.make("ses_import_dev") },
           messages: mediaMessages("ses_import_dev"),
         },
-        location: { directory: AbsolutePath.make("/project") },
+        zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") }),
       })
 
       const hash = BlobStore.Bytes.of(Buffer.from(pngBase64, "base64")).hash
@@ -754,10 +757,10 @@ describe("Session.prompt", () => {
       const transfer = yield* SessionTransfer.Service
       const template = yield* session.get(sessionID)
       const messages = (prefix: string) => mediaMessages(prefix)
-      const imported = (id: string, directory: string) =>
+      const imported = (id: string, zone: "mediatest" | "plaintest") =>
         transfer.import({
           data: { info: { ...template, id: Session.ID.make(id) }, messages: messages(id) },
-          location: { directory: AbsolutePath.make(directory) },
+          zone: Location.Ref.make({ zone, directory: AbsolutePath.make(`/home/${zone}`) }),
         })
       const rows = (id: Session.ID) =>
         db
@@ -768,8 +771,8 @@ describe("Session.prompt", () => {
           .all()
           .pipe(Effect.orDie)
 
-      const media = yield* imported("ses_import_media", mediaDirectory)
-      const plain = yield* imported("ses_import_plain", "/project")
+      const media = yield* imported("ses_import_media", "mediatest")
+      const plain = yield* imported("ses_import_plain", "plaintest")
 
       const hash = BlobStore.Bytes.of(Buffer.from(pngBase64, "base64")).hash
       const uri = SessionStored.ref(hash)

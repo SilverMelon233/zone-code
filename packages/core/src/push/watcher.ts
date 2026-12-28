@@ -65,17 +65,17 @@ const layer = Layer.effectDiscard(
     // borrowed until it returns, like any other hook. A clear that comes while the hook runs stops the send. Without a
     // hook the send stays inline, so a clear that follows still finds what was sent.
     const sendThroughHooks = Effect.fnUntraced(function* (
-      session: Pick<Session.Info, "id" | "location" | "title">,
+      session: Pick<Session.Info, "id" | "zone" | "title">,
       fields: Omit<PushSender.Notification, "sessionID" | "directory" | "title">,
     ) {
       const notification: PushSender.Notification = {
         ...fields,
         sessionID: session.id,
-        directory: session.location.directory,
+        directory: session.zone.directory,
         title: session.title || "ZoneCode",
       }
       const borrow = yield* Scope.make()
-      const services = yield* locations.contextEffectOption(session.location).pipe(
+      const services = yield* locations.contextEffectOption(session.zone).pipe(
         Scope.provide(borrow),
         // A Location rebuilding after a reload fails here if the new boot fails; send as if it weren't running.
         Effect.catchCause(() => Effect.succeedNone),

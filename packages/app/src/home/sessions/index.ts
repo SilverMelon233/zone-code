@@ -43,7 +43,7 @@ export function mergeHomeSessionIndex(fetched: readonly SessionInfo[], known: re
 }
 
 export function retainHomeSessions(sessions: SessionInfo[], limit: number, now: number) {
-  return [...Map.groupBy(sessions, (session) => pathKey(session.location.directory)).values()].flatMap((items) => {
+  return [...Map.groupBy(sessions, (session) => pathKey(session.zone.directory)).values()].flatMap((items) => {
     const sorted = items.toSorted((a, b) => {
       const updated = (b.time.updated ?? b.time.created) - (a.time.updated ?? a.time.created)
 

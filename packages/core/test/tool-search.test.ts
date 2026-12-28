@@ -18,6 +18,7 @@ import { Session } from "@zonecode/core/session"
 import { GlobTool } from "@zonecode/core/tool/plugin/glob"
 import { GrepTool } from "@zonecode/core/tool/plugin/grep"
 import { Tool } from "@zonecode/core/tool"
+import { hostEnvironmentLayer } from "./fixture/environment"
 import { location } from "./fixture/location"
 import { tmpdir, tmpdirScoped, withTempDir } from "./fixture/tmpdir"
 import { it } from "./lib/effect"
@@ -53,14 +54,17 @@ const withTools = <A, E, R>(
       AppNodeBuilder.build(LayerNode.group([Tool.node, searchToolsNode]), [
         Config.node.replace(Config.testLayer()),
         Location.node.replace(
-          Layer.succeed(Location.Service, Location.Service.of(location({ directory: AbsolutePath.make(directory) }))),
+          Layer.succeed(Location.Service, Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(directory) }))),
         ),
+        Environment.node.replace(hostEnvironmentLayer),
         Permission.node.replace(
           permissionLayer({
             assert: (input) =>
               Effect.sync(() => {
                 assertions?.push(input)
               }),
+            allows: () => Effect.succeed(false),
+            assertNotDenied: () => Effect.void,
           }),
         ),
       ]),

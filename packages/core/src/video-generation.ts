@@ -68,7 +68,7 @@ export function videoPath(file: string, index: number) {
 
 export interface StartOptions {
   /** Where the model and its credentials are resolved; defaults to the server's base configuration. */
-  readonly location?: Location.Ref
+  readonly zone?: Location.Ref
   /** Session the generated video blobs are labelled with. */
   readonly sessionID?: SessionSchema.ID
   /** File name the generated video blobs are labelled with; further videos get `-1`, `-2`, … before the extension. */
@@ -88,7 +88,7 @@ export interface Interface {
 export class Service extends Context.Service<Service, Interface>()("@zonecode/VideoGeneration") {}
 
 // `remote` is the provider's ID for the job; it never leaves this service.
-const fields = { model: Model.Ref, location: Location.Ref, created: Schema.Finite }
+const fields = { model: Model.Ref, zone: Location.Ref, created: Schema.Finite }
 const JobRecord = Schema.Union([
   Schema.Struct({
     status: Schema.Literal("running"),
@@ -194,7 +194,7 @@ const layer = Layer.effect(
     const scope = yield* Effect.scope
     const owner = randomUUID()
     // The same base-config Location the generate routes use.
-    const base = Location.Ref.make({ directory: AbsolutePath.make(global.config) })
+    const base = Location.Ref.make({ zone: "config", directory: AbsolutePath.make(global.config) })
     const checks = yield* FiberMap.make<VideoID>()
     const wake = yield* Queue.dropping<void>(1)
     const pollInterval = yield* PollInterval
@@ -215,7 +215,7 @@ const layer = Layer.effect(
       const now = yield* Clock.currentTimeMillis
       const value = encode({
         model: job.model,
-        location: job.location,
+        zone: job.zone,
         created: job.created,
         ...outcome,
         finished: now,
@@ -245,7 +245,7 @@ const layer = Layer.effect(
 
     // All or nothing: a job never reports only some of its videos.
     const download = Effect.fnUntraced(function* (job: Running) {
-      const videos = yield* generate(job.location, (service) => service.video.result(job.model, job.remote))
+      const videos = yield* generate(job.zone, (service) => service.video.result(job.model, job.remote))
       const written: BlobStore.ID[] = []
       yield* Effect.forEach(videos, (video, index) =>
         blobs
@@ -286,7 +286,7 @@ const layer = Layer.effect(
           reason: "unknown",
           error: `The provider had no result ${Duration.format(DEADLINE)} after submission`,
         })
-      const status = yield* generate(job.location, (service) => service.video.status(job.model, job.remote)).pipe(
+      const status = yield* generate(job.zone, (service) => service.video.status(job.model, job.remote)).pipe(
         Effect.catch((error) =>
           Effect.logWarning("video status read failed", { id, error: error.message }).pipe(
             Effect.as({ status: "running" } as const),
@@ -319,7 +319,7 @@ const layer = Layer.effect(
     })
 
     const start = Effect.fn("VideoGeneration.start")(function* (input: Generate.VideoInput, options?: StartOptions) {
-      const location = options?.location ?? base
+      const location = options?.zone ?? base
       const submit = Effect.gen(function* () {
         const started = yield* generate(location, (service) => service.video.start(input))
         const id = VideoID.create()
@@ -330,7 +330,7 @@ const layer = Layer.effect(
             status: "running",
             remote: started.id,
             model: input.model,
-            location,
+            zone: location,
             created,
             ...(options?.sessionID === undefined ? {} : { sessionID: options.sessionID }),
             ...(options?.name === undefined ? {} : { name: options.name }),
@@ -375,7 +375,7 @@ const layer = Layer.effect(
       yield* FiberMap.remove(checks, id)
       // Best effort: some providers can't cancel, and the paid job then runs to completion on their side. Forked, so a
       // slow provider doesn't hold up the cancel, which is already recorded.
-      yield* generate(job.location, (service) => service.video.cancel(job.model, job.remote)).pipe(
+      yield* generate(job.zone, (service) => service.video.cancel(job.model, job.remote)).pipe(
         Effect.ignore,
         Effect.forkIn(scope, { startImmediately: true }),
       )

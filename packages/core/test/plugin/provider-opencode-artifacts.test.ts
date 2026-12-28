@@ -168,7 +168,7 @@ describe("OpencodePlugin artifacts", () => {
       withConsole((console) =>
         Effect.gen(function* () {
           const artifacts = yield* Artifact.Service
-          const session = yield* (yield* start(console)).session.create({})
+          const session = yield* (yield* start(console)).session.create({ zone: "workspace" })
           const created = yield* artifacts.create({ title: "Q3 Report!", files, sessionID: session.id })
           const slug = console.state.published[0]?.slug ?? ""
           expect(slug).toMatch(/^q3-report-[a-z0-9]{6}$/)
@@ -214,8 +214,8 @@ describe("OpencodePlugin artifacts", () => {
         Effect.gen(function* () {
           const artifacts = yield* Artifact.Service
           const host = yield* start(console)
-          const root = yield* host.session.create({})
-          const subagent = yield* host.session.create({ parentID: root.id })
+          const root = yield* host.session.create({ zone: "workspace" })
+          const subagent = yield* host.session.create({ parentID: root.id, zone: "workspace" })
           yield* artifacts.create({ title: "Screens", files, sessionID: subagent.id })
           expect(console.state.published[0]?.body).toMatchObject({ sessionID: root.id })
         }),
@@ -267,7 +267,7 @@ describe("OpencodePlugin artifacts", () => {
       Effect.gen(function* () {
         console.state.watches = false
         const artifacts = yield* Artifact.Service
-        const session = yield* (yield* start(console)).session.create({})
+        const session = yield* (yield* start(console)).session.create({ zone: "workspace" })
         expect((yield* artifacts.prompts()).defaultProvider.prompt).not.toContain("wake")
         yield* artifacts.create({ title: "Demo", files, sessionID: session.id })
         expect(console.state.published[0]?.body).not.toHaveProperty("sessionID")

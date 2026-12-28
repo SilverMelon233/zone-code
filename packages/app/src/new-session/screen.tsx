@@ -21,6 +21,7 @@ export default function NewSessionPage(props: { draftId: string }) {
   const composer = createNewSessionComposerAdapter({
     draftID: props.draftId,
     root: () => composer.project().directory,
+    zone: () => composer.project().zone,
     submitted: () => undefined,
     start,
   })

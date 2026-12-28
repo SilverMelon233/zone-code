@@ -22,13 +22,14 @@ import { Environments } from "@zonecode/core/environments"
 import { Workspace } from "@zonecode/core/workspace"
 import { WorkspaceDriver } from "@zonecode/core/workspace/driver"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { hostEnvironmentLayer } from "./fixture/environment"
 import { location } from "./fixture/location"
 import { permissionLayer } from "./lib/permission"
 import { makePeers, makeWorker, type Peers } from "./fixture/machine-worker"
 import { withTempDir } from "./fixture/tmpdir"
 import { drain } from "./lib/clock"
 import { testEffect } from "./lib/effect"
-import { codeModeListings, executeTool, registerToolPlugin, toolIdentity, toolNodeReplacements } from "./lib/tool"
+import { executeTool, registerToolPlugin, toolIdentity, toolNodeReplacements } from "./lib/tool"
 
 /** Every approval the tools asked for, in order. */
 const assertions: Permission.AssertInput[] = []
@@ -72,11 +73,11 @@ const makeGraph = (options?: { readonly environment?: Environment.Interface; rea
       Location.node.replace(
         Layer.succeed(
           Location.Service,
-          Location.Service.of(location({ directory: AbsolutePath.make(options?.directory ?? tmpdir()) })),
+          Location.Service.of(location({ zone: "test", directory: AbsolutePath.make(options?.directory ?? tmpdir()) })),
         ),
       ),
-    ],
-  )
+      ...(options?.environment ? [] : [Environment.node.replace(hostEnvironmentLayer)]),
+    ])
 
 const graph = makeGraph()
 const it = testEffect(graph)
@@ -92,28 +93,36 @@ const setup = (overrides: string) =>
   })
 
 const paths = (registry: Tool.Interface) =>
-  registry
-    .snapshot()
-    .pipe(
-      Effect.map((snapshot) =>
-        snapshot.codeModeCatalog ? codeModeListings(snapshot.codeModeCatalog).map((tool) => tool.path) : [],
-      ),
-    )
-
-/** Runs `code` in Code Mode, the way the model reaches the machine tools, and returns its text. */
-const run = (registry: Tool.Interface, code: string) =>
-  executeTool(registry, {
-    sessionID: Session.ID.make("ses_machine_tool_test"),
-    ...toolIdentity,
-    call: { type: "tool-call", id: "call-machine", name: "execute", input: { code } },
-  }).pipe(Effect.map((result) => (result.content?.[0]?.type === "text" ? result.content[0].text : "")))
+  registry.snapshot().pipe(Effect.map((snapshot) => snapshot.definitions.map((tool) => tool.name)))
 
 const copyCall = (registry: Tool.Interface, from: string, to: string, id = "call-machine-copy") =>
   executeTool(registry, {
     sessionID: Session.ID.make("ses_machine_tool_test"),
     ...toolIdentity,
-    call: { type: "tool-call", id, name: "machine.copy", input: { from, to } },
+    call: { type: "tool-call", id, name: "machine_copy", input: { from, to } },
   })
+
+const runRaw = (registry: Tool.Interface, code: string) => {
+  const match = /^return await tools\.machine\.(\w+)\((.*)\)$/s.exec(code.trim())
+  if (!match) return Effect.die(new Error(`unexpected machine tool call: ${code}`))
+  const name = match[1]!
+  const args = match[2]!.trim()
+  const input = (args === "" ? {} : (0, eval)(`(${args})`)) as Record<string, unknown>
+  return executeTool(registry, {
+    sessionID: Session.ID.make("ses_machine_tool_test"),
+    ...toolIdentity,
+    call: { type: "tool-call", id: `call-machine-${name}`, name: `machine_${name}`, input },
+  })
+}
+
+const run = (registry: Tool.Interface, code: string) =>
+  runRaw(registry, code).pipe(
+    Effect.map((result) =>
+      result.status === "completed"
+        ? result.content?.map((part) => (part.type === "text" ? part.text : "")).join("") ?? ""
+        : result.error?.message ?? "",
+    ),
+  )
 
 const list = (registry: Tool.Interface) =>
   run(registry, "return await tools.machine.list()").pipe(Effect.map((text) => JSON.parse(text)))
@@ -193,11 +202,11 @@ describe("MachineTools", () => {
     Effect.gen(function* () {
       const registry = yield* setup("machines")
       expect(yield* paths(registry)).toEqual([
-        "machine.copy",
-        "machine.forward",
-        "machine.list",
-        "machine.move",
-        "machine.unforward",
+        "machine_copy",
+        "machine_forward",
+        "machine_list",
+        "machine_move",
+        "machine_unforward",
       ])
       expect(yield* list(registry)).toEqual({ machines: [] })
     }),
@@ -312,21 +321,18 @@ describe("MachineTools", () => {
       yield* paired(machines, "gpu", peers)
       yield* paired(machines, "pro", peers)
 
-      const { id } = JSON.parse(
-        yield* run(
-          registry,
-          `return await tools.machine.forward({ from: { machine: "pro", port: 3000 }, to: { machine: "gpu", port: 8000 } })`,
-        ),
+      const forwarded = yield* runRaw(
+        registry,
+        `return await tools.machine.forward({ from: { machine: "pro", port: 3000 }, to: { machine: "gpu", port: 8000 } })`,
       )
+      expect(forwarded.status).toBe("completed")
+      const { id } = (forwarded as { output: { id: string } }).output
       const [token] = [...peers.forwards.keys()]
       expect(peers.forwards.get(token)).toMatchObject({ port: 3000 })
       expect(peers.allows.get(token)).toMatchObject({ port: 8000 })
 
-      expect(
-        JSON.parse(yield* run(registry, `return await tools.machine.unforward({ id: ${JSON.stringify(id)} })`)),
-      ).toEqual({
-        removed: true,
-      })
+      const unforwarded = yield* runRaw(registry, `return await tools.machine.unforward({ id: ${JSON.stringify(id)} })`)
+      expect(unforwarded).toMatchObject({ status: "completed", output: { removed: true } })
       expect(peers.forwards.size).toBe(0)
       expect(peers.allows.size).toBe(0)
     }).pipe(Effect.provide(graph)),
@@ -744,11 +750,11 @@ describe("MachineTools", () => {
     Effect.gen(function* () {
       const registry = yield* setup("machines")
       expect(yield* paths(registry)).toEqual([
-        "machine.copy",
-        "machine.forward",
-        "machine.list",
-        "machine.move",
-        "machine.unforward",
+        "machine_copy",
+        "machine_forward",
+        "machine_list",
+        "machine_move",
+        "machine_unforward",
       ])
     }).pipe(Effect.provide(makeGraph({ environment: Environment.bare() }))),
   )

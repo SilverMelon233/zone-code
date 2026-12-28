@@ -46,7 +46,6 @@ const CONNECTION_SETTINGS = {
   "cloudflare-workers-ai": [
     { keys: ["accountId", "gatewayId"], owners: ["cloudflare-workers-ai", "cloudflare-ai-gateway"] },
   ],
-  gitlab: [{ keys: ["instanceUrl"], owners: ["gitlab"] }],
   "google-vertex": [
     { keys: ["location"], owners: ["google-vertex"] },
     { keys: ["project"], owners: ["google-vertex", "openai"] },
@@ -106,7 +105,6 @@ function packageOwner(specifier: string | undefined) {
   const resolved = transcriptionEntrypoints.get(name) ?? AISDKNative.native(name, { providerID: "" }) ?? name
   const builtin = ProviderPackages.get(resolved)?.provider
   if (builtin) return builtin
-  if (resolved === "gitlab-ai-provider") return Provider.ID.gitlab
   if (AISDKNative.SAP_AI_CORE_PACKAGES.includes(resolved)) return "sap-ai-core"
   return resolved.startsWith("@ai-sdk/") ? resolved.slice("@ai-sdk/".length).split("/")[0] : undefined
 }

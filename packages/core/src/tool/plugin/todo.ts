@@ -51,7 +51,6 @@ export const Plugin = {
         if (!enabled()) return
         editor.add({
           name,
-          options: { codemode: false },
           description: DESCRIPTION,
           input: Input,
           output: Output,

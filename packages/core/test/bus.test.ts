@@ -10,16 +10,15 @@ import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { EventSequenceTable, EventTable } from "@zonecode/core/event/sql"
 import { Location } from "@zonecode/core/location"
 import { AbsolutePath } from "@zonecode/core/schema"
-import { Workspace } from "@zonecode/core/workspace"
 import { eq } from "drizzle-orm"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { TestDatabase } from "./lib/database"
 import { testEffect } from "./lib/effect"
 
 const locationLayer = Layer.succeed(
   Location.Service,
   Location.Service.of(
-    location({ directory: AbsolutePath.make("project"), workspaceID: Workspace.ID.make("wrk_test") }),
+    location(Location.Ref.make({ zone: "test", directory: AbsolutePath.make("project") })),
   ),
 )
 const Message = Bus.ephemeral({
@@ -105,17 +104,15 @@ const it = testEffect(
   AppNodeBuilder.build(LayerNode.group([Database.node, Bus.node, Location.node]), [
     TestDatabase.replacement,
     Location.node.replace(locationLayer),
-    Bus.node.replace(Bus.configured({ persist: true })),
-  ]),
+    Bus.node.replace(Bus.configured({ persist: true })), localWorkspaceConnector ]),
 )
 const itWithoutLocation = testEffect(
   AppNodeBuilder.build(LayerNode.group([Database.node, Bus.node]), [
     TestDatabase.replacement,
-    Bus.node.replace(Bus.configured({ persist: true })),
-  ]),
+    Bus.node.replace(Bus.configured({ persist: true })), localWorkspaceConnector ]),
 )
 const itWithoutPersistence = testEffect(
-  AppNodeBuilder.build(LayerNode.group([Database.node, Bus.node]), [TestDatabase.replacement]),
+  AppNodeBuilder.build(LayerNode.group([Database.node, Bus.node]), [TestDatabase.replacement, localWorkspaceConnector ]),
 )
 
 describe("Bus", () => {
@@ -151,10 +148,7 @@ describe("Bus", () => {
       expect(event.type).toBe("test.message")
       expect(event).not.toHaveProperty("version")
       expect(event.data).toEqual({ text: "hello" })
-      expect(event.location).toEqual({
-        directory: AbsolutePath.make("project"),
-        workspaceID: Workspace.ID.make("wrk_test"),
-      })
+      expect(event.zone).toEqual({ zone: "test", directory: AbsolutePath.make("project") })
     }),
   )
 
@@ -166,11 +160,11 @@ describe("Bus", () => {
         { text: "hello" },
         {
           global: true,
-          location: { directory: AbsolutePath.make("explicit"), workspaceID: Workspace.ID.make("wrk_explicit") },
+          zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("project") }),
         },
       )
 
-      expect(event).not.toHaveProperty("location")
+      expect(event).not.toHaveProperty("zone")
       expect(event.type).toBe("test.global")
     }),
   )
@@ -180,7 +174,7 @@ describe("Bus", () => {
       const bus = yield* Bus.Service
       const event = yield* bus.publish(GlobalMessage, { text: "hello" })
 
-      expect(event).not.toHaveProperty("location")
+      expect(event).not.toHaveProperty("zone")
       expect(event.type).toBe("test.global")
     }),
   )
@@ -701,8 +695,7 @@ describe("Bus", () => {
                 ? Deferred.succeed(readStarted, undefined).pipe(Effect.andThen(Deferred.await(continueRead)))
                 : Effect.void,
           }),
-        ),
-      ])
+        ), localWorkspaceConnector ])
 
       yield* Effect.gen(function* () {
         const bus = yield* Bus.Service
@@ -1337,8 +1330,7 @@ describe("Bus", () => {
     Effect.gen(function* () {
       const eventLayer = AppNodeBuilder.build(LayerNode.group([Database.node, Bus.node]), [
         TestDatabase.replacement,
-        Bus.node.replace(Bus.configured({ persist: true, logReadPageSize: 2 })),
-      ])
+        Bus.node.replace(Bus.configured({ persist: true, logReadPageSize: 2 })), localWorkspaceConnector ])
 
       yield* Effect.gen(function* () {
         const bus = yield* Bus.Service
@@ -1382,8 +1374,7 @@ describe("Bus", () => {
                 }),
               ),
           }),
-        ),
-      ])
+        ), localWorkspaceConnector ])
 
       yield* Effect.gen(function* () {
         const bus = yield* Bus.Service

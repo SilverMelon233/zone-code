@@ -9,11 +9,11 @@ import {
   type LocationSyncState,
 } from "./location-machine"
 
-const deleted = { directory: "/projects/deleted-worktree" }
+const deleted = { zone: "deleted", directory: "/home/deleted" }
 
-const other = { directory: "/projects/existing-worktree" }
+const other = { zone: "existing", directory: "/home/existing" }
 
-const target = (location: { directory: string }, connected = true): LocationSyncEvent => ({
+const target = (location: { zone: string; directory: string }, connected = true): LocationSyncEvent => ({
   type: "target.updated",
   location,
   connected,

@@ -71,7 +71,7 @@ const layer = Layer.effect(
     const refreshLock = Semaphore.makeUnsafe(1)
     const scope = {
       directory: location.directory,
-      worktree: location.project.directory,
+      worktree: location.directory,
       canonical: location.project.canonical,
       ...(vcs ? { store: vcs.store } : {}),
     }
@@ -179,7 +179,7 @@ const layer = Layer.effect(
       reload: state.reload,
       initialize: Effect.fn("Vcs.initialize")(function* (providerID: string) {
         if (!environment.available) return yield* new InitializeError({ kind: "unsupported" })
-        const type = yield* Environment.typeFollowing(environment.files, location.project.directory).pipe(
+        const type = yield* Environment.typeFollowing(environment.files, location.directory).pipe(
           Effect.catchTags({
             "Environment.NotFound": () => Effect.undefined,
             "Environment.Failed": () => Effect.fail(new InitializeError({ kind: "failed" })),
@@ -189,7 +189,7 @@ const layer = Layer.effect(
         if (
           yield* Project.root(
             { exists: (target) => Environment.exists(environment.files, target) },
-            location.project.directory,
+            location.directory,
             undefined,
             environment.path,
           )

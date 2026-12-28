@@ -94,7 +94,7 @@ export function createSessionForkController(options: SessionForkControllerOption
       data.session.remember(effect.session)
 
       if (effect.draft) {
-        const target = prompt.capture({ dir: base64Encode(effect.session.location.directory), id: effect.session.id })
+        const target = prompt.capture({ dir: base64Encode(effect.session.zone.directory), id: effect.session.id })
         target.set(effect.draft.prompt)
         target.context.replace([...effect.draft.context])
       }
@@ -118,7 +118,7 @@ export function createSessionForkController(options: SessionForkControllerOption
     if (message?.type !== "user") return undefined
 
     // The prompt's paths are relative to the session it was sent in.
-    const directory = data.session.get(sessionID)?.location.directory ?? location().directory
+    const directory = data.session.get(sessionID)?.zone.directory ?? location().directory
     const context = extractPromptContext(message, { directory })
 
     return {

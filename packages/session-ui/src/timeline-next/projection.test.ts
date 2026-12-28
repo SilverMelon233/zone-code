@@ -65,8 +65,8 @@ describe("New timeline projection", () => {
         id: "notice",
         type: "system",
         text: "",
-        description: "Instructions updated: core/codemode",
-        metadata: { notice: "instructions", instructionSources: ["core/codemode"] },
+        description: "Instructions updated: core/instructions",
+        metadata: { notice: "instructions", instructionSources: ["core/instructions"] },
         time: { created: 3 },
       },
       thought("second", 4),
@@ -404,8 +404,8 @@ describe("New timeline projection", () => {
     const moved = (id: string, created: number, from: string, to: string): SessionMessageInfo => ({
       id,
       type: "location-switched",
-      location: { directory: to },
-      previous: { location: { directory: from } },
+      zone: { zone: "to", directory: to },
+      previous: { zone: { zone: "from", directory: from } },
       time: { created },
     })
 
@@ -442,8 +442,8 @@ describe("New timeline projection", () => {
       {
         id: "moved",
         type: "location-switched",
-        location: { directory: "/b" },
-        previous: { location: { directory: "/a" } },
+        zone: { zone: "b", directory: "/b" },
+        previous: { zone: { zone: "a", directory: "/a" } },
         time: { created: 3 },
       },
       { id: "model", type: "model-switched", model, time: { created: 4 } },
@@ -486,15 +486,15 @@ describe("New timeline projection", () => {
       {
         id: "into",
         type: "location-switched",
-        location: { directory: "/repo-worktree" },
-        previous: { location: { directory: "/repo" } },
+        zone: { zone: "worktree", directory: "/repo-worktree" },
+        previous: { zone: { zone: "repo", directory: "/repo" } },
         time: { created: 5 },
       },
       {
         id: "out",
         type: "location-switched",
-        location: { directory: "/repo" },
-        previous: { location: { directory: "/repo-worktree" } },
+        zone: { zone: "repo", directory: "/repo" },
+        previous: { zone: { zone: "worktree", directory: "/repo-worktree" } },
         time: { created: 6 },
       },
     ])
@@ -528,8 +528,8 @@ describe("New timeline projection", () => {
       {
         id: "moved",
         type: "location-switched",
-        location: { directory: "/repo-worktree" },
-        previous: { location: { directory: "/repo" } },
+        zone: { zone: "worktree", directory: "/repo-worktree" },
+        previous: { zone: { zone: "repo", directory: "/repo" } },
         time: { created: 2 },
       },
       { id: "next", type: "user", text: "Continue", time: { created: 3 } },

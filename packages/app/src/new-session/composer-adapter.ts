@@ -76,6 +76,7 @@ type Started = Awaited<ReturnType<NewSessionComposerAdapter["start"]>>
 export function createNewSessionComposerAdapter(props: {
   draftID: string
   root: () => string
+  zone: () => string
   submitted: () => void
   start: NewSessionStartStore
 }) {
@@ -164,7 +165,7 @@ export function createNewSessionComposerAdapter(props: {
                       providerID: selection.model.providerID,
                       variant: selection.variant,
                     },
-                    location: { directory: effect.directory },
+                    zone: props.zone(),
                   })
                   .request.then(
                     () => {
@@ -203,7 +204,7 @@ export function createNewSessionComposerAdapter(props: {
               settled.resolve({
                 cleanupReady,
                 complete: () => pending.complete(submission.target()),
-                session: createdSession(effect.sessionID, effect.directory),
+                session: createdSession(effect.sessionID, effect.directory, props.zone()),
               })
 
               return
@@ -230,9 +231,10 @@ export function createNewSessionComposerAdapter(props: {
     },
   }
 
-  const createdSession = (id: Session.ID, directory: string): ComposerSession => ({
+  const createdSession = (id: Session.ID, directory: string, zone: string): ComposerSession => ({
     id,
     directory,
+    zone,
     handoff: server.ctx.handoff.forSession(id),
     api: serverSDK.api.session,
     file: serverSDK.api.file,

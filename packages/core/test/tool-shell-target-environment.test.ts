@@ -26,10 +26,11 @@ import { ShellTool } from "@zonecode/core/tool/plugin/shell"
 import { hostEnvironmentLayer, recordingEnvironmentLayer } from "./fixture/environment"
 import { tempGlobalLayer } from "./fixture/global"
 import { elsewhere, machineOptions } from "./fixture/target-environment"
-import { location } from "./fixture/location"
+import { location, localWorkspaceConnector } from "./fixture/location"
 import { withTempDir } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 import { executeTool, registerToolPlugin, toolIdentity } from "./lib/tool"
+import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 const shellToolNode = makeLocationNode({
   name: "test/shell-tool-plugin",
@@ -130,18 +131,14 @@ const run = (id: Environment.ID, workspaceID?: Workspace.ID) =>
                   Location.node.replace(
                     Layer.succeed(
                       Location.Service,
-                      Location.Service.of({
-                        ...location({ directory: AbsolutePath.make(tmp.path) }),
-                        workspaceID,
-                      }),
+                      Location.Service.of(location(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(tmp.path) }))),
                     ),
                   ),
                 ]),
             Environment.node.replace(recordingEnvironmentLayer(sessionSpawns)),
             Session.node.replace(Layer.mock(Session.Service, { revert })),
             Config.node.replace(Config.testLayer()),
-            Global.node.replace(tempGlobalLayer),
-          ]),
+            Global.node.replace(tempGlobalLayer), memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
         ),
       )
     }),

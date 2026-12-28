@@ -11,9 +11,6 @@ export class Info extends Schema.Class<Info>("ConfigExperimental.Info")({
   portable_shell_scanner: Schema.Boolean.pipe(optional).annotate({
     description: "Deprecated: the built-in shell permission scanner is now always enabled.",
   }),
-  codemode_vm: Schema.Boolean.pipe(optional).annotate({
-    description: "Deprecated: ignored because Code Mode always runs on the VM.",
-  }),
   session_tools: Schema.Boolean.pipe(optional).annotate({
     description: "Deprecated: zonecode.session.create and zonecode.session.prompt are now always available in local sessions.",
   }),
@@ -24,7 +21,7 @@ export class Info extends Schema.Class<Info>("ConfigExperimental.Info")({
   ...Record.map(ConfigFlag.registry, (description, key) =>
     Schema.Boolean.pipe(optional).annotate({
       description:
-        ConfigFlag.optInOnly.has(key) || ConfigFlag.localOnly.has(key)
+        ConfigFlag.optInOnly.has(key)
           ? description
           : `${description} Defaults to on in local and dev builds and off in releases.`,
     }),

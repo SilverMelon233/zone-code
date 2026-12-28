@@ -170,6 +170,7 @@ export type NavSession = {
   title: string
   /** Undefined for a session outside any project. Unique per server only: compare with `server`. */
   projectID: string | undefined
+  zone: string
   directory: string
   /** The worktree directory when it differs from the project's root. */
   worktree: string | undefined
@@ -196,6 +197,7 @@ export type NavDraft = {
   draftID: string
   server: ServerConnection.Key
   projectID: string | undefined
+  zone: string
   directory: string
   /** The start of the draft's text. */
   preview: string

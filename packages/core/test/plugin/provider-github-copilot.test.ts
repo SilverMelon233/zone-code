@@ -1,7 +1,6 @@
 import { App } from "@zonecode/core/app"
 import { Agent } from "@zonecode/schema/agent"
 import { Session } from "@zonecode/core/session"
-import { Location } from "@zonecode/core/location"
 import { describe, expect, test } from "bun:test"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http"
@@ -53,8 +52,7 @@ const httpRequest = Effect.fn(function* (request: Request) {
 
 const sessions = Effect.fn(function* () {
   const service = yield* Session.Service
-  const location = yield* Location.Service
-  const parent = yield* service.create({ location: { directory: location.directory } })
+  const parent = yield* service.create({ zone: "test" })
   const child = yield* service.create({ parentID: parent.id })
   return { parent: parent.id, child: child.id }
 })

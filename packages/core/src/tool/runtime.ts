@@ -41,32 +41,23 @@ const stripDescriptions = (ast: SchemaAST.AST): SchemaAST.AST => {
     : Schema.make<Schema.Top>(inner).annotate({ description: undefined }).ast
 }
 
-const codemodeOverrides = (tool: Tool.Info<any, any>, codemode: boolean) =>
-  codemode && typeof tool.options?.codemode === "object" && tool.options.codemode !== null
-    ? tool.options.codemode
-    : undefined
-
-export const definition = (tool: Tool.Info<any, any>, codemode = false): ToolDefinition => {
-  const overrides = codemodeOverrides(tool, codemode)
-  const output = overrides?.output ?? tool.output
+export const definition = (tool: Tool.Info<any, any>): ToolDefinition => {
+  const output = tool.output
   return {
     type: "tool",
     name: effectiveName(tool),
-    description: overrides?.description ?? tool.description,
-    inputSchema: inputJsonSchema(overrides?.input ?? tool.input),
+    description: tool.description,
+    inputSchema: inputJsonSchema(tool.input),
     ...(tool.freeform && { freeform: tool.freeform }),
     ...(output === undefined ? {} : { outputSchema: outputJsonSchema(output) }),
   }
 }
 
-/** The input a tool call receives, checked against its direct or Code Mode input schema. */
-export const decode = (tool: Tool.Info<any, any>, input: unknown, codemode = false) =>
-  decodeInput(tool, codemodeOverrides(tool, codemode)?.input ?? tool.input, input, codemode)
+export const decode = (tool: Tool.Info<any, any>, input: unknown) => decodeInput(tool, tool.input, input)
 
-/** A tool's result checked against its direct or Code Mode output schema, with its content normalized. */
-export const settle = (tool: Tool.Info<any, any>, result: Tool.Result, codemode = false) =>
+export const settle = (tool: Tool.Info<any, any>, result: Tool.Result) =>
   Effect.gen(function* () {
-    const outputSchema = codemodeOverrides(tool, codemode)?.output ?? tool.output
+    const outputSchema = tool.output
     if (outputSchema === undefined) {
       if ("output" in result)
         return yield* Effect.die(new Error("Tool result declared output without an output schema"))
@@ -87,14 +78,14 @@ export const settle = (tool: Tool.Info<any, any>, result: Tool.Result, codemode 
 
 export const execute = (tool: Tool.Info<any, any>, input: unknown, context: Tool.Context) =>
   Effect.gen(function* () {
-    const decoded = yield* decode(tool, input, context.codemode === true)
+    const decoded = yield* decode(tool, input)
     // Tool implementations declare `Tool.Error` but plugins can fail with anything at
     // runtime. A foreign typed failure would slip past every `catchTag("Tool.Error")`
     // downstream and leave its call permanently unsettled, so the declared contract is
     // enforced here at the untrusted boundary. Declines tunnel through as defects and
     // interrupts are not errors; neither is touched.
     const result = yield* tool.execute(decoded, context).pipe(Effect.mapError(settleError))
-    return yield* settle(tool, result, context.codemode === true)
+    return yield* settle(tool, result)
   })
 
 export const settleError = (error: unknown): Tool.Error => {
@@ -128,37 +119,13 @@ const settlementMessage = (error: Permission.Error) => {
   }
 }
 
-const decodeInput = (
-  tool: Pick<Tool.Info, "name" | "options">,
-  schema: Tool.ValueSchema<any>,
-  value: unknown,
-  codemode: boolean,
-) =>
+const decodeInput = (tool: Pick<Tool.Info, "name" | "options">, schema: Tool.ValueSchema<any>, value: unknown) =>
   Effect.gen(function* () {
     const result = yield* validateInput(schema, value)
     if (!result.issues) return result.value
     return yield* new Tool.Error({
-      message: codemode
-        ? yield* formatCodeModeIssues(tool, schema, result.issues, value)
-        : formatInputIssues(effectiveName(tool), result.issues, value),
+      message: formatInputIssues(effectiveName(tool), result.issues, value),
     })
-  })
-
-// A program sees only the error, so it also names the input the program should have sent.
-const formatCodeModeIssues = (
-  tool: Pick<Tool.Info, "name" | "options">,
-  schema: Tool.ValueSchema<any>,
-  issues: ReadonlyArray<StandardSchemaV1.Issue>,
-  value: unknown,
-) =>
-  Effect.gen(function* () {
-    const codemode = yield* Effect.promise(() => import("@zonecode/codemode"))
-    return formatInputIssues(
-      effectiveName(tool),
-      issues,
-      value,
-      codemode.jsonSchemaToTypeScript(inputJsonSchema(schema)),
-    )
   })
 
 const validateInput = (
@@ -410,8 +377,6 @@ export const effectiveName = (tool: Pick<Tool.Info, "name" | "options">) =>
   tool.options?.namespace === undefined
     ? normalizedName(tool)
     : `${tool.options.namespace.replaceAll(".", "_")}_${normalizedName(tool)}`
-
-export const defaultCodeMode = (tool: Pick<Tool.Info, "options">) => tool.options?.codemode !== false
 
 /** For `Effect.mapError`: keep a `ToolFailure` as is, wrap anything else with `message`. */
 export const toolFailure = (message: string) => (error: unknown) =>

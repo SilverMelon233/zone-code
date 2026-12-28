@@ -7,7 +7,6 @@ import { CredentialTable } from "@zonecode/core/credential/sql"
 import { Database } from "@zonecode/core/database/database"
 import { Location } from "@zonecode/core/location"
 import { AbsolutePath } from "@zonecode/core/schema"
-import { Workspace } from "@zonecode/core/workspace"
 import { Event } from "@zonecode/schema/event"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Integration } from "@zonecode/core/integration"
@@ -86,7 +85,7 @@ describe("Credential", () => {
           Effect.provideService(
             Location.Service,
             Location.Service.of(
-              location({ directory: AbsolutePath.make("project"), workspaceID: Workspace.ID.make("wrk_test") }),
+              location(Location.Ref.make({ zone: "test", directory: AbsolutePath.make("project") })),
             ),
           ),
         )

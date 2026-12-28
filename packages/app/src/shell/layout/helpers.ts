@@ -38,7 +38,7 @@ export function projectForSession<T extends { id?: string; worktree: string; san
   if (matching.length === 1) return matching[0]
 
   if (matching.length > 1) {
-    const directory = pathKey(session.location.directory)
+    const directory = pathKey(session.zone.directory)
 
     const exact =
       matching.find((project) => pathKey(project.worktree) === directory) ??
@@ -48,12 +48,12 @@ export function projectForSession<T extends { id?: string; worktree: string; san
 
     return (
       matching
-        .filter((project) => isProjectDirectory(project, session.location.directory))
+        .filter((project) => isProjectDirectory(project, session.zone.directory))
         .sort((a, b) => b.worktree.length - a.worktree.length)[0] ?? matching.at(-1)
     )
   }
 
-  const directory = pathKey(session.location.directory)
+  const directory = pathKey(session.zone.directory)
 
   const exact =
     projects.find((project) => pathKey(project.worktree) === directory) ??
@@ -62,7 +62,7 @@ export function projectForSession<T extends { id?: string; worktree: string; san
   if (exact) return exact
 
   return projects
-    .filter((project) => isProjectDirectory(project, session.location.directory))
+    .filter((project) => isProjectDirectory(project, session.zone.directory))
     .sort((a, b) => b.worktree.length - a.worktree.length)[0]
 }
 

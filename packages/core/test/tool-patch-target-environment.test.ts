@@ -21,6 +21,7 @@ import { elsewhere } from "./fixture/target-environment"
 import { withTempDir } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 import { executeTool, registerToolPlugin, toolIdentity } from "./lib/tool"
+import { localWorkspaceConnector } from "./fixture/location"
 
 const patchToolNode = makeLocationNode({
   name: "test/patch-target-environment-plugin",
@@ -69,8 +70,7 @@ const twoEnvironments = (directory: string) => {
         ...other.replacements,
         FileAccess.node.replace(access),
         Formatter.node.replace(Layer.mock(Formatter.Service, { file: () => Effect.succeed(false) })),
-        Config.node.replace(Config.testLayer()),
-      ]),
+        Config.node.replace(Config.testLayer()), localWorkspaceConnector ]),
     ),
   }
 }

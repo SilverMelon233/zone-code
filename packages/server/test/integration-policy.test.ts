@@ -1,7 +1,7 @@
 import { expect } from "bun:test"
 import { Context, Effect, Layer } from "effect"
 import { HttpEffect, HttpRouter, HttpServer } from "effect/http"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { createRoutes } from "../src/routes"
 import { pluginsLoaded } from "./fixture/routes"
@@ -27,7 +27,6 @@ it.live("integration policy filters /connect and blocks denied integrations and 
                 models: { chat: {} },
               },
             },
-            mcp: { servers: { wiki: { type: "remote", url: "http://127.0.0.1:9/mcp" } } },
             policies: [
               { action: "integration.connect", resource: "*", effect: "deny" },
               { action: "integration.connect", resource: "zonecode", effect: "allow" },
@@ -44,7 +43,7 @@ it.live("integration policy filters /connect and blocks denied integrations and 
     const request = (method: "GET" | "POST", route: string, body?: unknown) =>
       Effect.promise(async (signal) => {
         const url = new URL(route, "http://zonecode.local")
-        url.searchParams.set("location[directory]", tmp.path)
+        url.searchParams.set("zone", tmp.zone)
         const response = await handler(
           new Request(url, {
             method,
@@ -62,17 +61,8 @@ it.live("integration policy filters /connect and blocks denied integrations and 
     yield* pluginsLoaded(context, tmp.path)
     const integrations = yield* request("GET", "/api/integration")
     expect(integrations.status).toBe(200)
-    // MCP sign-ins are outside integration policy; `mcp.use` governs MCP servers.
     const listed: { id: string; metadata?: { source?: string } }[] = integrations.body.data
-    expect(listed.filter((integration) => integration.metadata?.source !== "mcp").map((item) => item.id)).toEqual([
-      "zonecode",
-    ])
-    const mcp = listed.find((integration) => integration.metadata?.source === "mcp")
-    expect(mcp?.id).toStartWith("mcp_")
-    const signIn = yield* request("POST", `/api/integration/${encodeURIComponent(mcp?.id ?? "")}/connect/oauth`, {
-      methodID: mcp?.id,
-    })
-    expect(signIn.body?.kind).not.toBe("integration_policy")
+    expect(listed.map((item) => item.id)).toEqual(["zonecode"])
 
     const denied = yield* request("POST", "/api/integration/anthropic/connect/key", { key: "sk-test" })
     expect(denied.status).toBe(400)

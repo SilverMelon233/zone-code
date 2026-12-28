@@ -5,11 +5,8 @@ import { dirname, extname, isAbsolute, join, relative } from "path"
 import { ToolFailure } from "@zonecode/ai/effect"
 import { Effect, Schema } from "effect"
 import { FSUtil } from "@zonecode/util/fs-util"
-import { Flag } from "../../flag.js"
 import { FileAccess } from "../../file-access.js"
-import { InstructionDiscovery } from "../../instruction-discovery.js"
 import { Permission } from "../../permission.js"
-import { SessionInstructions } from "../../session/instructions.js"
 import { AbsolutePath } from "../../schema.js"
 import { ReadToolFileSystem } from "../read-filesystem.js"
 import { Environment } from "../../environment/index.js"
@@ -27,44 +24,30 @@ const LocationInput = Schema.Struct({
 export const Input = LocationInput
 type Missing = { input: string; requested: FileAccess.Target; context: FileAccess.Invocation }
 
-const description = (codemode: boolean) =>
-  codemode
-    ? [
-        "Read a file or directory: text, images, and PDFs.",
-        "An image or PDF is attached to the execute result even if the program doesn't return it.",
-        `A call returns one page, at most ${ReadToolFileSystem.MAX_READ_LINES} lines or ${ReadToolFileSystem.MAX_READ_BYTES / 1024} KB, and \`next\` is where the following page starts.`,
-        "Use `Bun.file` to read files without these limits.",
-      ].join(" ")
-    : [
-        "Read the contents of a file or directory. Supports text files, images, and PDFs.",
-        "Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content. Directory entries are returned one per line.",
-        "Use offset and limit to read large files or directories in sections. Prefer one larger read over many small slices, and use grep to find specific content in large files.",
-      ].join(" ")
+const description = () =>
+  [
+    "Read the contents of a file or directory. Supports text files, images, and PDFs.",
+    "Each text line is prefixed with its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content. Directory entries are returned one per line.",
+    "Use offset and limit to read large files or directories in sections. Prefer one larger read over many small slices, and use grep to find specific content in large files.",
+  ].join(" ")
 
 export const Plugin = {
   id: "zonecode.tool.read",
   effect: Effect.fn("ReadTool.Plugin")(function* (ctx: Context) {
     const access = yield* FileAccess.Service
     const permission = yield* Permission.Service
-    const sessionInstructions = yield* SessionInstructions.Service
     const environment = yield* Environment.Service
     const currentWorkingDirectory = yield* Environment.workingDirectoryResolver
-    const flags = yield* Flag.Service
-    const discovery = yield* InstructionDiscovery.Service
 
     yield* ctx.tool
       .transform((editor) =>
         editor.add({
           name,
-          options: flags.current().full_codemode.enabled
-            ? { codemode: { pinned: true, description: description(true), idempotent: true } }
-            : { codemode: false },
-          description: description(false),
+          description: description(),
           input: Input,
           output: ReadToolFileSystem.Output,
           execute: (input, context) => {
             return Effect.gen(function* () {
-              const workingDirectory = yield* currentWorkingDirectory
               const read = (target: FileAccess.Target) =>
                 ReadToolFileSystem.read(target.environment.files, target.absolute, target.resource, {
                   offset: input.offset,
@@ -98,27 +81,12 @@ export const Plugin = {
                     }),
                 ),
               )
-              // After a successful read, discover nearby AGENTS.md (or CLAUDE.md) walking up the
-              // target environment's ancestors and inject them as durable synthetic instructions.
-              // Discovery failures never fail the read.
-              yield* sessionInstructions
-                .discover({
-                  sessionID: context.sessionID,
-                  target: result.target,
-                  workingDirectory,
-                  isDirectory: result.content.type === "directory",
-                  names: InstructionDiscovery.filenames(discovery),
-                })
-                .pipe(
-                  Effect.catch(() => Effect.void),
-                  Effect.catchDefect(() => Effect.void),
-                )
               return { output: result.content, path: result.path }
             }).pipe(
               Effect.flatMap((result) => {
                 const page = result.output.type === "text" ? result.output : undefined
                 // A script gets exact file text, so a line too large for a page fails its read instead.
-                if (page?.oversized && context.codemode)
+                if (page?.oversized)
                   return Effect.fail(new ToolFailure({ message: tooLarge(page.oversized, page.next) }))
                 return Effect.succeed({
                   output: toOutput(result.output),

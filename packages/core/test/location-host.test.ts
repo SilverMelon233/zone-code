@@ -4,9 +4,9 @@ import { makeGlobalNode, Node } from "@zonecode/util/effect/app-node"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
 import { Bus } from "@zonecode/core/bus"
-import { CodeModeApi } from "@zonecode/core/codemode/api"
 import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
+import { ThinkingSignature } from "@zonecode/core/session/thinking-signature"
 import { Watcher } from "@zonecode/core/filesystem/watcher"
 import { Instance } from "@zonecode/core/instance"
 import { Location } from "@zonecode/core/location"
@@ -19,18 +19,19 @@ import { testEffect } from "./lib/effect"
 
 const it = testEffect(Layer.empty)
 
-// CodeModeApi is a global every Location reaches but no host root below does: only Stage 1 builds it.
-function codeModeApi(build: (locations: LocationServiceMap.Interface) => Effect.Effect<void>) {
+// ThinkingSignature is a global every Location reaches but no host root below does: only Stage 1 builds it.
+function thinkingSignatureGlobal(build: (locations: LocationServiceMap.Interface) => Effect.Effect<void>) {
   const state = { acquired: 0, locations: undefined as LocationServiceMap.Interface | undefined }
-  const replacement = CodeModeApi.node.replace(
+  const stub = Layer.succeed(ThinkingSignature.Service, ThinkingSignature.Service.of({} as never))
+  const replacement = ThinkingSignature.node.replace(
     makeGlobalNode({
-      service: CodeModeApi.Service,
+      service: ThinkingSignature.Service,
       layer: Layer.unwrap(
         Effect.gen(function* () {
           state.acquired++
           state.locations = yield* LocationServiceMap.Service
           yield* build(state.locations)
-          return Layer.succeed(CodeModeApi.Service, CodeModeApi.unavailable)
+          return stub
         }),
       ),
       deps: [LocationServiceMap.node],
@@ -49,13 +50,13 @@ function codeModeApi(build: (locations: LocationServiceMap.Interface) => Effect.
 
 const locationAt = Effect.fn(function* () {
   const dir = yield* tmpdirScoped()
-  return Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+  return Location.Ref.make({ zone: "test", directory: AbsolutePath.make(dir.path) })
 })
 
 describe("location host", () => {
   it.live("does not build Location globals until a Location actually boots", () =>
     Effect.gen(function* () {
-      const api = codeModeApi(() => Effect.void)
+      const api = thinkingSignatureGlobal(() => Effect.void)
       yield* Layer.build(AppNodeBuilder.build(LayerNode.group([Database.node, Bus.node]), api.replacements))
       expect(api.state.acquired).toBe(0)
       yield* Layer.build(AppNodeBuilder.build(LocationServiceMap.node, api.replacements))
@@ -67,7 +68,7 @@ describe("location host", () => {
     Effect.gen(function* () {
       // Create temp directories before building the host so their cleanup runs after Locations close.
       const [first, second] = [yield* locationAt(), yield* locationAt()]
-      const api = codeModeApi(() => Effect.void)
+      const api = thinkingSignatureGlobal(() => Effect.void)
       const context = yield* Layer.build(AppNodeBuilder.build(LocationServiceMap.node, api.replacements))
       expect(api.state.acquired).toBe(0)
       const locations = Context.get(context, LocationServiceMap.Service)
@@ -95,16 +96,16 @@ describe("location host", () => {
       expect(() =>
         Instance.layer(ref, {
           host: { tag: Node.tags.values.global, context: Context.empty() },
-          replacements: [CodeModeApi.node.replace(Layer.succeed(CodeModeApi.Service, CodeModeApi.unavailable))],
+          replacements: [ThinkingSignature.node.replace(Layer.succeed(ThinkingSignature.Service, ThinkingSignature.Service.of({} as never)))],
         }),
-      ).toThrow("Cannot replace @zonecode/CodeModeApi in a child graph")
+      ).toThrow("Cannot replace @zonecode/ThinkingSignature in a child graph")
     }),
   )
 
   it.live("fails a synchronous Location boot from inside Stage 1 instead of deadlocking", () =>
     Effect.gen(function* () {
       const ref = yield* locationAt()
-      const api = codeModeApi((locations) =>
+      const api = thinkingSignatureGlobal((locations) =>
         Effect.scoped(locations.contextEffect(ref)).pipe(Effect.orDie, Effect.asVoid),
       )
       const context = yield* Layer.build(AppNodeBuilder.build(LocationServiceMap.node, api.replacements))
@@ -118,7 +119,7 @@ describe("location host", () => {
     Effect.gen(function* () {
       const ref = yield* locationAt()
       const result = yield* Deferred.make<AbsolutePath>()
-      const api = codeModeApi((locations) =>
+      const api = thinkingSignatureGlobal((locations) =>
         Effect.gen(function* () {
           yield* Effect.scoped(
             locations.contextEffect(ref).pipe(Effect.map((ctx) => Context.get(ctx, Location.Service).directory)),
@@ -145,7 +146,7 @@ describe("location host", () => {
   it.live("fails the host context when Stage 1 fails", () =>
     Effect.gen(function* () {
       const ref = yield* locationAt()
-      const api = codeModeApi(() => Effect.die(new Error("stage 1 broke")))
+      const api = thinkingSignatureGlobal(() => Effect.die(new Error("stage 1 broke")))
       const context = yield* Layer.build(AppNodeBuilder.build(LocationServiceMap.node, api.replacements))
       const locations = Context.get(context, LocationServiceMap.Service)
       const exit = yield* Effect.scoped(locations.contextEffect(ref)).pipe(Effect.exit)
@@ -160,7 +161,7 @@ describe("location host", () => {
   it.live("interrupts Location lookups cleanly after the host scope closes", () =>
     Effect.gen(function* () {
       const ref = yield* locationAt()
-      const api = codeModeApi(() => Effect.void)
+      const api = thinkingSignatureGlobal(() => Effect.void)
       const scope = yield* Scope.make()
       const context = yield* Layer.buildWithScope(
         AppNodeBuilder.build(LocationServiceMap.node, api.replacements),

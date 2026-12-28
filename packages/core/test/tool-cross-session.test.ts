@@ -8,7 +8,6 @@ import { Plugin } from "@zonecode/core/plugin"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
 import { PluginHost } from "@zonecode/core/plugin/host"
 import { Provider } from "@zonecode/core/provider"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionExecution } from "@zonecode/core/session/execution"
 import { SessionInbox } from "@zonecode/core/session/inbox"
@@ -17,61 +16,67 @@ import { CrossSessionTools } from "@zonecode/core/tool/plugin/cross-session"
 import { Document, Info } from "@zonecode/schema/config"
 import { ConfigExperimental } from "@zonecode/schema/config/experimental"
 import { Model } from "@zonecode/schema/model"
-import { Effect } from "effect"
-import fs from "fs"
-import os from "os"
-import path from "path"
+import { Effect, Layer } from "effect"
+import { Environment } from "@zonecode/core/environment/index"
+import { makeLocationNode } from "@zonecode/util/effect/app-node"
+import { ChildProcessSpawner } from "effect/process"
+import { CrossSpawnSpawner } from "@zonecode/util/cross-spawn-spawner"
 import { testEffect } from "./lib/effect"
 import { executeTool, toolIdentity } from "./lib/tool"
 import { makePluginTestLayer } from "./plugin/fixture"
+import { localWorkspaceConnector } from "./fixture/location"
 
-// Prompts need the session's directory to exist.
-const ref = Location.Ref.make({
-  directory: AbsolutePath.make(fs.mkdtempSync(path.join(os.tmpdir(), "cross-session-"))),
-})
+const localEnvironment = Environment.node.replace(
+  makeLocationNode({
+    service: Environment.Service,
+    layer: Layer.effect(
+      Environment.Service,
+      Effect.map(ChildProcessSpawner.ChildProcessSpawner, (spawner) => Environment.local(spawner)),
+    ),
+    deps: [CrossSpawnSpawner.node],
+  }),
+)
 
 const it = testEffect(
-  makePluginTestLayer(undefined, undefined, [SessionExecution.node.replace(SessionExecution.noopLayer)]),
+  makePluginTestLayer(undefined, undefined, [
+    SessionExecution.node.replace(SessionExecution.noopLayer),
+    localWorkspaceConnector,
+    localEnvironment,
+  ]),
 )
 
 const setup = Effect.gen(function* () {
   const agents = yield* Agent.Service
   const sessions = yield* Session.Service
   const registry = yield* Tool.Service
+  const location = yield* Location.Service
   yield* CrossSessionTools.Plugin.effect(yield* PluginHost.make(yield* Plugin.Service, "test"))
   yield* agents.transform((editor) => editor.update(Agent.defaultID, (agent) => void (agent.mode = "primary")))
-  const root = () => sessions.create({ location: ref })
+  const root = () => sessions.create({ zone: "test" })
   const child = (parentID: Session.ID) => sessions.create({ parentID })
-  // Runs a Code Mode call from `sessionID` and returns its result, or the error message it threw.
-  const run = (sessionID: Session.ID, code: string) =>
-    executeTool(registry, {
+  const run = (sessionID: Session.ID, tool: string, input: Record<string, unknown>) =>
+    Effect.map(executeTool(registry, {
       sessionID,
       ...toolIdentity,
-      call: {
-        type: "tool-call",
-        id: "call-cross-session",
-        name: "execute",
-        input: { code: `try { return await ${code} } catch (error) { return error.message }` },
-      },
-    }).pipe(
-      Effect.map(
-        (result) =>
-          (result.status === "completed" ? result.content : undefined)
-            ?.map((part) => (part.type === "text" ? part.text : ""))
-            .join("") ?? "",
-      ),
+      call: { type: "tool-call", id: "call-cross-session", name: tool, input },
+    }), (result) =>
+      result.status === "completed"
+        ? ((result.output as Record<string, unknown> | undefined) ?? JSON.parse(result.content?.[0]?.type === "text" ? result.content[0].text : "{}"))
+        : result.error?.message ?? "",
     )
-  return { root, child, run }
+  const call = (sessionID: Session.ID, route: string, input: Record<string, unknown> = {}) =>
+    run(sessionID, `zonecode_session_${route}`, input).pipe(Effect.map((value) => (typeof value === "string" ? value : JSON.stringify(value))))
+  return { root, child, run, call, ref: location }
 })
 
 describe("cross-session tools", () => {
   it.effect("create delivers its prompt with the calling session as the origin", () =>
     Effect.gen(function* () {
-      const { root, run } = yield* setup
+      const { root, call } = yield* setup
       const db = (yield* Database.Service).db
       const caller = yield* root()
-      const created = JSON.parse(yield* run(caller.id, `tools.zonecode.session.create({ prompt: "hi" })`))
-      expect(created.directory).toBe(ref.directory)
+      const created = JSON.parse(yield* call(caller.id, "create", { prompt: "hi" })) as { sessionID: Session.ID; directory: string }
+      expect(created.directory).toBe("/home/test")
       expect(yield* SessionInbox.list(db, created.sessionID)).toMatchObject([
         { payload: { metadata: { [CrossSessionTools.originKey]: { sessionID: caller.id } } } },
       ])
@@ -80,9 +85,9 @@ describe("cross-session tools", () => {
 
   it.effect("create refuses an agent that can't run a session", () =>
     Effect.gen(function* () {
-      const { root, run } = yield* setup
+      const { root, call } = yield* setup
       const caller = yield* root()
-      expect(yield* run(caller.id, `tools.zonecode.session.create({ agent: "compaction" })`)).toContain(
+      expect(yield* call(caller.id, "create", { agent: "compaction" })).toContain(
         "Agent compaction can't run a session.",
       )
     }),
@@ -90,12 +95,12 @@ describe("cross-session tools", () => {
 
   it.effect("prompt delivers to the caller itself and to a subagent", () =>
     Effect.gen(function* () {
-      const { root, child, run } = yield* setup
+      const { root, child, call } = yield* setup
       const db = (yield* Database.Service).db
       const caller = yield* root()
       const subagent = yield* child(caller.id)
       const prompt = (to: Session.ID) =>
-        run(caller.id, `tools.zonecode.session.prompt({ sessionID: "${to}", text: "hi" })`)
+        call(caller.id, "prompt", { sessionID: to, text: "hi" })
       expect(JSON.parse(yield* prompt(caller.id))).toEqual({ delivered: true })
       expect(yield* SessionInbox.list(db, caller.id)).toMatchObject([
         { payload: { metadata: { [CrossSessionTools.originKey]: { sessionID: caller.id } } } },
@@ -106,12 +111,12 @@ describe("cross-session tools", () => {
 
   it.effect("prompt from a subagent reaches its parent and another top-level session", () =>
     Effect.gen(function* () {
-      const { root, child, run } = yield* setup
+      const { root, child, call } = yield* setup
       const parent = yield* root()
       const other = yield* root()
       const subagent = yield* child(parent.id)
       const prompt = (to: Session.ID) =>
-        run(subagent.id, `tools.zonecode.session.prompt({ sessionID: "${to}", text: "hi" })`)
+        call(subagent.id, "prompt", { sessionID: to, text: "hi" })
       expect(JSON.parse(yield* prompt(parent.id))).toEqual({ delivered: true })
       expect(JSON.parse(yield* prompt(other.id))).toEqual({ delivered: true })
     }),
@@ -119,12 +124,12 @@ describe("cross-session tools", () => {
 
   it.effect("refuses a subagent caller at the subagent depth limit", () =>
     Effect.gen(function* () {
-      const { root, child, run } = yield* setup
+      const { root, child, call } = yield* setup
       const config = yield* Config.Test
       const subagent = yield* child((yield* root()).id)
       const nested = yield* child(subagent.id)
-      const create = (id: Session.ID) => run(id, `tools.zonecode.session.create({})`)
-      expect(JSON.parse(yield* create(subagent.id))).toMatchObject({ directory: ref.directory })
+      const create = (id: Session.ID) => call(id, "create", {})
+      expect(JSON.parse(yield* create(subagent.id))).toMatchObject({ directory: "/home/test" })
       expect(yield* create(nested.id)).toContain(
         "Subagent depth limit reached (2), so this session can't reach other sessions.",
       )

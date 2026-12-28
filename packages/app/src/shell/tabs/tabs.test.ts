@@ -59,7 +59,7 @@ describe("tab migration", () => {
   })
 
   test("encodes only canonical tabs and preserves drafts", () => {
-    const draft: Tab = { type: "draft", server, draftID: "draft", directory: "/project", branch: "main" }
+    const draft: Tab = { type: "draft", server, draftID: "draft", zone: "project", directory: "/project", branch: "main" }
 
     const tabs = decodeTabs([
       { ...sessionTab("root"), routeSessionId: "root", routeParentId: "stale", legacy: true },
@@ -76,7 +76,7 @@ describe("tab migration", () => {
       Schema.decodeUnknownSync(Persistence.withInitial(TabStorage.Closed, []))([
         { tab: sessionTab("a"), index: 1 },
         { tab: sessionTab("b"), index: -1 },
-        { tab: { type: "draft", server, draftID: "d", directory: "/project" }, index: 0 },
+        { tab: { type: "draft", server, draftID: "d", zone: "project", directory: "/project" }, index: 0 },
         null,
       ]),
     ).toEqual([{ tab: sessionTab("a"), index: 1 }])
@@ -126,7 +126,7 @@ test("finds open root and routed session tabs", () => {
 
 test("a tab owns the route that shows it, including its child session, whichever tab was remembered", () => {
   const tab = { ...sessionTab("root"), routeSessionId: "child" }
-  const draft: Tab = { type: "draft", draftID: "draft", server, directory: "/project" }
+  const draft: Tab = { type: "draft", draftID: "draft", server, zone: "project", directory: "/project" }
 
   expect(tabMatchesRoute(tab, { type: "session", server, sessionId: "root" })).toBe(true)
   expect(tabMatchesRoute(tab, { type: "session", server, sessionId: "child" })).toBe(true)
@@ -198,7 +198,7 @@ describe("closed tab stack", () => {
   })
 
   test("ignores draft tabs", () => {
-    const draft: Tab = { type: "draft", draftID: "d1", server, directory: "/tmp" }
+    const draft: Tab = { type: "draft", draftID: "d1", server, zone: "tmp", directory: "/tmp" }
 
     expect(pushClosedTab([], draft, 0)).toEqual([])
   })

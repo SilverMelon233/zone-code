@@ -1,7 +1,7 @@
 import { expect } from "bun:test"
 import fs from "fs/promises"
 import { Effect } from "effect"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
@@ -24,19 +24,19 @@ it.live("lists no forms for a Session whose Location is not live, and pending fo
         )
         return { status: response.status, body: await response.json() }
       })
-    const create = (directory: string) =>
-      request("/api/session", { location: { directory } }).pipe(
+    const create = (zone: string) =>
+      request("/api/session", { zone }).pipe(
         Effect.map((response) => (response.body as { data: { id: string } }).data.id),
       )
 
     // A subagent whose worktree was deleted must not boot or 404.
     const deleted = yield* tmpdirScoped()
-    const orphan = yield* create(deleted.path)
+    const orphan = yield* create(deleted.zone)
     yield* Effect.promise(() => fs.rm(deleted.path, { recursive: true, force: true }))
     expect(yield* request(`/api/session/${orphan}/form`)).toEqual({ status: 200, body: { data: [] } })
 
     const directory = yield* tmpdirScoped()
-    const live = yield* create(directory.path)
+    const live = yield* create(directory.zone)
     const created = yield* request(`/api/session/${live}/form`, {
       title: "Pick one",
       fields: [{ key: "answer", type: "string" }],

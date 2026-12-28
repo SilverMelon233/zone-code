@@ -14,11 +14,6 @@ import { testEffect } from "../lib/effect"
 
 const it = testEffect(Layer.empty)
 
-function inFixture(root: string, target: string) {
-  const relative = path.relative(root, target)
-  return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
-}
-
 function discoverWith(
   root: string,
   directory: string,
@@ -41,8 +36,7 @@ function discoverWith(
         Layer.succeed(
           Location.Service,
           Location.Service.of(
-            location(
-              { directory: AbsolutePath.make(directory) },
+            location({ zone: "test", directory: AbsolutePath.make(directory) },
               { projectDirectory: AbsolutePath.make(projectDirectory) },
             ),
           ),
@@ -53,7 +47,7 @@ function discoverWith(
 }
 
 describe("ConfigDiscovery.discover", () => {
-  it.live("skips resolve and stat calls for absent ancestor candidates while keeping watch paths", () =>
+  it.live("does not walk ancestor directories for configuration", () =>
     Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
       Effect.flatMap((tmp) =>
         Effect.gen(function* () {
@@ -65,63 +59,20 @@ describe("ConfigDiscovery.discover", () => {
             await fs.mkdir(nested, { recursive: true })
             await fs.writeFile(path.join(nested, "zonecode.json"), "{}")
           })
-
           const resolved: string[] = []
-          const dirChecks: string[] = []
           const sources = yield* discoverWith(root, nested, ancestor, (base) => ({
             resolve: (input) => {
               resolved.push(input)
               return base.resolve(input)
             },
-            isDir: (input) => {
-              dirChecks.push(input)
-              return base.isDir(input)
-            },
           }))
-
-          const ws = path.join(root, "ws")
-          const fixtureResolved = resolved.filter((item) => inFixture(ws, item))
-          expect(fixtureResolved).not.toContain(path.join(nested, "zonecode.jsonc"))
-          expect(fixtureResolved).not.toContain(path.join(nested, ".zonecode"))
-          expect(fixtureResolved).not.toContain(path.join(ancestor, "zonecode.json"))
-          expect(fixtureResolved).toContain(path.join(nested, "zonecode.json"))
-          expect(fixtureResolved).toContain(path.join(ancestor, ".zonecode"))
-
-          expect(dirChecks.filter((item) => inFixture(ws, item))).toEqual([path.join(ancestor, ".zonecode")])
-
-          const wsDirect = sources.direct.filter((item) => inFixture(ws, item))
-          expect(wsDirect).toContain(AbsolutePath.make(path.join(nested, "zonecode.jsonc")))
-          expect(wsDirect).toContain(AbsolutePath.make(path.join(nested, "zonecode.json")))
-          const wsProject = sources.project.filter((entry) => inFixture(ws, entry.path))
-          expect(wsProject).toContainEqual({ path: AbsolutePath.make(path.join(ancestor, ".zonecode")), present: true })
-          expect(wsProject).toContainEqual({ path: AbsolutePath.make(path.join(nested, ".zonecode")), present: false })
-        }),
-      ),
-    ),
-  )
-
-  it.live("falls back to direct candidate probes when listing an ancestor directory is denied", () =>
-    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
-      Effect.flatMap((tmp) =>
-        Effect.gen(function* () {
-          const root = yield* Effect.promise(() => fs.realpath(tmp.path))
-          const guarded = path.join(root, "guarded")
-          const project = path.join(guarded, "project")
-          yield* Effect.promise(async () => {
-            await fs.mkdir(path.join(guarded, ".zonecode"), { recursive: true })
-            await fs.mkdir(project, { recursive: true })
-          })
-
-          const sources = yield* discoverWith(root, project, project, (base) => ({
-            readDirectory: (target, options) =>
-              target === guarded
-                ? base.readDirectory(path.join(target, "unreadable-missing"), options)
-                : base.readDirectory(target, options),
-          }))
+          expect(resolved).toContain(path.join(nested, "zonecode.json"))
+          expect(resolved).not.toContain(path.join(ancestor, ".zonecode"))
           expect(sources.project).toContainEqual({
-            path: AbsolutePath.make(path.join(guarded, ".zonecode")),
-            present: true,
+            path: AbsolutePath.make(path.join(nested, ".zonecode")),
+            present: false,
           })
+          expect(sources.project.some((entry) => entry.path === AbsolutePath.make(path.join(ancestor, ".zonecode")))).toBe(false)
         }),
       ),
     ),
