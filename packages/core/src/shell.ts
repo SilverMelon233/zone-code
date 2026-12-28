@@ -435,7 +435,7 @@ const layer = () =>
       const config = yield* Config.Service
       // Command fibers belong to the Location: closing it interrupts them, which releases (kills) their processes.
       const runFork = yield* FiberSet.makeRuntime()
-      const outputDir = path.join(global.data, DIRECTORY, location.project.id)
+      const outputDir = path.join(global.data, DIRECTORY, location.zone)
       // Sweep expired remote output files on spawn, at most hourly per target directory.
       const sweptRemoteDirs = new Map<string, number>()
       const scheduleRemoteSweep = (target: Environment.Interface, storagePath: string) => {
@@ -658,7 +658,7 @@ const layer = () =>
         const args = ShellSelect.args(invocation.shell, invocation.command)
         const storagePath = target.local
           ? path.join(outputDir, `${id}.out`)
-          : yield* ShellCapture.remoteStoragePath(target, invocation.cwd, location.project.id, id)
+          : yield* ShellCapture.remoteStoragePath(target, invocation.cwd, location.zone, id)
         // Created per command on local hosts: the directory can be removed while the Location stays open.
         if (target.local) {
           yield* fs

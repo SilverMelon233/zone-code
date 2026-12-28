@@ -117,7 +117,7 @@ export function createSessionRequestModel() {
     const id = params.id
 
     const enabled = settings.permissions.autoApproves(
-      projectSettingsKey(serverSDK.scope, id ? data.session.get(id)?.projectID : undefined),
+      projectSettingsKey(serverSDK.scope, id ? data.session.get(id)?.zone.zone : undefined),
     )
 
     return sessionPermissionRequest(

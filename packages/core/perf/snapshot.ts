@@ -243,8 +243,6 @@ export async function session(snapshots: "on" | "off", ttft: number) {
   const { Agent } = await import("../src/agent")
   const { Bus } = await import("../src/bus")
   const { Database } = await import("../src/database/database")
-  const { Project } = await import("../src/project")
-  const { ProjectTable } = await import("../src/project/sql")
   const { Session } = await import("../src/session")
   const { SessionMessage } = await import("../src/session/message")
   const { SessionProjector } = await import("../src/session/projector")
@@ -281,13 +279,8 @@ export async function session(snapshots: "on" | "off", ttft: number) {
       const llm = yield* TestLLM.Test
       const sessionID = Session.ID.create()
       yield* db
-        .insert(ProjectTable)
-        .values({ id: Project.ID.global, worktree: AbsolutePath.make(state.dir), sandboxes: [] })
-        .onConflictDoNothing()
-        .run()
-      yield* db
         .insert(SessionTable)
-        .values({ id: sessionID, project_id: Project.ID.global, slug: "bench", directory: state.dir, version: "bench" })
+        .values({ id: sessionID,  slug: "bench", directory: state.dir, version: "bench" })
         .run()
       const steps = yield* SessionStep.make
       let edits = 0

@@ -61,7 +61,7 @@ it.live("resumes a running video job in ServerProcess.start with the route servi
     const options = {
       app: { version: "test" },
       database: { path: database },
-      config: { directory, project: false },
+      config: { directory, location: false },
       models: { fetch: false },
       fs: { filewatcher: false },
     }

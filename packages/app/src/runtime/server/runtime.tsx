@@ -329,10 +329,8 @@ function createServerController(
     untrack(() => projects.migrate(legacy.flatMap((directory) => forDirectory(directory)?.id ?? [])))
   })
 
-  // Resolving a directory registers its project on the server; the list then reloads to include it, and the
-  // project becomes this client's last used one.
-  function add(zone: string, directory = `/home/${zone}`) {
-    // Every project must be a zone: zonecode's own filesystem is never a project.
+  // Every zone is its own project-shaped view; adding means creating the zone through zone-daemon.
+  function add(zone: string, _directory = `/home/${zone}`) {
     if (!zone) {
       showToast({
         variant: "error",

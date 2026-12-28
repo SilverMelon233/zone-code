@@ -138,7 +138,7 @@ export const { use: usePins, provider: PinsProvider } = createSimpleContext({
 
       const value = sessionStatus(ctx, ref.sessionId, {
         root: true,
-        autoApprove: settings.permissions.autoApproves(projectSettingsKey(ctx.sdk.scope, info?.projectID)),
+        autoApprove: settings.permissions.autoApproves(projectSettingsKey(ctx.sdk.scope, info?.zone.zone)),
         snapshot: info,
       })
 

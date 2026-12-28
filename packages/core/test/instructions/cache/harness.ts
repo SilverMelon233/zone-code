@@ -10,8 +10,6 @@ import { LayerNodePlatform } from "@zonecode/core/effect/app-node-platform"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Bus } from "@zonecode/core/bus"
 import { Permission } from "@zonecode/core/permission"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { Form } from "@zonecode/core/form"
 import { Job } from "@zonecode/core/job"
 import { AbsolutePath } from "@zonecode/core/schema"
@@ -220,7 +218,7 @@ export class App {
           .insert(SessionTable)
           .values({
             id,
-            project_id: Project.ID.global,
+            
             slug: id,
             directory: "/project",
             title: "cache",
@@ -378,8 +376,8 @@ export class App {
   async audit(sessionID: Session.ID, request: LLMRequest) {
     return this.run(
       Effect.gen(function* () {
-        const context = yield* SessionContext.Service
         const { db } = yield* Database.Service
+        const context = yield* SessionContext.Service
         const selected = yield* context.select(sessionID)
         const observed = yield* Instructions.read(selected.instructions)
         const issues: Array<{ readonly name: string; readonly detail: string }> = []
@@ -528,7 +526,6 @@ export class App {
     const world = this.world
     await this.run(
       Effect.gen(function* () {
-        const { db } = yield* Database.Service
         const agentService = yield* Agent.Service
         const models = yield* Model.Service
         const hooks = yield* PluginHooks.Service
@@ -578,12 +575,6 @@ export class App {
             agent.instructions = "Review the change for correctness before anything else."
           })
         })
-        yield* db
-          .insert(ProjectTable)
-          .values({ id: Project.ID.global, worktree: directory, sandboxes: [] })
-          .onConflictDoNothing()
-          .run()
-          .pipe(Effect.orDie)
       }),
     )
     await this.sync()

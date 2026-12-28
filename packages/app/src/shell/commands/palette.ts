@@ -469,7 +469,7 @@ export function createAllServerSessionEntries(props?: { includeArchived?: boolea
         : entries.map((entry) => ({
             ...entry,
             description: entry.description
-              ? language.t("palette.session.location", { project: entry.description, server: tag })
+              ? language.t("palette.session.location", { zone: entry.description, server: tag })
               : tag,
           }))
 

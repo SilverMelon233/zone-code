@@ -37,7 +37,6 @@ import { useProjectNavigation } from "@/shell/project-navigation"
 import { tabKey, useTabs } from "@/shell/tabs/tabs"
 import { useSettingsSurface } from "@/settings/surface"
 import { pathKey } from "@/workspaces/path-key"
-import { isProjectDirectory } from "@/workspaces/paths"
 import { sessionHref } from "@/shell/routes/session"
 import { showToast } from "@/shell/notifications/toast"
 import { sessionTitle } from "./title"
@@ -135,11 +134,11 @@ export function SessionLocation(props: {
       : props.project,
   )
 
-  const projectName = createMemo(() =>
+  const zoneName = createMemo(() =>
     displayName(project() ?? { worktree: props.directory ?? props.project?.worktree ?? "" }),
   )
 
-  const label = createMemo(() => projectName())
+  const label = createMemo(() => zoneName())
 
   // Revealing a path only makes sense on the machine the app runs on.
   const canReveal = () =>
@@ -216,7 +215,7 @@ export function SessionLocation(props: {
             <ProjectAvatar
               class="shrink-0"
               aria-hidden="true"
-              fallback={projectName()}
+              fallback={zoneName()}
               src={getProjectAvatarSource(project()?.id, project()?.icon)}
               variant={getProjectAvatarVariant(project()?.icon?.color)}
               generated={getProjectAvatarGenerated(
@@ -224,7 +223,7 @@ export function SessionLocation(props: {
               )}
             />
             <bdi dir="auto" data-slot="session-location-project" class="session-location-label min-w-0 truncate">
-              {projectName()}
+              {zoneName()}
             </bdi>
           </Menu.Trigger>
         </Tooltip>
@@ -232,13 +231,13 @@ export function SessionLocation(props: {
           <Menu.Content
             data-slot="session-location-card"
             class="w-[320px] max-w-[calc(100vw-16px)]"
-            aria-label={projectName()}
+            aria-label={zoneName()}
           >
             <Menu.Item class="min-w-0" disabled={!project()} onSelect={openProject}>
               <ProjectAvatar
                 class="shrink-0"
                 aria-hidden="true"
-                fallback={projectName()}
+                fallback={zoneName()}
                 src={getProjectAvatarSource(project()?.id, project()?.icon)}
                 variant={getProjectAvatarVariant(project()?.icon?.color)}
                 generated={getProjectAvatarGenerated(
@@ -246,7 +245,7 @@ export function SessionLocation(props: {
                 )}
               />
               <bdi dir="auto" class="min-w-0 truncate font-[530]">
-                {projectName()}
+                {zoneName()}
               </bdi>
             </Menu.Item>
             <Show when={props.context}>
@@ -505,11 +504,7 @@ export function SessionIdentityHeader(props: { sessionID: string; session?: Sess
     if (!value) return undefined
     const key = pathKey(value)
 
-    return (
-      projects.find(
-        (item) => pathKey(item.worktree) === key || item.sandboxes?.some((sandbox) => pathKey(sandbox) === key),
-      ) ?? server.ctx.sync.data.project.find((item) => isProjectDirectory(item, value))
-    )
+    return projects.find((item) => pathKey(item.worktree) === key)
   })
 
   const zone = createMemo(

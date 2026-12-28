@@ -8,7 +8,6 @@ import { Config } from "@zonecode/core/config"
 import { Location } from "@zonecode/core/location"
 import { Model } from "@zonecode/core/model"
 import { WarmingPlugin } from "@zonecode/core/plugin/warming"
-import { Project } from "@zonecode/core/project"
 import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
@@ -24,7 +23,6 @@ const model = Model.Info.default(Provider.ID.make("test"), Model.ID.make("test-m
 
 const session = Session.Info.make({
   id: sessionID,
-  projectID: Project.ID.global,
   cost: Money.USD.zero,
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
   time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
@@ -173,7 +171,6 @@ const run = Effect.fnUntraced(function* (
         data: {
           sessionID,
           zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make(to) }),
-          projectID: Project.ID.global,
         },
       }),
     )

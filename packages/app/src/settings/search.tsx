@@ -97,7 +97,7 @@ export function SettingsSearch() {
 
     if (!item.server || servers().length > 1) return item.owner
 
-    return item.projectName ?? ""
+    return item.zoneName ?? ""
   }
 
   const expanded = () => search.active() && (!state.narrow || search.expanded())

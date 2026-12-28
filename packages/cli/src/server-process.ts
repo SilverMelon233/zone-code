@@ -65,8 +65,8 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
           },
           config: {
             directory: process.env.ZONECODE_CONFIG_DIR,
-            project: !truthy(
-              process.env.ZONECODE_CONFIG_PROJECT_DISABLE ?? process.env.ZONECODE_DISABLE_PROJECT_CONFIG,
+            location: !truthy(
+              process.env.ZONECODE_CONFIG_LOCATION_DISABLE ?? process.env.ZONECODE_DISABLE_LOCATION_CONFIG,
             ),
             // Config reads .claude only for skills; CLAUDE.md is gated under instructions.
             claude: !(

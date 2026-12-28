@@ -9,7 +9,6 @@ import { Context, Effect, FiberHandle, FiberMap, Layer, Option, PubSub, Ref, Sch
 import { Directory, Document, Info, type Patch, type Entry, Event } from "@zonecode/schema/config"
 import { App } from "./app.js"
 import { Credential } from "./credential.js"
-import { FlagResolve } from "./flag/resolve.js"
 import { Bus } from "./bus.js"
 import { Watcher } from "./filesystem/watcher.js"
 import { FSUtil } from "@zonecode/util/fs-util"
@@ -77,7 +76,7 @@ export interface Interface {
 }
 
 export const Options = Schema.Struct({
-  project: Schema.optional(Schema.Boolean),
+  location: Schema.optional(Schema.Boolean),
   // false skips the system and global config dirs, ~/.claude, and ~/.agents;
   // wellknown, file, and content entries still load.
   global: Schema.optional(Schema.Boolean),
@@ -155,8 +154,6 @@ export const layer = (options?: Options) =>
       const globalService = yield* Global.Service
       const wellknown = yield* WellKnown.Service
       const processes = yield* AppProcess.Service
-      const app = yield* App.Service
-      const overrides = yield* FlagResolve.Overrides
       const integrations = new Map<string, ConfigIntegration.Document>()
       // Integrations set their documents from outside this layer, so their reloads run with its services.
       const context = yield* Effect.context<FSUtil.Service | Global.Service | Location.Service>()
@@ -401,8 +398,8 @@ export const layer = (options?: Options) =>
         const globalSupplementary = sources.global
           ? yield* loadDirectory(sources.global, references).pipe(Effect.orDie)
           : []
-        const projectSupplementary = yield* Effect.forEach(
-          sources.project.filter((root) => root.present),
+        const locationSupplementary = yield* Effect.forEach(
+          sources.location.filter((root) => root.present),
           (root) => loadDirectory(root.path, references),
         ).pipe(
           Effect.orDie,
@@ -436,25 +433,14 @@ export const layer = (options?: Options) =>
           ...globalSupplementary,
           ...explicit,
           ...direct,
-          ...projectSupplementary,
+          ...locationSupplementary,
         ]
         const above = [...content, ...managedSettings]
-        // Config can't read the Flag service, which reads Config, so it resolves project_overlay from everything but
-        // the overlay itself.
-        const overlay = FlagResolve.resolve({ entries: [...below, ...above], channel: app.channel, overrides })
-          .project_overlay.enabled
-          ? yield* ConfigDiscovery.overlay(options)
-          : undefined
-        const effective = overlay ? { ...sources, project: [...sources.project, overlay] } : sources
         return {
           integrationResults: new Map(integrated.map((result) => [result.document.integrationID, result])),
-          configs: [
-            ...below,
-            ...(overlay?.present ? yield* loadDirectory(overlay.path, references).pipe(Effect.orDie) : []),
-            ...above,
-          ],
-          sources: effective,
-          isInput: yield* ConfigWatch.inputs(effective, references),
+          configs: [...below, ...above],
+          sources,
+          isInput: yield* ConfigWatch.inputs(sources, references),
         }
       })
 

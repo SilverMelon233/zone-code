@@ -6,7 +6,6 @@ import { Content } from "./tool.js"
 import { Credential } from "./credential.js"
 import { Location } from "./location.js"
 import { Model } from "./model.js"
-import { Project } from "./project.js"
 import { Attachment, Prompt } from "./prompt.js"
 import { DateTimeUtcFromMillis, PositiveInt, RelativePath, statics } from "./schema.js"
 import { ascending } from "./identifier.js"
@@ -64,12 +63,8 @@ export const LocationSwitched = Schema.Struct({
   ...Base,
   type: Schema.tag("location-switched"),
   zone: Location.Ref,
-  projectID: Project.ID.pipe(optional),
-  subpath: RelativePath.pipe(optional),
   previous: Schema.Struct({
     zone: Location.Ref,
-    projectID: Project.ID.pipe(optional),
-    subpath: RelativePath.pipe(optional),
   }).pipe(optional),
 }).annotate({ identifier: "Session.Message.LocationSwitched" })
 

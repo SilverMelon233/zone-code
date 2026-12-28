@@ -46,7 +46,6 @@ import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Permission } from "@zonecode/core/permission"
-import { Project } from "@zonecode/core/project"
 import { Reference } from "@zonecode/core/reference"
 import { Rpc } from "@zonecode/core/rpc"
 import { Watcher } from "@zonecode/core/filesystem/watcher"
@@ -97,11 +96,6 @@ const sessionLocationLayer = Layer.succeed(
   Location.Service.of({
     directory: AbsolutePath.make("/home/test"),
     zone: "test",
-    project: {
-      id: Project.ID.global,
-      directory: AbsolutePath.make("/home/test"),
-      canonical: AbsolutePath.make("/home/test"),
-    },
   }),
 )
 

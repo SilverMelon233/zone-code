@@ -26,7 +26,7 @@ export function mergeWorkspaceSessionInventory(server: readonly SessionInfo[], c
 }
 
 export function isProjectDirectory(project: WorkspaceProject | undefined, directory: string) {
-  if (!project || project.id === "global") return false
+  if (!project) return false
 
   return [project.worktree, ...(project.sandboxes ?? [])].some((root) => containsDirectory(root, directory))
 }

@@ -69,10 +69,10 @@ export function createServerProjects(input: {
     last() {
       return input.store.lastProjectID[input.scope()]
     },
-    touch(projectID: string) {
+    touch(zoneID: string) {
       batch(() => {
-        input.setStore("lastProjectID", input.scope(), projectID)
-        use([projectID])
+        input.setStore("lastProjectID", input.scope(), zoneID)
+        use([zoneID])
       })
     },
     used,

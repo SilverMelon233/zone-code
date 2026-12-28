@@ -16,8 +16,6 @@ import { Location } from "@zonecode/schema/location"
 import { SessionEvent } from "@zonecode/core/session/event"
 import { Model } from "@zonecode/core/model"
 import { Provider } from "@zonecode/core/provider"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionMessage } from "@zonecode/core/session/message"
@@ -161,16 +159,10 @@ const messageID = SessionMessage.ID.create()
 const setup = Effect.gen(function* () {
   const { db } = yield* Database.Service
   yield* db
-    .insert(ProjectTable)
-    .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-    .onConflictDoNothing()
-    .run()
-    .pipe(Effect.orDie)
-  yield* db
     .insert(SessionTable)
     .values({
       id: sessionID,
-      project_id: Project.ID.global,
+      
       slug: "test",
       directory: "/project",
       title: "test",
@@ -264,7 +256,7 @@ const forkInlineParent = Effect.fnUntraced(function* (id: string, directory: str
   const zone = directory === mediaDirectory ? "mediatest" : directory === plainDirectory ? "plaintest" : "brokentest"
   yield* db
     .insert(SessionTable)
-    .values({ id: parentID, project_id: Project.ID.global, workspace_id: `zone:${zone}` as any, slug: id, directory, title: id, version: "test" })
+    .values({ id: parentID,  workspace_id: `zone:${zone}` as any, slug: id, directory, title: id, version: "test" })
     .run()
     .pipe(Effect.orDie)
   yield* db
@@ -593,7 +585,7 @@ describe("Session.prompt", () => {
         .insert(SessionTable)
         .values({
           id: mediaSessionID,
-          project_id: Project.ID.global,
+          
           workspace_id: "zone:mediatest" as any,
           slug: "media",
           directory: mediaDirectory,
@@ -1230,7 +1222,7 @@ describe("Session.prompt", () => {
         .insert(SessionTable)
         .values({
           id: other,
-          project_id: Project.ID.global,
+          
           slug: "other",
           directory: "/project",
           title: "other",

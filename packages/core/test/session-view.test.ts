@@ -4,10 +4,6 @@ import { Bus } from "@zonecode/core/bus"
 import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { EventTable } from "@zonecode/core/event/sql"
-import { Location } from "@zonecode/core/location"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionEvent } from "@zonecode/core/session/event"
 import { SessionExecution } from "@zonecode/core/session/execution"
@@ -19,7 +15,6 @@ import { DateTime, Effect, Layer } from "effect"
 import { asc, eq } from "drizzle-orm"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
-import { globalProjectNode } from "./lib/project"
 import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 const it = testEffect(
@@ -27,10 +22,8 @@ const it = testEffect(
     LayerNode.group([Database.node, Bus.node, SessionProjector.node, SessionStore.node, Session.node]),
     [
       Bus.node.replace(Bus.configured({ persist: true })),
-      Project.node.replace(globalProjectNode),
       SessionExecution.node.replace(SessionExecution.noopLayer), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
-const location = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") })
 
 describe("Session.view", () => {
   it.effect("copies the latest idle time without changing session recency", () =>
@@ -194,14 +187,8 @@ describe("Session.view", () => {
           Bus.node.replace(Bus.configured({ persist: true })), memoryWorkspaceNode, memoryWorkspaceProviderNode ])
 
       yield* Effect.gen(function* () {
-        const db = (yield* Database.Service).db
         const targetBus = yield* Bus.Service
         const store = yield* SessionStore.Service
-        yield* db
-          .insert(ProjectTable)
-          .values({ id: Project.ID.global, worktree: location.directory, sandboxes: [] })
-          .run()
-          .pipe(Effect.orDie)
         yield* Effect.forEach(serialized, (event) => targetBus.replay(event), { discard: true })
 
         const replayed = yield* store.get(created.id)

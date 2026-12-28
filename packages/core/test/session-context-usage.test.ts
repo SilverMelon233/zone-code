@@ -5,8 +5,6 @@ import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { Instructions } from "@zonecode/core/instructions/index"
 import { Location } from "@zonecode/core/location"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { BlobStore } from "@zonecode/core/blob-store"
 import { SessionBlob } from "@zonecode/core/session/blob"
@@ -32,7 +30,6 @@ import { DateTime, Effect, Layer, Schema } from "effect"
 import { testEffect } from "./lib/effect"
 
 const directory = AbsolutePath.make("/project")
-const project = { id: Project.ID.global, directory, canonical: directory }
 const itDb = testEffect(AppNodeBuilder.build(LayerNode.group([Database.node])))
 const sid = (name: string) => SessionSchema.ID.make(`ses_${name}`)
 const mid = (name: string) => SessionMessage.ID.make(`msg_${name}`)
@@ -47,16 +44,10 @@ const mockGlobal = Layer.succeed(Global.Service, {
 const seedSession = (db: Database.Interface["db"], id: SessionSchema.ID) =>
   Effect.gen(function* () {
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: directory, sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-      .pipe(Effect.orDie)
-    yield* db
       .insert(SessionTable)
       .values({
         id,
-        project_id: Project.ID.global,
+        
         slug: id,
         directory: "/project",
         title: id,
@@ -403,7 +394,7 @@ describe("SessionContextUsage", () => {
         })
         const env = Layer.mergeAll(
           mockCtx,
-          Layer.succeed(Location.Service, Location.Service.of({ zone: undefined as never, directory, project })),
+          Layer.succeed(Location.Service, Location.Service.of({ zone: undefined as never, directory })),
           mockGlobal,
         )
 

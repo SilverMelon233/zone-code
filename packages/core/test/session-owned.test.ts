@@ -4,7 +4,6 @@ import { Cause, Context, DateTime, Deferred, Effect, Exit, Fiber, Layer, Scope }
 import { Agent } from "@zonecode/schema/agent"
 import { Model } from "@zonecode/schema/model"
 import { Money } from "@zonecode/schema/money"
-import { Project } from "@zonecode/schema/project"
 import { Provider } from "@zonecode/schema/provider"
 import { ID, Info, Output } from "@zonecode/schema/shell"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
@@ -18,7 +17,6 @@ import { Instance } from "../src/instance/service.js"
 import { Location } from "../src/location.js"
 import { Plugin } from "../src/plugin.js"
 import { PluginHooks } from "../src/plugin/hooks.js"
-import { ProjectTable } from "../src/project/sql.js"
 import { AbsolutePath, RelativePath } from "../src/schema.js"
 import { InboxConflictError, NotFoundError, PromptConflictError } from "../src/session/error.js"
 import { SessionEvent } from "../src/session/event.js"
@@ -66,16 +64,9 @@ const setup = Effect.fnUntraced(function* (options?: {
   const database = yield* Database.Service
   const bus = yield* Bus.Service
   const store = yield* SessionStore.Service
-  yield* database.db
-    .insert(ProjectTable)
-    .values({ id: Project.ID.global, worktree: source.directory, sandboxes: [] })
-    .run()
-    .pipe(Effect.orDie)
   yield* Effect.forEach([sessionID, otherID], (id) =>
     bus.publish(SessionEvent.Created, {
-      sessionID: id,
-      projectID: Project.ID.global,
-      zone: source,
+      sessionID: id,      zone: source,
       slug: "owned",
       title: "Owned session",
       version: "test",
@@ -343,8 +334,6 @@ describe("Session-owned handles", () => {
       yield* fixture.bus.publish(SessionEvent.Moved, {
         sessionID,
         zone: destination,
-        projectID: Project.ID.global,
-        subpath: RelativePath.make("moved"),
       })
 
       expect((yield* get).zone).toEqual(destination)
@@ -594,8 +583,6 @@ describe("Session-owned handles", () => {
       yield* fixture.bus.publish(SessionEvent.Moved, {
         sessionID,
         zone: destination,
-        projectID: Project.ID.global,
-        subpath: RelativePath.make("moved"),
       })
 
       yield* handle.revert.stage({ messageID: boundary.id })

@@ -4,7 +4,6 @@ import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, sql, type SQL } 
 import { Context, DateTime, Effect, Layer, Schema } from "effect"
 import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { optional } from "@zonecode/schema/schema"
-import { Project } from "@zonecode/schema/project"
 import { Session } from "@zonecode/schema/session"
 import type { Tool } from "@zonecode/schema/tool"
 import { Database } from "../database/database.js"
@@ -130,8 +129,6 @@ export type ReadOutput = typeof ReadOutput.Type
 
 interface SearchInput {
   readonly query?: string
-  /** Only sessions in this project. Ignored when `sessionID` or `directory` is set. */
-  readonly projectID?: Project.ID
   readonly sessionID?: Session.ID
   readonly directory?: string
   readonly subagents?: boolean
@@ -193,7 +190,6 @@ const listSessions = Effect.fnUntraced(function* (
   const offset = Math.max(0, input.offset ?? 0)
   const conditions = sessionConditions({
     sessionID: input.sessionID,
-    projectID: input.sessionID || input.directory ? undefined : input.projectID,
     directory: input.directory,
     subagents: input.sessionID ? true : (input.subagents ?? false),
   })
@@ -228,7 +224,6 @@ const searchSessions = Effect.fnUntraced(function* (
   const hitLimit = Math.min(400, Math.max(100, limit * 20))
   const filters = sessionConditions({
     sessionID: input.sessionID,
-    projectID: input.sessionID || input.directory ? undefined : input.projectID,
     directory: input.directory,
     subagents: input.sessionID ? true : (input.subagents ?? true),
   })
@@ -666,13 +661,11 @@ function parseIsoDate(value: string, bound: "start" | "end") {
 
 function sessionConditions(input: {
   readonly sessionID?: Session.ID
-  readonly projectID?: Project.ID
   readonly directory?: string
   readonly subagents: boolean
 }) {
   const conditions: SQL[] = []
   if (input.sessionID) conditions.push(eq(SessionTable.id, input.sessionID))
-  if (input.projectID) conditions.push(eq(SessionTable.project_id, input.projectID))
   if (input.directory) {
     const dir = normalizeDir(input.directory)
     const base = dir === "/" ? "" : dir

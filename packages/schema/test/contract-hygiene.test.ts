@@ -8,7 +8,6 @@ import { FileSystem } from "../src/filesystem.js"
 import { Form } from "../src/form.js"
 import { Job } from "../src/job.js"
 import { Model } from "../src/model.js"
-import { Project } from "../src/project.js"
 import { Provider } from "../src/provider.js"
 import { Session } from "../src/session.js"
 import { SessionAsset } from "../src/session-asset.js"
@@ -17,8 +16,6 @@ import { SessionInbox } from "../src/session-inbox.js"
 import { FileDiff } from "../src/file-diff.js"
 import { Money } from "../src/money.js"
 import { Shell } from "../src/shell.js"
-import { Vcs } from "../src/vcs.js"
-import { Worktree } from "../src/worktree.js"
 import { PersistedRevert } from "../src/session-revert.js"
 import { AbsolutePath, optional } from "../src/schema.js"
 
@@ -58,7 +55,6 @@ describe("contract hygiene", () => {
 
     const info = Session.Info.make({
       id: Session.ID.make("ses_untitled"),
-      projectID: Project.ID.make("global"),
       cost: Money.USD.zero,
       tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
       time: {
@@ -150,10 +146,6 @@ describe("contract hygiene", () => {
     expect(Form.ID.create()).toStartWith("frm_")
   })
 
-  test("VCS info omits unavailable branch names", () => {
-    expect(Schema.encodeSync(Vcs.Info)({ branch: { current: undefined, default: undefined } })).toEqual({ branch: {} })
-  })
-
   test("reusable public identifiers are stable and unique", () => {
     const identifiers = [
       Agent.Color,
@@ -178,13 +170,6 @@ describe("contract hygiene", () => {
       Model.Realtime,
       Model.Settings,
       Model.Variant,
-      Project.Current,
-      Worktree.Directory,
-      Worktree.List,
-      Project.Icon,
-      Project.Commands,
-      Project.Time,
-      Project.Info,
       Session.ListAnchor,
       Session.ListCursor,
       Session.ListFilter,
@@ -207,8 +192,6 @@ describe("contract hygiene", () => {
       SessionInbox.Compaction,
       SessionInbox.Move,
       SessionInbox.Info,
-      Vcs.Branch,
-      Vcs.Info,
     ].map((schema) => Schema.resolveAnnotations(schema)?.identifier)
 
     expect(identifiers.every((identifier) => typeof identifier === "string")).toBe(true)
@@ -220,7 +203,6 @@ describe("contract hygiene", () => {
     const base = { id: "msg_inbox", sessionID: "ses_inbox", time: { created: 1 } }
     const move = {
       zone: { zone: "project", directory: "/project" },
-      projectID: "global",
     }
     for (const delivery of ["steer", "queue"] as const) {
       expect(decode({ ...base, type: "user", payload: { text: "hello" }, delivery }).delivery).toBe(delivery)

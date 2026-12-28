@@ -18,25 +18,25 @@ export type AutoApproveState =
   | {
       readonly status: "replying"
       readonly sessionID: string
-      readonly projectID: string | undefined
+      readonly zoneID: string | undefined
       readonly runId: string
       readonly attempt: number
     }
   | {
       readonly status: "waiting-retry"
       readonly sessionID: string
-      readonly projectID: string | undefined
+      readonly zoneID: string | undefined
       readonly runId: string
       readonly attempt: number
     }
   | { readonly status: "replied" }
-  | { readonly status: "gave-up"; readonly projectID: string | undefined }
+  | { readonly status: "gave-up"; readonly zoneID: string | undefined }
 
 export type AutoApproveEvent =
   | {
       readonly type: "approve"
       readonly sessionID: string
-      readonly projectID: string | undefined
+      readonly zoneID: string | undefined
       readonly runId: string
     }
   | { readonly type: "reply.succeeded"; readonly runId: string; readonly attempt: number }
@@ -87,7 +87,7 @@ export function transitionAutoApprove(state: AutoApproveState, event: AutoApprov
     if (state.status !== "pending") return unchanged(state)
 
     return changed(
-      { status: "replying", sessionID: event.sessionID, projectID: event.projectID, runId: event.runId, attempt: 0 },
+      { status: "replying", sessionID: event.sessionID, zoneID: event.zoneID, runId: event.runId, attempt: 0 },
       [reply(event.sessionID, event.runId, 0)],
     )
   }
@@ -102,7 +102,7 @@ export function transitionAutoApprove(state: AutoApproveState, event: AutoApprov
     if (state.status !== "replying" || !current(state, event)) return unchanged(state)
 
     if (state.attempt >= AUTO_APPROVE_RETRY_LIMIT)
-      return changed({ status: "gave-up", projectID: state.projectID }, [{ type: "clear-reply-timer" }])
+      return changed({ status: "gave-up", zoneID: state.zoneID }, [{ type: "clear-reply-timer" }])
     const attempt = state.attempt + 1
 
     return changed({ ...state, status: "waiting-retry", attempt }, [

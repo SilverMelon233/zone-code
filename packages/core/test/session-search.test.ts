@@ -7,10 +7,7 @@ import { Database } from "@zonecode/core/database/database"
 import { KVTable } from "@zonecode/core/kv/sql"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { Model } from "@zonecode/core/model"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { Provider } from "@zonecode/core/provider"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionMessage } from "@zonecode/core/session/message"
 import { SessionSearch } from "@zonecode/core/session/search"
@@ -69,11 +66,6 @@ const setup = Effect.gen(function* () {
   yield* TestClock.setTime(NOW)
   const db = (yield* Database.Service).db
   const search = yield* SessionSearch.Service
-  yield* db
-    .insert(ProjectTable)
-    .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-    .run()
-    .pipe(Effect.orDie)
 
   const addSession = (input: {
     id: string
@@ -87,7 +79,7 @@ const setup = Effect.gen(function* () {
       .insert(SessionTable)
       .values({
         id: ses(input.id),
-        project_id: Project.ID.global,
+        
         parent_id: input.parentID ? ses(input.parentID) : null,
         slug: input.id,
         directory: input.directory ?? "/project",
@@ -395,40 +387,6 @@ describe("SessionSearch", () => {
           for (const entry of winDrives) expect(ids).not.toContain(ses(entry.id))
         }
       }
-    }),
-  )
-
-  it.effect("limits results to one project unless sessionID or directory is set", () =>
-    Effect.gen(function* () {
-      const { db, search, addSession, buildIndex } = yield* setup
-      const other = Project.ID.make("prj_other")
-      yield* db
-        .insert(ProjectTable)
-        .values({ id: other, worktree: AbsolutePath.make("/other"), sandboxes: [] })
-        .run()
-        .pipe(Effect.orDie)
-      yield* addSession({ id: "here", title: "Narwhal here" })
-      yield* addSession({ id: "there", title: "Narwhal there", directory: "/other" })
-      yield* db
-        .update(SessionTable)
-        .set({ project_id: other })
-        .where(eq(SessionTable.id, ses("there")))
-        .run()
-        .pipe(Effect.orDie)
-      yield* buildIndex
-
-      const scoped = yield* search.search({ query: "narwhal", projectID: Project.ID.global })
-      expect(scoped.items.map((r) => r.sessionID)).toEqual([ses("here")])
-      const listed = yield* search.search({ projectID: Project.ID.global })
-      expect(listed.items.map((s) => s.sessionID)).toEqual([ses("here")])
-      const all = yield* search.search({ query: "narwhal" })
-      expect(all.items.map((r) => r.sessionID).toSorted()).toEqual([ses("here"), ses("there")])
-      const direct = yield* search.search({ query: "narwhal", projectID: Project.ID.global, sessionID: ses("there") })
-      expect(direct.items.map((r) => r.sessionID)).toEqual([ses("there")])
-      const byDirSearch = yield* search.search({ query: "narwhal", projectID: Project.ID.global, directory: "/other" })
-      expect(byDirSearch.items.map((r) => r.sessionID)).toEqual([ses("there")])
-      const byDirList = yield* search.search({ projectID: Project.ID.global, directory: "/other" })
-      expect(byDirList.items.map((s) => s.sessionID)).toEqual([ses("there")])
     }),
   )
 

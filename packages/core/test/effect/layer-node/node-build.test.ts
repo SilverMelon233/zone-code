@@ -3,12 +3,9 @@ import { Context, Effect, Layer, Option } from "effect"
 import { Node } from "@zonecode/util/effect/app-node"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
-import { Location } from "@zonecode/core/location"
 import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { buildLocationServiceMap } from "@zonecode/core/location-services"
-import { Project } from "@zonecode/core/project"
 import { AbsolutePath } from "@zonecode/core/schema"
-import { tmpdir } from "../../fixture/tmpdir"
 import { testEffect } from "../../lib/effect"
 
 class Value extends Context.Service<Value, { readonly value: string }>()("test/TagValue") {}
@@ -89,37 +86,6 @@ describe("node build", () => {
       expect(acquisitions).toEqual(["caller map"])
     }),
   )
-
-  test("shares top-level project even when the location service map is built first", async () => {
-    await using tmp = await tmpdir()
-    let acquisitions = 0
-    const projectLayer = Layer.effect(
-      Project.Service,
-      Effect.sync(() => {
-        acquisitions++
-        return Project.Service.of({
-          list: () => Effect.succeed([]),
-          update: () => Effect.die("not implemented"),
-          activate: () => Effect.void,
-          sweep: () => Effect.void,
-          resolve: (directory) => Effect.succeed({ id: Project.ID.global, directory, canonical: directory }),
-        })
-      }),
-    )
-    const ref = Location.Ref.make({ zone: "test", directory: AbsolutePath.make(tmp.path) })
-    const layer = AppNodeBuilder.build(LayerNode.group([LocationServiceMap.node, Project.node]), [
-      Project.node.replace(projectLayer),
-    ])
-    const program = Effect.gen(function* () {
-      yield* Project.Service
-      const locations = yield* LocationServiceMap.Service
-      expect(Option.isSome(yield* Effect.serviceOption(LocationServiceMap.Service))).toBe(true)
-      return yield* Location.Service.pipe(Effect.provide(locations.get(ref)))
-    }).pipe(Effect.provide(layer))
-
-    expect((await Effect.runPromise(program)).directory).toBe(ref.directory)
-    expect(acquisitions).toBe(1)
-  })
 
   test("returns a composed application layer", async () => {
     const value = Node.makeGlobalNode({

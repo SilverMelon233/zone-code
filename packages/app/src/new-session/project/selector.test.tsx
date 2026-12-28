@@ -21,7 +21,7 @@ describe("new session project selection", () => {
       available: [generic, current],
       zone: "repo",
       directory: "/repo/.zonecode/worktree/feature",
-      projectID: "current",
+      zoneID: "current",
       select() {},
       add() {},
     }
@@ -49,7 +49,7 @@ describe("new session project selection", () => {
       available: [remote, local],
       zone: "local",
       directory: "/local/feature",
-      projectID: "shared",
+      zoneID: "shared",
       server: "sidecar",
       select() {},
       add() {},

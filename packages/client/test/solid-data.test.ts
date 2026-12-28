@@ -744,88 +744,6 @@ test("preserves a live session rename across concurrent session and family reads
   }
 })
 
-test("updates authoritative cached project metadata from live events", async () => {
-  const listeners = new Set<Parameters<CreateDataInput["event"]["listen"]>[0]>()
-  const original: Project = {
-    id: "project_renamed",
-    canonical: "/projects/original",
-    name: "Original custom name",
-    time: { created: 1, updated: 1 },
-    sandboxes: [],
-  }
-  const unrelated: Project = {
-    id: "project_unrelated",
-    canonical: "/projects/unrelated",
-    name: "Unrelated project",
-    time: { created: 1, updated: 1 },
-    sandboxes: [],
-  }
-  let requests = 0
-  const api = ZoneCode.make({
-    baseUrl: "http://zonecode.local",
-    fetch: async (input, init) => {
-      const request = input instanceof Request ? input : new Request(input, init)
-      if (!request.url.endsWith("/api/project")) throw new Error(`Unexpected request: ${request.url}`)
-      requests++
-      return Response.json([original, unrelated])
-    },
-  })
-  const event: CreateDataInput["event"] = {
-    on: () => () => {},
-    listen(handler) {
-      listeners.add(handler)
-      return () => listeners.delete(handler)
-    },
-  }
-  const setup = createRoot((dispose) => ({
-    data: createData({ api: () => api, directory: "/projects/original", event }),
-    dispose,
-  }))
-
-  try {
-    await setup.data.project.sync()
-    expect(setup.data.project.get(original.id)).toEqual(original)
-
-    const updated: ZoneCodeEvent = {
-      id: "evt_project_renamed",
-      created: 2,
-      type: "project.updated",
-      data: {
-        ...original,
-        canonical: "/projects/renamed",
-        name: "Updated custom name",
-        time: { ...original.time, updated: 2 },
-      },
-    }
-    listeners.forEach((listener) => listener({ name: updated.type, details: updated }))
-
-    expect(setup.data.project.get(original.id)?.canonical).toBe("/projects/renamed")
-    expect(setup.data.project.get(original.id)?.name).toBe("Updated custom name")
-    expect(setup.data.project.get(unrelated.id)).toEqual(unrelated)
-    expect(requests).toBe(1)
-
-    const reset: ZoneCodeEvent = {
-      id: "evt_project_name_reset",
-      created: 3,
-      type: "project.updated",
-      data: {
-        id: original.id,
-        canonical: "/projects/renamed-again",
-        time: { ...original.time, updated: 3 },
-        sandboxes: [],
-      },
-    }
-    listeners.forEach((listener) => listener({ name: reset.type, details: reset }))
-
-    expect(setup.data.project.get(original.id)?.canonical).toBe("/projects/renamed-again")
-    expect(setup.data.project.get(original.id)?.name).toBeUndefined()
-    expect(setup.data.project.get(unrelated.id)).toEqual(unrelated)
-    expect(requests).toBe(1)
-  } finally {
-    setup.dispose()
-  }
-})
-
 test("refreshes global credential events", async () => {
   const listeners = new Set<Parameters<CreateDataInput["event"]["listen"]>[0]>()
   const requests: URL[] = []
@@ -1215,7 +1133,6 @@ test("preserves sibling catalogs through zone preload, shell, and websearch upda
     expect(setup.data.zone.reference.list(location)).toBe(references)
     expect(setup.data.shell.get(shell.id)).toBe(first)
     expect(requests.toSorted()).toEqual([
-      "/api/project",
       "/api/reference",
       "/api/session/active",
       "/api/websearch/provider",

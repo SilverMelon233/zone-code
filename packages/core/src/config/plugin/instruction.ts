@@ -33,7 +33,7 @@ export const Plugin = define({
       const rules = environment.path
       const start = environment.local ? yield* fs.resolve(location.directory) : location.directory
       const names = InstructionDiscovery.filenames(discovery)
-      const zoneRoot = environment.local && discovery.project
+      const zoneRoot = environment.local && discovery.location
       const loaded: { current: Loaded } = { current: { type: "available", files: [] } }
 
       const publish = (update: Watcher.Update) => PubSub.publish(changes, update.path).pipe(Effect.asVoid)

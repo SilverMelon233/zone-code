@@ -25,7 +25,6 @@ import { IntegrationGroup } from "./groups/integration.js"
 import { WebSearchGroup } from "./groups/websearch.js"
 import { UsageGroup } from "./groups/usage.js"
 import { CredentialGroup } from "./groups/credential.js"
-import { ProjectGroup } from "./groups/project.js"
 import { ConfigGroup } from "./groups/config.js"
 import { ZoneGroup } from "./groups/zone.js"
 
@@ -74,7 +73,6 @@ type ApiGroups<
   | typeof VoiceGroup
   | typeof ExperimentalGroup
   | typeof CredentialGroup
-  | typeof ProjectGroup
   | typeof ZoneGroup
   | typeof ModelGroup
   | typeof ProviderGroup
@@ -149,7 +147,6 @@ const makeApiFromGroup = <
     .add(ProviderGroup)
     .add(IntegrationGroup)
     .add(CredentialGroup)
-    .add(ProjectGroup)
     .add(ZoneGroup)
     .add(makeFormGroup(locationMiddleware))
     .add(makePermissionGroup(locationMiddleware, sessionLocationMiddleware))

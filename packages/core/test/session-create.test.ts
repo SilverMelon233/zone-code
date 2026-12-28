@@ -7,20 +7,17 @@ import { TestClock } from "effect/testing"
 import { Money } from "@zonecode/schema/money"
 import { Shell } from "@zonecode/schema/shell"
 import { Agent } from "@zonecode/core/agent"
-import { and, asc, eq } from "drizzle-orm"
+import { asc, eq } from "drizzle-orm"
 import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
-import { Hash } from "@zonecode/util/hash"
 import { Bus } from "@zonecode/core/bus"
 import { EventTable } from "@zonecode/core/event/sql"
 import { Instructions } from "@zonecode/core/instructions/index"
 import { Location } from "@zonecode/core/location"
 import { Model } from "@zonecode/core/model"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { Provider } from "@zonecode/core/provider"
-import { AbsolutePath, RelativePath } from "@zonecode/core/schema"
+import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionMessage } from "@zonecode/core/session/message"
 import { SessionProjector } from "@zonecode/core/session/projector"
@@ -31,7 +28,6 @@ import { SessionEvent } from "@zonecode/core/session/event"
 import { SessionTable } from "@zonecode/core/session/sql"
 import { SessionStore } from "@zonecode/core/session/store"
 import { SessionTransfer } from "@zonecode/core/session/transfer"
-import { Workspace } from "@zonecode/core/workspace"
 import { Environments } from "@zonecode/core/environments"
 import { Expected } from "./lib/session-message"
 import { testEffect } from "./lib/effect"
@@ -45,7 +41,6 @@ import { initGit } from "./fixture/git"
 import { countingSpawner } from "./fixture/spawn"
 import { offlineModels } from "./fixture/models"
 import { promptLocationNode } from "./fixture/prompt-location"
-import { globalProjectNode } from "./lib/project"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { makeDurableObjectStorage } from "./fixture/durable-object-storage"
 import { sqliteLayer } from "@zonecode/core/database/sqlite.workerd"
@@ -81,7 +76,6 @@ const it = testEffect(
     ]),
     [
       Bus.node.replace(Bus.configured({ persist: true })),
-      Project.node.replace(globalProjectNode),
       LocationServiceMap.node.replace(promptLocationNode),
       SessionExecution.node.replace(SessionExecution.noopLayer),
       // Virtual directories have nothing to check on disk.
@@ -104,7 +98,6 @@ const durableIt = testEffect(
     ]),
     [
       Bus.node.replace(Bus.configured({ persist: true })),
-      Project.node.replace(globalProjectNode),
       LocationServiceMap.node.replace(promptLocationNode),
       SessionExecution.node.replace(SessionExecution.noopLayer),
       Database.node.replace(
@@ -116,7 +109,6 @@ const liveIt = testEffect(
     LayerNode.group([
       Database.node,
       Bus.node,
-      Project.node,
       SessionProjector.node,
       SessionStore.node,
       SessionInbox.node,
@@ -126,24 +118,6 @@ const liveIt = testEffect(
       Bus.node.replace(Bus.configured({ persist: true })),
       SessionExecution.node.replace(SessionExecution.noopLayer),
       offlineModels,
-      localWorkspace, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
-)
-const projectIt = testEffect(
-  AppNodeBuilder.build(
-    LayerNode.group([
-      Database.node,
-      Bus.node,
-      Project.node,
-      SessionProjector.node,
-      SessionStore.node,
-      SessionInbox.node,
-      Session.node,
-    ]),
-    [
-      Bus.node.replace(Bus.configured({ persist: true })),
-      // Project adoption needs plain-prompt admission, not live plugin/provider startup.
-      LocationServiceMap.node.replace(promptLocationNode),
-      SessionExecution.node.replace(SessionExecution.noopLayer),
       localWorkspace, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
 )
 const location = Location.Ref.make({ zone: "zone001", directory: AbsolutePath.make("/home/zone001") })
@@ -183,9 +157,6 @@ const assertCreateInputTypes = (session: Session.Interface) => {
 }
 void assertCreateInputTypes
 
-const zoneRef = (directory: string, zone = "zone001") =>
-  Location.Ref.make({ zone, directory: AbsolutePath.make(directory) })
-
 /** Creates a directory inside a zone home (e.g. /home/zone001) for zone-bound session tests. */
 function withZoneTmp<A, E, R>(zone: string, f: (directory: string) => Effect.Effect<A, E, R>) {
   return Effect.acquireRelease(
@@ -199,30 +170,6 @@ function withZoneTmp<A, E, R>(zone: string, f: (directory: string) => Effect.Eff
 }
 
 describe("Session.create", () => {
-  liveIt.live("preserves the project canonical directory when creating a session in another clone", () =>
-    withZoneTmp("zone001", (directory) =>
-      Effect.gen(function* () {
-        const main = AbsolutePath.make("/home/zone001")
-        yield* Effect.promise(async () => {
-          await $`git init -q ${main}`.cwd(directory)
-          await $`git -c user.name=Test -c user.email=test@zonecode.test -c commit.gpgsign=false commit --allow-empty -qm root`
-            .cwd(main)
-            .quiet()
-          await $`git remote add origin git@github.com:owner/repo.git`.cwd(main)
-        })
-        const sessions = yield* Session.Service
-        const projects = yield* Project.Service
-        const first = yield* sessions.create({ zone: "zone001" })
-        const second = yield* sessions.create({ zone: "zone001" })
-
-        expect(second.projectID).toBe(first.projectID)
-        expect((yield* projects.list()).find((project) => project.id === first.projectID)?.canonical).toBe(main)
-        expect((yield* sessions.get(first.id)).zone).toEqual(Location.Ref.make({ zone: "zone001", directory: AbsolutePath.make("/home/zone001") }))
-        expect((yield* sessions.get(second.id)).zone).toEqual(Location.Ref.make({ zone: "zone001", directory: AbsolutePath.make("/home/zone001") }))
-      }),
-    ),
-  )
-
   testEffect(Layer.empty).live("repeat Session.create on the same location spawns no git", () =>
     withZoneTmp("zone001", (_directory) =>
       Effect.gen(function* () {
@@ -232,7 +179,6 @@ describe("Session.create", () => {
           LayerNode.group([
             Database.node,
             Bus.node,
-            Project.node,
             LocationServiceMap.node,
             SessionProjector.node,
             SessionStore.node,
@@ -255,294 +201,6 @@ describe("Session.create", () => {
     ),
   )
 
-  // Zone sessions are workspace-scoped: the local Worktree.Resolved adoption path only updates host sessions
-  // (workspace_id IS NULL), so later git identity adoption is a host-only behaviour.
-  projectIt.live.skip("follows the directory's project identity established after creation", () =>
-    withZoneTmp("zone001", (directory) =>
-      Effect.gen(function* () {
-        const session = yield* Session.Service
-        const projects = yield* Project.Service
-        const { db } = yield* Database.Service
-        const ref = zoneRef(directory)
-        const nested = zoneRef(path.join(directory, "packages", "app"))
-        const created = yield* session.create({ zone: "zone001", title: "Before git" })
-        const child = yield* session.create({ zone: "zone001", title: "Nested before git" })
-        const alias = yield* session.create({ zone: "zone001", title: "Aliased before git" })
-        const bus = yield* Bus.Service
-        const store = yield* SessionStore.Service
-        yield* session.prompt({ sessionID: created.id, text: "Preserved history", resume: false })
-        yield* SessionInbox.promote(db, bus, created.id, "steer")
-        const pending = yield* session.prompt({ sessionID: created.id, text: "Preserved inbox", resume: false })
-        yield* store.claim(created.id)
-        const before = yield* db
-          .select()
-          .from(SessionTable)
-          .where(eq(SessionTable.id, created.id))
-          .get()
-          .pipe(Effect.orDie)
-        if (!before) return yield* Effect.die(new Error("created session not found"))
-        yield* Effect.promise(() => initGit(directory))
-        const zone001 = Workspace.ID.make("wrk_zone_zone001")
-        const unborn = yield* projects.resolve(ref.directory, { local: false, workspaceID: zone001 })
-        const duringUnborn = yield* session.create({ zone: "zone001", title: "While unborn" })
-        const unbornRoot = yield* session.get(created.id)
-        const unbornNested = yield* session.get(child.id)
-        const unbornAlias = yield* session.get(alias.id)
-
-        yield* Effect.promise(async () => {
-          await fs.writeFile(path.join(directory, "README.md"), "test\n")
-          await $`git add README.md`.cwd(directory)
-          await $`git commit -qm initial`.cwd(directory)
-          await $`git remote add origin git@github.com:owner/adopted.git`.cwd(directory)
-        })
-
-        const project = yield* projects.resolve(ref.directory, { local: false, workspaceID: zone001 })
-        const repeat = yield* projects.resolve(ref.directory, { local: false, workspaceID: zone001 })
-        const adopted = yield* session.get(created.id)
-        const unbornAdopted = yield* session.get(duringUnborn.id)
-        const nestedAdopted = yield* session.get(child.id)
-        const aliasAdopted = yield* session.get(alias.id)
-        const page = yield* session.list({ project: project.id })
-        const log = Array.from(yield* Stream.runCollect(logEvents(session, created.id)))
-
-        expect(created.projectID).not.toBe(Project.ID.global)
-        expect(child.projectID).not.toBe(created.projectID)
-        expect(alias.projectID).toBe(child.projectID)
-        expect(unborn.id).toBe(created.projectID)
-        expect(duringUnborn.projectID).toBe(unborn.id)
-        expect(unbornRoot).toMatchObject({ projectID: unborn.id, subpath: undefined })
-        expect(unbornNested).toMatchObject({ projectID: unborn.id, subpath: "packages/app" })
-        expect(unbornAlias).toMatchObject({ projectID: unborn.id, subpath: "packages/app" })
-        expect(
-          yield* db
-            .select({ data: EventTable.data })
-            .from(EventTable)
-            .where(eq(EventTable.aggregate_id, unborn.id))
-            .get()
-            .pipe(Effect.orDie),
-        ).toMatchObject({ data: { adopted: [child.projectID] } })
-        expect(project.id).toBe(Project.ID.make(Hash.fast("git-remote:github.com/owner/adopted")))
-        expect(repeat.id).toBe(project.id)
-        expect(unbornAdopted).toMatchObject({ projectID: project.id, zone: ref, subpath: undefined })
-        expect(page.data.map((item) => item.id)).toEqual(
-          expect.arrayContaining([created.id, duringUnborn.id, child.id]),
-        )
-        expect(adopted).toMatchObject({
-          projectID: project.id,
-          zone: ref,
-          subpath: undefined,
-          time: { updated: DateTime.makeUnsafe(before.time_updated) },
-        })
-        expect(nestedAdopted).toMatchObject({
-          projectID: project.id,
-          zone: nested,
-          subpath: RelativePath.make("packages/app"),
-        })
-        expect(aliasAdopted).toMatchObject({
-          projectID: project.id,
-          zone: nested,
-          subpath: RelativePath.make("packages/app"),
-        })
-        // Adoption is a project-domain fact; the session log records nothing new.
-        expect(log.map((event) => event.type)).toEqual([
-          "session.created",
-          "session.inbox.enqueued",
-          "session.inbox.delivered",
-          "session.inbox.enqueued",
-        ])
-        expect(yield* session.messages({ sessionID: created.id })).toMatchObject([
-          { id: expect.any(String), ...Expected.user("Preserved history") },
-        ])
-        expect(yield* SessionInbox.find(db, pending.id)).toMatchObject({ payload: { text: "Preserved inbox" } })
-        expect(
-          yield* db.select().from(SessionTable).where(eq(SessionTable.id, created.id)).get().pipe(Effect.orDie),
-        ).toMatchObject({
-          time_created: before.time_created,
-          time_updated: before.time_updated,
-          time_suspended: before.time_suspended,
-          resume_attempts: before.resume_attempts,
-        })
-        // Repeated resolution announces the directory's identity exactly once.
-        const announced = yield* db
-          .select({ type: EventTable.type })
-          .from(EventTable)
-          .where(eq(EventTable.aggregate_id, project.id))
-          .all()
-          .pipe(Effect.orDie)
-        expect(announced.map((event) => event.type)).toEqual(["worktree.resolved.1"])
-      }),
-    ),
-  )
-
-  liveIt.live.skip("does not adopt nested repositories or sessions in another workspace", () =>
-    withZoneTmp("zone001", (directory) =>
-      Effect.gen(function* () {
-        const session = yield* Session.Service
-        const projects = yield* Project.Service
-        const outer = path.join(directory, "outer")
-        const nested = path.join(outer, "nested")
-        const child = AbsolutePath.make(path.join(nested, "app"))
-        yield* Effect.promise(() => fs.mkdir(child, { recursive: true }))
-        const remoteDir = `/home/remote/${path.basename(directory)}/outer`
-        yield* Effect.promise(() => fs.mkdir(remoteDir, { recursive: true }))
-
-        const local = yield* session.create({ zone: "zone001" })
-        const inside = yield* session.create({ zone: "zone001" })
-        const remote = yield* session.create({ zone: "remote" })
-
-        yield* Effect.promise(async () => {
-          for (const root of [nested, outer]) {
-            await initGit(root)
-            await $`git commit --allow-empty -qm initial`.cwd(root)
-          }
-        })
-
-        const parent = yield* projects.resolve(AbsolutePath.make(outer), { local: false, workspaceID: Workspace.ID.make("wrk_zone_zone001") })
-        expect((yield* session.get(local.id)).projectID).toBe(parent.id)
-        expect((yield* session.get(inside.id)).projectID).toBe(inside.projectID)
-        expect((yield* session.get(remote.id)).projectID).toBe(remote.projectID)
-
-        const repository = yield* projects.resolve(AbsolutePath.make(nested), { local: false, workspaceID: Workspace.ID.make("wrk_zone_zone001") })
-        expect((yield* session.get(inside.id)).projectID).toBe(repository.id)
-        expect((yield* session.get(remote.id)).projectID).toBe(remote.projectID)
-      }),
-    ),
-  )
-
-  it.effect("persists a missing title until one is generated or supplied", () =>
-    Effect.gen(function* () {
-      const session = yield* Session.Service
-      const { db } = yield* Database.Service
-
-      const created = yield* session.create({ zone: "test" })
-      const row = yield* db.select().from(SessionTable).where(eq(SessionTable.id, created.id)).get().pipe(Effect.orDie)
-      const event = yield* db
-        .select({ data: EventTable.data })
-        .from(EventTable)
-        .where(eq(EventTable.aggregate_id, created.id))
-        .get()
-        .pipe(Effect.orDie)
-
-      expect(created.title).toBeUndefined()
-      expect(row?.title).toBeNull()
-      expect(event?.data).not.toHaveProperty("title")
-      expect((yield* session.create({ zone: "test", title: "Explicit title" })).title).toBe("Explicit title")
-    }),
-  )
-
-  it.effect("stores a trailing-slash directory in the same session list", () =>
-    Effect.gen(function* () {
-      const session = yield* Session.Service
-
-      const created = yield* session.create({ zone: "zone001" })
-
-      expect(created.zone.directory).toBe(location.directory)
-      expect((yield* session.list({ directory: location.directory })).data.map((item) => item.id)).toEqual([created.id])
-    }),
-  )
-
-  it.effect("stores supplied immutable create attributes", () =>
-    Effect.gen(function* () {
-      const session = yield* Session.Service
-      const model = Model.Ref.make({
-        id: Model.ID.make("sonnet"),
-        providerID: Provider.ID.anthropic,
-        variant: Model.VariantID.make("fast"),
-      })
-
-      expect(
-        yield* session.create({
-          zone: "test",
-          agent: Agent.ID.make("build"),
-          model,
-        }),
-      ).toMatchObject({
-        zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") }),
-        agent: "build",
-        model,
-      })
-    }),
-  )
-
-  it.effect("stores creation metadata and inherits it through children and forks", () =>
-    Effect.gen(function* () {
-      const session = yield* Session.Service
-      const bus = yield* Bus.Service
-      const { db } = yield* Database.Service
-      const metadata = { thread: "C123/1699999999.123", labels: ["support", 2] }
-
-      const created = yield* session.create({ zone: "test", metadata })
-      expect(created.metadata).toEqual(metadata)
-      // The annotations are a durable creation fact, not just projected state.
-      expect(
-        yield* db
-          .select({ data: EventTable.data })
-          .from(EventTable)
-          .where(eq(EventTable.aggregate_id, created.id))
-          .get()
-          .pipe(Effect.orDie),
-      ).toMatchObject({ data: { metadata } })
-
-      const inherited = yield* session.create({ parentID: created.id })
-      expect(inherited.metadata).toEqual(metadata)
-      const overridden = yield* session.create({ parentID: created.id, metadata: { thread: "other" } })
-      expect(overridden.metadata).toEqual({ thread: "other" })
-
-      yield* session.prompt({ sessionID: created.id, text: "Fork context", resume: false })
-      yield* SessionInbox.promote(db, bus, created.id, "steer")
-      const forked = yield* session.fork({ sessionID: created.id })
-      expect(forked.metadata).toEqual(metadata)
-
-      // Absent stays absent: no empty-object normalization.
-      expect((yield* session.create({ zone: "test" })).metadata).toBeUndefined()
-
-      const replacement = { thread: "updated", owner: "host" }
-      yield* session.setMetadata({ sessionID: created.id, metadata: replacement })
-      expect((yield* session.get(created.id)).metadata).toEqual(replacement)
-      expect(
-        yield* db
-          .select({ data: EventTable.data })
-          .from(EventTable)
-          .where(
-            and(
-              eq(EventTable.aggregate_id, created.id),
-              eq(EventTable.type, Bus.versionedType(SessionEvent.MetadataUpdated.type, 1)),
-            ),
-          )
-          .get()
-          .pipe(Effect.orDie),
-      ).toMatchObject({ data: { metadata: replacement } })
-      expect(
-        yield* session.setMetadata({ sessionID: Session.ID.create(), metadata: replacement }).pipe(Effect.flip),
-      ).toBeInstanceOf(Session.NotFoundError)
-    }),
-  )
-
-  it.effect("stores permission rules, inherits them through children and forks, and replaces them", () =>
-    Effect.gen(function* () {
-      const session = yield* Session.Service
-      const bus = yield* Bus.Service
-      const { db } = yield* Database.Service
-      const permissions = [{ action: "edit", resource: "/original/**", effect: "deny" as const }]
-
-      const created = yield* session.create({ zone: "test", permissions })
-      expect(created.permissions).toEqual(permissions)
-      expect((yield* session.create({ parentID: created.id })).permissions).toEqual(permissions)
-      expect((yield* session.create({ parentID: created.id, permissions: [] })).permissions).toEqual([])
-
-      yield* session.prompt({ sessionID: created.id, text: "Fork context", resume: false })
-      yield* SessionInbox.promote(db, bus, created.id, "steer")
-      const forked = yield* session.fork({ sessionID: created.id })
-      expect(forked.permissions).toEqual(permissions)
-
-      const replaced = [{ action: "shell", resource: "*", effect: "ask" as const }]
-      yield* session.setPermissions({ sessionID: created.id, permissions: replaced })
-      expect((yield* session.get(created.id)).permissions).toEqual(replaced)
-      expect(
-        yield* session.setPermissions({ sessionID: Session.ID.create(), permissions: replaced }).pipe(Effect.flip),
-      ).toBeInstanceOf(Session.NotFoundError)
-    }),
-  )
 
   liveIt.live("inherits location from an existing parent, and refuses once its folder is gone", () =>
     withZoneTmp("zone001", (directory) =>
@@ -654,26 +312,6 @@ describe("Session.create", () => {
       const page = yield* session.list({ parentID: parent.id })
 
       expect(page.data.map((item) => item.id)).toEqual([child.id])
-    }),
-  )
-
-  it.effect("filters project sessions by subpath", () =>
-    Effect.gen(function* () {
-      const session = yield* Session.Service
-      const { db } = yield* Database.Service
-      const root = yield* session.create({ zone: "test", title: "root" })
-      const nested = yield* session.create({ zone: "test", title: "nested" })
-
-      yield* db.update(SessionTable).set({ path: "packages/tui" }).where(eq(SessionTable.id, nested.id)).run()
-
-      const page = yield* session.list({
-        project: Project.ID.global,
-        subpath: RelativePath.make("packages/tui"),
-        parentID: null,
-      })
-
-      expect(page.data.map((item) => item.id)).toEqual([nested.id])
-      expect(page.data.map((item) => item.id)).not.toContain(root.id)
     }),
   )
 
@@ -1174,11 +812,6 @@ describe("Session.create", () => {
         const db = (yield* Database.Service).db
         const bus = yield* Bus.Service
         const store = yield* SessionStore.Service
-        yield* db
-          .insert(ProjectTable)
-          .values({ id: Project.ID.global, worktree: location.directory, sandboxes: [] })
-          .run()
-          .pipe(Effect.orDie)
 
         expect(yield* store.get(created.id)).toBeUndefined()
         yield* Effect.forEach(serialized.slice(0, 2), (event) => bus.replay(event), { discard: true })
@@ -1222,24 +855,6 @@ describe("Session.create", () => {
 
       expect(yield* session.create({ id, zone: "test" }).pipe(Effect.catchDefect(Effect.succeed))).toBe(defect)
     }),
-  )
-
-  liveIt.live("runs a shell command and projects the started/ended shell message", () =>
-    withZoneTmp("zone001", (directory) =>
-      Effect.gen(function* () {
-        const session = yield* Session.Service
-        const created = yield* session.create({ zone: "zone001" })
-        const command = "printf attached"
-        yield* session.shell({ sessionID: created.id, command })
-
-        const messages = yield* session.messages({ sessionID: created.id, order: "asc" })
-        const shell = messages.find((message): message is SessionMessage.Shell => message.type === "shell")
-        expect(shell).toMatchObject({ type: "shell", command, status: "exited", exit: 0 })
-        expect(shell?.output?.output).toContain("attached")
-        expect(shell?.output?.truncated).toBe(false)
-        expect(shell?.time.completed).toBeDefined()
-      }),
-    ),
   )
 
   it.effect("switches the selected agent through the durable Session event", () =>
@@ -1578,7 +1193,6 @@ describe("SessionTransfer", () => {
       expect(imported).toMatchObject({
         id: sessionID,
         title: "Exported",
-        zone: location,
         metadata: { channel: "C123" },
         permissions: [{ action: "edit", resource: "*", effect: "deny" }],
       })

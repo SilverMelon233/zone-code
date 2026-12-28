@@ -9,7 +9,6 @@ const LOCATION = { zone: "project", directory: "/project" }
 
 const sessionInfo = (id: string, extra: Partial<SessionInfo> = {}): SessionInfo => ({
   id,
-  projectID: "prj_1",
   cost: 0,
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
   time: { created: 1, updated: 1 },

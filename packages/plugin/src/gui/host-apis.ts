@@ -1,5 +1,5 @@
 import type { Data } from "@zonecode/client/solid"
-import type { ZoneRef, ZoneCodeClient, ProjectListOutput } from "@zonecode/client/promise"
+import type { ZoneRef, ZoneCodeClient } from "@zonecode/client/promise"
 import type { Schema } from "effect"
 import type { JSX } from "solid-js"
 import type { Store } from "solid-js/store"
@@ -52,10 +52,18 @@ export interface SessionRef {
   readonly location: ZoneRef | undefined
 }
 
-/** A project as the sidebar lists it, with the user's local name and icon. */
-export type Project = Omit<ProjectListOutput[number], "canonical"> & {
-  /** The project's root directory. */
+/** A zone as the sidebar lists it, with the user's local name and icon. */
+export type Project = {
+  id: string
+  zone?: string
+  canonical: string
+  /** The zone's root directory. */
   worktree: string
+  name?: string
+  icon?: { url?: string; override?: string; color?: string }
+  commands?: { start?: string }
+  sandboxes: string[]
+  time: { created: number; updated: number; active: number; archived?: number }
 }
 
 /** A file's content as the server read it. */

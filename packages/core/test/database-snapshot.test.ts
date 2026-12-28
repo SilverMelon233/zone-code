@@ -62,8 +62,8 @@ describe("TestDatabase", () => {
       const db = yield* database
       const exit = yield* db
         .run(
-          sql`INSERT INTO permission (id, project_id, action, resource, time_created, time_updated)
-            VALUES ('per_orphan', 'prj_missing', 'allow', '*', 0, 0)`,
+          sql`INSERT INTO instruction_state (session_id, epoch_start, through_seq, initial_values, current_values)
+            VALUES ('ses_missing', 0, 0, '{}', '{}')`,
         )
         .pipe(Effect.exit)
       expect(Exit.isFailure(exit) ? Cause.pretty(exit.cause) : "inserted").toContain("FOREIGN KEY constraint failed")

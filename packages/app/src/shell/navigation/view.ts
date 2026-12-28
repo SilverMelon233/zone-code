@@ -220,7 +220,7 @@ export function navigationView(input: ViewInput, settings: NavigationSettings): 
   // A project or server with nothing in Show's window drops out, and projects get no Show more, unless none of them
   // would keep a row; then they all stay, with Show more, so older sessions stay reachable. Pinned, the Running tray
   // and Archived don't count: a pinned session alone mustn't hide every project.
-  const headed = (section: Section) => section.heading?.type === "project" || section.heading?.type === "server"
+  const headed = (section: Section) => section.heading?.type === "zone" || section.heading?.type === "server"
 
   const kept = finished.flatMap((section) => {
     const type = section.heading?.type
@@ -229,7 +229,7 @@ export function navigationView(input: ViewInput, settings: NavigationSettings): 
 
     if (!section.collapsed && section.rows.length === 0) return []
 
-    return [type === "project" ? { ...section, more: 0 } : section]
+    return [type === "zone" ? { ...section, more: 0 } : section]
   })
 
   const sections = kept.some((section) => headed(section) && section.rows.length > 0) ? kept : finished
@@ -438,7 +438,7 @@ function groupedSpecs(
   )
 }
 
-function bucketer(input: ViewInput, groupBy: "project" | "server"): (session: NavSession) => Bucket {
+function bucketer(input: ViewInput, groupBy: "zone" | "server"): (session: NavSession) => Bucket {
   if (groupBy === "server")
     return (session) => {
       const index = input.servers.findIndex((server) => server.key === session.server)
@@ -454,21 +454,21 @@ function bucketer(input: ViewInput, groupBy: "project" | "server"): (session: Na
     }
 
   return (session) => {
-    if (session.projectID === undefined)
+    if (session.zoneID === undefined)
       return {
-        id: "project:none",
-        heading: { type: "project", server: session.server, projectID: undefined, name: "" },
+        id: "zone:none",
+        heading: { type: "zone", server: session.server, zoneID: undefined, name: "" },
         rank: 1,
         name: "",
       }
 
     const name =
-      input.projects.find((project) => project.server === session.server && project.id === session.projectID)?.name ??
-      session.projectID
+      input.projects.find((project) => project.server === session.server && project.id === session.zoneID)?.name ??
+      session.zoneID
 
     return {
-      id: `project:${navigationKey(session.server, session.projectID)}`,
-      heading: { type: "project", server: session.server, projectID: session.projectID, name },
+      id: `zone:${navigationKey(session.server, session.zoneID)}`,
+      heading: { type: "zone", server: session.server, zoneID: session.zoneID, name },
       rank: 0,
       name,
     }

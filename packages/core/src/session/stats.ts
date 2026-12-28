@@ -4,7 +4,6 @@ import { DateTime, Effect, Option, Schema, type Types } from "effect"
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm"
 import { Model } from "@zonecode/schema/model"
 import { Money } from "@zonecode/schema/money"
-import { Project } from "@zonecode/schema/project"
 import { Provider } from "@zonecode/schema/provider"
 import { Event } from "@zonecode/schema/event"
 import { SessionEvent } from "@zonecode/schema/session-event"
@@ -19,7 +18,6 @@ import { SessionMessageTable } from "./message-table.js"
 type Input = {
   readonly from?: number
   readonly to?: number
-  readonly projectID?: Project.ID
   readonly timezone?: string
   readonly tools?: ToolMode
 }
@@ -83,8 +81,6 @@ export const get = Effect.fn("SessionStats.get")(function* (input: Input = {}) {
   const db = (yield* Database.Service).db
   const to = input.to ?? Date.now()
   if (input.from !== undefined && input.from >= to) return yield* new InvalidRangeError({ from: input.from, to })
-  const projectID = input.projectID || undefined
-  const project = projectID === undefined ? sql`` : sql`AND session.project_id = ${projectID}`
   const from =
     input.from ??
     (yield* db
@@ -96,7 +92,6 @@ export const get = Effect.fn("SessionStats.get")(function* (input: Input = {}) {
         WHERE message.type IN ('user', 'assistant')
           AND message.time_created < ${to}
           AND (session.fork_session_id IS NULL OR message.time_created >= session.time_created)
-          ${project}
       `,
       )
       .pipe(Effect.orDie))?.time ??
@@ -143,8 +138,7 @@ export const get = Effect.fn("SessionStats.get")(function* (input: Input = {}) {
             AND message.time_created >= ${range.from}
             AND message.time_created < ${range.to}
             AND (session.fork_session_id IS NULL OR message.time_created >= session.time_created)
-            ${project}
-        `,
+          `,
         )
         .pipe(
           Effect.orDie,
@@ -205,8 +199,7 @@ export const get = Effect.fn("SessionStats.get")(function* (input: Input = {}) {
                 AND message.time_created < ${range.to}
                 AND (session.fork_session_id IS NULL OR message.time_created >= session.time_created)
                 AND part.type = 'tool'
-                ${project}
-              UNION ALL
+                    UNION ALL
               SELECT json_extract(content.value, '$.state.status') AS status
               FROM ${SessionMessageTable} AS message
               JOIN ${SessionTable} AS session ON session.id = message.session_id,
@@ -217,8 +210,7 @@ export const get = Effect.fn("SessionStats.get")(function* (input: Input = {}) {
                 AND (session.fork_session_id IS NULL OR message.time_created >= session.time_created)
                 AND json_array_length(message.data, '$.content') > 0
                 AND json_extract(content.value, '$.type') = 'tool'
-                ${project}
-            )
+                  )
             SELECT
               count(*) AS calls,
               count(*) FILTER (WHERE status = 'completed') AS succeeded,
@@ -259,8 +251,7 @@ export const get = Effect.fn("SessionStats.get")(function* (input: Input = {}) {
             AND message.time_created < ${range.to}
             AND (session.fork_session_id IS NULL OR message.time_created >= session.time_created)
             AND part.type = 'tool'
-            ${project}
-          UNION ALL
+            UNION ALL
           SELECT
             json_extract(content.value, '$.name') AS name,
             json_extract(content.value, '$.state.status') AS status,
@@ -278,8 +269,7 @@ export const get = Effect.fn("SessionStats.get")(function* (input: Input = {}) {
             AND (session.fork_session_id IS NULL OR message.time_created >= session.time_created)
             AND json_array_length(message.data, '$.content') > 0
             AND json_extract(content.value, '$.type') = 'tool'
-            ${project}
-        `,
+          `,
           )
           .pipe(
             Effect.orDie,
@@ -311,7 +301,6 @@ export const get = Effect.fn("SessionStats.get")(function* (input: Input = {}) {
   const ids = yield* db
     .select({ id: SessionTable.id })
     .from(SessionTable)
-    .where(projectID === undefined ? undefined : eq(SessionTable.project_id, projectID))
     .all()
     .pipe(Effect.orDie)
   const events = (yield* Effect.forEach(

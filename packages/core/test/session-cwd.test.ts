@@ -22,8 +22,6 @@ import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { Machines } from "@zonecode/core/machine/machines"
 import { Permission } from "@zonecode/core/permission"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { Ripgrep } from "@zonecode/core/ripgrep"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
@@ -52,7 +50,6 @@ import { tempGlobalLayer } from "./fixture/global"
 import { makeWorker } from "./fixture/machine-worker"
 import { promptLocationNode } from "./fixture/prompt-location"
 import { location, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "./fixture/location"
-import { globalProjectNode } from "./lib/project"
 import { permissionLayer } from "./lib/permission"
 import { testEffect } from "./lib/effect"
 import { executeTool, registerToolPlugin, toolIdentity } from "./lib/tool"
@@ -71,7 +68,6 @@ const state = testEffect(
     ]),
     [
       Bus.node.replace(Bus.configured({ persist: true })),
-      Project.node.replace(globalProjectNode),
       LocationServiceMap.node.replace(promptLocationNode),
       SessionExecution.node.replace(SessionExecution.noopLayer),
       // Virtual directories have nothing to check on disk.
@@ -309,15 +305,10 @@ const withSessionRow = (
     const directory = cwdRoot
     const database = yield* Database.Service
     yield* database.db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make(directory), sandboxes: [] })
-      .run()
-      .pipe(Effect.orDie)
-    yield* database.db
       .insert(SessionTable)
       .values({
         id: sessionID,
-        project_id: Project.ID.global,
+        
         directory,
         metadata: SessionCwd.writeStored(undefined, cwd),
         slug: "test",

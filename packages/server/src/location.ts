@@ -46,7 +46,6 @@ export function response<A, E, R>(data: Effect.Effect<A, E, R>) {
       zone: new Location.Info({
         zone: location.zone,
         directory: location.directory,
-        project: location.project,
       }),
       data: yield* data,
     };

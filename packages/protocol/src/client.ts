@@ -56,7 +56,6 @@ export const groupNames = {
   "server.experimental": "experimental",
   "server.shell": "shell",
   "server.reference": "reference",
-  "server.project": "project",
   "server.zone": "zone",
   "server.config": "config",
 } as const

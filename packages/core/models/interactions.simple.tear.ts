@@ -10,8 +10,6 @@ import { Location } from "@zonecode/core/location"
 import { Permission } from "@zonecode/core/permission"
 import { PermissionSaved } from "@zonecode/core/permission/saved"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { Rpc } from "@zonecode/core/rpc"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { InteractionSettlement } from "@zonecode/core/session/interaction-settlement"
@@ -104,18 +102,11 @@ export function ensureInteractionsSeed(agentID: Agent.ID, rules: Permission.Rule
     const loc = yield* Location.Service
     const agents = yield* Agent.Service
     const tracker = getIntTracker(yield* Permission.Service)
-    yield* db
-      .insert(ProjectTable)
-      .values({ id: loc.project.id, worktree: loc.project.directory, sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-      .pipe(Effect.orDie)
     for (const s of INT_SESSIONS) {
       yield* db
         .insert(SessionTable)
         .values({
           id: SessionSchema.ID.make(s),
-          project_id: loc.project.id,
           slug: `int-${s}`,
           directory: loc.directory,
           title: `Int ${s}`,
@@ -207,7 +198,6 @@ export function buildInteractionsLayer(ctx: CoreAppCtx): Layer.Layer<Interaction
   const location = Location.Service.of({
     zone: "test",
     directory: dir,
-    project: { id: Project.ID.global, directory: dir, canonical: dir },
     vcs: undefined,
   })
   return AppNodeBuilder.build(

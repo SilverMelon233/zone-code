@@ -24,7 +24,7 @@ import { makeLocationServiceMap } from "./fixture/location-service-map"
 const hostConfig: LayerNode.Replacements = [
   Config.node.replace(
     Config.configured({
-      project: false,
+      location: false,
       global: false,
       content: JSON.stringify({ shell: "vanilla-host" }),
     }),

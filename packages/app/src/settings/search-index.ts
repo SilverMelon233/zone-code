@@ -41,7 +41,7 @@ export function settingsSearchIndex(input: {
     owner: string,
     server?: string,
     project?: string,
-    projectName?: string,
+    zoneName?: string,
   ) => {
     const page =
       !server && view.tab === "general" && view.target
@@ -64,7 +64,7 @@ export function settingsSearchIndex(input: {
       page,
       server,
       project,
-      projectName,
+      zoneName,
       topLevel: !view.target && !project,
       icon: pageIcons[view.tab],
       view,

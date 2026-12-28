@@ -1,4 +1,4 @@
-export type SidebarGrouping = "none" | "project" | "server-project" | "server"
+export type SidebarGrouping = "none" | "zone" | "server-zone" | "server"
 
 export type SidebarOrdering = "manual" | "updated" | "created" | "attention"
 
@@ -9,7 +9,7 @@ export type SidebarShow = { recent: boolean; subagents: boolean; serverLabels: b
 export type SidebarShowKey = keyof SidebarShow
 
 /** A `project` value of "none" matches rows without a project. */
-export type SidebarFilters = { status: SidebarStatus[]; server: string[]; project: string[] }
+export type SidebarFilters = { status: SidebarStatus[]; server: string[]; zone: string[] }
 
 export type SidebarFilterKind = keyof SidebarFilters
 
@@ -24,7 +24,7 @@ export type SidebarViewState = {
 export type SidebarRow = {
   key: string
   server: string
-  projectID: string | undefined
+  zoneID: string | undefined
   /** An open tab, as opposed to a recent or subagent session. */
   open: boolean
   active: boolean
@@ -39,7 +39,7 @@ export type SidebarRow = {
 
 export type SidebarGroup<R extends SidebarRow> = {
   key: string
-  kind: "all" | "project" | "server"
+  kind: "all" | "zone" | "server"
   /** The project ID, "other", the server key, or "all". */
   id: string
   /** The server of a server group, or of a project group nested in one. */
@@ -60,7 +60,7 @@ export type SidebarView<R extends SidebarRow> = {
 
 export const SIDEBAR_STATUSES: readonly SidebarStatus[] = ["running", "input", "unread", "failed", "idle"]
 
-export const SIDEBAR_GROUPINGS: readonly SidebarGrouping[] = ["none", "project", "server-project", "server"]
+export const SIDEBAR_GROUPINGS: readonly SidebarGrouping[] = ["none", "zone", "server-zone", "server"]
 
 export const SIDEBAR_ORDERINGS: readonly SidebarOrdering[] = ["manual", "updated", "created", "attention"]
 
@@ -115,7 +115,7 @@ function isVisible(row: SidebarRow, state: SidebarViewState) {
 
   if (filters.server.length > 0 && !filters.server.includes(row.server)) return false
 
-  return filters.project.length === 0 || filters.project.includes(row.projectID ?? "none")
+  return filters.zone.length === 0 || filters.zone.includes(row.zoneID ?? "none")
 }
 
 function comparator(ordering: SidebarOrdering): (a: SidebarRow, b: SidebarRow) => number {
@@ -149,7 +149,7 @@ function buildGroups<R extends SidebarRow>(top: R[], withChildren: (row: R) => R
     return [leaf({ key: "all", kind: "all", id: "all", server: undefined, rows: top }, withChildren, collapsed)]
   }
 
-  if (state.grouping === "project") {
+  if (state.grouping === "zone") {
     return projectBuckets(top, "", undefined).map((bucket) => leaf(bucket, withChildren, collapsed))
   }
 
@@ -181,12 +181,12 @@ function buildGroups<R extends SidebarRow>(top: R[], withChildren: (row: R) => R
 
 /** Project buckets in first-row order, with rows lacking a project in a trailing "other" bucket. */
 function projectBuckets<R extends SidebarRow>(rows: R[], prefix: string, server: string | undefined): Bucket<R>[] {
-  return [...Map.groupBy(rows, (row) => row.projectID)]
+  return [...Map.groupBy(rows, (row) => row.zoneID)]
     .toSorted(([a], [b]) => Number(a === undefined) - Number(b === undefined))
-    .map(([projectID, rows]) => {
-      const id = projectID ?? "other"
+    .map(([zoneID, rows]) => {
+      const id = zoneID ?? "other"
 
-      return { key: `${prefix}project:${id}`, kind: "project", id, server, rows }
+      return { key: `${prefix}zone:${id}`, kind: "zone", id, server, rows }
     })
 }
 
@@ -202,7 +202,7 @@ function leaf<R extends SidebarRow>(
     rows,
     collapsed: !!collapsed[bucket.key],
     open: bucket.rows.filter((row) => row.open).length,
-    spansServers: bucket.kind === "project" && new Set(rows.map((row) => row.server)).size > 1,
+    spansServers: bucket.kind === "zone" && new Set(rows.map((row) => row.server)).size > 1,
     children: undefined,
   }
 }

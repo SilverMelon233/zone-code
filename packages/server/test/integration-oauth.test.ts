@@ -18,7 +18,7 @@ it.live(
         database: { path: ":memory:" },
         models: { fetch: false },
         fs: { filewatcher: false },
-        config: { directory: tmp.path, project: false },
+        config: { directory: tmp.path, location: false },
       })
       const location = Context.get(server.context, LocationServiceMap.Service).get(
         Location.Ref.make({ zone: "config", directory: AbsolutePath.make(tmp.path) }),

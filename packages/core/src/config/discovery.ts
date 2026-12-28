@@ -5,7 +5,6 @@ import { Effect } from "effect"
 import { FSUtil } from "@zonecode/util/fs-util"
 import { Global } from "@zonecode/util/global"
 import { Location } from "../location.js"
-import { Project } from "../project.js"
 import { AbsolutePath } from "../schema.js"
 import type { Options } from "../config.js"
 import { ConfigHost } from "#config-host"
@@ -22,7 +21,7 @@ export interface Sources {
   readonly global?: AbsolutePath
   readonly explicit?: AbsolutePath
   readonly direct: readonly AbsolutePath[]
-  readonly project: readonly { readonly path: AbsolutePath; readonly present: boolean }[]
+  readonly location: readonly { readonly path: AbsolutePath; readonly present: boolean }[]
   readonly claude: readonly AbsolutePath[]
   readonly agents: readonly AbsolutePath[]
 }
@@ -68,16 +67,6 @@ export function stripPreferenceMetadata(json: string) {
 /** Windows Group Policy key whose `Config` string value holds managed config; only administrators can write HKLM. */
 export const registryKey = "HKLM\\SOFTWARE\\Policies\\zonecode"
 
-/** The project's personal config dir under the global config dir, layered above the repo's own `.zonecode` dirs. */
-export const overlay = Effect.fn("ConfigDiscovery.overlay")(function* (options?: Options) {
-  const fs = yield* FSUtil.Service
-  const global = yield* Global.Service
-  const location = yield* Location.Service
-  if (options?.global === false || options?.project === false || location.project.id === Project.ID.global) return
-  const directory = AbsolutePath.make(path.join(global.config, "project", location.project.id))
-  return { path: directory, present: yield* fs.isDir(directory) }
-})
-
 export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options?: Options) {
   const fs = yield* FSUtil.Service
   const global = yield* Global.Service
@@ -97,8 +86,8 @@ export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options
     { concurrency: "unbounded" },
   )
   const current = yield* fs.resolve(location.directory)
-  // A location's own config lives only in its root directory; there is no project ancestor walk.
-  const directories = options?.project === false ? [] : [location.directory]
+  // A location's own config lives only in its root directory; there is no ancestor walk.
+  const directories = options?.location === false ? [] : [location.directory]
   const candidates = [".claude", ".agents", ".zonecode", ...names.toReversed()]
   const discovered = yield* Effect.forEach(
     directories,
@@ -160,7 +149,7 @@ export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options
     global: globalEnabled ? globalDirectory : undefined,
     explicit: options?.file ? AbsolutePath.make(path.resolve(options.file)) : undefined,
     direct: visible.filter((item) => ![".agents", ".claude", ".zonecode"].includes(path.basename(item))).toReversed(),
-    project: yield* Effect.forEach(
+    location: yield* Effect.forEach(
       visibleEntries.filter((entry) => path.basename(entry.item) === ".zonecode").toReversed(),
       (entry) =>
         entry.missing

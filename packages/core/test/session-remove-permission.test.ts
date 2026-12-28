@@ -9,7 +9,6 @@ import { Location } from "@zonecode/core/location"
 import { Permission } from "@zonecode/core/permission"
 import { PermissionSaved } from "@zonecode/core/permission/saved"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
-import { Project } from "@zonecode/core/project"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionExecution } from "@zonecode/core/session/execution"
@@ -18,7 +17,6 @@ import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { location, localWorkspaceConnector } from "./fixture/location"
 import { offlineModels } from "./fixture/models"
 import { testEffect } from "./lib/effect"
-import { globalProjectNode } from "./lib/project"
 import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 // Permission is a location service, so this harness pins the whole graph to one Location,
@@ -44,7 +42,6 @@ const it = testEffect(
       [
         Location.node.replace(current),
         Config.node.replace(configTest),
-        Project.node.replace(globalProjectNode),
         SessionExecution.node.replace(SessionExecution.noopLayer),
         offlineModels, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),
     configTest,

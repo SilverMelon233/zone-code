@@ -50,7 +50,7 @@ const ViewState = Persistence.struct({
 })
 
 const DEFAULT_VIEW: typeof ViewState.Type = {
-  grouping: "project",
+  grouping: "zone",
   ordering: "manual",
   show: { recent: true, subagents: false, serverLabels: true },
   collapsed: {},
@@ -143,7 +143,7 @@ export function SidebarCustomized(props: {
 
   // Filters narrow the list for this window only; they reset on reload.
   const [local, setLocal] = createStore<{ filters: SidebarFilters; limits: Record<string, number> }>({
-    filters: { status: [], server: [], project: [] },
+    filters: { status: [], server: [], zone: [] },
     limits: {},
   })
 
@@ -169,9 +169,9 @@ export function SidebarCustomized(props: {
 
   // Server groupings only separate anything once a second server is added; the saved choice returns with it.
   const grouping = () =>
-    servers.visible.length > 1 || (view.grouping !== "server" && view.grouping !== "server-project")
+    servers.visible.length > 1 || (view.grouping !== "server" && view.grouping !== "server-zone")
       ? view.grouping
-      : "project"
+      : "zone"
 
   const state = (): SidebarViewState => ({
     grouping: grouping(),
@@ -189,7 +189,7 @@ export function SidebarCustomized(props: {
 
     return sessionStatus(ctx, session.id, {
       root: !session.parentID,
-      autoApprove: settings.permissions.autoApproves(projectSettingsKey(ctx.sdk.scope, session.projectID)),
+      autoApprove: settings.permissions.autoApproves(projectSettingsKey(ctx.sdk.scope, session.zone.zone)),
       snapshot: session,
     })
   }
@@ -209,7 +209,7 @@ export function SidebarCustomized(props: {
         return {
           key: tabKey(tab),
           server: tab.server,
-          projectID: ctx?.projects.forDirectory(tab.directory)?.id,
+          zoneID: ctx?.projects.forDirectory(tab.directory)?.id,
           project: ctx?.projects.forDirectory(tab.directory),
           open: true,
           active: current === tab,
@@ -237,7 +237,7 @@ export function SidebarCustomized(props: {
       return {
         key: sessionRowKey(tab.server, tab.sessionId),
         server: tab.server,
-        projectID: project?.id,
+        zoneID: project?.id,
         project,
         open: true,
         active: isActive(tab.server, tab.sessionId),
@@ -286,7 +286,7 @@ export function SidebarCustomized(props: {
           {
             key,
             server,
-            projectID: project?.id,
+            zoneID: project?.id,
             project,
             open: false,
             active: isActive(server, session.id),
@@ -373,9 +373,9 @@ export function SidebarCustomized(props: {
 
   // Rows outside a project group carry their project's avatar, as open tabs always do; subagents follow their parent.
   const avatarOf = (row: Row, group: SidebarGroup<Row> | undefined) => {
-    if (group?.kind === "project" || row.parentKey || !row.projectID) return
+    if (group?.kind === "zone" || row.parentKey || !row.session) return
 
-    return projectLabels().get(row.projectID) ?? row.project
+    return projectLabels().get(row.session.zone.zone) ?? row.project
   }
 
   // Rows render from their key and read the live row, so a session update changes props in place instead of rebuilding them.
@@ -465,7 +465,7 @@ export function SidebarCustomized(props: {
     key: group.key,
     tabs: group.rows.flatMap((row) => (row.open && row.tab && (!group.collapsed || row.active) ? [row.tab] : [])),
     header: group.kind === "all" ? undefined : group.key,
-    hideAvatars: group.kind === "project",
+    hideAvatars: group.kind === "zone",
     footer: group.collapsed ? activeRecent(group) : { type: "group", key: group.key },
   })
 
@@ -569,7 +569,7 @@ export function SidebarCustomized(props: {
 
     const section = () => !!group().children
 
-    const project = () => (group().kind === "project" ? projectLabels().get(group().id) : undefined)
+    const project = () => (group().kind === "zone" ? projectLabels().get(group().id) : undefined)
 
     const label = () => {
       if (group().kind === "server") {
@@ -727,7 +727,7 @@ export function SidebarCustomized(props: {
 
   const anyUnread = () => visibleRows().some(isUnread)
 
-  const filterCount = () => local.filters.status.length + local.filters.server.length + local.filters.project.length
+  const filterCount = () => local.filters.status.length + local.filters.server.length + local.filters.zone.length
 
   return (
     <div class="flex min-h-0 flex-1 flex-col [app-region:no-drag]">
@@ -744,7 +744,7 @@ export function SidebarCustomized(props: {
           onOrdering={(value) => setView("ordering", value)}
           onShow={(key, value) => setView("show", key, value)}
           onFilter={toggleFilter}
-          onResetFilters={() => setLocal("filters", { status: [], server: [], project: [] })}
+          onResetFilters={() => setLocal("filters", { status: [], server: [], zone: [] })}
           onMarkRead={markAllRead}
         />
         <IconButton
@@ -771,7 +771,7 @@ export function SidebarCustomized(props: {
             <button
               type="button"
               class="underline hover:text-v2-text-text-base"
-              onClick={() => setLocal("filters", { status: [], server: [], project: [] })}
+              onClick={() => setLocal("filters", { status: [], server: [], zone: [] })}
             >
               {language.t("sidebar.view.resetFilters")}
             </button>

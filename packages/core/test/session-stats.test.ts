@@ -2,17 +2,14 @@ import { describe, expect } from "bun:test"
 import { Agent } from "@zonecode/schema/agent"
 import { Model } from "@zonecode/schema/model"
 import { Money } from "@zonecode/schema/money"
-import { Project } from "@zonecode/schema/project"
 import { Provider } from "@zonecode/schema/provider"
 import { Session } from "@zonecode/schema/session"
 import { SessionEvent } from "@zonecode/schema/session-event"
 import { SessionMessage } from "@zonecode/schema/session-message"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Bus } from "@zonecode/core/bus"
 import { DatabaseBatch } from "@zonecode/core/database/batch"
 import { Database } from "@zonecode/core/database/database"
 import { sqliteLayer } from "@zonecode/core/database/sqlite.workerd"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { SessionPartTable, SessionTable } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
 import { SessionHistory } from "@zonecode/core/session/history"
@@ -37,8 +34,6 @@ const durableIt = testEffect(
     ),
   ]),
 )
-const projectID = Project.ID.make("stats-project")
-const otherProjectID = Project.ID.make("stats-other-project")
 const sessionID = Session.ID.make("ses_stats_root")
 const childID = Session.ID.make("ses_stats_child")
 const forkID = Session.ID.make("ses_stats_fork")
@@ -51,20 +46,12 @@ describe("SessionStats", () => {
     Effect.gen(function* () {
       const db = (yield* Database.Service).db
       yield* db
-        .insert(ProjectTable)
-        .values([
-          { id: projectID, worktree: AbsolutePath.make("/stats"), name: "stats", sandboxes: [] },
-          { id: otherProjectID, worktree: AbsolutePath.make("/other"), name: "other", sandboxes: [] },
-        ])
-        .run()
-        .pipe(Effect.orDie)
-      yield* db
         .insert(SessionTable)
         .values([
-          { id: sessionID, project_id: projectID, slug: "root", directory: "/stats", version: "test" },
+          { id: sessionID,  slug: "root", directory: "/stats", version: "test" },
           {
             id: childID,
-            project_id: projectID,
+            
             parent_id: sessionID,
             slug: "child",
             directory: "/stats",
@@ -72,15 +59,15 @@ describe("SessionStats", () => {
           },
           {
             id: forkID,
-            project_id: projectID,
+            
             fork_session_id: sessionID,
             slug: "fork",
             directory: "/stats",
             version: "test",
             time_created: Date.UTC(2026, 0, 4),
           },
-          { id: usageOnlyID, project_id: projectID, slug: "usage", directory: "/stats", version: "test" },
-          { id: otherSessionID, project_id: otherProjectID, slug: "other", directory: "/other", version: "test" },
+          { id: usageOnlyID,  slug: "usage", directory: "/stats", version: "test" },
+          { id: otherSessionID,  slug: "other", directory: "/other", version: "test" },
         ])
         .run()
         .pipe(Effect.orDie)
@@ -245,9 +232,6 @@ describe("SessionStats", () => {
       })
       expect(withoutTools.tools).toEqual({ mode: "none" })
 
-      const project = yield* SessionStats.get({ projectID, timezone: "UTC", tools: "none" })
-      expect(DateTime.toEpochMillis(project.range.from)).toBe(Date.UTC(2025, 11, 30, 10))
-
       const error = yield* Effect.flip(
         SessionStats.get({ from: Date.UTC(2026, 1, 1), to: Date.UTC(2026, 0, 1), tools: "none" }),
       )
@@ -264,13 +248,8 @@ describe("SessionStats", () => {
     Effect.gen(function* () {
       const db = (yield* Database.Service).db
       yield* db
-        .insert(ProjectTable)
-        .values({ id: projectID, worktree: AbsolutePath.make("/stats"), name: "stats", sandboxes: [] })
-        .run()
-        .pipe(Effect.orDie)
-      yield* db
         .insert(SessionTable)
-        .values({ id: sessionID, project_id: projectID, slug: "root", directory: "/stats", version: "test" })
+        .values({ id: sessionID,  slug: "root", directory: "/stats", version: "test" })
         .run()
         .pipe(Effect.orDie)
       const created = Date.UTC(2026, 0, 2, 10)
@@ -335,11 +314,6 @@ describe("SessionStats", () => {
     Effect.gen(function* () {
       const db = (yield* Database.Service).db
       const bus = yield* Bus.Service
-      yield* db
-        .insert(ProjectTable)
-        .values({ id: projectID, worktree: AbsolutePath.make("/stats"), name: "stats", sandboxes: [] })
-        .run()
-        .pipe(Effect.orDie)
 
       const ids = Array.from({ length: 120 }, (_, i) => Session.ID.make(`ses_stats_${String(i).padStart(3, "0")}`))
       const created = Date.UTC(2026, 0, 2, 10)
@@ -348,7 +322,7 @@ describe("SessionStats", () => {
           SessionTable,
           ids.map((id, i) => ({
             id,
-            project_id: projectID,
+            
             slug: `session-${i}`,
             directory: "/stats",
             version: "test",
@@ -383,7 +357,6 @@ describe("SessionStats", () => {
       const stats = yield* SessionStats.get({
         from: Date.UTC(2026, 0, 1),
         to: Date.UTC(2026, 1, 1),
-        projectID,
         timezone: "UTC",
         tools: "none",
       })
@@ -403,13 +376,8 @@ describe("SessionStats", () => {
     Effect.gen(function* () {
       const db = (yield* Database.Service).db
       yield* db
-        .insert(ProjectTable)
-        .values({ id: projectID, worktree: AbsolutePath.make("/stats"), name: "stats", sandboxes: [] })
-        .run()
-        .pipe(Effect.orDie)
-      yield* db
         .insert(SessionTable)
-        .values({ id: sessionID, project_id: projectID, slug: "root", directory: "/stats", version: "test" })
+        .values({ id: sessionID,  slug: "root", directory: "/stats", version: "test" })
         .run()
         .pipe(Effect.orDie)
       const created = Date.UTC(2026, 0, 2, 10)
@@ -445,13 +413,8 @@ describe("SessionStats", () => {
     Effect.gen(function* () {
       const db = (yield* Database.Service).db
       yield* db
-        .insert(ProjectTable)
-        .values({ id: projectID, worktree: AbsolutePath.make("/stats"), name: "stats", sandboxes: [] })
-        .run()
-        .pipe(Effect.orDie)
-      yield* db
         .insert(SessionTable)
-        .values({ id: sessionID, project_id: projectID, slug: "root", directory: "/stats", version: "test" })
+        .values({ id: sessionID,  slug: "root", directory: "/stats", version: "test" })
         .run()
         .pipe(Effect.orDie)
       const created = Date.UTC(2026, 0, 2, 10)
@@ -463,7 +426,7 @@ describe("SessionStats", () => {
         .pipe(Effect.orDie)
 
       const omitted = yield* SessionStats.get({ to })
-      const empty = yield* SessionStats.get({ projectID: Project.ID.make(""), to })
+      const empty = yield* SessionStats.get({  to })
       expect(empty.sessions).toBe(1)
       expect(empty).toEqual(omitted)
     }),

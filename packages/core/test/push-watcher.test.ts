@@ -11,7 +11,6 @@ import { Location } from "@zonecode/core/location"
 import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { Model } from "@zonecode/core/model"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
-import { Project } from "@zonecode/core/project"
 import { Provider } from "@zonecode/core/provider"
 import { PushCrypto } from "@zonecode/core/push/crypto"
 import { PushList } from "@zonecode/core/push/list"
@@ -59,12 +58,11 @@ const session = (id: Session.ID, title: string, parent?: Session.ID, location = 
   Session.Info.make({
     id,
     parentID: parent,
-    projectID: Project.ID.global,
+    zone: { zone: "test", directory: location.directory },
     title,
     cost: Money.USD.zero,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
-    zone: location,
   })
 
 const sessions = new Map([

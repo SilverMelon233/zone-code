@@ -4,7 +4,7 @@ import { createMemo } from "solid-js"
 import { useZone } from "@/workspaces/zone"
 import { useData } from "@/runtime/server/current"
 import { same } from "@/runtime/persistence/equality"
-import { containsDirectory, sameDirectory } from "@zonecode/util/path"
+import { containsDirectory } from "@zonecode/util/path"
 import { selectSessionUserMessages, selectVisibleSessionUserMessages } from "./session-domain"
 import { useSessionLayout } from "./session-layout"
 import { useTabs } from "@/shell/tabs/tabs"
@@ -125,16 +125,23 @@ export type SessionModel = ReturnType<typeof useSessionModel>
  * Global sync's enriched project replaces it once listed.
  */
 export function sessionProject(data: ServerCtx["data"], info: SessionInfo | undefined, directory: string) {
-  const byID = info?.projectID ? data.project.get(info.projectID) : undefined
-
+  const zones = data.zone.list()
+  const zone = info?.zone.zone
   const value =
-    byID && (byID.id !== "global" || sameDirectory(byID.canonical, directory))
-      ? byID
-      : data.project.list().find((item) => item.id !== "global" && containsDirectory(item.canonical, directory))
+    zones.find((item) => item.name === zone) ?? zones.find((item) => containsDirectory(item.home, directory))
 
   if (!value) return
 
-  return { ...value, worktree: value.canonical, worktrees: [] }
+  return {
+    id: `zone:${value.name}`,
+    zone: value.name,
+    canonical: value.home,
+    worktree: value.home,
+    name: value.name,
+    sandboxes: [],
+    time: { created: 0, updated: 0, active: 0 },
+    worktrees: [],
+  }
 }
 
 /** A zone project runs only in its zone root, so sessions always run in the project root. */

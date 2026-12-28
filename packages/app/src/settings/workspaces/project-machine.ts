@@ -1,10 +1,13 @@
-import type { ProjectUpdateInput } from "@zonecode/client/promise"
 import { getFilename } from "@zonecode/util/path"
 
 /** How long one save may take before its request is aborted and the queue moves on. */
 export const PROJECT_SAVE_TIMEOUT_MS = 15_000
 
-export type ProjectPatch = Pick<ProjectUpdateInput, "name" | "icon" | "commands">
+export type ProjectPatch = {
+  readonly name?: string
+  readonly icon?: { readonly color?: string; readonly override?: string }
+  readonly commands?: { readonly start?: string }
+}
 
 /** A patch being built one field at a time. */
 type PatchDraft = { -readonly [K in keyof ProjectPatch]: ProjectPatch[K] }

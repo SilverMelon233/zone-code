@@ -60,16 +60,8 @@ export function createEditProjectModel(props: { project: LocalProject; server: S
     )
   }
 
-  const request = (target: ProjectTarget, patch: ProjectPatch, signal: AbortSignal): Promise<void> => {
-    if (target.id && target.id !== "global") {
-      const projectID = target.id
-
-      return serverCtx.sdk.api.project.update({ projectID, ...patch }, { signal }).then((project) => {
-        serverCtx.sync.project.update(project)
-      })
-    }
-
-    return Promise.try(() => serverCtx.sync.project.meta(target.worktree, patch))
+  const request = (target: ProjectTarget, patch: ProjectPatch, _signal: AbortSignal): Promise<void> => {
+    return Promise.try(() => serverCtx.sync.project.meta(target.id ?? "", patch, target.worktree))
   }
 
   const run = (effect: ProjectSettingsEffect) => {

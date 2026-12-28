@@ -1,3 +1,4 @@
+import { RelativePath } from "@zonecode/core/schema"
 import { expect, test } from "bun:test"
 import { Cause, Deferred, Effect, Exit, Fiber } from "effect"
 import { eq } from "drizzle-orm"
@@ -16,11 +17,8 @@ import { SessionProjector } from "@zonecode/core/session/projector"
 import { SessionTable } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
 import { SessionHistory } from "@zonecode/core/session/history"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { Model } from "@zonecode/core/model"
 import { Provider } from "@zonecode/core/provider"
-import { AbsolutePath, RelativePath } from "@zonecode/core/schema"
 import { Snapshot } from "@zonecode/core/snapshot"
 import { createStreamEventPublisher } from "@zonecode/core/session/runner/publish-stream-event"
 import { HOSTED_JSON_RESULT_KEY } from "@zonecode/core/session/runner/to-llm-message"
@@ -248,12 +246,8 @@ testEffect(
     const queued = yield* Deferred.make<void>()
     const assistantMessageID = SessionMessage.ID.create()
     yield* database.db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .run()
-    yield* database.db
       .insert(SessionTable)
-      .values({ id: sessionID, project_id: Project.ID.global, slug: "publish", directory: "/project", version: "test" })
+      .values({ id: sessionID,  slug: "publish", directory: "/project", version: "test" })
       .run()
     const publisher = createStreamEventPublisher(
       {

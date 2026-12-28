@@ -9,7 +9,7 @@ const project = path.resolve("watch-plan-project")
 const root = AbsolutePath.make(path.join(project, ".zonecode"))
 const sources: ConfigDiscovery.Sources = {
   direct: ["zonecode.json", "zonecode.jsonc"].map((name) => AbsolutePath.make(path.join(project, name))),
-  project: [{ path: root, present: false }],
+  location: [{ path: root, present: false }],
   claude: [AbsolutePath.make(path.join(project, ".claude"))],
   agents: [AbsolutePath.make(path.join(project, ".agents"))],
 }
@@ -24,7 +24,7 @@ describe("ConfigWatch.plan", () => {
     const present = ConfigWatch.plan({
       ...sources,
       system: { path: system, present: true },
-      project: [{ path: root, present: true }],
+      location: [{ path: root, present: true }],
     })
     expect(Array.from(present.values())).toEqual([
       { path: system, type: "directory", ignore: FSUtil.ignoreGlobs },
@@ -39,7 +39,7 @@ describe("ConfigWatch.plan", () => {
 
   test("adds exact watches for explicit files only when not already covered", () => {
     expect(ConfigWatch.plan({ ...sources, explicit: sources.direct[0] })).toEqual(ConfigWatch.plan(sources))
-    const present = { ...sources, project: [{ path: root, present: true }] }
+    const present = { ...sources, location: [{ path: root, present: true }] }
     expect(ConfigWatch.plan({ ...present, explicit: AbsolutePath.make(path.join(root, "custom.json")) })).toEqual(
       ConfigWatch.plan(present),
     )

@@ -21,7 +21,6 @@ import { IntegrationHandler } from "./handlers/integration"
 import { WebSearchHandler } from "./handlers/websearch"
 import { UsageHandler } from "./handlers/usage"
 import { CredentialHandler } from "./handlers/credential"
-import { ProjectHandler } from "./handlers/project"
 import { EventFeed } from "./event-feed"
 import { SpaceStore } from "./space-store"
 import { ConfigHandler } from "./handlers/config"
@@ -42,7 +41,6 @@ export const handlers = Layer.mergeAll(
   WebSearchHandler,
   UsageHandler,
   CredentialHandler,
-  ProjectHandler,
   FormHandler,
   PermissionHandler,
   FileSystemHandler,

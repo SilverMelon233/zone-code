@@ -5,10 +5,9 @@ import { Bus } from "@zonecode/core/bus"
 import { Config } from "@zonecode/core/config"
 import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { SessionProjector } from "@zonecode/core/session/projector"
 import { SessionHistory } from "@zonecode/core/session/history"
-import { SessionPartTable, SessionTable } from "@zonecode/core/session/sql"
+import { SessionPartTable } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
 import { SessionStore } from "@zonecode/core/session/store"
 import { Agent } from "@zonecode/schema/agent"
@@ -16,9 +15,8 @@ import { Document, Info } from "@zonecode/schema/config"
 import { ConfigExperimental } from "@zonecode/schema/config/experimental"
 import { Event } from "@zonecode/schema/event"
 import { Model } from "@zonecode/schema/model"
-import { Project } from "@zonecode/schema/project"
 import { Provider } from "@zonecode/schema/provider"
-import { AbsolutePath, RelativePath } from "@zonecode/schema/schema"
+import { AbsolutePath } from "@zonecode/schema/schema"
 import { Session } from "@zonecode/schema/session"
 import { SessionEvent } from "@zonecode/schema/session-event"
 import { SessionMessage } from "@zonecode/schema/session-message"
@@ -39,16 +37,13 @@ const partRows = Config.testLayer([
 
 const seedSessions = (rows: { id: string; updated: number; title?: string }[]) =>
   Effect.gen(function* () {
-    const database = yield* Database.Service
     const bus = yield* Bus.Service
     const directory = AbsolutePath.make("/project")
-    yield* database.db.insert(ProjectTable).values({ id: Project.ID.global, worktree: directory, sandboxes: [] }).run()
     yield* Effect.forEach(rows, (row) =>
       Effect.gen(function* () {
         const sessionID = Session.ID.make(row.id)
         yield* bus.publish(SessionEvent.Created, {
           sessionID,
-          projectID: Project.ID.global,
           zone: { zone: "test", directory },
           slug: "store-test",
           version: "test",
@@ -162,29 +157,6 @@ const insertIdle = (sessionID: Session.ID, seq: number) =>
   })
 
 describe("SessionStore", () => {
-  it.effect("includes migrated root sessions without treating every missing subpath as the root", () =>
-    Effect.gen(function* () {
-      const database = yield* Database.Service
-      const store = yield* SessionStore.Service
-      const project = Project.ID.make("repo")
-      const worktree = AbsolutePath.make("/repo")
-      yield* database.db.insert(ProjectTable).values({ id: project, worktree, sandboxes: [] }).run()
-      const row = { project_id: project, directory: worktree, slug: "test", version: "test" }
-      yield* database.db
-        .insert(SessionTable)
-        .values([
-          { ...row, id: Session.ID.make("ses_legacy"), path: null },
-          { ...row, id: Session.ID.make("ses_root"), path: "" },
-          { ...row, id: Session.ID.make("ses_nested"), directory: "/repo/src", path: null },
-        ])
-        .run()
-
-      const sessions = yield* store.list({ project, subpath: RelativePath.make(""), parentID: null })
-      expect(sessions.map((item) => String(item.id)).sort()).toEqual(["ses_legacy", "ses_root"])
-      expect(yield* store.list({ project })).toHaveLength(3)
-    }),
-  )
-
   it.effect("lists by updated time and ID with exclusive two-item pages in either direction", () =>
     Effect.gen(function* () {
       yield* seedSessions([

@@ -17,7 +17,7 @@ export function tabProjectDirectory(ctx: ServerCtx | undefined, tab: Tab, cached
 
   return (
     (session && ctx?.projects.forSession(session)?.worktree) ||
-    ctx?.data.zone.info({ zone: session?.zone.zone ?? "", directory })?.project.canonical ||
+    ctx?.data.zone.info({ zone: session?.zone.zone ?? "", directory })?.directory ||
     ctx?.projects.forDirectory(directory)?.worktree ||
     directory
   )

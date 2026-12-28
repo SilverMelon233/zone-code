@@ -125,7 +125,7 @@ export function NavigationLayoutDialog(props: { layout: RowLayout; onSave: (layo
       id: sample.id,
       server: sample.server ?? LOCAL,
       title: language.t(sample.pinned ? "navigation.section.pinned" : `navigation.status.${sample.status}`),
-      projectID: undefined,
+      zoneID: undefined,
       zone: "zonecode",
       directory: "/zonecode",
       worktree: "worktree" in sample ? sample.worktree : undefined,
@@ -472,7 +472,7 @@ function Chip(
                       if (form) props.onForm(item(), form)
                     }}
                   >
-                    <For each={item() === "projectName" ? PROJECT_FORMS : (["icon", "name"] as const)}>
+                    <For each={item() === "zoneName" ? PROJECT_FORMS : (["icon", "name"] as const)}>
                       {(form) => (
                         <Menu.RadioItem value={form}>{language.t(`navigation.layout.form.${form}`)}</Menu.RadioItem>
                       )}

@@ -2,7 +2,6 @@ export * as PermissionSaved from "./saved.js"
 
 import { eq } from "drizzle-orm"
 import { Context, DateTime, Effect, Layer, Schema } from "effect"
-import type { Project } from "@zonecode/schema/project"
 import { Database } from "../database/database.js"
 import { isUniqueViolation } from "../database/errors.js"
 import { makeGlobalNode } from "@zonecode/util/effect/app-node"
@@ -16,11 +15,11 @@ export const Info = PermissionSaved.Info
 export type Info = typeof Info.Type
 
 export interface ListInput {
-  readonly projectID?: Project.ID
+  readonly zone?: string
 }
 
 export interface AddInput {
-  readonly projectID: Project.ID
+  readonly zone: string
   readonly action: string
   readonly resources: readonly string[]
 }
@@ -59,7 +58,7 @@ const layer = Layer.effect(
       const rows = yield* db
         .select()
         .from(PermissionTable)
-        .where(input?.projectID ? eq(PermissionTable.project_id, input.projectID) : undefined)
+        .where(input?.zone ? eq(PermissionTable.zone, input.zone) : undefined)
         .all()
         .pipe(Effect.orDie)
       return rows.map(info)
@@ -72,7 +71,7 @@ const layer = Layer.effect(
         .values(
           input.resources.map((resource) => ({
             id: ID.create(),
-            project_id: input.projectID,
+            zone: input.zone,
             action: input.action,
             resource,
           })),
@@ -117,7 +116,7 @@ const layer = Layer.effect(
 
 const info = (row: typeof PermissionTable.$inferSelect): Info => ({
   id: row.id,
-  projectID: row.project_id,
+  zone: row.zone,
   action: row.action,
   resource: row.resource,
   time: {

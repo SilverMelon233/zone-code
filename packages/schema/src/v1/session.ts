@@ -2,7 +2,6 @@ export * as SessionV1 from "./session.js"
 
 import { Effect, Schema, Types } from "effect"
 import { durable, ephemeral, inventory } from "../event.js"
-import { Project } from "../project.js"
 import { Provider } from "../provider.js"
 import { Model } from "../model.js"
 import { NonNegativeInt, optional, statics } from "../schema.js"
@@ -534,7 +533,6 @@ const SessionModel = Schema.Struct({
 export const SessionInfo = Schema.Struct({
   id: SessionID,
   slug: Schema.String,
-  projectID: Project.ID,
   workspaceID: optional(WorkspaceID),
   directory: Schema.String,
   path: optional(Schema.String),

@@ -19,7 +19,6 @@ import type {
   PermissionSavedInfo,
   PermissionRequest,
   PermissionReplyInput,
-  Project,
   ProviderInfo,
   ReferenceInfo,
   SessionMessageInfo,
@@ -131,10 +130,7 @@ type Store = {
     // Pending forms keyed by owner: a session ID or the temporary "global" elicitation sentinel.
     form: Record<string, FormWithLocation[]>
   }
-  project: {
-    info: Record<string, Project>
-    permission: Record<string, PermissionSavedInfo[]>
-  }
+  permissionSaved: Record<string, PermissionSavedInfo[]>
   zone: Record<string, ZoneData>
   zones: Record<string, ZoneSummary>
   catalog: GlobalCatalog
@@ -434,10 +430,7 @@ export function createData(config: CreateDataInput) {
       permission: {},
       form: {},
     },
-    project: {
-      info: {},
-      permission: {},
-    },
+    permissionSaved: {},
     zone: {},
     zones: {},
     catalog: {},
@@ -476,7 +469,7 @@ export function createData(config: CreateDataInput) {
   }
   const messageReads = new Map<string, MessageRead>()
   // A move may race any number of family reads before we know which children they include.
-  type Move = Pick<SessionInfo, "zone" | "projectID" | "subpath">
+  type Move = Pick<SessionInfo, "zone">
   const sessionReads = new Set<Map<string, Move>>()
 
   function setSessionActive(sessionID: string, status: DataSessionStatus) {
@@ -960,7 +953,6 @@ export function createData(config: CreateDataInput) {
               if (activeUpdates === updates) activeUpdates = undefined
             }),
         )
-        refresh(() => result.project.sync())
         Object.keys(store.jobTree).forEach((sessionID) => {
           result.job.invalidate(sessionID)
           refresh(() => result.job.sync(sessionID))
@@ -991,9 +983,6 @@ export function createData(config: CreateDataInput) {
         )
         return
       }
-      case "project.updated":
-        setStore("project", "info", event.data.id, reconcile(event.data))
-        return
       case "session.created":
         clearDeleted(event.data.sessionID)
         sessionOutbox.delete(event.data.sessionID)
@@ -1089,16 +1078,12 @@ export function createData(config: CreateDataInput) {
       case "session.moved": {
         const move = {
           zone: event.data.zone,
-          projectID: event.data.projectID,
-          subpath: event.data.subpath,
         }
         sessionReads.forEach((moves) => moves.set(event.data.sessionID, move))
         const current = store.session.info[event.data.sessionID]
         if (current) {
           const previous = {
             zone: { ...current.zone },
-            projectID: current.projectID,
-            subpath: current.subpath,
           }
           setStore("session", "info", event.data.sessionID, move)
           message.insert(event.data.sessionID, {
@@ -1993,9 +1978,8 @@ export function createData(config: CreateDataInput) {
         agent?: string
         model?: ModelRef
         zone: string
-        projectID?: string
       }) {
-        const { projectID, ...payload } = input
+        const payload = input
         const id = payload.id ?? SessionID.create()
         const zoneRef = {
           zone: payload.zone,
@@ -2008,7 +1992,6 @@ export function createData(config: CreateDataInput) {
           sessionOutbox.add(id)
           result.session.remember({
             id,
-            projectID: projectID ?? "",
             agent: payload.agent,
             model: payload.model,
             cost: 0,
@@ -2535,37 +2518,17 @@ export function createData(config: CreateDataInput) {
         },
       },
     },
-    project: {
-      list() {
-        return Object.values(store.project.info)
-          .filter((project) => project.time.archived === undefined)
-          .toSorted((a, b) => b.time.active - a.time.active)
+    permissionSaved: {
+      list(zone: string) {
+        return store.permissionSaved[zone]
       },
-      get(projectID: string) {
-        return store.project.info[projectID]
-      },
-      sync() {
-        return sync.run("project", async () => {
-          const projects = await api().project.list()
-          if (!Array.isArray(projects)) return
-          setStore("project", "info", reconcile(Object.fromEntries(projects.map((project) => [project.id, project]))))
+      sync(zone: string) {
+        return sync.run(`permissionSaved:${zone}`, async () => {
+          setStore("permissionSaved", zone, await api().permission.saved.list({ zone }))
         })
       },
-      invalidate() {
-        sync.invalidate("project")
-      },
-      permission: {
-        list(projectID: string) {
-          return store.project.permission[projectID]
-        },
-        sync(projectID: string) {
-          return sync.run(`project.permission:${projectID}`, async () => {
-            setStore("project", "permission", projectID, await api().permission.saved.list({ projectID }))
-          })
-        },
-        invalidate(projectID: string) {
-          sync.invalidate(`project.permission:${projectID}`)
-        },
+      invalidate(zone: string) {
+        sync.invalidate(`permissionSaved:${zone}`)
       },
     },
     shell: {
@@ -2647,26 +2610,15 @@ export function createData(config: CreateDataInput) {
       info(ref?: ZoneRef) {
         if (!ref?.zone) return undefined
         const zone = store.zones[ref.zone]
-        const directory = zone?.home ?? ref.directory ?? `/home/${ref.zone}`
-        const project = result.project
-          .list()
-          .find((item) => item.zone === ref.zone || item.canonical === directory)
-        if (!zone && !project) return undefined
         return {
           zone: ref.zone,
-          directory,
-          project: {
-            id: project?.id ?? "",
-            directory: project?.canonical ?? directory,
-            canonical: project?.canonical ?? directory,
-          },
+          directory: zone?.home ?? ref.directory ?? `/home/${ref.zone}`,
         }
       },
       async sync(ref?: ZoneRef) {
         if (!ref?.zone) return
         await Promise.all([
           result.zone.syncZones(),
-          result.project.sync(),
           result.zone.agent.sync(ref),
           result.zone.command.sync(ref),
           result.zone.reference.sync(ref),

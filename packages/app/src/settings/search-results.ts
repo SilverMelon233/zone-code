@@ -12,7 +12,7 @@ export type SettingsSearchResult = {
   page: string
   server?: string
   project?: string
-  projectName?: string
+  zoneName?: string
   projectInfo?: LocalProject
   entity?: boolean
   topLevel?: boolean
@@ -28,7 +28,7 @@ export function rankSettings(query: string, items: SettingsSearchResult[]) {
 
   return items
     .flatMap((item) => {
-      const name = item.projectName ? normalize(item.projectName) : undefined
+      const name = item.zoneName ? normalize(item.zoneName) : undefined
 
       if (name && !` ${value} `.includes(` ${name} `)) return []
       const query = name ? normalize(` ${value} `.replace(` ${name} `, " ")) : value

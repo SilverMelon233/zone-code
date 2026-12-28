@@ -71,7 +71,7 @@ const options = (directory: string, machines: boolean) => ({
   app: { version: "test-version" },
   database: { path: ":memory:" },
   models: { fetch: false },
-  config: { directory, project: false, content: JSON.stringify({ experimental: { machines } }) },
+  config: { directory, location: false, content: JSON.stringify({ experimental: { machines } }) },
   fs: { filewatcher: false },
 })
 

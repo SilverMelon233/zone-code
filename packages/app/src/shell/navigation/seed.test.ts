@@ -13,8 +13,8 @@ const current: NavigationSettings = {
     line1: ["title"],
     line2: [],
     line3: [],
-    hidden: ["time", "projectName", "branch", "worktree", "server", "subagents"],
-    forms: { branch: "icon", worktree: "icon", server: "icon", projectName: "name" },
+    hidden: ["time", "zoneName", "branch", "worktree", "server", "subagents"],
+    forms: { branch: "icon", worktree: "icon", server: "icon", zoneName: "name" },
   },
   show: "all",
   rowActions: ["pin", "markRead"],
@@ -75,7 +75,7 @@ describe("seedNavigation", () => {
       { sidebarOrganize: "customize" },
       {
         mode: "sessions",
-        groupBy: "project",
+        groupBy: "zone",
         subagents: false,
       },
     ],
@@ -84,7 +84,7 @@ describe("seedNavigation", () => {
       { sidebarOrganize: "customize", customizeSubagents: true },
       {
         mode: "sessions",
-        groupBy: "project",
+        groupBy: "zone",
         subagents: true,
       },
     ],
@@ -119,9 +119,9 @@ describe("seedNavigation", () => {
       {
         sidebarOrganize: "consolidated",
         prototypeNavigation: "list",
-        prototypeGrouping: "project",
+        prototypeGrouping: "zone",
       },
-      { mode: "sessions", groupBy: "project", show: "week" },
+      { mode: "sessions", groupBy: "zone", show: "week" },
     ],
     [
       "consolidated list by server",

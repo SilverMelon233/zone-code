@@ -156,10 +156,6 @@ import type {
   CredentialActivateOutput,
   CredentialRemoveInput,
   CredentialRemoveOutput,
-  ProjectListInput,
-  ProjectListOutput,
-  ProjectUpdateInput,
-  ProjectUpdateOutput,
   ZoneListOutput,
   ZoneCreateInput,
   ZoneCreateOutput,
@@ -349,8 +345,6 @@ const EndpointSessionList = (raw: RawClient["server.session"]) => (input?: Sessi
         parentID: input?.["parentID"],
         archived: input?.["archived"],
         directory: input?.["directory"],
-        project: input?.["project"],
-        subpath: input?.["subpath"],
         cursor: input?.["cursor"],
       },
     }).pipe(Effect.mapError(mapClientError)),
@@ -708,13 +702,7 @@ const EndpointExperimentalSessionStats =
   (raw: RawClient["server.session"]) => (input?: ExperimentalSessionStatsInput) =>
     preserveEffect<ExperimentalSessionStatsOutput>()(
       raw["session.stats"]({
-        query: {
-          from: input?.["from"],
-          to: input?.["to"],
-          project: input?.["project"],
-          timezone: input?.["timezone"],
-          tools: input?.["tools"],
-        },
+        query: { from: input?.["from"], to: input?.["to"], timezone: input?.["timezone"], tools: input?.["tools"] },
       }).pipe(
         Effect.mapError(mapClientError),
         Effect.map((value) => value.data),
@@ -1175,24 +1163,6 @@ const adaptGroupCredential = (raw: RawClient["server.credential"]) => ({
   remove: EndpointCredentialRemove(raw),
 })
 
-const EndpointProjectList = (raw: RawClient["server.project"]) => (input?: ProjectListInput) =>
-  preserveEffect<ProjectListOutput>()(
-    raw["project.list"]({ query: { archived: input?.["archived"] } }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointProjectUpdate = (raw: RawClient["server.project"]) => (input: ProjectUpdateInput) =>
-  preserveEffect<ProjectUpdateOutput>()(
-    raw["project.update"]({
-      params: { projectID: input["projectID"] },
-      payload: { canonical: input["canonical"], name: input["name"], icon: input["icon"], commands: input["commands"] },
-    }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const adaptGroupProject = (raw: RawClient["server.project"]) => ({
-  list: EndpointProjectList(raw),
-  update: EndpointProjectUpdate(raw),
-})
-
 const EndpointZoneList = (raw: RawClient["server.zone"]) => () =>
   preserveEffect<ZoneListOutput>()(
     raw["zone.list"]({}).pipe(
@@ -1247,7 +1217,7 @@ const EndpointPermissionRequestList = (raw: RawClient["server.permission"]) => (
 
 const EndpointPermissionSavedList = (raw: RawClient["server.permission"]) => (input?: PermissionSavedListInput) =>
   preserveEffect<PermissionSavedListOutput>()(
-    raw["permission.saved.list"]({ query: { projectID: input?.["projectID"] } }).pipe(
+    raw["permission.saved.list"]({ query: { zone: input?.["zone"] } }).pipe(
       Effect.mapError(mapClientError),
       Effect.map((value) => value.data),
     ),
@@ -1886,7 +1856,6 @@ const adaptClient = (raw: RawClient) => {
     provider: adaptGroupProvider(raw["server.provider"]),
     integration: adaptGroupIntegration(raw["server.integration"]),
     credential: adaptGroupCredential(raw["server.credential"]),
-    project: adaptGroupProject(raw["server.project"]),
     zone: adaptGroupZone(raw["server.zone"]),
     form: adaptGroupForm(raw["server.form"]),
     permission: adaptGroupPermission(raw["server.permission"]),

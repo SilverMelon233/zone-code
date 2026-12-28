@@ -6,7 +6,6 @@ import { Database } from "@zonecode/core/database/database"
 import { Bus } from "@zonecode/core/bus"
 import { Form } from "@zonecode/core/form"
 import { Instance } from "@zonecode/core/instance/service"
-import { Project } from "@zonecode/core/project"
 import { Session } from "@zonecode/core/session"
 import { SessionExecution } from "@zonecode/core/session/execution"
 import { SessionModelTransport } from "@zonecode/core/session/model-transport"
@@ -15,7 +14,6 @@ import { SessionStore } from "@zonecode/core/session/store"
 import { SessionEnvironment } from "@zonecode/core/session/environment"
 import { LocationServiceMap } from "@zonecode/core/location-services"
 import { testEffect } from "./lib/effect"
-import { globalProjectNode } from "./lib/project"
 import { offlineModels } from "./fixture/models"
 import { memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "./fixture/location"
 
@@ -47,7 +45,6 @@ const it = testEffect(
       LocationServiceMap.node,
     ]),
     [
-      Project.node.replace(globalProjectNode),
       SessionExecution.node.replace(SessionExecution.noopLayer),
       SessionModelTransport.node.replace(transport),
       offlineModels, memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector ]),

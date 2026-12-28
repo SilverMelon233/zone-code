@@ -48,8 +48,8 @@ function meta(
     server: tab.server,
     serverLabel: tab.server === SERVER_A ? "local" : tab.server === SERVER_B ? "blade" : "vps",
     title: tab.type === "session" ? tab.sessionId : tab.draftID,
-    projectID: tab.server === SERVER_A ? "proj_a" : tab.server === SERVER_B ? "proj_b" : "proj_c",
-    projectName: tab.server === SERVER_A ? "opencode" : tab.server === SERVER_B ? "blade-repo" : "vps-repo",
+    zoneName: tab.server === SERVER_A ? "opencode" : tab.server === SERVER_B ? "blade-repo" : "vps-repo",
+    zoneID: undefined,
     directory: "/work/app",
     active: false,
     ...overrides,
@@ -263,7 +263,7 @@ describe("tab-groups", () => {
   })
 
   test("keeps automatic group order and colors when tabs close", () => {
-    const project = (id: string) => ({ projectID: id, projectName: id })
+    const project = (id: string) => ({ zoneID: id, zoneName: id })
     const one = meta(sessionTab(SERVER_A, "ses_1"), project("proj_api"))
     const two = meta(sessionTab(SERVER_A, "ses_2"), project("proj_web"))
     const three = meta(sessionTab(SERVER_A, "ses_3"), project("proj_api"))
@@ -271,7 +271,7 @@ describe("tab-groups", () => {
     const five = meta(sessionTab(SERVER_A, "ses_5"), project("proj_cli"))
 
     const build = (items: ResolvedTabMeta[], state: TabGroupsState) =>
-      buildComputedTabGroups({ items, state, mode: "project", serverCount: 1, query: "", labels })!
+      buildComputedTabGroups({ items, state, mode: "zone", serverCount: 1, query: "", labels })!
 
     const view = (groups: ComputedTabGroup[]) => groups.map((group) => [group.key, group.color])
 
@@ -283,11 +283,11 @@ describe("tab-groups", () => {
     // Closing the first tab leaves proj_web's tab ahead of proj_api's in tab order.
     expect(view(build([two, three, four, five], state))).toEqual(before)
     // Closing proj_api's last tab removes its group and nothing else.
-    expect(view(build([two, four, five], state))).toEqual(before.filter(([key]) => key !== "project:proj_api"))
+    expect(view(build([two, four, five], state))).toEqual(before.filter(([key]) => key !== "zone:proj_api"))
     expect(rememberAutoGroups(build([two, four, five], state), state)).toBeUndefined()
 
     // A recolor override still wins, and the remembered default comes back once it is cleared.
-    const recolored = build([two, four], { ...state, overrides: { "project:proj_web": { color: "gray" } } })
+    const recolored = build([two, four], { ...state, overrides: { "zone:proj_web": { color: "gray" } } })
     expect(recolored[0]?.color).toBe("gray")
     expect(recolored[0]?.defaultColor).toBe(opened[1]?.color)
   })

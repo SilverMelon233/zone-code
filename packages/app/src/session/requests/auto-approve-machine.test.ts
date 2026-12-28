@@ -20,14 +20,14 @@ import {
 const approve = (runId: string): AutoApproveEvent => ({
   type: "approve",
   sessionID: "ses_1",
-  projectID: "proj_1",
+  zoneID: "test",
   runId,
 })
 
 const replying = (runId: string, attempt: number): AutoApproveState => ({
   status: "replying",
   sessionID: "ses_1",
-  projectID: "proj_1",
+  zoneID: "test",
   runId,
   attempt,
 })
@@ -35,7 +35,7 @@ const replying = (runId: string, attempt: number): AutoApproveState => ({
 const waiting = (runId: string, attempt: number): AutoApproveState => ({
   status: "waiting-retry",
   sessionID: "ses_1",
-  projectID: "proj_1",
+  zoneID: "test",
   runId,
   attempt,
 })
@@ -48,7 +48,7 @@ const reply = (runId: string, attempt: number): AutoApproveEffect => ({
   timeoutMs: AUTO_APPROVE_REPLY_TIMEOUT_MS,
 })
 
-const gaveUp: AutoApproveState = { status: "gave-up", projectID: "proj_1" }
+const gaveUp: AutoApproveState = { status: "gave-up", zoneID: "test" }
 
 function replay(events: AutoApproveEvent[], from = INITIAL_AUTO_APPROVE_STATE) {
   return events.reduce<AutoApproveTransition[]>((steps, event) => {

@@ -50,7 +50,7 @@ const instructionLayer = (input: {
       [
         Config.node.replace(config),
         InstructionDiscovery.node.replace(
-          InstructionDiscovery.configured({ project: input.project, global: true, claude: true }),
+          InstructionDiscovery.configured({ location: input.project, global: true, claude: true }),
         ),
         Global.node.replace(
           input.config || input.home

@@ -48,9 +48,9 @@ export type NotificationSettings = Settings["notifications"]
 
 export type SoundSettings = Settings["sounds"]
 
-// Names a project for per-project settings: project IDs are only unique within one server.
-export function projectSettingsKey(scope: ServerScope, projectID: string | undefined) {
-  return projectID ? ScopedKey.from(scope, projectID) : undefined
+// Names a zone for per-zone settings: zone names are only unique within one server.
+export function projectSettingsKey(scope: ServerScope, zone: string | undefined) {
+  return zone ? ScopedKey.from(scope, `zone:${zone}`) : undefined
 }
 
 export const monoDefault = "OpenMono"
@@ -181,7 +181,7 @@ const appearanceSchema = Persistence.struct({
   // Prototype (local/dev desktop builds): tabs at `tabLayout`'s position, or one list of every session.
   navigation: Persistence.optional(Schema.Literals(["tabs", "list"])),
   // Prototype: open tabs grouped by their project or server.
-  tabGrouping: Persistence.optional(Schema.Literals(["none", "project", "server"])),
+  tabGrouping: Persistence.optional(Schema.Literals(["none", "zone", "server"])),
   sidebarOpen: Persistence.optional(Schema.Boolean),
   reduceMotion: Schema.Literals(["system", "on", "off"]),
 })
@@ -217,7 +217,7 @@ const navigationSchema = Persistence.struct({
         branch: Schema.Literals(ITEM_FORMS),
         worktree: Persistence.optional(Schema.Literals(ITEM_FORMS)),
         server: Schema.Literals(ITEM_FORMS),
-        projectName: Persistence.optional(Schema.Literals(ITEM_FORMS)),
+        zoneName: Persistence.optional(Schema.Literals(ITEM_FORMS)),
       }),
     }),
   ),
@@ -676,7 +676,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         tabGrouping: createMemo(() =>
           sidebarOrganize() === "consolidated" ? (store.appearance?.tabGrouping ?? "none") : "none",
         ),
-        setTabGrouping(value: "none" | "project" | "server") {
+        setTabGrouping(value: "none" | "zone" | "server") {
           setStore("appearance", "tabGrouping", value)
         },
         sidebarOpen: withFallback(() => store.appearance?.sidebarOpen, true),

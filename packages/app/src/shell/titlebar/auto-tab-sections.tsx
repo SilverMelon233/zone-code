@@ -51,7 +51,7 @@ export function createAutoTabSections(input: {
   const items = createMemo(() =>
     tabs.visible
       .filter((tab) => !input.hidden(tab))
-      .map((tab) => ({ tab, server: tab.server, project: projectOf(tab)?.id })),
+      .map((tab) => ({ tab, server: tab.server, zone: projectOf(tab)?.id })),
   )
 
   const group = (collapsed: Readonly<Record<string, boolean>>) =>
@@ -86,12 +86,12 @@ export function createAutoTabSections(input: {
     const project = () => {
       const value = group()
 
-      if (!value?.project || !value.server) return
+      if (!value?.zone || !value.server) return
 
       return global
         .serverCtx(value.server)
         ?.projects.list()
-        .find((item) => item.id === value.project)
+        .find((item) => item.zone === value.zone)
     }
 
     const label = () => {
@@ -100,7 +100,7 @@ export function createAutoTabSections(input: {
       if (value) return displayName(value)
       const conn = connOf(group()?.server)
 
-      return conn ? servers.label(conn) : (group()?.project ?? group()?.server)
+      return conn ? servers.label(conn) : (group()?.zone ?? group()?.server)
     }
 
     // A collapsed group shows what its hidden tabs would: one working, or one waiting on the user or unread.
@@ -200,7 +200,7 @@ export function createAutoTabSections(input: {
           key: value.key,
           tabs: value.tabs,
           header: headerByKey().get(value.key),
-          hideAvatars: value.kind === "project",
+          hideAvatars: value.kind === "zone",
           separator: index > 0 && value.kind === "other",
         }),
       ),

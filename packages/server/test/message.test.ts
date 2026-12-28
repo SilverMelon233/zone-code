@@ -36,7 +36,7 @@ const setup = Effect.gen(function* () {
   const handler = yield* ServerFetch.make({
     app: { version: "test" },
     database: { path: ":memory:" },
-    config: { project: false },
+    config: { location: false },
     models: { fetch: false },
     fs: { filewatcher: false },
   })

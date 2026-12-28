@@ -159,7 +159,7 @@ const it = testEffect(
 
 const expected = {
   // Folder startup: project identity and remote reads, without the removed worktree inventory.
-  "boot: git spawns": 4,
+  "boot: git spawns": 1,
   // The step's snapshot: repository probe, snapshot init, diff, untracked files, ignore check, index and tree.
   "turn: git spawns": 9,
   // Git is resolved once per process, before this test, and every spawn uses that resolution. On Windows the shell

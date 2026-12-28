@@ -23,7 +23,6 @@ import { Watcher } from "@zonecode/core/filesystem/watcher"
 import { Bus } from "@zonecode/core/bus"
 import { Global } from "@zonecode/util/global"
 import { Location } from "@zonecode/core/location"
-import { Project } from "@zonecode/core/project"
 import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { WellKnown } from "@zonecode/core/wellknown"
@@ -59,7 +58,7 @@ function testLayer(
   directory: string,
   globalDirectory = path.join(directory, "global"),
   projectDirectory = directory,
-  vcs?: Project.Vcs,
+  vcs?: { readonly type: "git" | "hg"; readonly store: AbsolutePath },
   watcher: Layer.Layer<Watcher.Service | Watcher.Test> = Watcher.testLayer,
   credentialNode = emptyCredentialNode,
   wellknownNode = emptyWellknownNode,
@@ -891,7 +890,7 @@ describe("Config", () => {
             }).pipe(
               Effect.provide(
                 testLayer(project, global, project, undefined, undefined, emptyCredentialNode, emptyWellknownNode, {
-                  project: false,
+                  location: false,
                 }),
               ),
             ),
@@ -2292,7 +2291,7 @@ describe("Config", () => {
           Watcher.testLayer,
           emptyCredentialNode,
           wellknownNode,
-          { project: false, global: false, claude: false },
+          { location: false, global: false, claude: false },
         )
 
         yield* Effect.gen(function* () {

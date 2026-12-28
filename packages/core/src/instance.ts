@@ -153,8 +153,8 @@ export function globals(replacements: LayerNode.Replacements = []) {
 // source still honors explicit plugin operations from wellknown and
 // host-injected config.
 const vanillaReplacements: LayerNode.Replacements = [
-  Config.node.replace(Config.configured({ project: false, global: false })),
-  InstructionDiscovery.node.replace(InstructionDiscovery.configured({ project: false, global: false })),
+  Config.node.replace(Config.configured({ location: false, global: false })),
+  InstructionDiscovery.node.replace(InstructionDiscovery.configured({ location: false, global: false })),
 ]
 
 // One instance is one compiled, fresh copy of the graph standing on a directory.

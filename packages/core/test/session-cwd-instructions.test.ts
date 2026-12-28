@@ -43,7 +43,7 @@ const layer = (options?: {
       ),
       InstructionDiscovery.node.replace(
         Layer.mock(InstructionDiscovery.Service, {
-          project: options?.project ?? true,
+          location: options?.project ?? true,
           global: true,
           claude: true,
         }),

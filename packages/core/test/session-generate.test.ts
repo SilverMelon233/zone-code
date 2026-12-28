@@ -29,7 +29,6 @@ import { Instructions } from "@zonecode/core/instructions/index"
 import { InstructionBuiltIns } from "@zonecode/core/instructions/builtins"
 import { Location } from "@zonecode/core/location"
 import { ID } from "@zonecode/core/model"
-import { Project } from "@zonecode/core/project"
 import { Provider } from "@zonecode/core/provider"
 import { ReferenceInstructions } from "@zonecode/core/reference/instructions"
 import { AbsolutePath } from "@zonecode/core/schema"
@@ -122,7 +121,7 @@ const builtins = Layer.mock(InstructionBuiltIns.Service, {
     ),
 })
 const discovery = Layer.mock(InstructionDiscovery.Service, {
-  project: true,
+  location: true,
   global: true,
   claude: true,
   load: () => Effect.succeed(Instructions.empty),
@@ -142,7 +141,6 @@ const it = testEffect(
     LayerNode.group([
       Database.node,
       Bus.node,
-      Project.node,
       SessionProjector.node,
       SessionStore.node,
       Agent.node,
@@ -220,7 +218,6 @@ const setup = Effect.gen(function* () {
   const { db } = yield* Database.Service
   const bus = yield* Bus.Service
   const agents = yield* Agent.Service
-  const projects = yield* Project.Service
   const instructionBuiltIns = yield* InstructionBuiltIns.Service
   const context = yield* SessionContext.Service
   const image = yield* Image.Service
@@ -234,7 +231,7 @@ const setup = Effect.gen(function* () {
     .insert(SessionTable)
     .values({
       id: sessionID,
-      project_id: (yield* projects.resolve(AbsolutePath.make("/project"))).id,
+      
       slug: "generate-test",
       directory: "/project",
       workspace_id: "zone:test" as any,

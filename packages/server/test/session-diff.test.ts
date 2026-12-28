@@ -56,7 +56,7 @@ it.live("serves turn diffs by user message with range validation", () =>
     const handler = yield* ServerFetch.make(
       {
         app: { version: "test-version" },
-        config: { directory: tmp.path, project: false },
+        config: { directory: tmp.path, location: false },
         database: { path: ":memory:" },
         fs: { filewatcher: false },
         models: { fetch: false },

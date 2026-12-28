@@ -5,7 +5,6 @@ import { AI } from "@zonecode/ai/effect"
 import { DateTime, Effect, Layer, Context, Option, Stream } from "effect"
 import { ListAnchor, ListCursor, ListFilter } from "@zonecode/schema/session"
 import { and, desc, eq } from "drizzle-orm"
-import { Project } from "./project.js"
 import { Model } from "@zonecode/schema/model"
 import { Location } from "./location.js"
 import type { FileSystem } from "./filesystem.js"
@@ -20,13 +19,12 @@ import { SessionProjector } from "./session/projector.js"
 import { SessionMessageTable } from "./session/message-table.js"
 import { SessionBlob } from "./session/blob.js"
 import { SessionSchema } from "./session/schema.js"
-import { AbsolutePath, RelativePath } from "./schema.js"
+import { AbsolutePath } from "./schema.js"
 import { Agent } from "@zonecode/schema/agent"
 import type { Permission } from "@zonecode/schema/permission"
 import { App } from "./app.js"
 import { Workspace } from "./workspace.js"
 import { Slug } from "./util/slug.js"
-import path from "path"
 import { SessionRunner } from "./session/runner/index.js"
 import { SessionStore } from "./session/store.js"
 import { SessionExecution } from "./session/execution.js"
@@ -289,7 +287,6 @@ const layer = Layer.effect(
     const fs = yield* FSUtil.Service
     const db = database.db
     const bus = yield* Bus.Service
-    const projects = yield* Project.Service
     const workspaces = yield* Workspace.Service
     const execution = yield* SessionExecution.Service
     const llm = yield* AI.Service
@@ -362,10 +359,6 @@ const layer = Layer.effect(
           return yield* new InvalidLocationError({
             message: `Session directory ${location.directory} is outside workspace ${workspaceID} (${root})`,
           })
-        const project = yield* projects.resolve(location.directory, {
-          local: location.zone === undefined,
-          workspaceID: Workspace.ID.make(`zone:${location.zone}`),
-        })
         const projected = yield* bus
           .publish(
             SessionEvent.Created,
@@ -373,10 +366,8 @@ const layer = Layer.effect(
               sessionID,
               slug: Slug.create(),
               version: app.version,
-              projectID: project.id,
               parentID: input.parentID,
               zone: location,
-              subpath: RelativePath.make(path.relative(project.directory, location.directory).replaceAll("\\", "/")),
               title: input.title,
               agent: input.agent,
               // Children inherit metadata and permissions the way they inherit
@@ -649,7 +640,6 @@ export const node: LayerNode.Provider<Service, never, typeof Node.tags.values.gl
     SessionEnvironment.node,
     Database.node,
     Bus.node,
-    Project.node,
     SessionExecution.node,
     SessionModelTransport.node,
     aiClient,

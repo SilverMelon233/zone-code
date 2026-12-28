@@ -20,7 +20,6 @@ import { LocationEvent } from "./location-event.js"
 import { Model } from "./model.js"
 import { ModelsDev } from "./models-dev.js"
 import { Permission } from "./permission.js"
-import { Project } from "./project.js"
 import { Provider } from "./provider.js"
 import { Reference } from "./reference.js"
 import { ServerEvent } from "./server-event.js"
@@ -49,7 +48,6 @@ const featureDefinitions = Event.inventory(
   ...FileSystem.Event.Definitions,
   ...Reference.Event.Definitions,
   ...Permission.Event.Definitions,
-  ...Project.Event.Definitions,
   ...Command.Event.Definitions,
   ...Config.Event.Definitions,
   ...Shell.Event.Definitions,

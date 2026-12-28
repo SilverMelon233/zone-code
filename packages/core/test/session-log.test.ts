@@ -6,16 +6,12 @@ import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Bus } from "@zonecode/core/bus"
 import { Event } from "@zonecode/schema/event"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionProjector } from "@zonecode/core/session/projector"
 import { SessionExecution } from "@zonecode/core/session/execution"
 import { SessionStore } from "@zonecode/core/session/store"
 import { SessionTable } from "@zonecode/core/session/sql"
 import { testEffect } from "./lib/effect"
-import { globalProjectNode } from "./lib/project"
 import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 const it = testEffect(
@@ -23,7 +19,6 @@ const it = testEffect(
     LayerNode.group([Database.node, Bus.node, SessionProjector.node, SessionStore.node, Session.node]),
     [
       Bus.node.replace(Bus.configured({ persist: true })),
-      Project.node.replace(globalProjectNode),
       SessionExecution.node.replace(SessionExecution.noopLayer), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
 
@@ -96,15 +91,10 @@ describe("Session.log", () => {
       const session = yield* Session.Service
       const sessionID = Session.ID.make("ses_empty_log")
       yield* db
-        .insert(ProjectTable)
-        .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-        .onConflictDoNothing()
-        .run()
-      yield* db
         .insert(SessionTable)
         .values({
           id: sessionID,
-          project_id: Project.ID.global,
+          
           slug: "empty-log",
           directory: "/project",
           title: "Empty log",

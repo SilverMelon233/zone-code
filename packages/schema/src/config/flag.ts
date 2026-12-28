@@ -21,9 +21,7 @@ export const registry = {
     "Offer a model's faster and slower service tiers (fast, flex…) as speeds of that model: one entry in the model picker with a speed selector, instead of a separate entry per tier such as gpt-5.5-fast.",
   machines: "Let a tool path name a machine, as in gpu:/work/train.py, and act on that machine's files and processes.",
   home_memory:
-    "Give sessions a shared global memory/, docs/ and scripts/ workspace the agent can use freely, tidied by a daily maintenance session that reads recent conversations across projects.",
-  project_overlay:
-    "Load a personal config dir for each project from ~/.config/zonecode/project/<project-id>/, read like an extra .zonecode dir that ranks above the repo's own.",
+    "Give sessions a shared global memory/, docs/ and scripts/ workspace the agent can use freely, tidied by a daily maintenance session that reads recent conversations across zones.",
   sqlite_fts:
     "Build an SQLite full-text index of session titles and message text in the background, and enable the zonecode.session.search and zonecode.session.read tools. The index covers every session in the database and starts while any loaded location enables it; SQLite keeps it current from then on, also after this is turned off.",
   portkey:

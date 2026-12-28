@@ -23,7 +23,7 @@ const record = (directory: string): HomeSessionRecord => ({
   // SAFETY: the machine stores the record as it is; only its identity matters here.
   session: { id: SESSION_ID, zone: { zone: "test", directory } } as SessionInfo,
   project: { id: "proj", worktree: directory },
-  projectName: "project",
+  zoneName: "project",
 })
 
 const scope = (value: string, connected = true): HomeSessionSearchEvent => ({

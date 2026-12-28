@@ -289,17 +289,17 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
   }
 
   const copyProjectID = async () => {
-    const projectID = actions.session.data.info()?.projectID
+    const zoneID = actions.session.data.info()?.zone.zone
 
-    if (!projectID) return
+    if (!zoneID) return
 
     try {
-      await (platform.writeClipboardText?.(projectID) ?? navigator.clipboard.writeText(projectID))
+      await (platform.writeClipboardText?.(zoneID) ?? navigator.clipboard.writeText(zoneID))
       showToast({
         variant: "success",
         icon: "circle-check",
         title: language.t("common.copied"),
-        description: projectID,
+        description: zoneID,
       })
     } catch (err) {
       showToast({
@@ -358,7 +358,7 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
   }
 
 
-  const sessionProject = () => projectSettingsKey(serverSDK.scope, actions.session.data.info()?.projectID)
+  const sessionProject = () => projectSettingsKey(serverSDK.scope, actions.session.data.info()?.zone.zone)
 
   const autoAccepting = () => settings.permissions.autoApproves(sessionProject())
 
@@ -517,7 +517,7 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     projectCommand({
       id: "project.copyID",
       title: language.t("command.project.copyID"),
-      disabled: !actions.session.data.info()?.projectID,
+      disabled: !actions.session.data.info()?.zone.zone,
       onSelect: copyProjectID,
     }),
   ]

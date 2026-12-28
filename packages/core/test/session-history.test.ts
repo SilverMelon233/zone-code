@@ -5,7 +5,6 @@ import { and, eq, gte, sql } from "drizzle-orm"
 import { Cause, Effect, Exit, Layer } from "effect"
 import { Database } from "@zonecode/core/database/database"
 import { sqliteLayer } from "@zonecode/core/database/sqlite.workerd"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { MessageDecodeError } from "@zonecode/core/session/error"
 import { Instructions } from "@zonecode/core/instructions/index"
 import { SessionHistory } from "@zonecode/core/session/history"
@@ -18,7 +17,6 @@ import {
 import { SessionMessageTable } from "../src/session/message-table.js"
 import { Agent } from "@zonecode/schema/agent"
 import { Model } from "@zonecode/schema/model"
-import { Project } from "@zonecode/schema/project"
 import { Provider } from "@zonecode/schema/provider"
 import { AbsolutePath } from "@zonecode/schema/schema"
 import { Session } from "@zonecode/schema/session"
@@ -41,15 +39,10 @@ const seedSession = (db: Db, rawID = "ses_hist_1") =>
   Effect.gen(function* () {
     const id = Session.ID.make(rawID)
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: directory, sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-    yield* db
       .insert(SessionTable)
       .values({
         id,
-        project_id: Project.ID.global,
+        
         slug: "history-test",
         directory,
         version: "test",

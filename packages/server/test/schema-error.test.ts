@@ -33,7 +33,7 @@ it.live("reports response encoding failures as server errors and request decodin
     const config = yield* tmpdirScoped()
     const handler = yield* ServerFetch.make(
       {
-        config: { directory: config.path, project: false },
+        config: { directory: config.path, location: false },
         database: { path: ":memory:" },
         fs: { filewatcher: false },
         models: { fetch: false },

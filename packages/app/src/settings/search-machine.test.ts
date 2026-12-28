@@ -17,7 +17,7 @@ const projects: SettingsView = { type: "root", tab: "projects", server: "local" 
 
 const project: SettingsView = { type: "project", server: "local", project: "/repo", tab: "general" }
 
-const projectName: SettingsView = { ...project, target: "project-name" }
+const zoneName: SettingsView = { ...project, target: "project-name" }
 
 function run(events: readonly SettingsSearchEvent[], state = createSettingsSearchState()) {
   return events.reduce<{ state: SettingsSearchState; effects: unknown[] }>(
@@ -60,11 +60,11 @@ describe("settings search machine", () => {
       { type: "input.changed", query: "name", view: appearance },
       { type: "result.opened", id: "one", destination: project },
       { type: "view.synced", view: routed(project, 1) },
-      { type: "result.opened", id: "two", destination: projectName },
-      { type: "view.synced", view: routed(projectName, 2) },
+      { type: "result.opened", id: "two", destination: zoneName },
+      { type: "view.synced", view: routed(zoneName, 2) },
     ])
 
-    expect(canReturnToSearchOrigin(opened.state, routed(projectName, 2))).toBe(true)
+    expect(canReturnToSearchOrigin(opened.state, routed(zoneName, 2))).toBe(true)
 
     const next = run([{ type: "view.synced", view: routed(project, 1) }], opened.state)
     expect(next.state.status).toBe("browsing")
@@ -74,16 +74,16 @@ describe("settings search machine", () => {
   })
 
   test("a Command Palette jump reveals its target without a sidebar search or a way back", () => {
-    const opened = run([{ type: "palette.opened", destination: projectName }])
+    const opened = run([{ type: "palette.opened", destination: zoneName }])
     expect(opened.state.status).toBe("revealing")
-    expect(opened.effects).toEqual([{ type: "navigate", view: routed(projectName, 1) }])
+    expect(opened.effects).toEqual([{ type: "navigate", view: routed(zoneName, 1) }])
     expect(selectSearchQuery(opened.state)).toBe("")
     expect(isSearchActive(opened.state)).toBe(false)
-    expect(canReturnToSearchOrigin(opened.state, routed(projectName, 1))).toBe(false)
+    expect(canReturnToSearchOrigin(opened.state, routed(zoneName, 1))).toBe(false)
 
-    const shown = run([{ type: "view.synced", view: routed(projectName, 1) }], opened.state)
+    const shown = run([{ type: "view.synced", view: routed(zoneName, 1) }], opened.state)
     expect(shown.effects).toEqual([
-      { type: "reveal.start", activation: 1, view: routed(projectName, 1), timeoutMs: 5_000 },
+      { type: "reveal.start", activation: 1, view: routed(zoneName, 1), timeoutMs: 5_000 },
     ])
     const done = run([{ type: "reveal.completed", activation: 1 }], shown.state)
     expect(done.state).toEqual({ status: "idle", query: "", activation: 1 })
@@ -108,12 +108,12 @@ describe("settings search machine", () => {
     const opened = run([
       { type: "input.changed", query: "name", view: { ...appearance, target: "font" } },
       { type: "scrolled", scrollTop: 120 },
-      { type: "result.opened", id: "name", destination: projectName },
-      { type: "view.synced", view: routed(projectName, 1) },
+      { type: "result.opened", id: "name", destination: zoneName },
+      { type: "view.synced", view: routed(zoneName, 1) },
     ])
 
     for (const type of ["back.requested", "escape.pressed"] as const) {
-      const next = transitionSettingsSearch(opened.state, { type, view: routed(projectName, 1) })
+      const next = transitionSettingsSearch(opened.state, { type, view: routed(zoneName, 1) })
       expect(next.state).toEqual({
         status: "browsing",
         query: "name",
@@ -193,8 +193,8 @@ describe("settings search machine", () => {
 
   test("closing Settings or unmounting the screen stops a running reveal", () => {
     const seeking = run([
-      { type: "palette.opened", destination: projectName },
-      { type: "view.synced", view: routed(projectName, 1) },
+      { type: "palette.opened", destination: zoneName },
+      { type: "view.synced", view: routed(zoneName, 1) },
     ])
 
     const closed = run([{ type: "settings.closed" }], seeking.state)
@@ -205,8 +205,8 @@ describe("settings search machine", () => {
     expect(unmounted.state).toMatchObject({ status: "revealing", reveal: { phase: "navigating" } })
     expect(unmounted.effects).toEqual([{ type: "reveal.cancel" }])
     // A remounted screen starts the reveal again.
-    expect(run([{ type: "view.synced", view: routed(projectName, 1) }], unmounted.state).effects).toEqual([
-      { type: "reveal.start", activation: 1, view: routed(projectName, 1), timeoutMs: 5_000 },
+    expect(run([{ type: "view.synced", view: routed(zoneName, 1) }], unmounted.state).effects).toEqual([
+      { type: "reveal.start", activation: 1, view: routed(zoneName, 1), timeoutMs: 5_000 },
     ])
   })
 

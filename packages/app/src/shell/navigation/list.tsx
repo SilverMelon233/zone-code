@@ -78,8 +78,8 @@ export type NavigationGroupActions = {
   onRenameGroup?: (id: string, name: string) => void
   onRecolorGroup?: (id: string, color: GroupColor) => void
   onUngroup?: (id: string) => void
-  onEditProject?: (server: ServerConnection.Key, projectID: string) => void
-  onCloseProject?: (server: ServerConnection.Key, projectID: string) => void
+  onEditProject?: (server: ServerConnection.Key, zoneID: string) => void
+  onCloseProject?: (server: ServerConnection.Key, zoneID: string) => void
   /** Marks every session a section holds read or unread, from its header's menu. */
   onMarkSectionRead?: (keys: NavigationKey[], read: boolean) => void
 }
@@ -350,8 +350,8 @@ function SectionView(props: {
   const project = () => {
     const heading = props.section.heading
 
-    return heading?.type === "project" && heading.projectID
-      ? { server: heading.server, projectID: heading.projectID }
+    return heading?.type === "zone" && heading.zoneID
+      ? { server: heading.server, zoneID: heading.zoneID }
       : undefined
   }
 
@@ -401,16 +401,16 @@ function SectionView(props: {
 
   const label = () => headingLabel(props.section.heading, (key) => language.t(key))
 
-  const projectLeading = (heading: Extract<SectionHeading, { type: "project" }>) => {
+  const projectLeading = (heading: Extract<SectionHeading, { type: "zone" }>) => {
     const ctx = global.serverCtx(heading.server)
 
-    const project = ctx?.projects.list().find((item) => item.id === heading.projectID)
+    const project = ctx?.projects.list().find((item) => item.id === heading.zoneID)
 
     const first = props.section.rows.find((row) => row.kind === "session")
 
     const directory = project?.worktree ?? (first?.kind === "session" ? first.session.directory : undefined)
 
-    if (!heading.projectID || !directory) return
+    if (!heading.zoneID || !directory) return
 
     return <SessionTabAvatarView project={project} directory={directory} unread={false} />
   }
@@ -425,7 +425,7 @@ function SectionView(props: {
         </span>
       )
 
-    if (heading?.type === "project") return projectLeading(heading)
+    if (heading?.type === "zone") return projectLeading(heading)
 
     if (heading?.type === "server") return <Icon name="server" class="shrink-0 text-v2-icon-icon-muted" />
   }
@@ -543,7 +543,7 @@ function headingLabel(heading: SectionHeading | undefined, t: (key: HeadingKey) 
 
   if (heading.type === "status") return t(`navigation.section.${heading.status}`)
 
-  if (heading.type === "project") return heading.projectID ? heading.name : t("navigation.section.noProject")
+  if (heading.type === "zone") return heading.zoneID ? heading.name : t("navigation.section.noProject")
 
   if (heading.type === "server") return heading.name
 
@@ -774,14 +774,14 @@ function GroupMenuItems(props: { group: NavigationGroup; actions: NavigationGrou
 }
 
 /** Edit project and Close, for a project section's header. */
-function ProjectMenuItems(props: { server: ServerConnection.Key; projectID: string; actions: NavigationGroupActions }) {
+function ProjectMenuItems(props: { server: ServerConnection.Key; zoneID: string; actions: NavigationGroupActions }) {
   const language = useLanguage()
 
   return (
     <>
       <Show when={props.actions.onEditProject}>
         {(edit) => (
-          <Menu.Item onSelect={() => edit()(props.server, props.projectID)}>
+          <Menu.Item onSelect={() => edit()(props.server, props.zoneID)}>
             {language.t("dialog.project.edit.title")}
           </Menu.Item>
         )}
@@ -792,7 +792,7 @@ function ProjectMenuItems(props: { server: ServerConnection.Key; projectID: stri
             <Show when={props.actions.onEditProject}>
               <Menu.Separator />
             </Show>
-            <Menu.Item onSelect={() => close()(props.server, props.projectID)}>{language.t("common.close")}</Menu.Item>
+            <Menu.Item onSelect={() => close()(props.server, props.zoneID)}>{language.t("common.close")}</Menu.Item>
           </>
         )}
       </Show>

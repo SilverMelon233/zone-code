@@ -731,8 +731,8 @@ const layer = (options: Options) =>
                   if (cached !== undefined) return Effect.succeed(cached)
                   // Providers whose home is per workspace (for example a sandbox at /home/<zone>)
                   // resolve it from the binding without waking the workspace.
-                  if (provider?.home && row?.binding) {
-                    return provider.home({ workspaceID, binding: row.binding }).pipe(
+                  if (provider?.home && row) {
+                    return provider.home({ workspaceID, binding: row.binding ?? {} }).pipe(
                       Effect.tap((value) =>
                         Effect.sync(() => {
                           if (value !== undefined) homes.set(workspaceID, value)
@@ -781,13 +781,13 @@ const layer = (options: Options) =>
         }),
         root: Effect.fn("Workspace.root")(function* (workspaceID: ID) {
           const row = yield* find(workspaceID)
-          if (!row?.binding) return undefined
+          if (!row) return undefined
           const provider = yield* registry
             .get(row.provider)
             .pipe(Effect.catchTag("WorkspaceDriver.ProviderNotFound", () => Effect.undefined))
           if (!provider?.home) return undefined
           return yield* provider
-            .home({ workspaceID, binding: row.binding })
+            .home({ workspaceID, binding: row.binding ?? {} })
             .pipe(Effect.catchCause(() => Effect.undefined))
         }),
         connected: (workspaceID) => Effect.sync(() => connections.has(workspaceID)),

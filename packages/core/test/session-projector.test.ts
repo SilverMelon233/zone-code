@@ -13,8 +13,6 @@ import { Bus } from "@zonecode/core/bus"
 import { Event } from "@zonecode/schema/event"
 import { EventSequenceTable, EventTable } from "@zonecode/core/event/sql"
 import { Model } from "@zonecode/core/model"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath, RelativePath } from "@zonecode/core/schema"
 import { Location } from "@zonecode/core/location"
@@ -143,14 +141,10 @@ const seedSession = (overrides?: Partial<typeof SessionTable.$inferInsert>) =>
   Effect.gen(function* () {
     const db = (yield* Database.Service).db
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .run()
-    yield* db
       .insert(SessionTable)
       .values({
         id: sessionID,
-        project_id: Project.ID.global,
+        
         slug: "test",
         directory: "/project",
         title: "test",
@@ -3055,7 +3049,7 @@ describe("SessionProjector", () => {
         .values(
           [off, on].map((id) => ({
             id,
-            project_id: Project.ID.global,
+            
             slug: id,
             directory: "/project",
             title: "test",
@@ -3098,7 +3092,6 @@ describe("SessionProjector", () => {
       const bus = yield* Bus.Service
       const event = yield* bus.publish(SessionEvent.Created, {
         sessionID: Session.ID.make("ses_updater_noop"),
-        projectID: Project.ID.global,
         zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
         slug: "updater-noop",
         version: "test",

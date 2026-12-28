@@ -2,7 +2,6 @@ import { describe, expect } from "bun:test"
 import { Bus } from "@zonecode/core/bus"
 import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
-import { Project } from "@zonecode/core/project"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionExecution } from "@zonecode/core/session/execution"
@@ -12,14 +11,12 @@ import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Effect, Schema } from "effect"
 import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 import { testEffect } from "./lib/effect"
-import { globalProjectNode } from "./lib/project"
 
 const it = testEffect(
   AppNodeBuilder.build(
     LayerNode.group([Database.node, Bus.node, SessionProjector.node, SessionStore.node, Session.node]),
     [
       Bus.node.replace(Bus.configured({ persist: true })),
-      Project.node.replace(globalProjectNode),
       SessionExecution.node.replace(SessionExecution.noopLayer), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
 

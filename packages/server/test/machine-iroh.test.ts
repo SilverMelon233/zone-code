@@ -135,7 +135,7 @@ const home = Effect.fnUntraced(function* (
     app: { version: "test-version" },
     database: { path: ":memory:" },
     models: { fetch: false },
-    config: { directory, project: false, content: JSON.stringify({ experimental }) },
+    config: { directory, location: false, content: JSON.stringify({ experimental }) },
     fs: { filewatcher: false },
   }
   const loader = extra?.testing?.load ?? loadBinding

@@ -16,7 +16,7 @@ const server = Effect.fnUntraced(function* (root: string) {
       app: { version: "test-version" },
       password: "secret",
       database: { path: ":memory:" },
-      config: { project: false, directory: path.join(root, "config") },
+      config: { location: false, directory: path.join(root, "config") },
       models: { fetch: false },
       fs: { filewatcher: false },
     },

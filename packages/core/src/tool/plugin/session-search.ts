@@ -12,9 +12,6 @@ export const SearchInput = Schema.Struct({
   query: Schema.optionalKey(Schema.String).annotate({
     description: "Keywords or phrases; omit to list.",
   }),
-  scope: Schema.optionalKey(Schema.Literals(["all", "project"])).annotate({
-    description: 'Default "all". Ignored when sessionID or directory is set.',
-  }),
   sessionID: Schema.optionalKey(Session.ID).annotate({
     description: "Limit to one session.",
   }),
@@ -78,7 +75,7 @@ export const Plugin = {
           options: { namespace: "zonecode.session" },
           execute: (input) =>
             search
-              .search({ ...input, projectID: input.scope === "project" ? ctx.location.project.id : undefined })
+              .search(input)
               .pipe(
                 Effect.map((output) => ({ output })),
                 Effect.mapError(failure),

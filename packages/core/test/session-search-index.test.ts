@@ -7,10 +7,7 @@ import { DatabaseSchema } from "@zonecode/core/database/schema"
 import { EffectDrizzleSqlite } from "@zonecode/core/database/drizzle"
 import { KVTable } from "@zonecode/core/kv/sql"
 import { Model } from "@zonecode/core/model"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { Provider } from "@zonecode/core/provider"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { SessionMessage } from "@zonecode/core/session/message"
 import { SessionSearchIndex } from "@zonecode/core/session/search-index"
 import { SessionPartTable, SessionTable } from "@zonecode/core/session/sql"
@@ -66,17 +63,13 @@ const database = (bootstrap: (db: Db) => Effect.Effect<unknown, unknown> = Datab
     const db = yield* EffectDrizzleSqlite.makeWithDefaults()
     yield* db.run("PRAGMA foreign_keys = ON")
     yield* bootstrap(db)
-    yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .run()
     return db
   })
 
 const addSession = (db: Db, sessionID: SessionID, title: string | null) =>
   db
     .insert(SessionTable)
-    .values({ id: sessionID, project_id: Project.ID.global, slug: "s", directory: "/project", title, version: "test" })
+    .values({ id: sessionID,  slug: "s", directory: "/project", title, version: "test" })
     .run()
 
 const addMessages = (db: Db, sessionID: SessionID, messages: SessionMessage.Info[], from = 1) =>
@@ -326,8 +319,8 @@ describe("SessionSearchIndex", () => {
         ])
         expect(yield* documents(db)).toEqual([id("b1"), sessionB])
 
-        // Deleting a project cascades through its sessions and their messages.
-        yield* db.delete(ProjectTable).run()
+        // Deleting the remaining session removes its messages from the index.
+        yield* db.delete(SessionTable).where(eq(SessionTable.id, sessionB)).run()
         expect(yield* documents(db)).toEqual([])
         expect(yield* find(db, "beta")).toEqual([])
         expect(yield* db.all(sql`SELECT * FROM session_search_document`)).toEqual([])

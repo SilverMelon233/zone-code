@@ -64,7 +64,7 @@ import {
 } from "./recent-sessions-model"
 import {
   DEFAULT_RECENT_VIEW,
-  NO_PROJECT,
+  NO_ZONE,
   RECENT_DATES,
   RECENT_STATUSES,
   RecentViewState,
@@ -608,11 +608,11 @@ export function RecentSessions(
     const ctx = ctxOf(item)
 
     if (!ctx) return "read"
-    const project = projectSettingsKey(ctx.sdk.scope, item.session.projectID)
+    const zone = projectSettingsKey(ctx.sdk.scope, item.session.zone.zone)
 
     const value = sessionStatus(ctx, item.session.id, {
       root: true,
-      autoApprove: settings.permissions.autoApproves(project),
+      autoApprove: settings.permissions.autoApproves(zone),
       snapshot: item.session,
     })
 
@@ -646,7 +646,7 @@ export function RecentSessions(
   const groups = createMemo(() =>
     recentGroups(
       candidates().map((item): RecentViewRow & { item: RecentSession } => {
-        const project = ctxOf(item)?.projects.forSession(item.session)
+        const zone = ctxOf(item)?.projects.forSession(item.session)
 
         return {
           key: item.key,
@@ -655,8 +655,8 @@ export function RecentSessions(
           updated: item.session.time.updated ?? item.session.time.created,
           created: item.session.time.created,
           status: statusOf(item),
-          project: project
-            ? { key: `${item.server}\u0000${pathKey(project.worktree)}`, label: displayName(project) }
+          zone: zone
+            ? { key: `${item.server}\u0000${pathKey(zone.worktree)}`, label: displayName(zone) }
             : undefined,
           server: item.server,
         }
@@ -702,7 +702,7 @@ export function RecentSessions(
 
     if (by === "status" && status) return language.t(`sidebar.recent.group.status.${status}`)
 
-    if (by === "project" && group.id === NO_PROJECT) return language.t("sidebar.recent.group.project.none")
+    if (by === "zone" && group.id === NO_ZONE) return language.t("sidebar.recent.group.zone.none")
 
     return group.label ?? group.id
   }
@@ -968,7 +968,7 @@ export function RecentSessions(
       ref: (element: HTMLDivElement) => rowRefs.set(key, element),
       onUnreadChange: (value: boolean) => setUnread(item().key, value),
       meta: () => meta(item()),
-      hideAvatar: () => arrangement().groupBy === "project",
+      hideAvatar: () => arrangement().groupBy === "zone",
       pinned: index !== undefined,
       canMoveUp: () => index !== undefined && index() > 0,
       canMoveDown: () => index !== undefined && index() < pinned().length - 1,

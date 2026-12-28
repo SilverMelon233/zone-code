@@ -1,16 +1,17 @@
 import { Context, Effect, Layer } from "effect"
 import { Info, Ref, response } from "@zonecode/schema/location"
-import { Project } from "./project.js"
+import { AbsolutePath } from "@zonecode/schema/schema"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
+import { FSUtil } from "@zonecode/util/fs-util"
+import path from "node:path"
 import { makeLocationNode, tags } from "@zonecode/util/effect/app-node"
-import { Workspace } from "./workspace.js"
 
 export * as Location from "./location.js"
 
 export { Info, Ref, response }
 
 export interface Interface extends Info {
-  readonly vcs?: Project.Vcs
+  readonly vcs?: { readonly type: "git" | "hg"; readonly store: AbsolutePath }
 }
 
 export class Service extends Context.Service<Service, Interface>()("@zonecode/Location") {}
@@ -21,27 +22,32 @@ const layer = (ref: Ref) =>
   Layer.effect(
     Service,
     Effect.gen(function* () {
-      const project = yield* Project.Service
-      const local = false
-      // Location.node builds alongside FileSystem.node, so avoid creating or unarchiving
-      // a Project row for a local path that FileSystem.node is about to reject.
-      const persist = true
-      const resolved = yield* project.resolve(ref.directory, { persist, local, workspaceID: Workspace.ID.make(`zone:${ref.zone}`) })
+      const fs = yield* FSUtil.Service
+      // Zone workspaces resolve git metadata from the Location directory upward, like any repository checkout.
+      const native = yield* fs.up({ targets: [".git", ".hg"], start: ref.directory, mode: "first" }).pipe(
+        Effect.map((matches) => matches[0]),
+        Effect.orElseSucceed(() => undefined),
+      )
+      const vcs =
+        native && path.basename(native) === ".git"
+          ? ({ type: "git", store: AbsolutePath.make(native) } as const)
+          : native && path.basename(native) === ".hg"
+            ? ({ type: "hg", store: AbsolutePath.make(native) } as const)
+            : undefined
       return Service.of({
         directory: ref.directory,
         zone: ref.zone,
-        project: { id: resolved.id, directory: resolved.directory, canonical: resolved.canonical },
-        vcs: resolved.vcs,
+        vcs,
       })
     }),
   )
 
 // What every bound Location stands on, whatever its directory.
-export const dependencies = [Project.node] as const
+export const dependencies = [] as const
 
 export const boundNode = (ref: Ref) =>
   makeLocationNode({
     service: Service,
     layer: layer(ref),
-    deps: dependencies,
+    deps: [FSUtil.node],
   })

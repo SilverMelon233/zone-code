@@ -6,9 +6,6 @@ import { Bus } from "@zonecode/core/bus"
 import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { EventTable } from "@zonecode/core/event/sql"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionHistory } from "@zonecode/core/session/history"
 import { SessionMessage } from "@zonecode/core/session/message"
@@ -89,13 +86,8 @@ it.effect("settles a step whose provider repeats a tool call id", () =>
       ),
     )
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-    yield* db
       .insert(SessionTable)
-      .values({ id: sessionID, project_id: Project.ID.global, slug: "step", directory: "/project", version: "test" })
+      .values({ id: sessionID,  slug: "step", directory: "/project", version: "test" })
       .run()
     const result = yield* steps
       .attempt({

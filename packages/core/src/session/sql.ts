@@ -1,7 +1,6 @@
 import { blob, sqliteTable, sqliteView, text, integer, index, primaryKey, real, uniqueIndex } from "drizzle-orm/sqlite-core"
 import { sql } from "drizzle-orm"
-import { directoryColumn, pathColumn } from "../database/path.js"
-import { ProjectTable } from "../project/sql.js"
+import { directoryColumn } from "../database/path.js"
 import { BlobV2Table } from "../blob-store/sql.js"
 import type { BlobStore } from "@zonecode/schema/blob-store"
 import type { SessionMessage } from "./message.js"
@@ -9,7 +8,6 @@ import type { SessionInbox } from "./inbox.js"
 import type { Agent } from "@zonecode/schema/agent"
 import type { FileDiff } from "@zonecode/schema/file-diff"
 import type { Permission } from "@zonecode/schema/permission"
-import type { Project } from "@zonecode/schema/project"
 import type { SessionSchema } from "./schema.js"
 import type { SessionStored } from "./stored.js"
 import type { Workspace } from "@zonecode/schema/workspace"
@@ -40,10 +38,6 @@ export const SessionTable = sqliteTable(
   "session_v2",
   {
     id: text().$type<SessionSchema.ID>().primaryKey(),
-    project_id: text()
-      .$type<Project.ID>()
-      .notNull()
-      .references(() => ProjectTable.id, { onDelete: "cascade" }),
     workspace_id: text().$type<Workspace.ID>(),
     parent_id: text().$type<SessionSchema.ID>(),
     fork_session_id: text().$type<SessionSchema.ID>(),
@@ -52,7 +46,6 @@ export const SessionTable = sqliteTable(
     tip_id: text().$type<SessionMessage.ID>(),
     slug: text().notNull(),
     directory: directoryColumn().notNull(),
-    path: pathColumn(),
     title: text(),
     version: text().notNull(),
     share_url: text(),
@@ -89,7 +82,6 @@ export const SessionTable = sqliteTable(
     doorbell: integer({ mode: "boolean" }).notNull().default(false),
   },
   (table) => [
-    index("session_v2_project_idx").on(table.project_id),
     index("session_v2_workspace_idx").on(table.workspace_id),
     index("session_v2_parent_time_updated_idx").on(table.parent_id, table.time_updated),
     index("session_v2_time_suspended_idx")

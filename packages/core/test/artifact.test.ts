@@ -420,10 +420,10 @@ describe("experimental.artifacts service and tools", () => {
         const artifacts = yield* Artifact.Service
         const database = yield* Database.Service
         const location = yield* Location.Service
-        const row = (projectID: string, updated: number, provider = "local") => ({
+        const row = (zone: string, updated: number, provider = "local") => ({
           id: Artifact.ID.create(),
-          project_id: projectID as typeof location.project.id,
-          directory: projectID === location.project.id ? dir : "/elsewhere",
+          zone,
+          directory: zone === location.zone ? dir : "/elsewhere",
           provider: Artifact.ProviderID.make(provider),
           title: `updated ${updated}`,
           entry: "index.html",
@@ -432,9 +432,9 @@ describe("experimental.artifacts service and tools", () => {
           time_updated: updated,
         })
         const rows = [
-          row(location.project.id, 1),
-          row(location.project.id, 3),
-          row(location.project.id, 2, "console"),
+          row(location.zone, 1),
+          row(location.zone, 3),
+          row(location.zone, 2, "console"),
           row("prj_other", 4),
         ]
         yield* database.db.insert(ArtifactTable).values(rows).run()
@@ -443,7 +443,7 @@ describe("experimental.artifacts service and tools", () => {
         expect(
           (yield* artifacts.list({ provider: Artifact.ProviderID.make("console") })).map((item) => item.title),
         ).toEqual(["updated 2"])
-        expect(yield* Artifact.locate(database, rows[3]!.id)).toBe("/elsewhere")
+        expect(yield* Artifact.locate(database, rows[3]!.id)).toEqual({ zone: "prj_other", directory: "/elsewhere" })
         expect(yield* Artifact.locate(database, Artifact.ID.create())).toBeUndefined()
         expect(yield* artifacts.info(rows[3]!.id).pipe(Effect.flip)).toBeInstanceOf(Artifact.NotFoundError)
       }).pipe(Effect.provide(buildLayer(true, dir)))

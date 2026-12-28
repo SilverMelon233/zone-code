@@ -8,7 +8,6 @@ import { mergeRootSessionIndex } from "./session-index"
 
 const session: SessionInfo = {
   id: "ses_test",
-  projectID: "project",
   cost: 0,
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
   time: { created: 0, updated: 0 },
@@ -157,7 +156,7 @@ test("passive session events do not promote a session", () => {
     setup.emit("session.model.selected", 56, { model: { providerID: "provider", id: "model" } })
     setup.emit("session.metadata.updated", 57, { metadata: { source: "test" } })
     setup.emit("session.permissions", 58, { permissions: [] })
-    setup.emit("session.moved", 59, { zone: { zone: "test", directory: "/project" }, projectID: "project" })
+    setup.emit("session.moved", 59, { zone: { zone: "test", directory: "/project" }, zoneID: "project" })
     setup.emit("session.archived", 60)
     setup.emit("session.unarchived", 61)
     setup.emit("session.viewed", 62, { idle: 10 })

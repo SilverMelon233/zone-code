@@ -20,8 +20,6 @@ import { Permission } from "@zonecode/core/permission"
 import { PermissionTable } from "@zonecode/core/permission/sql"
 import { PermissionSaved } from "@zonecode/core/permission/saved"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionTable } from "@zonecode/core/session/sql"
@@ -38,7 +36,7 @@ import { testEffect } from "./lib/effect"
 
 const current = Layer.succeed(
   Location.Service,
-  Location.Service.of({ ...location(Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") })), zone: undefined as never }),
+  Location.Service.of({ ...location(Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") })) }),
 )
 const configTest = Config.testLayer()
 const it = testEffect(
@@ -71,16 +69,10 @@ function setup(rules: Permission.Ruleset = [], sessionID = Session.ID.make("ses_
   return Effect.gen(function* () {
     const { db } = yield* Database.Service
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-      .pipe(Effect.orDie)
-    yield* db
       .insert(SessionTable)
       .values({
         id: sessionID,
-        project_id: Project.ID.global,
+        
         slug: "test",
         directory: "/project",
         title: "test",
@@ -519,7 +511,7 @@ describe("Permission", () => {
           Location.node.replace(
             Layer.succeed(
               Location.Service,
-              Location.Service.of({ ...location(Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") })), zone: undefined as never }),
+              Location.Service.of({ ...location(Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") })) }),
             ),
           ),
           Environment.node.replace(Layer.succeed(Environment.Service, Environment.bare())),
@@ -661,7 +653,7 @@ describe("Permission", () => {
     Effect.gen(function* () {
       yield* setup([{ action: "read", resource: "gpu:*", effect: "ask" }])
       const saved = yield* PermissionSaved.Service
-      yield* saved.add({ projectID: Project.ID.global, action: "read", resources: ["*"] })
+      yield* saved.add({ zone: "test", action: "read", resources: ["*"] })
       const service = yield* Permission.Service
       expect(yield* service.ask(assertion({ resources: ["gpu:/work/a"] }))).toMatchObject({ effect: "allow" })
       yield* setRules([{ action: "read", resource: "gpu:*", effect: "deny" }])
@@ -766,7 +758,7 @@ describe("Permission", () => {
 
       yield* setRules([])
       const saved = yield* PermissionSaved.Service
-      yield* saved.add({ projectID: Project.ID.global, action: "bash", resources: ["pwd"] })
+      yield* saved.add({ zone: "test", action: "bash", resources: ["pwd"] })
       yield* setSession([{ action: "bash", resource: "*", effect: "deny" }])
       expect(yield* service.ask(assertion({ action: "bash", resources: ["pwd"] }))).toMatchObject({ effect: "deny" })
       yield* setSession([{ action: "bash", resource: "*", effect: "ask" }])
@@ -778,7 +770,7 @@ describe("Permission", () => {
     Effect.gen(function* () {
       yield* setup()
       const saved = yield* PermissionSaved.Service
-      yield* saved.add({ projectID: Project.ID.global, action: "bash", resources: ["pwd"] })
+      yield* saved.add({ zone: "test", action: "bash", resources: ["pwd"] })
 
       const service = yield* Permission.Service
       expect(yield* service.ask(assertion({ action: "bash", resources: ["pwd"] }))).toEqual({
@@ -803,7 +795,7 @@ describe("Permission", () => {
       expect(yield* service.allows(publish)).toBe(false)
       const saved = yield* PermissionSaved.Service
       yield* saved.add({
-        projectID: Project.ID.global,
+        zone: "test",
         action: "artifact_publish",
         resources: ["console:org_1:private"],
       })
@@ -1007,12 +999,12 @@ describe("Permission", () => {
 
       const { db } = yield* Database.Service
       expect(
-        yield* db.select().from(PermissionTable).where(eq(PermissionTable.project_id, Project.ID.global)).all(),
+        yield* db.select().from(PermissionTable).where(eq(PermissionTable.zone, "test")).all(),
       ).toMatchObject([{ action: "read", resource: "src/*" }])
       const saved = yield* PermissionSaved.Service
       const id = (yield* saved.list())[0]!.id
       expect(yield* saved.list()).toMatchObject([
-        { id, projectID: Project.ID.global, action: "read", resource: "src/*" },
+        { id, zone: "test", action: "read", resource: "src/*" },
       ])
       yield* service.assert(assertion({ id: Permission.ID.create("per_next"), resources: ["src/next.ts"] }))
       yield* saved.remove(id)
@@ -1025,12 +1017,12 @@ describe("Permission", () => {
       yield* setup()
       const saved = yield* PermissionSaved.Service
       const service = yield* Permission.Service
-      yield* saved.add({ projectID: Project.ID.global, action: "read", resources: ["src/*", "docs/*"] })
+      yield* saved.add({ zone: "test", action: "read", resources: ["src/*", "docs/*"] })
       const src = (yield* saved.list()).find((item) => item.resource === "src/*")
 
       expect(yield* saved.update({ id: src!.id, resource: "src/allowed.ts" })).toMatchObject({
         id: src!.id,
-        projectID: Project.ID.global,
+        zone: "test",
         action: "read",
         resource: "src/allowed.ts",
       })
@@ -1300,7 +1292,7 @@ describe("shell scanner permission impact", () => {
         Effect.gen(function* () {
           yield* setup(scenario.rules)
           const saved = yield* PermissionSaved.Service
-          yield* saved.add({ projectID: Project.ID.global, action: "shell", resources: scenario.saved })
+          yield* saved.add({ zone: "test", action: "shell", resources: scenario.saved })
           const service = yield* Permission.Service
 
           const parsed = yield* ShellParse.scan(fixture.command, fixture.shell, "/project")
@@ -1437,7 +1429,7 @@ describe("shell scanner permission impact", () => {
         expect(yield* service.list()).toHaveLength(1)
         yield* service.reply({ requestID: first.id, reply: "always" })
         expect(yield* service.list()).toEqual([])
-        expect((yield* saved.list({ projectID: Project.ID.global })).map((rule) => rule.resource).sort()).toEqual(
+        expect((yield* saved.list({ zone: "test" })).map((rule) => rule.resource).sort()).toEqual(
           [...fixture.grants[1]].sort(),
         )
 
@@ -1466,7 +1458,7 @@ describe("shell scanner permission impact", () => {
       ])
       const service = yield* Permission.Service
       const saved = yield* PermissionSaved.Service
-      yield* saved.add({ projectID: Project.ID.global, action: "shell", resources: ["git push *"] })
+      yield* saved.add({ zone: "test", action: "shell", resources: ["git push *"] })
       yield* setPolicies(
         { action: "tool.use", resource: "shell:git push --force*", effect: "deny" },
         { action: "tool.use", resource: "shell:git *", effect: "allow" },
@@ -1565,8 +1557,8 @@ describe("shell scanner permission impact", () => {
       ])
       const service = yield* Permission.Service
       const saved = yield* PermissionSaved.Service
-      yield* saved.add({ projectID: Project.ID.global, action: "shell", resources: ["ls *"] })
-      yield* saved.add({ projectID: Project.ID.global, action: "external_directory", resources: ["/other/*"] })
+      yield* saved.add({ zone: "test", action: "shell", resources: ["ls *"] })
+      yield* saved.add({ zone: "test", action: "external_directory", resources: ["/other/*"] })
       yield* setPolicies(
         { action: "experimental.permission.save", resource: "*", effect: "deny" },
         { action: "experimental.permission.save", resource: "external_directory:*", effect: "allow" },
@@ -1659,7 +1651,7 @@ describe("Permission path rules", () => {
       yield* setup([rule("read", "*", "allow"), rule("edit", "*", "ask")])
       const service = yield* Permission.Service
       const saved = yield* PermissionSaved.Service
-      yield* saved.add({ projectID: Project.ID.global, action: "edit", resources: ["*"] })
+      yield* saved.add({ zone: "test", action: "edit", resources: ["*"] })
       yield* setPolicies(
         ...deny("read:/project/secret.json", "edit:/project/sub/*", "read:/other/secret.json", "read:*/project/wild/*"),
         pol("experimental.tool.auto", "edit:/project/auto.json"),
@@ -1757,7 +1749,7 @@ describe("Permission path rules", () => {
       yield* setup()
       const service = yield* Permission.Service
       const saved = yield* PermissionSaved.Service
-      yield* saved.add({ projectID: Project.ID.global, action: "read", resources: ["*"] })
+      yield* saved.add({ zone: "test", action: "read", resources: ["*"] })
       yield* setPolicies(
         pol("experimental.permission.save", "read:*"),
         pol("experimental.permission.save", "read:/project/src/*", "allow"),

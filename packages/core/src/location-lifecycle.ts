@@ -1,6 +1,6 @@
 export * as LocationLifecycle from "./location-lifecycle.js"
 
-import { Context, Deferred, Effect, Layer, Schema, Scope, Stream } from "effect"
+import { Context, Deferred, Effect, Layer, Scope, Stream } from "effect"
 import { makeLocationNode } from "@zonecode/util/effect/app-node"
 import { LocationEvent } from "@zonecode/schema/location-event"
 import { Bus } from "./bus.js"
@@ -8,12 +8,10 @@ import { Form } from "./form.js"
 import { Location } from "./location.js"
 import { LocationServiceMap } from "./location-service-map.js"
 import { Permission } from "./permission.js"
-import { Project } from "./project.js"
 import { Rpc } from "./rpc.js"
 import { SessionEvent } from "./session/event.js"
 import { InteractionSettlement } from "./session/interaction-settlement.js"
 
-const isSessionEvent = Schema.is(SessionEvent.Durable)
 const durableSessionEventTypes: ReadonlySet<string> = new Set(
   SessionEvent.DurableDefinitions.map((definition) => definition.type),
 )
@@ -39,16 +37,10 @@ const layer = Layer.effect(
     const permission = yield* Permission.Service
     const forms = yield* Form.Service
     const rpc = yield* Rpc.Service
-    const project = yield* Project.Service
-    const scope = yield* Effect.scope
     const self = Location.Ref.make({ directory: location.directory, zone: location.zone })
-    yield* project.activate(location.project.id)
     const unsubscribe = yield* bus.listen((event) => {
       if (!event.zone || !durableSessionEventTypes.has(event.type)) return Effect.void
-      if (!LocationServiceMap.equal(event.zone, self)) return Effect.void
-      if (!isSessionEvent(event)) return Effect.void
-      // Listeners run inside publish; keep the write and its Project event off that path.
-      return project.activate(location.project.id, { forkIn: scope })
+      return Effect.void
     })
     yield* Effect.addFinalizer(() => unsubscribe)
     // A Session that moves away must not leave its forms and permission requests behind in this
@@ -97,5 +89,5 @@ const layer = Layer.effect(
 export const node = makeLocationNode({
   service: Service,
   layer,
-  deps: [Bus.node, Location.node, Permission.node, Project.node, Form.node, Rpc.node],
+  deps: [Bus.node, Location.node, Permission.node, Form.node, Rpc.node],
 })

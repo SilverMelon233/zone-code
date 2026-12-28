@@ -19,7 +19,6 @@ describe("sessionsForWorkspace", () => {
   const session = (id: string, directory: string, updated: number, archived = false): SessionInfo =>
     ({
       id,
-      projectID: "p",
       zone: { zone: "test", directory },
       time: { created: updated, updated, ...(archived ? { archived: updated } : {}) },
       cost: 0,

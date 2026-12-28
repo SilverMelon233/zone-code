@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
 import { Location } from "@zonecode/core/location"
-import { Project } from "@zonecode/core/project"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { SessionInbox } from "@zonecode/core/session/inbox"
 import { SessionMessage } from "@zonecode/core/session/message"
@@ -17,7 +16,7 @@ const move = (name: string, delivery: SessionInbox.Delivery) =>
     id: SessionMessage.ID.make(`msg_${name}`),
     type: "move",
     delivery,
-    payload: { zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }), projectID: Project.ID.global },
+    payload: { zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }) },
   }) as const
 
 const reaches = ["steer", "control", "input"] as const

@@ -112,9 +112,8 @@ export function DirectoryPickerDialog(props: DirectoryPickerDialogProps) {
     const items = [...serverCtx.projects.list(), ...sync.data.project]
 
     for (const project of items) {
-      if (!project.worktree || project.id === "global") continue
+      if (!project.worktree) continue
 
-      if (project.vcs && project.vcs !== "git") continue
       keys.add(pathKey(canonicalPickerPath(project.worktree)))
 
       for (const sandbox of project.sandboxes ?? []) {
@@ -152,7 +151,7 @@ export function DirectoryPickerDialog(props: DirectoryPickerDialogProps) {
 
     return items
       .filter((project) => {
-        if (!project.worktree || project.id === "global") return false
+        if (!project.worktree) return false
         const key = pathKey(project.worktree)
 
         if (seen.has(key)) return false

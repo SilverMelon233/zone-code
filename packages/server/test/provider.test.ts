@@ -22,7 +22,7 @@ it.live(
           fs: { filewatcher: false },
           config: {
             directory: tmp.path,
-            project: false,
+            location: false,
             content: JSON.stringify({
               providers: {
                 custom: {

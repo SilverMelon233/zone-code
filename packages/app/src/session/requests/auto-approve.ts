@@ -26,8 +26,8 @@ export function createPermissionAutoApprover(input: { sdk: ServerSDK; data: Data
   const permissions = useSettings().permissions
   const enabled = () => permissions.autoApprovesOnServer(input.sdk.scope)
 
-  const covers = (projectID: string | undefined) =>
-    permissions.autoApproves(projectSettingsKey(input.sdk.scope, projectID))
+  const covers = (zone: string | undefined) =>
+    permissions.autoApproves(projectSettingsKey(input.sdk.scope, zone))
 
   // Requests in the initial `pending` state have no entry.
   const [requests, setRequests] = createStore<Record<string, AutoApproveState | undefined>>({})
@@ -81,7 +81,7 @@ export function createPermissionAutoApprover(input: { sdk: ServerSDK; data: Data
     Object.entries(requests).forEach(([id, state]) => {
       if (!state || state.status === "pending" || state.status === "replied") return
 
-      if (!covers(state.projectID)) dispatch(id, { type: "cancel" })
+      if (!covers(state.zoneID)) dispatch(id, { type: "cancel" })
     })
   })
 
@@ -259,14 +259,14 @@ export function createPermissionAutoApprover(input: { sdk: ServerSDK; data: Data
     void input.sdk.api.session
       .get({ sessionID: permission.sessionID }, { signal })
       .then((session) => {
-        if (!signal.aborted) approve(permission, session.projectID)
+        if (!signal.aborted) approve(permission, session.zone.zone)
       })
       .catch(() => undefined)
   }
 
-  function approve(permission: PermissionRequest, projectID = input.data.session.get(permission.sessionID)?.projectID) {
-    if (permission.metadata?.required === true || !covers(projectID)) return
-    dispatch(permission.id, { type: "approve", sessionID: permission.sessionID, projectID, runId: uuid() })
+  function approve(permission: PermissionRequest, zoneID = input.data.session.get(permission.sessionID)?.zone.zone) {
+    if (permission.metadata?.required === true || !covers(zoneID)) return
+    dispatch(permission.id, { type: "approve", sessionID: permission.sessionID, zoneID, runId: uuid() })
   }
 
   return {

@@ -68,11 +68,11 @@ describe("ConfigDiscovery.discover", () => {
           }))
           expect(resolved).toContain(path.join(nested, "zonecode.json"))
           expect(resolved).not.toContain(path.join(ancestor, ".zonecode"))
-          expect(sources.project).toContainEqual({
+          expect(sources.location).toContainEqual({
             path: AbsolutePath.make(path.join(nested, ".zonecode")),
             present: false,
           })
-          expect(sources.project.some((entry) => entry.path === AbsolutePath.make(path.join(ancestor, ".zonecode")))).toBe(false)
+          expect(sources.location.some((entry) => entry.path === AbsolutePath.make(path.join(ancestor, ".zonecode")))).toBe(false)
         }),
       ),
     ),
@@ -90,7 +90,7 @@ describe("ConfigDiscovery.discover", () => {
             readDirectory: (target, options) =>
               target === project ? Effect.succeed([".ZONECODE"]) : base.readDirectory(target, options),
           }))
-          expect(sources.project).toContainEqual({
+          expect(sources.location).toContainEqual({
             path: AbsolutePath.make(path.join(project, ".zonecode")),
             present: true,
           })

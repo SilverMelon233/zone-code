@@ -137,10 +137,10 @@ export class VoiceTools {
       const directory = args.directory
 
       if (!directory) throw new Error("directory required")
-      const projects = await api.project.list({ archived: false }, options)
+      const zones = await api.zone.list(options)
 
-      if (!projects.some((project) => project.canonical === directory || project.sandboxes.includes(directory)))
-        return { error: "Directory is not a known project or worktree on this server. No session was created." }
+      if (!zones.some((zone) => zone.home === directory))
+        return { error: "Directory is not a known zone on this server. No session was created." }
 
       const source = await api.session.get({ sessionID: request.sessionID }, options)
       signal.throwIfAborted()

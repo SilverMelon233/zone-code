@@ -25,7 +25,7 @@ describe("row layout", () => {
     const next = moveItem(base(), "server", "line1", 1)
 
     expect(next.line1).toEqual(["title", "server", "time"])
-    expect(next.line2).toEqual(["projectName", "worktree", "branch"])
+    expect(next.line2).toEqual(["zoneName", "worktree", "branch"])
     expect(items(next).filter((item) => item === "server")).toHaveLength(1)
     expect(laneOf(next, "server")).toBe("line1")
   })
@@ -40,8 +40,8 @@ describe("row layout", () => {
   })
 
   test("drops before another item, or at a lane's end", () => {
-    expect(moveBefore(base(), "worktree", "line2", "branch").line2).toEqual(["projectName", "worktree", "branch"])
-    expect(moveBefore(base(), "projectName", "line2", undefined).line2).toEqual(["worktree", "branch", "projectName"])
+    expect(moveBefore(base(), "worktree", "line2", "branch").line2).toEqual(["zoneName", "worktree", "branch"])
+    expect(moveBefore(base(), "zoneName", "line2", undefined).line2).toEqual(["worktree", "branch", "zoneName"])
     expect(moveBefore(base(), "time", "line1", "title").line1).toEqual(["time", "title"])
   })
 
@@ -72,13 +72,13 @@ describe("row layout", () => {
   })
 
   test("empty lines collapse, so everything on line 1 is a one-line row", () => {
-    const one = (["projectName", "worktree", "branch", "server"] as const).reduce(
+    const one = (["zoneName", "worktree", "branch", "server"] as const).reduce(
       (layout, item) => moveItem(layout, item, "line1"),
       base(),
     )
 
     expect(layoutLines(base())).toHaveLength(3)
-    expect(layoutLines(one)).toEqual([["title", "time", "projectName", "worktree", "branch", "server"]])
+    expect(layoutLines(one)).toEqual([["title", "time", "zoneName", "worktree", "branch", "server"]])
     expect(layoutLines({ ...base(), line1: [], line2: ["title"], line3: [] })).toEqual([["title"]])
   })
 
@@ -98,7 +98,7 @@ describe("row layout", () => {
       branch: "icon",
       worktree: "icon",
       server: "name",
-      projectName: "name",
+      zoneName: "name",
     })
     expect(setForm(layout, "branch", "name")).toBe(layout)
     expect(layout.forms.branch).toBe("name")
@@ -121,8 +121,8 @@ describe("row layout", () => {
 
     expect(next.line1).toEqual(["time", "title"])
     expect(next.line2).toEqual(["branch"])
-    expect(next.hidden).toEqual(["projectName", "worktree", "server", "subagents"])
-    expect(next.forms).toEqual({ branch: "icon", worktree: "icon", server: "name", projectName: "name" })
+    expect(next.hidden).toEqual(["zoneName", "worktree", "server", "subagents"])
+    expect(next.forms).toEqual({ branch: "icon", worktree: "icon", server: "name", zoneName: "name" })
     expect([...items(next)].sort()).toEqual([...ROW_ITEMS].sort())
   })
 

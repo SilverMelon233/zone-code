@@ -21,7 +21,6 @@ import { Money } from "./money.js"
 import { Snapshot } from "./snapshot.js"
 import { TokenUsage } from "./token-usage.js"
 import { SessionInbox } from "./session-inbox.js"
-import { Project } from "./project.js"
 import { SessionFork } from "./session-fork.js"
 import { Permission } from "./permission.js"
 
@@ -40,9 +39,7 @@ export const Created = Event.durable({
   ...options,
   schema: {
     ...Base,
-    projectID: Project.ID,
     zone: Location.Ref,
-    subpath: RelativePath.pipe(optional),
     parentID: SessionID.pipe(optional),
     slug: Schema.String,
     title: Schema.String.pipe(optional),

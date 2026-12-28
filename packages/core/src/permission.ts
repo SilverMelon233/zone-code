@@ -248,7 +248,7 @@ const layer = Layer.effect(
 
     const savedPolicy = Effect.fnUntraced(function* () {
       return PermissionPolicy.fromRules(
-        (yield* saved.list({ projectID: location.project.id })).map(
+        (yield* saved.list({ zone: location.zone })).map(
           (item): Permission.Rule => ({
             action: item.action,
             resource: item.resource,
@@ -483,7 +483,7 @@ const layer = Layer.effect(
 
           if (input.reply === "always" && existing.request.save?.length) {
             yield* saved.add({
-              projectID: location.project.id,
+              zone: location.zone,
               action: existing.request.action,
               resources: existing.request.save,
             })

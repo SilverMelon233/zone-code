@@ -4,8 +4,6 @@ import type { Location } from "@zonecode/schema/location"
 import type { Agent } from "@zonecode/schema/agent"
 import type { Session } from "@zonecode/schema/session"
 import type { AbsolutePath } from "@zonecode/schema/schema"
-import type { Project } from "@zonecode/schema/project"
-import type { RelativePath } from "@zonecode/schema/schema"
 import type { Model } from "@zonecode/schema/model"
 import type { Permission } from "@zonecode/schema/permission"
 import type { SessionMessage } from "@zonecode/schema/session-message"
@@ -24,6 +22,7 @@ import type { Event } from "@zonecode/schema/event"
 import type { EventLog } from "@zonecode/schema/event-log"
 import type { Instruction } from "@zonecode/schema/instruction"
 import type { Snapshot } from "@zonecode/schema/snapshot"
+import type { RelativePath } from "@zonecode/schema/schema"
 import type { Credential } from "@zonecode/schema/credential"
 import type { Shell } from "@zonecode/schema/shell"
 import type { Generate } from "@zonecode/schema/generate"
@@ -75,8 +74,6 @@ export type SessionListInput = {
   readonly parentID?: Session.ID | null | undefined
   readonly archived?: boolean | undefined
   readonly directory?: AbsolutePath | undefined
-  readonly project?: Project.ID | undefined
-  readonly subpath?: RelativePath | undefined
   readonly cursor?: Session.ListCursor | undefined
 }
 export type SessionListOutput = {
@@ -425,7 +422,6 @@ export interface SessionApi<E = never> {
 export type ExperimentalSessionStatsInput = {
   readonly from?: number | undefined
   readonly to?: number | undefined
-  readonly project?: Project.ID | undefined
   readonly timezone?: string | undefined
   readonly tools?: "none" | "summary" | "detail" | undefined
 }
@@ -594,9 +590,7 @@ export type ExperimentalSessionLogOutput =
           readonly zone?: Location.PublicRef | undefined
           readonly data: {
             readonly sessionID: Session.ID
-            readonly projectID: Project.ID
             readonly zone: Location.PublicRef
-            readonly subpath?: RelativePath | undefined
             readonly parentID?: Session.ID | undefined
             readonly slug: string
             readonly title?: string | undefined
@@ -640,12 +634,7 @@ export type ExperimentalSessionLogOutput =
           readonly type: "session.moved"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
           readonly zone?: Location.PublicRef | undefined
-          readonly data: {
-            readonly sessionID: Session.ID
-            readonly zone: Location.PublicRef
-            readonly projectID: Project.ID
-            readonly subpath?: RelativePath | undefined
-          }
+          readonly data: { readonly sessionID: Session.ID; readonly zone: Location.PublicRef }
         }
       | {
           readonly id: Event.ID
@@ -1679,25 +1668,6 @@ export interface CredentialApi<E = never> {
   readonly remove: CredentialRemoveOperation<E>
 }
 
-export type ProjectListInput = { readonly archived?: boolean | undefined }
-export type ProjectListOutput = ReadonlyArray<Project.Info>
-export type ProjectListOperation<E = never> = (input?: ProjectListInput) => Effect.Effect<ProjectListOutput, E>
-
-export type ProjectUpdateInput = {
-  readonly projectID: Project.ID
-  readonly canonical?: AbsolutePath | undefined
-  readonly name?: string | undefined
-  readonly icon?: Project.Icon | undefined
-  readonly commands?: Project.Commands | undefined
-}
-export type ProjectUpdateOutput = Project.Info
-export type ProjectUpdateOperation<E = never> = (input: ProjectUpdateInput) => Effect.Effect<ProjectUpdateOutput, E>
-
-export interface ProjectApi<E = never> {
-  readonly list: ProjectListOperation<E>
-  readonly update: ProjectUpdateOperation<E>
-}
-
 export type ZoneListOutput = ReadonlyArray<{
   readonly name: string
   readonly home: string
@@ -1765,7 +1735,7 @@ export type PermissionRequestListOperation<E = never> = (
   input?: PermissionRequestListInput,
 ) => Effect.Effect<PermissionRequestListOutput, E>
 
-export type PermissionSavedListInput = { readonly projectID?: Project.ID | undefined }
+export type PermissionSavedListInput = { readonly zone?: string | undefined }
 export type PermissionSavedListOutput = ReadonlyArray<PermissionSaved.Info>
 export type PermissionSavedListOperation<E = never> = (
   input?: PermissionSavedListInput,
@@ -1963,7 +1933,6 @@ export type EventSubscribeInput = {
         | "reference.updated"
         | "permission.asked"
         | "permission.replied"
-        | "project.updated"
         | "command.updated"
         | "config.updated"
         | "shell.created"
@@ -2723,7 +2692,6 @@ export interface AppApi<E = never> {
   readonly provider: ProviderApi<E>
   readonly integration: IntegrationApi<E>
   readonly credential: CredentialApi<E>
-  readonly project: ProjectApi<E>
   readonly zone: ZoneApi<E>
   readonly form: FormApi<E>
   readonly permission: PermissionApi<E>

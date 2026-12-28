@@ -17,7 +17,7 @@ it.live("integration policy filters /connect and blocks denied integrations and 
         fs: { filewatcher: false },
         config: {
           directory: tmp.path,
-          project: false,
+          location: false,
           content: JSON.stringify({
             providers: {
               custom: {

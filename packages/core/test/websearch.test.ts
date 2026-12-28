@@ -7,7 +7,6 @@ import { WebSearch } from "@zonecode/core/websearch"
 import { Location } from "@zonecode/core/location"
 import { Session } from "@zonecode/schema/session"
 import { SessionEvent } from "@zonecode/schema/session-event"
-import { Project } from "@zonecode/schema/project"
 import { AbsolutePath } from "@zonecode/schema/schema"
 import { testEffect } from "./lib/effect"
 import { TestWebSearch } from "./lib/websearch"
@@ -540,7 +539,6 @@ describe("WebSearch", () => {
           : bus.publish(SessionEvent.Moved, {
               sessionID: firstSession,
               zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
-              projectID: Project.ID.global,
             })
         yield* Effect.yieldNow
         yield* exa.dispose

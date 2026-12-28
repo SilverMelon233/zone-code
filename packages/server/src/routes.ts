@@ -10,7 +10,6 @@ import { FileSystemSearch } from "@zonecode/core/filesystem/search"
 import { Credential } from "@zonecode/core/credential"
 import { Config } from "@zonecode/core/config"
 import { PermissionSaved } from "@zonecode/core/permission/saved"
-import { Project } from "@zonecode/core/project"
 import { BlobStore } from "@zonecode/core/blob-store"
 import { VideoGeneration } from "@zonecode/core/video-generation"
 import { Session } from "@zonecode/core/session"
@@ -73,8 +72,6 @@ const applicationServiceNodes = [
   EventLogger.node,
   httpClient,
   Job.node,
-  Project.node,
-  Project.sweepNode,
   Session.node,
   Instance.node,
   SessionTransfer.node,
@@ -159,7 +156,7 @@ function makeRoutes(
     Global.node.replace(Global.layerWith(options.config?.directory ? { config: options.config.directory } : {})),
     Config.node.replace(
       Config.configured({
-        project: options.config?.project,
+        location: options.config?.location,
         claude: options.config?.claude,
         file: options.config?.file,
         content: options.config?.content,
@@ -167,7 +164,7 @@ function makeRoutes(
     ),
     InstructionDiscovery.node.replace(
       InstructionDiscovery.configured({
-        project: options.config?.project,
+        location: options.config?.location,
         claude: options.instructions?.claude,
       }),
     ),
@@ -185,7 +182,6 @@ function makeRoutes(
             Database.Service,
             Credential.Service,
             PermissionSaved.Service,
-            Project.Service,
             WellKnown.Service,
           )(context),
         ),

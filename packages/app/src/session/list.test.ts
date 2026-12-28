@@ -52,7 +52,6 @@ describe("listAllSessions", () => {
 function sessionInfo(id: string, archived = false) {
   return {
     id,
-    projectID: "project-1",
     agent: "build",
     model: { id: "model-1", providerID: "provider-1" },
     cost: 0,

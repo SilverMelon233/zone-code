@@ -609,7 +609,7 @@ function HomeSessionSearchResultRow(
 ) {
   const title = createMemo(() => sessionLabel(props.record.session))
   const location = createMemo(() => props.location(props.record))
-  const showProjectName = () => props.showProjectName && props.record.projectName
+  const showProjectName = () => props.showProjectName && props.record.zoneName
   const key = () => homeSessionSearchKey(props.record)
 
   return (
@@ -651,7 +651,7 @@ function HomeSessionSearchResultRow(
       <div data-slot="home-session-labels" class="flex min-w-0 flex-1 items-center gap-1.5">
         <HomeSessionTitle title={title()} showProjectName={!!showProjectName()} search />
         <Show when={showProjectName()}>
-          <HomeSessionProjectName name={props.record.projectName} search />
+          <HomeSessionProjectName name={props.record.zoneName} search />
         </Show>
         <HomeSessionLocation
           location={location()}
@@ -705,7 +705,7 @@ function HomeSessionRow(
 ) {
   const title = createMemo(() => sessionLabel(props.record.session))
   const location = createMemo(() => props.location(props.record))
-  const showProjectName = () => props.showProjectName && props.record.projectName
+  const showProjectName = () => props.showProjectName && props.record.zoneName
   const sessionID = () => props.record.session.id
   const menu = () => selectRowMenu(props.rowState, sessionID())
   const editor = () => selectRowEditor(props.rowState, sessionID())
@@ -784,7 +784,7 @@ function HomeSessionRow(
                 onBlur={() => props.onRowEvent({ type: "editor.cancel", sessionID: sessionID(), reason: "blur" })}
               />
               <Show when={showProjectName()}>
-                <HomeSessionProjectName name={props.record.projectName} />
+                <HomeSessionProjectName name={props.record.zoneName} />
               </Show>
             </div>
           </div>
@@ -861,7 +861,7 @@ function HomeSessionRow(
           >
             <HomeSessionTitle title={title()} showProjectName={!!showProjectName()} />
             <Show when={showProjectName()}>
-              <HomeSessionProjectName name={props.record.projectName} />
+              <HomeSessionProjectName name={props.record.zoneName} />
             </Show>
             <HomeSessionLocation
               location={location()}

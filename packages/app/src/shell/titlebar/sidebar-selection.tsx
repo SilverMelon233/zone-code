@@ -422,7 +422,7 @@ function EnabledSidebarSelectionProvider(props: ParentProps<{ mode: string }>) {
 
       if (!ctx || !ctx.notification.session.ready()) return
 
-      const autoApprove = settings.permissions.autoApproves(projectSettingsKey(ctx.sdk.scope, target.session.projectID))
+      const autoApprove = settings.permissions.autoApproves(projectSettingsKey(ctx.sdk.scope, target.session.zone.zone))
 
       const status = sessionStatus(ctx, target.session.id, {
         root: !target.session.parentID,

@@ -17,7 +17,6 @@ import { Provider } from "@zonecode/core/provider"
 import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
 import { SessionSchema } from "@zonecode/core/session/schema"
 import { Location } from "@zonecode/core/location"
-import { Project } from "@zonecode/core/project"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Money } from "@zonecode/schema/money"
 import { AI, ai } from "@zonecode/ai/effect"
@@ -428,7 +427,6 @@ describe("Identity", () => {
           models.select(
             SessionSchema.Info.make({
               id: SessionSchema.ID.make("ses_identity"),
-              projectID: Project.ID.global,
               cost: Money.USD.zero,
               tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
               time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },

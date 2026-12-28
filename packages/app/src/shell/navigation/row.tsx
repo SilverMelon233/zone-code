@@ -127,7 +127,6 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
     return {
       id: current.id,
       parentID: current.parentID,
-      projectID: current.projectID ?? "global",
       zone: { zone: current.zone ?? "", directory: current.directory },
       title: current.title,
       outcome: current.status === "failed" ? "failed" : undefined,
@@ -143,7 +142,7 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
     }
   })
 
-  const underProject = () => props.section.heading?.type === "project"
+  const underProject = () => props.section.heading?.type === "zone"
 
   const nesting = () => nestingOf(props.ctx, props.section)
 
@@ -331,7 +330,7 @@ type Nesting = keyof typeof INDENT
 function nestingOf(ctx: NavigationRowContext, section: Section): Nesting {
   const layout = ctx.layout
 
-  const underProject = section.heading?.type === "project"
+  const underProject = section.heading?.type === "zone"
 
   // Rows here show no row icon: Detailed rows always, Compact rows under a project.
   if (!!layout || underProject) {
@@ -344,9 +343,9 @@ function nestingOf(ctx: NavigationRowContext, section: Section): Nesting {
 
 /** The line whose first item is the project's avatar, counting only lines the layout fills. */
 function avatarLine(layout: RowLayout) {
-  if (layout.forms.projectName === "text") return undefined
+  if (layout.forms.zoneName === "text") return undefined
 
-  const index = layoutLines(layout).findIndex((line) => line[0] === "projectName")
+  const index = layoutLines(layout).findIndex((line) => line[0] === "zoneName")
 
   return index === -1 ? undefined : index
 }
@@ -564,14 +563,14 @@ function RowLines(props: {
 
   const project = createMemo(() => global.serverCtx(session().server)?.projects.forSession(props.info))
 
-  const projectName = () => displayName(project() ?? { worktree: session().directory })
+  const zoneName = () => displayName(project() ?? { worktree: session().directory })
 
   const servers = () => props.ctx.servers.length > 1 && !props.underServer
 
   const running = () => props.row.runningChildren ?? 0
 
   const shows = (item: RowItem) => {
-    if (item === "projectName") return !props.underProject
+    if (item === "zoneName") return !props.underProject
 
     if (item === "branch") return !!branch()
 
@@ -585,7 +584,7 @@ function RowLines(props: {
   }
 
   // The project's avatar sits beside its name, unless the layout shows the name only.
-  const namedProject = () => props.flush && !props.underProject && props.layout.forms.projectName !== "text"
+  const namedProject = () => props.flush && !props.underProject && props.layout.forms.zoneName !== "text"
 
   const lines = () => {
     return layoutLines(props.layout)
@@ -595,19 +594,19 @@ function RowLines(props: {
 
   const inSlot = () => SLOT_STATUSES.includes(status()) && lines().some((line) => line.includes("time"))
 
-  const form = (item: Exclude<FormItem, "projectName">) => props.layout.forms[item]
+  const form = (item: Exclude<FormItem, "zoneName">) => props.layout.forms[item]
 
   // Beside a project name, the project name truncates first, down to about 56px (80px with its avatar), and only then the branch name. Only a
   // worktree may sit between them; items outside the run (status, time, subagents) keep their place.
   const fitsBranch = (line: RowItem[]) => {
-    const start = line.indexOf("projectName")
+    const start = line.indexOf("zoneName")
 
     const end = line.indexOf("branch")
 
     return (
       start !== -1 &&
       start < end &&
-      props.layout.forms.projectName !== "icon" &&
+      props.layout.forms.zoneName !== "icon" &&
       line.slice(start + 1, end).every((item) => item === "worktree") &&
       !line.includes("title") &&
       form("branch") === "name"
@@ -615,7 +614,7 @@ function RowLines(props: {
   }
 
   const branchRun = (line: RowItem[]) =>
-    fitsBranch(line) ? ([line.indexOf("projectName"), line.indexOf("branch") + 1] as const) : undefined
+    fitsBranch(line) ? ([line.indexOf("zoneName"), line.indexOf("branch") + 1] as const) : undefined
 
   const inBranchRun = (line: RowItem[], item: RowItem) => {
     const run = branchRun(line)
@@ -674,21 +673,21 @@ function RowLines(props: {
         </Show>
       )
 
-    if (item === "projectName" && props.layout.forms.projectName === "icon")
+    if (item === "zoneName" && props.layout.forms.zoneName === "icon")
       return (
-        <Tooltip placement="top" value={projectName()}>
+        <Tooltip placement="top" value={zoneName()}>
           <span
             data-slot="navigation-row-meta"
             data-form="icon"
             class="flex size-4 shrink-0 items-center justify-center"
           >
             <SessionTabAvatarView project={project()} directory={session().directory} unread={false} />
-            <span class="sr-only">{projectName()}</span>
+            <span class="sr-only">{zoneName()}</span>
           </span>
         </Tooltip>
       )
 
-    if (item === "projectName")
+    if (item === "zoneName")
       return (
         <span
           class="flex min-w-0 items-center gap-1.5"
@@ -706,7 +705,7 @@ function RowLines(props: {
             </span>
           </Show>
           <span dir="auto" class="min-w-0 truncate">
-            {projectName()}
+            {zoneName()}
           </span>
         </span>
       )

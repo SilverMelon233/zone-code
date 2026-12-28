@@ -32,7 +32,6 @@ import { Config } from "@zonecode/core/config"
 import { LocationWatcher } from "@zonecode/core/filesystem/location-watcher"
 import { Plugin } from "@zonecode/core/plugin"
 import { Model } from "@zonecode/core/model"
-import { Project } from "@zonecode/core/project"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
 import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath } from "@zonecode/core/schema"
@@ -68,7 +67,6 @@ const activityLocations = Layer.effect(
           Location.Service.of({
             directory: ref.directory,
             zone: ref.zone,
-            project: { id: Project.ID.global, directory: ref.directory, canonical: ref.directory },
           }),
         ),
         Config.testLayer(),
@@ -275,7 +273,6 @@ describe("LocationServiceMap", () => {
       yield* bus.publish(SessionEvent.Created, {
         sessionID,
         zone: ref,
-        projectID: Project.ID.global,
         slug: "routing",
         version: "test",
       })
@@ -596,7 +593,6 @@ describe("LocationServiceMap", () => {
             return yield* models.resolve(
               Session.Info.make({
                 id: Session.ID.make("ses_unavailable_model"),
-                projectID: Project.ID.global,
                 title: "test",
                 model: {
                   id: Model.ID.make("chat"),
@@ -637,7 +633,6 @@ describe("LocationServiceMap", () => {
               return yield* models.resolve(
                 Session.Info.make({
                   id: Session.ID.make(`ses_removed_${providerID}`),
-                  projectID: Project.ID.global,
                   title: "test",
                   model: {
                     id: Model.ID.make("chat"),
@@ -689,7 +684,6 @@ describe("LocationServiceMap", () => {
             return yield* models.resolve(
               Session.Info.make({
                 id: Session.ID.make("ses_aliased_model"),
-                projectID: Project.ID.global,
                 title: "test",
                 model: {
                   id: Model.ID.make("fast"),
@@ -752,7 +746,6 @@ describe("LocationServiceMap", () => {
             const models = yield* SessionRunnerModel.Service
             const session = Session.Info.make({
               id: Session.ID.make("ses_routed_model"),
-              projectID: Project.ID.global,
               title: "test",
               model: { id: Model.ID.make("auto"), providerID: router },
               cost: Money.USD.zero,

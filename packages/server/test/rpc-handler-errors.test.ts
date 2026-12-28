@@ -33,7 +33,7 @@ for (const method of ["handler", "schema"] as const) {
         createEmbeddedRoutes({
           database: { path: ":memory:" },
           models: { fetch: false },
-          config: { directory: directory.path, project: false, content: "{}" },
+          config: { directory: directory.path, location: false, content: "{}" },
           fs: { filewatcher: false },
         }).pipe(Layer.provide(HttpServer.layerServices)),
       )

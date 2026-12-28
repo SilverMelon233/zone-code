@@ -41,7 +41,7 @@ function run(effect: TabPreviewEffect) {
 }
 
 export interface TabPreviewData {
-  projectName?: string
+  zoneName?: string
   title?: string
   path?: string
   serverName?: string
@@ -108,8 +108,8 @@ export function TabPreviewPopover(props: {
           data-instant={selectTabPreviewInstant(previewState()) || undefined}
         >
           <div data-slot="header">
-            <Show when={props.data.projectName}>
-              <span data-slot="project">{props.data.projectName}</span>
+            <Show when={props.data.zoneName}>
+              <span data-slot="project">{props.data.zoneName}</span>
             </Show>
             <Show when={props.data.title}>
               <span data-slot="title">{props.data.title}</span>

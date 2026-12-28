@@ -16,7 +16,7 @@ import { ServerFetch } from "../src/fetch"
 const options = {
   app: { version: "test-version" },
   database: { path: ":memory:" },
-  config: { project: false },
+  config: { location: false },
   models: { fetch: false },
   fs: { filewatcher: false },
 } as const
@@ -434,7 +434,7 @@ it.live("routes pending requests through the Session's instance", () =>
       ...options,
       config: {
         directory: config.path,
-        project: false,
+        location: false,
         content: JSON.stringify({ permissions: [{ action: "shell", resource: "*", effect: "ask" }] }),
       },
     })

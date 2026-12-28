@@ -12,8 +12,6 @@ import { KV } from "@zonecode/core/kv"
 import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { makeLocationServiceMap } from "./fixture/location-service-map"
 import type { LocationServices } from "@zonecode/core/location-services"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionExecution } from "@zonecode/core/session/execution"
@@ -2236,17 +2234,11 @@ function seedSessions(
 ) {
   return Effect.gen(function* () {
     yield* database.db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-      .pipe(Effect.orDie)
-    yield* database.db
       .insert(SessionTable)
       .values(
         sessionIDs.map((id) => ({
           id,
-          project_id: Project.ID.global,
+          
           slug: id,
           directory: "/project",
           title: id,

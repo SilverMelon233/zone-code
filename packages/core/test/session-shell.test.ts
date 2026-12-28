@@ -191,7 +191,6 @@ describe("Session.shell", () => {
       yield* bus.publish(SessionEvent.Moved, {
         sessionID: fixture.created.id,
         zone: destination,
-        projectID: fixture.created.projectID,
       })
       expect((yield* fixture.session.get(fixture.created.id)).zone).toEqual(destination)
       yield* command.release

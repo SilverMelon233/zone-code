@@ -27,7 +27,7 @@ function seed(input: SeedInput): Partial<NavigationSettings> {
   if (input.sidebarOrganize === "recent") return { mode: "sessions", groupBy: "none", show: "week", rowActions: [] }
 
   if (input.sidebarOrganize === "customize") {
-    return { mode: "sessions", groupBy: "project", subagents: input.customizeSubagents }
+    return { mode: "sessions", groupBy: "zone", subagents: input.customizeSubagents }
   }
 
   return { mode: "tabs", tabPosition: "side" }

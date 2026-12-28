@@ -18,7 +18,7 @@ const routes = Effect.fnUntraced(function* (content: string) {
       database: { path: ":memory:" },
       models: { fetch: false },
       fs: { filewatcher: false },
-      config: { directory: tmp.path, project: false, content },
+      config: { directory: tmp.path, location: false, content },
     }).pipe(Layer.provide(HttpServer.layerServices)),
   )
   // Served from a socket, as the process serves it, so the request has a peer address.
@@ -78,7 +78,7 @@ it.live("the server process reports the policy so the CLI skips the remote acces
       database: { path: ":memory:" },
       models: { fetch: false },
       fs: { filewatcher: false },
-      config: { directory: tmp.path, project: false, content: deny },
+      config: { directory: tmp.path, location: false, content: deny },
     })
     expect(yield* server.remoteAccessDenied).toBe(message)
   }),

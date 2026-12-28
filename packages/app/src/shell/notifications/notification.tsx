@@ -428,7 +428,7 @@ export function createServerNotificationState(input: {
 
       return (
         request.metadata?.required === true ||
-        !settings.permissions.autoApproves(projectSettingsKey(input.sdk.scope, session.projectID))
+        !settings.permissions.autoApproves(projectSettingsKey(input.sdk.scope, session.zone.zone))
       )
     }
 

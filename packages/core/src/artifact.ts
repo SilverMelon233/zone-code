@@ -192,17 +192,14 @@ export class Service extends Context.Service<Service, Interface>()("@zonecode/Ar
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 
-/** Resolves the stored directory of an artifact for HTTP routes without an explicit location query. */
+/** Resolves the stored zone and directory of an artifact for HTTP routes without an explicit location query. */
 export const locate = (database: Database.Interface, id: ID) =>
   database.db
-    .select({ directory: ArtifactTable.directory })
+    .select({ zone: ArtifactTable.zone, directory: ArtifactTable.directory })
     .from(ArtifactTable)
     .where(eq(ArtifactTable.id, id))
     .get()
-    .pipe(
-      Effect.orDie,
-      Effect.map((row) => row?.directory),
-    )
+    .pipe(Effect.orDie)
 
 // The artifact service is location-scoped while artifact directories are global, so one lock per artifact
 // is shared by every location in this process. It serializes directory swaps so two writes cannot move the
@@ -232,7 +229,7 @@ const layer = Layer.effect(
       db
         .select()
         .from(ArtifactTable)
-        .where(and(eq(ArtifactTable.id, id), eq(ArtifactTable.project_id, location.project.id)))
+        .where(and(eq(ArtifactTable.id, id), eq(ArtifactTable.zone, location.zone)))
         .get()
         .pipe(
           Effect.orDie,
@@ -436,7 +433,7 @@ const layer = Layer.effect(
           .from(ArtifactTable)
           .where(
             and(
-              eq(ArtifactTable.project_id, location.project.id),
+              eq(ArtifactTable.zone, location.zone),
               filter?.sessionID === undefined ? undefined : eq(ArtifactTable.session_id, filter.sessionID),
               filter?.provider === undefined ? undefined : eq(ArtifactTable.provider, filter.provider),
             ),
@@ -468,7 +465,7 @@ const layer = Layer.effect(
           yield* saveSnapshot(id, bundle.published)
           const row = {
             id,
-            project_id: location.project.id,
+            zone: location.zone,
             session_id: input.sessionID ?? null,
             directory: location.directory,
             provider: provider.id,

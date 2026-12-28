@@ -92,22 +92,6 @@ describe("FileAccess.resolve", () => {
     ),
   )
 
-  it.live("allows a relative path outside the Location but inside the project worktree", () =>
-    withTempDir(({ path: directory }) =>
-      Effect.gen(function* () {
-        const active = path.join(directory, "packages", "zonecode")
-        yield* Effect.promise(() => fs.mkdir(active, { recursive: true }))
-        const access = yield* FileAccess.Service
-        const target = yield* access.resolve({ path: "../../README.md" })
-        expect(target).toMatchObject({
-          absolute: path.join(directory, "README.md"),
-          resource: "../../README.md",
-        })
-        expect(target.externalDirectory).toBeUndefined()
-      }).pipe(provide(path.join(directory, "packages", "zonecode"), directory)),
-    ),
-  )
-
   it.live("does not treat a filesystem-root project sentinel as an internal boundary", () =>
     withTempDir(({ path: directory }) =>
       Effect.gen(function* () {

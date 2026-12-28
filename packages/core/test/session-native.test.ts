@@ -8,8 +8,6 @@ import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { EventTable } from "@zonecode/core/event/sql"
 import { Instructions } from "@zonecode/core/instructions/index"
 import { Location } from "@zonecode/core/location"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { SessionEvent } from "@zonecode/core/session/event"
 import { SessionHistory } from "@zonecode/core/session/history"
@@ -112,13 +110,8 @@ const setup = Effect.gen(function* () {
   const database = yield* Database.Service
   const bus = yield* Bus.Service
   const inbox = yield* SessionInbox.Service
-  yield* database.db
-    .insert(ProjectTable)
-    .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-    .run()
   yield* bus.publish(SessionEvent.Created, {
     sessionID,
-    projectID: Project.ID.global,
     zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
     slug: "native",
     version: "test",

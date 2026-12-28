@@ -130,7 +130,6 @@ describe("palette search machine", () => {
 
 const sessionA: SessionInfo = {
   id: "ses_a",
-  projectID: "proj",
   cost: 0,
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
   zone: { zone: "test", directory: "/project" },

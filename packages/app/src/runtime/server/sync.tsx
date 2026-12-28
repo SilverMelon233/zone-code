@@ -7,7 +7,6 @@ import { bootstrapGlobal, loadGlobalConfigQuery, loadProjects, loadProjectsQuery
 import { createChildStoreManager } from "./global-sync/child-store"
 import type { GlobalStore, ProjectMeta } from "./global-sync/types"
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/solid-query"
-import { normalizeProjectInfo, updateProjectInfo } from "./global-sync/utils"
 import { persisted } from "@/runtime/persistence/storage"
 import { createConnectionSync } from "./server-sync/connection"
 import type { Data } from "@zonecode/client/solid"
@@ -83,37 +82,17 @@ function createServerSyncContextInner(serverSDK: ServerSDK, data: Data) {
     },
   })
 
-  // Mirrors the server's list: unarchived projects, most recently active first. Unknown projects join the list and
-  // archived ones leave it.
-  function applyProjectUpdate(update: Parameters<typeof updateProjectInfo>[1]) {
-    setGlobalStore("project", (projects) => {
-      const rest = projects.filter((project) => project.id !== update.id)
-
-      if (update.time.archived) return rest
-
-      const previous = projects.find((project) => project.id === update.id)
-
-      const next = previous ? updateProjectInfo(previous, update) : normalizeProjectInfo(update)
-
-      return [...rest, next].toSorted(
-        (a, b) => b.time.active - a.time.active || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-      )
-    })
-  }
-
   // Observes the list the bootstrap loads without fetching it again, so readers can tell "no projects" from "not loaded".
   const projectsQuery = useQuery(() => ({
-    ...loadProjectsQuery(serverSDK.scope, serverSDK.api.project),
+    ...loadProjectsQuery(serverSDK.scope, serverSDK.api.zone),
     enabled: false,
   }))
 
   const refreshProjects = () =>
-    loadProjects({ scope: serverSDK.scope, project: serverSDK.api.project, setGlobalStore, queryClient })
+    loadProjects({ scope: serverSDK.scope, zones: serverSDK.api.zone, setGlobalStore, queryClient })
 
   const unsub = serverSDK.event.listen((event) => {
     connection.handleEvent({ type: event.type })
-
-    if (event.type === "project.updated") applyProjectUpdate(event.data)
 
     if (!event.zone && (event.type === "config.updated" || event.type === "agent.updated")) bootstrap.refetch()
   })
@@ -121,7 +100,6 @@ function createServerSyncContextInner(serverSDK: ServerSDK, data: Data) {
   onCleanup(unsub)
 
   const projectApi = {
-    update: applyProjectUpdate,
     ready: () => projectsQuery.isSuccess,
     refresh: refreshProjects,
     meta(zone: string, patch: ProjectMeta, directory = `/home/${zone}`) {

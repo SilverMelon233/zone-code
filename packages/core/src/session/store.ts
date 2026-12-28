@@ -3,11 +3,9 @@ export * as SessionStore from "./store.js"
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { Model } from "@zonecode/schema/model"
-import { Project } from "@zonecode/schema/project"
 import { Workspace } from "@zonecode/schema/workspace"
-import { AbsolutePath, PositiveInt, RelativePath } from "@zonecode/schema/schema"
+import { AbsolutePath, PositiveInt } from "@zonecode/schema/schema"
 import { Database } from "../database/database.js"
-import { ProjectTable } from "../project/sql.js"
 import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { SessionHistory } from "./history.js"
 import { MessageDecodeError } from "./error.js"
@@ -35,15 +33,9 @@ const ListDirectoryInput = Schema.Struct({
   directory: AbsolutePath,
 })
 
-const ListProjectInput = Schema.Struct({
-  ...ListInputBase,
-  project: Project.ID,
-  subpath: RelativePath.pipe(Schema.optional),
-})
-
 const ListAllInput = Schema.Struct(ListInputBase)
 
-export const ListInput = Schema.Union([ListDirectoryInput, ListProjectInput, ListAllInput])
+export const ListInput = Schema.Union([ListDirectoryInput, ListAllInput])
 export type ListInput = typeof ListInput.Type
 
 export type MessagesInput = {
@@ -190,19 +182,6 @@ const layer = Layer.effect(
         const conditions: SQL[] = []
         if ("directory" in input) conditions.push(eq(SessionTable.directory, input.directory))
         if (input.workspaceID) conditions.push(eq(SessionTable.workspace_id, input.workspaceID))
-        if ("project" in input) conditions.push(eq(SessionTable.project_id, input.project))
-        if ("project" in input && input.subpath !== undefined) {
-          const exact = eq(SessionTable.path, input.subpath)
-          // V1 could leave path unset. Only the project's own directory proves that such a row is at the root.
-          const root =
-            input.subpath === ""
-              ? db
-                  .select({ worktree: ProjectTable.worktree })
-                  .from(ProjectTable)
-                  .where(eq(ProjectTable.id, input.project))
-              : undefined
-          conditions.push(root ? or(exact, and(isNull(SessionTable.path), eq(SessionTable.directory, root)))! : exact)
-        }
         if (input.search) conditions.push(sql`${SessionTable.title} GLOB ${titlePattern(input.search)}`)
         if (input.parentID !== undefined)
           conditions.push(

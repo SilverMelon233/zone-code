@@ -34,8 +34,6 @@ export type SessionID = string
 
 export type SessionMessageID = string
 
-export type ProjectID = string
-
 export type MoneyUSD = number
 
 export type TokenUsageInfo = {
@@ -44,8 +42,6 @@ export type TokenUsageInfo = {
   reasoning: number
   cache: { read: number; write: number }
 }
-
-export type RelativePath = string
 
 export type SessionMetadata = { [x: string]: JsonValue }
 
@@ -102,6 +98,8 @@ export type SessionStructuredError = {
   response?: { body: string }
   retryAfterMs?: number
 }
+
+export type RelativePath = string
 
 export type SessionInterruptResponse = { interrupted: boolean }
 
@@ -306,14 +304,6 @@ export type IntegrationCommandAttemptStatus =
 
 export type CredentialKey = { type: "key"; key: string; metadata?: { [x: string]: JsonValue } }
 
-export type ProjectVcs = string
-
-export type ProjectIcon = { url?: string; override?: string; color?: string }
-
-export type ProjectCommands = { start?: string }
-
-export type ProjectTime = { created: number; updated: number; active: number; archived?: number }
-
 export type ZoneSummary = {
   name: string
   home: string
@@ -504,8 +494,6 @@ export type UsageLimitsBudgetModel = { providerID: ProviderID; modelID: string; 
 
 export type SessionGenerateResponse = { data: { text: string; tokens: TokenUsageInfo; cost: MoneyUSD } }
 
-export type FileSystemEntry = { path: RelativePath; type: "file" | "directory" }
-
 export type SessionRevert = {
   messageID: SessionMessageID
   partID?: string
@@ -617,6 +605,8 @@ export type SessionMessageIdle = {
   outcome: "succeeded" | "failed" | "interrupted"
   error?: SessionStructuredError
 }
+
+export type FileSystemEntry = { path: RelativePath; type: "file" | "directory" }
 
 export type FormNumberField = {
   key: string
@@ -948,22 +938,6 @@ export type IntegrationAttempt = {
 
 export type IntegrationCommandAttempt = { attemptID: IntegrationAttemptID; time: { created: number; expires: number } }
 
-export type FileSystemWrite = { path: AbsolutePath }
-
-export type ReferenceLocalSource = { type: "local"; path: AbsolutePath }
-
-export type Project = {
-  id: ProjectID
-  zone?: string
-  canonical: AbsolutePath
-  vcs?: ProjectVcs
-  name?: string
-  icon?: ProjectIcon
-  commands?: ProjectCommands
-  time: ProjectTime
-  sandboxes: Array<string>
-}
-
 export type PermissionRequest = {
   id: PermissionID
   sessionID: SessionID
@@ -977,11 +951,15 @@ export type PermissionRequest = {
 
 export type PermissionSavedInfo = {
   id: PermissionSavedID
-  projectID: ProjectID
+  zone: string
   action: string
   resource: string
   time: { created: number; updated: number }
 }
+
+export type FileSystemWrite = { path: AbsolutePath }
+
+export type ReferenceLocalSource = { type: "local"; path: AbsolutePath }
 
 export type JobShell = {
   kind: "shell"
@@ -1169,15 +1147,11 @@ export type SessionMessageLocationSwitched = {
   metadata?: { [x: string]: JsonValue }
   time: { created: number }
   type: "location-switched"
-  projectID?: ProjectID
-  subpath?: RelativePath
   zone: ZoneRef
-  previous?: { zone: ZoneRef; projectID?: ProjectID; subpath?: RelativePath } | null
+  previous?: { zone: ZoneRef } | null
 }
 
-export type SessionInboxMovePayload = { projectID: ProjectID; subpath?: RelativePath; zone: ZoneRef }
-
-export type SessionInboxMovePayload1 = { zone: ZoneRef; projectID: ProjectID; subpath?: RelativePath }
+export type SessionInboxMovePayload = { zone: ZoneRef }
 
 export type V2EventRpc = {
   id: EventID
@@ -1213,7 +1187,7 @@ export type SessionMoved = {
   type: "session.moved"
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
   zone?: ZoneRef
-  data: { sessionID: SessionID; zone: ZoneRef; projectID: ProjectID; subpath?: RelativePath }
+  data: { sessionID: SessionID; zone: ZoneRef }
 }
 
 export type SessionRenamed = {
@@ -1768,25 +1742,6 @@ export type PermissionReplied = {
   type: "permission.replied"
   zone?: ZoneRef
   data: { sessionID: SessionID; requestID: PermissionID; reply: PermissionReply }
-}
-
-export type ProjectUpdated = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "project.updated"
-  zone?: ZoneRef
-  data: {
-    id: ProjectID
-    zone?: string
-    canonical: AbsolutePath
-    vcs?: ProjectVcs
-    name?: string
-    icon?: ProjectIcon
-    commands?: ProjectCommands
-    time: ProjectTime
-    sandboxes: Array<string>
-  }
 }
 
 export type CommandUpdated = {
@@ -2451,7 +2406,6 @@ export type SessionInfo = {
   id: SessionID
   parentID?: SessionID
   fork?: { sessionID: SessionID; boundary: SessionForkBoundary }
-  projectID: ProjectID
   agent?: AgentID
   model?: ModelRef
   cost: MoneyUSD
@@ -2459,7 +2413,6 @@ export type SessionInfo = {
   outcome?: "succeeded" | "failed" | "interrupted"
   time: { created: number; updated: number; busy?: number; idle?: number; viewed?: number; archived?: number }
   title?: string
-  subpath?: RelativePath
   metadata?: SessionMetadata
   permissions?: PermissionRuleset
   revert?: SessionRevert
@@ -2475,9 +2428,7 @@ export type SessionCreated = {
   zone?: ZoneRef
   data: {
     sessionID: SessionID
-    projectID: ProjectID
     zone: ZoneRef
-    subpath?: RelativePath
     parentID?: SessionID
     slug: string
     title?: string
@@ -2675,7 +2626,6 @@ export type ConfigEntry =
           model_speeds?: boolean
           machines?: boolean
           home_memory?: boolean
-          project_overlay?: boolean
           sqlite_fts?: boolean
           portkey?: boolean
           bifrost?: boolean
@@ -2732,7 +2682,7 @@ export type SessionInboxItem =
   | { type: "user"; payload: SessionInboxUserPayload1; delivery: SessionInboxDelivery }
   | { type: "synthetic"; payload: SessionInboxSyntheticPayload1; delivery: SessionInboxDelivery }
   | { type: "compaction"; payload: SessionInboxCompactionPayload; delivery: SessionInboxDelivery }
-  | { type: "move"; payload: SessionInboxMovePayload1; delivery: SessionInboxDelivery }
+  | { type: "move"; payload: SessionInboxMovePayload; delivery: SessionInboxDelivery }
 
 export type SessionMessageAssistantTool = {
   type: "tool"
@@ -3091,7 +3041,6 @@ export type V2Event =
   | ReferenceUpdated
   | PermissionAsked
   | PermissionReplied
-  | ProjectUpdated
   | CommandUpdated
   | ConfigUpdated
   | ShellCreated
@@ -3321,14 +3270,6 @@ export type IntegrationMethodNotFoundError = {
 export const isIntegrationMethodNotFoundError = (value: unknown): value is IntegrationMethodNotFoundError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "IntegrationMethodNotFoundError"
 
-export type ProjectNotFoundError = {
-  readonly _tag: "ProjectNotFoundError"
-  readonly projectID: string
-  readonly message: string
-}
-export const isProjectNotFoundError = (value: unknown): value is ProjectNotFoundError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ProjectNotFoundError"
-
 export type PermissionSavedNotFoundError = {
   readonly _tag: "PermissionSavedNotFoundError"
   readonly id: string
@@ -3424,8 +3365,6 @@ export type SessionListInput = {
   readonly parentID?: string | null | undefined
   readonly archived?: boolean | undefined
   readonly directory?: string | undefined
-  readonly project?: string | undefined
-  readonly subpath?: string | undefined
   readonly cursor?: string | undefined
 }
 
@@ -3896,7 +3835,6 @@ export type SessionViewOutput = void
 export type ExperimentalSessionStatsInput = {
   readonly from?: number | undefined
   readonly to?: number | undefined
-  readonly project?: string | undefined
   readonly timezone?: string | undefined
   readonly tools?: "none" | "summary" | "detail" | undefined
 }
@@ -3913,7 +3851,6 @@ export type ExperimentalSessionImportInput = {
         | { readonly type: "before"; readonly messageID: string }
         | { readonly type: "through"; readonly messageID: string }
     }
-    readonly projectID: string
     readonly agent?: string
     readonly model?: { readonly id: string; readonly providerID: string; readonly variant?: string }
     readonly cost: number
@@ -3933,7 +3870,6 @@ export type ExperimentalSessionImportInput = {
       readonly archived?: number
     }
     readonly title?: string
-    readonly subpath?: string
     readonly metadata?: { readonly [x: string]: JsonValue }
     readonly permissions?: ReadonlyArray<{
       readonly action: string
@@ -4268,20 +4204,6 @@ export type CredentialRemoveInput = { readonly credentialID: string }
 
 export type CredentialRemoveOutput = void
 
-export type ProjectListInput = { readonly archived?: boolean | undefined }
-
-export type ProjectListOutput = Array<Project>
-
-export type ProjectUpdateInput = {
-  readonly projectID: string
-  readonly canonical?: string | undefined
-  readonly name?: string | undefined
-  readonly icon?: { readonly url?: string; readonly override?: string; readonly color?: string } | undefined
-  readonly commands?: { readonly start?: string } | undefined
-}
-
-export type ProjectUpdateOutput = Project
-
 export type ZoneListOutput = { data: Array<ZoneSummary> }["data"]
 
 export type ZoneCreateInput = {
@@ -4310,7 +4232,7 @@ export type PermissionRequestListInput = { readonly zone?: string | undefined }
 
 export type PermissionRequestListOutput = { zone: ZoneRef; data: Array<PermissionRequest> }
 
-export type PermissionSavedListInput = { readonly projectID?: string | undefined }
+export type PermissionSavedListInput = { readonly zone?: string | undefined }
 
 export type PermissionSavedListOutput = { data: Array<PermissionSavedInfo> }["data"]
 
@@ -4469,7 +4391,6 @@ export type EventSubscribeInput = {
         | "reference.updated"
         | "permission.asked"
         | "permission.replied"
-        | "project.updated"
         | "command.updated"
         | "config.updated"
         | "shell.created"

@@ -9,9 +9,6 @@ import { Event } from "@zonecode/schema/event"
 import { EventTable } from "@zonecode/core/event/sql"
 import { InstructionDiscovery } from "@zonecode/core/instruction-discovery"
 import { Instructions } from "@zonecode/core/instructions/index"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { InstructionState } from "@zonecode/core/session/instruction-state"
 import { SessionProjector } from "@zonecode/core/session/projector"
 import { SessionSchema } from "@zonecode/core/session/schema"
@@ -45,16 +42,10 @@ const setup = (sessionID: SessionSchema.ID) =>
   Effect.gen(function* () {
     const { db } = yield* Database.Service
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-      .pipe(Effect.orDie)
-    yield* db
       .insert(SessionTable)
       .values({
         id: sessionID,
-        project_id: Project.ID.global,
+        
         slug: "instruction-state-test",
         directory: "/project",
         title: "Instruction state test",

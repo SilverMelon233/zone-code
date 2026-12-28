@@ -5,7 +5,6 @@ import { Credential } from "@zonecode/core/credential"
 import { Integration } from "@zonecode/core/integration"
 import { Location } from "@zonecode/core/location"
 import { Model } from "@zonecode/core/model"
-import { Project } from "@zonecode/core/project"
 import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { WebSearch } from "@zonecode/core/websearch"
@@ -24,11 +23,6 @@ export function host(overrides: Overrides = {}): Plugin.Context {
       new Location.Info({
         zone: "test",
         directory: AbsolutePath.make("/workspace"),
-        project: {
-          id: Project.ID.global,
-          directory: AbsolutePath.make("/workspace"),
-          canonical: AbsolutePath.make("/workspace"),
-        },
       }),
     options: {},
     rpc:
@@ -194,11 +188,6 @@ export function agentHost(agent: Agent.Interface): Plugin.Context["agent"] {
                 zone: new Location.Info({
                   zone: "test",
                   directory: AbsolutePath.make("/"),
-                  project: {
-                    id: Project.ID.make("test"),
-                    directory: AbsolutePath.make("/"),
-                    canonical: AbsolutePath.make("/"),
-                  },
                 }),
                 data: agentInfo(value),
               })
@@ -440,11 +429,6 @@ export function webSearchHost(websearch: WebSearch.Interface): Plugin.Context["w
   const location = Location.Info.make({
     zone: "test",
     directory: AbsolutePath.make("/tmp/websearch-test"),
-    project: {
-      id: Project.ID.make("websearch-test"),
-      directory: AbsolutePath.make("/tmp/websearch-test"),
-      canonical: AbsolutePath.make("/tmp/websearch-test"),
-    },
   })
   return {
     providers: () => websearch.providers().pipe(Effect.map((data) => ({ zone: location, data }))),

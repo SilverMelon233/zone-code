@@ -3,12 +3,8 @@ import { DateTime, Effect, Layer, Schema } from "effect"
 import { Bus } from "@zonecode/core/bus"
 import { Config } from "@zonecode/core/config"
 import { Database } from "@zonecode/core/database/database"
-import { Location } from "@zonecode/core/location"
 import { Plugin } from "@zonecode/core/plugin"
 import { PluginHost } from "@zonecode/core/plugin/host"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionMessage } from "@zonecode/core/session/message"
 import { SessionSearch } from "@zonecode/core/session/search"
@@ -90,23 +86,12 @@ describe("SessionSearchTools", () => {
       const config = yield* Config.Test
       const plugins = yield* Plugin.Service
       const tools = yield* Tool.Service
-      const location = yield* Location.Service
 
-      const elsewhere = Project.ID.make("prj_elsewhere")
-      yield* db
-        .insert(ProjectTable)
-        .values([
-          { id: location.project.id, worktree: AbsolutePath.make(location.directory), sandboxes: [] },
-          { id: elsewhere, worktree: AbsolutePath.make("/elsewhere"), sandboxes: [] },
-        ])
-        .onConflictDoNothing()
-        .run()
-        .pipe(Effect.orDie)
       yield* db
         .insert(SessionTable)
         .values({
           id: Session.ID.make("ses_elsewhere"),
-          project_id: elsewhere,
+          
           slug: "elsewhere",
           directory: "/elsewhere",
           title: "Walrus elsewhere",
@@ -120,7 +105,7 @@ describe("SessionSearchTools", () => {
         .insert(SessionTable)
         .values({
           id: targetSession,
-          project_id: location.project.id,
+          
           slug: "target",
           directory: "/project",
           title: "Walrus notes",
@@ -159,21 +144,16 @@ describe("SessionSearchTools", () => {
       yield* drain
       yield* SessionSearchTools.Plugin.effect(yield* PluginHost.make(plugins, "test"))
 
-      // Defaults to all projects; scope: "project" narrows to the caller's project unless directory is set.
       const searched = yield* search(tools, { query: "walrus" })
       expect(searched.status).toBe("completed")
       const all = JSON.parse(searched.content?.[0]?.type === "text" ? searched.content[0].text : "")
       expect(all.items.map((r: { sessionID: string }) => r.sessionID).toSorted()).toEqual(
         ["ses_elsewhere", targetSession].toSorted(),
       )
-      const narrowed = yield* search(tools, { query: "walrus", scope: "project" })
+      const narrowed = yield* search(tools, { query: "walrus", directory: "/elsewhere" })
       expect(narrowed.status).toBe("completed")
       const scoped = JSON.parse(narrowed.content?.[0]?.type === "text" ? narrowed.content[0].text : "")
-      expect(scoped.items.map((r: { sessionID: string }) => r.sessionID)).toEqual([targetSession])
-      const bypassed = yield* search(tools, { query: "walrus", scope: "project", directory: "/elsewhere" })
-      expect(bypassed.status).toBe("completed")
-      const byDir = JSON.parse(bypassed.content?.[0]?.type === "text" ? bypassed.content[0].text : "")
-      expect(byDir.items.map((r: { sessionID: string }) => r.sessionID)).toEqual(["ses_elsewhere"])
+      expect(scoped.items.map((r: { sessionID: string }) => r.sessionID)).toEqual(["ses_elsewhere"])
 
       const read = yield* readSession(tools, { sessionID: targetSession, messageID: targetMessage })
       expect(read.status).toBe("completed")

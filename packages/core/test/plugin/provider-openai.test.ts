@@ -25,7 +25,6 @@ import { PluginHooks } from "@zonecode/core/plugin/hooks"
 import { GithubCopilotPlugin } from "@zonecode/core/plugin/provider/github-copilot"
 import { PersistentPlugin } from "@zonecode/core/plugin/persistent"
 import { OpenAIPlugin } from "@zonecode/core/plugin/provider/openai"
-import { Project } from "@zonecode/core/project"
 import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { SessionModelRequest } from "@zonecode/core/session/model-request"
@@ -451,7 +450,6 @@ describe("OpenAIPlugin", () => {
           return yield* requests.primary({
             session: Session.Info.make({
               id: sessionID,
-              projectID: Project.ID.global,
               cost: Money.USD.zero,
               tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
               time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },

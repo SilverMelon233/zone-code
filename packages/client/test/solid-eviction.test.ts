@@ -223,14 +223,12 @@ test.each(["direct", "family"])("a move replaces the whole zone and survives an 
       created: 2,
       type: "session.moved",
       durable: { aggregateID: id, seq: 2, version: 1 },
-      data: { sessionID: id, zone: { zone: "new", directory: "/home/new" }, projectID: "new" },
+      data: { sessionID: id, zone: { zone: "new", directory: "/home/new" } },
     })
     expect(session.get(id)?.zone).toEqual({ zone: "new", directory: "/home/new" })
     release.resolve()
     await reading
     expect(session.get(id)?.zone).toEqual({ zone: "new", directory: "/home/new" })
-    expect(session.get(id)?.projectID).toBe("new")
-    expect(session.get(id)?.subpath).toBeUndefined()
     session.invalidate(id)
     await session.sync(id)
     expect(session.get(id)?.zone).toEqual(child.zone)

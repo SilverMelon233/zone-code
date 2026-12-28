@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import type { AgentInfo, ModelListOutput, Project, ProviderListOutput } from "@zonecode/client/promise"
-import { directoryKey, normalizeAgentList, normalizeProjectInfo, normalizeProviderList } from "./utils"
+import type { AgentInfo, ModelListOutput, ProviderListOutput } from "@zonecode/client/promise"
+import { directoryKey, normalizeAgentList, normalizeProviderList } from "./utils"
 
 describe("normalizeAgentList", () => {
   test("adapts current agents to the app agent shape", () => {
@@ -127,20 +127,6 @@ describe("normalizeProviderList", () => {
   })
 })
 
-describe("normalizeProjectInfo", () => {
-  test("keeps the project VCS backend", () => {
-    const project: Project = {
-      id: "prj",
-      canonical: "/repo",
-      time: { created: 1, updated: 1, active: 1 },
-      sandboxes: [],
-    }
-
-    expect(normalizeProjectInfo({ ...project, vcs: "git" }).vcs).toBe("git")
-    expect(normalizeProjectInfo({ ...project, vcs: "hg" }).vcs).toBe("hg")
-    expect(normalizeProjectInfo(project).vcs).toBeUndefined()
-  })
-})
 
 test.each([
   ["C:\\Repos\\sst\\zonecode", "C:/Repos/sst/zonecode"],

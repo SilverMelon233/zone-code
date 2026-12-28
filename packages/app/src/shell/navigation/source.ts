@@ -105,7 +105,7 @@ export function createNavigationSource() {
 
       // A closed project's sessions stay out of the list until it is used again, except the one on screen.
       const indexed = (roots.get(item.server) ?? []).flatMap((entry) =>
-        entry.session.projectID && closed.has(entry.session.projectID) && entry.session.id !== current
+        entry.session.zone.zone && closed.has(entry.session.zone.zone) && entry.session.id !== current
           ? []
           : [entry.session],
       )
@@ -134,7 +134,7 @@ export function createNavigationSource() {
           busy,
           requestTimes,
           muted: global.sessionPreferences.muted(item.server, session.id),
-          autoApprove: settings.permissions.autoApproves(projectSettingsKey(item.ctx.sdk.scope, session.projectID)),
+          autoApprove: settings.permissions.autoApproves(projectSettingsKey(item.ctx.sdk.scope, session.zone.zone)),
         }),
       )
     })
@@ -153,7 +153,7 @@ export function createNavigationSource() {
           key: draftKey(tab.draftID),
           draftID: tab.draftID,
           server: tab.server,
-          projectID: global.serverCtx(tab.server)?.projects.forDirectory(tab.directory)?.id,
+          zoneID: global.serverCtx(tab.server)?.projects.forDirectory(tab.directory)?.zone ?? tab.zone,
           zone: tab.zone,
           directory: tab.directory,
           preview: text.split("\n")[0] ?? "",
@@ -247,7 +247,7 @@ function navSession(
     id: session.id,
     server,
     title: sessionLabel(session),
-    projectID: session.projectID ?? undefined,
+    zoneID: session.zone.zone ?? undefined,
     zone: session.zone.zone,
     directory: session.zone.directory,
     worktree:

@@ -8,10 +8,7 @@ import { Bus } from "@zonecode/core/bus"
 import { Agent } from "@zonecode/core/agent"
 import { EventTable } from "@zonecode/core/event/sql"
 import { Model } from "@zonecode/core/model"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { Provider } from "@zonecode/core/provider"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionEvent } from "@zonecode/core/session/event"
 import { SessionMessage } from "@zonecode/core/session/message"
@@ -37,16 +34,10 @@ describe("Session tool progress", () => {
       const service = yield* Bus.Service
       const sessionID = Session.ID.make("ses_tool_progress_projector")
       yield* db
-        .insert(ProjectTable)
-        .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-        .onConflictDoNothing()
-        .run()
-        .pipe(Effect.orDie)
-      yield* db
         .insert(SessionTable)
         .values({
           id: sessionID,
-          project_id: Project.ID.global,
+          
           slug: "progress",
           directory: "/project",
           title: "progress",

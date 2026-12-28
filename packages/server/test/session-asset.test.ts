@@ -23,7 +23,7 @@ const serve = Effect.fnUntraced(function* (root: string, experimental = { sessio
   const handler = yield* ServerFetch.make({
     app: { version: "test" },
     database: { path: database },
-    config: { directory: root, project: false, content: JSON.stringify({ experimental }) },
+    config: { directory: root, location: false, content: JSON.stringify({ experimental }) },
     models: { fetch: false },
     fs: { filewatcher: false },
   })
@@ -759,10 +759,10 @@ it.live("keeps what it found while a session's environment can't be checked, and
       ["msg_w_a:file:0", file],
       ["msg_w_b:tool:msg_w_read:0", file],
     ])
-    // Every session indexes against the same zone workspace.
+    // Zone workspaces are always reachable through zone-daemon, so a restarted server still indexes their files.
     expect(summary(after.cold)).toEqual([
-      ["msg_c_a:file:0", sha(png)],
-      ["msg_c_b:tool:msg_c_read:0", sha(gif)],
+      ["msg_c_a:file:0", file],
+      ["msg_c_b:tool:msg_c_read:0", file],
     ])
   }),
 )

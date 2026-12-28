@@ -76,7 +76,6 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (_plugi
     new Location.Info({
       directory: current.directory,
       zone: current.zone,
-      project: current.project,
     })
   const locationRef = (input?: { readonly zone?: string; readonly location?: { readonly directory?: string; readonly workspace?: string } }) =>
     input?.zone !== undefined

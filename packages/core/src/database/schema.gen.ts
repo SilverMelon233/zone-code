@@ -40,7 +40,7 @@ const schema: DatabaseSchema.Base = {
       yield* tx.run(`
         CREATE TABLE \`artifact\` (
           \`id\` text PRIMARY KEY,
-          \`project_id\` text NOT NULL,
+          \`zone\` text NOT NULL,
           \`session_id\` text,
           \`directory\` text NOT NULL,
           \`provider\` text NOT NULL,
@@ -82,19 +82,6 @@ const schema: DatabaseSchema.Base = {
           \`active\` integer,
           \`time_created\` integer NOT NULL,
           \`time_updated\` integer NOT NULL
-        );
-      `)
-      yield* tx.run(`
-        CREATE TABLE \`env_secret\` (
-          \`id\` text PRIMARY KEY,
-          \`name\` text NOT NULL,
-          \`scope\` text NOT NULL,
-          \`scope_key\` text NOT NULL,
-          \`project_id\` text,
-          \`value\` text NOT NULL,
-          \`time_created\` integer NOT NULL,
-          \`time_updated\` integer NOT NULL,
-          CONSTRAINT \`fk_env_secret_project_id_project_id_fk\` FOREIGN KEY (\`project_id\`) REFERENCES \`project\`(\`id\`) ON DELETE CASCADE
         );
       `)
       yield* tx.run(`
@@ -149,41 +136,11 @@ const schema: DatabaseSchema.Base = {
       yield* tx.run(`
         CREATE TABLE \`permission\` (
           \`id\` text PRIMARY KEY,
-          \`project_id\` text NOT NULL,
+          \`zone\` text NOT NULL,
           \`action\` text NOT NULL,
           \`resource\` text NOT NULL,
           \`time_created\` integer NOT NULL,
-          \`time_updated\` integer NOT NULL,
-          CONSTRAINT \`fk_permission_project_id_project_id_fk\` FOREIGN KEY (\`project_id\`) REFERENCES \`project\`(\`id\`) ON DELETE CASCADE
-        );
-      `)
-      yield* tx.run(`
-        CREATE TABLE \`project_directory\` (
-          \`project_id\` text NOT NULL,
-          \`directory\` text NOT NULL,
-          \`type\` text,
-          \`strategy\` text,
-          \`time_created\` integer NOT NULL,
-          CONSTRAINT \`project_directory_pk\` PRIMARY KEY(\`project_id\`, \`directory\`),
-          CONSTRAINT \`fk_project_directory_project_id_project_id_fk\` FOREIGN KEY (\`project_id\`) REFERENCES \`project\`(\`id\`) ON DELETE CASCADE
-        );
-      `)
-      yield* tx.run(`
-        CREATE TABLE \`project\` (
-          \`id\` text PRIMARY KEY,
-          \`worktree\` text NOT NULL,
-          \`vcs\` text,
-          \`name\` text,
-          \`icon_url\` text,
-          \`icon_url_override\` text,
-          \`icon_color\` text,
-          \`time_created\` integer NOT NULL,
-          \`time_updated\` integer NOT NULL,
-          \`time_initialized\` integer,
-          \`time_active\` integer DEFAULT 0 NOT NULL,
-          \`time_archived\` integer,
-          \`sandboxes\` text NOT NULL,
-          \`commands\` text
+          \`time_updated\` integer NOT NULL
         );
       `)
       yield* tx.run(`
@@ -315,7 +272,6 @@ const schema: DatabaseSchema.Base = {
       yield* tx.run(`
         CREATE TABLE \`session_v2\` (
           \`id\` text PRIMARY KEY,
-          \`project_id\` text NOT NULL,
           \`workspace_id\` text,
           \`parent_id\` text,
           \`fork_session_id\` text,
@@ -323,7 +279,6 @@ const schema: DatabaseSchema.Base = {
           \`tip_id\` text,
           \`slug\` text NOT NULL,
           \`directory\` text NOT NULL,
-          \`path\` text,
           \`title\` text,
           \`version\` text NOT NULL,
           \`share_url\` text,
@@ -352,8 +307,7 @@ const schema: DatabaseSchema.Base = {
           \`time_archived\` integer,
           \`time_suspended\` integer,
           \`resume_attempts\` integer DEFAULT 0 NOT NULL,
-          \`doorbell\` integer DEFAULT false NOT NULL,
-          CONSTRAINT \`fk_session_v2_project_id_project_id_fk\` FOREIGN KEY (\`project_id\`) REFERENCES \`project\`(\`id\`) ON DELETE CASCADE
+          \`doorbell\` integer DEFAULT false NOT NULL
         );
       `)
       yield* tx.run(`
@@ -374,24 +328,13 @@ const schema: DatabaseSchema.Base = {
           \`last_used_at\` integer NOT NULL
         );
       `)
-      yield* tx.run(`
-        CREATE TABLE \`worktree\` (
-          \`project_id\` text NOT NULL,
-          \`directory\` text NOT NULL,
-          \`strategy\` text,
-          \`time_created\` integer NOT NULL,
-          CONSTRAINT \`worktree_pk\` PRIMARY KEY(\`project_id\`, \`directory\`),
-          CONSTRAINT \`fk_worktree_project_id_project_id_fk\` FOREIGN KEY (\`project_id\`) REFERENCES \`project\`(\`id\`) ON DELETE CASCADE
-        );
-      `)
-      yield* tx.run(`CREATE INDEX \`artifact_project_idx\` ON \`artifact\` (\`project_id\`,\`time_updated\`);`)
+      yield* tx.run(`CREATE INDEX \`artifact_zone_idx\` ON \`artifact\` (\`zone\`,\`time_updated\`);`)
       yield* tx.run(`CREATE INDEX \`artifact_session_idx\` ON \`artifact\` (\`session_id\`);`)
       yield* tx.run(`CREATE INDEX \`blob_v2_hash_idx\` ON \`blob_v2\` (\`hash\`);`)
       yield* tx.run(`CREATE INDEX \`blob_v2_session_hash_idx\` ON \`blob_v2\` (\`session_id\`,\`hash\`);`)
       yield* tx.run(
         `CREATE INDEX \`blob_v2_session_idx\` ON \`blob_v2\` (\`session_id\`,\`time_created\`) WHERE "blob_v2"."session_id" is not null;`,
       )
-      yield* tx.run(`CREATE UNIQUE INDEX \`env_secret_scope_key_name_idx\` ON \`env_secret\` (\`scope_key\`,\`name\`);`)
       yield* tx.run(`CREATE UNIQUE INDEX \`event_aggregate_seq_idx\` ON \`event\` (\`aggregate_id\`,\`seq\`);`)
       yield* tx.run(`CREATE INDEX \`event_aggregate_type_seq_idx\` ON \`event\` (\`aggregate_id\`,\`type\`,\`seq\`);`)
       yield* tx.run(`CREATE INDEX \`job_session_idx\` ON \`job\` (\`session_id\`);`)
@@ -399,7 +342,7 @@ const schema: DatabaseSchema.Base = {
       yield* tx.run(`CREATE INDEX \`job_id_idx\` ON \`job\` (\`id\`);`)
       yield* tx.run(`CREATE UNIQUE INDEX \`machine_key_idx\` ON \`machine\` (\`key\`);`)
       yield* tx.run(
-        `CREATE UNIQUE INDEX \`permission_project_action_resource_idx\` ON \`permission\` (\`project_id\`,\`action\`,\`resource\`);`,
+        `CREATE UNIQUE INDEX \`permission_zone_action_resource_idx\` ON \`permission\` (\`zone\`,\`action\`,\`resource\`);`,
       )
       yield* tx.run(`CREATE INDEX \`blob_ref_v2_blob_idx\` ON \`blob_ref_v2\` (\`blob_id\`);`)
       yield* tx.run(`CREATE INDEX \`blob_ref_v2_session_seq_idx\` ON \`blob_ref_v2\` (\`session_id\`,\`seq\`);`)
@@ -427,7 +370,6 @@ const schema: DatabaseSchema.Base = {
       yield* tx.run(
         `CREATE INDEX \`session_part_session_message_idx\` ON \`session_part\` (\`session_id\`,\`message_id\`,\`ordinal\`);`,
       )
-      yield* tx.run(`CREATE INDEX \`session_v2_project_idx\` ON \`session_v2\` (\`project_id\`);`)
       yield* tx.run(`CREATE INDEX \`session_v2_workspace_idx\` ON \`session_v2\` (\`workspace_id\`);`)
       yield* tx.run(
         `CREATE INDEX \`session_v2_parent_time_updated_idx\` ON \`session_v2\` (\`parent_id\`,\`time_updated\`);`,

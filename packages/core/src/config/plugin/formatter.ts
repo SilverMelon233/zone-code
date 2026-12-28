@@ -31,7 +31,7 @@ export const Plugin = define({
       if (!configured) return
       const builtIns = make({
         directory: location.directory,
-        worktree: location.project.directory,
+        worktree: location.directory,
         fs,
         npm,
         processes,

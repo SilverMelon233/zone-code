@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import { Persistence } from "@/runtime/persistence/schema"
 
-export const RECENT_GROUP_BYS = ["date", "status", "project", "server"] as const
+export const RECENT_GROUP_BYS = ["date", "status", "zone", "server"] as const
 
 export const RECENT_SORT_BYS = ["updated", "created", "name"] as const
 
@@ -49,22 +49,22 @@ export type RecentViewRow = {
   updated: number
   created: number
   status: RecentStatus
-  /** `undefined` for a session outside any known project. */
-  project: { key: string; label: string } | undefined
+  /** `undefined` for a session outside any known zone. */
+  zone: { key: string; label: string } | undefined
   server: string
 }
 
 export type RecentGroup<R extends RecentViewRow> = {
   key: string
   id: string
-  /** The project or server name; date and status groups take their label from their ID. */
+  /** The zone or server name; date and status groups take their label from their ID. */
   label: string | undefined
   rows: R[]
 }
 
 /**
  * Sorts and groups Recent's rows. Date groups follow the sort direction; Status groups keep their fixed order, Project
- * groups go A to Z with sessions outside a project last, and Server groups follow `servers`. Empty groups only show for
+ * groups go A to Z with sessions outside a zone last, and Server groups follow `servers`. Empty groups only show for
  * the fixed sets (date, status, server) and only when asked for.
  */
 export function recentGroups<R extends RecentViewRow>(
@@ -105,26 +105,26 @@ export function recentGroups<R extends RecentViewRow>(
       (row) => row.server,
     )
 
-  const projects = new Map<string, { id: string; label: string | undefined }>()
+  const zones = new Map<string, { id: string; label: string | undefined }>()
 
   sorted.forEach((row) => {
-    const id = row.project?.key ?? NO_PROJECT
+    const id = row.zone?.key ?? NO_ZONE
 
-    if (!projects.has(id)) projects.set(id, { id, label: row.project?.label })
+    if (!zones.has(id)) zones.set(id, { id, label: row.zone?.label })
   })
 
-  const order = [...projects.values()].toSorted((a, b) => {
-    if (a.id === NO_PROJECT) return 1
+  const order = [...zones.values()].toSorted((a, b) => {
+    if (a.id === NO_ZONE) return 1
 
-    if (b.id === NO_PROJECT) return -1
+    if (b.id === NO_ZONE) return -1
 
     return (a.label ?? "").localeCompare(b.label ?? "", undefined, { numeric: true, sensitivity: "base" })
   })
 
-  return fixed({ ...view, emptyGroups: false }, order, sorted, (row) => row.project?.key ?? NO_PROJECT)
+  return fixed({ ...view, emptyGroups: false }, order, sorted, (row) => row.zone?.key ?? NO_ZONE)
 }
 
-export const NO_PROJECT = "none"
+export const NO_ZONE = "none"
 
 function fixed<R extends RecentViewRow>(
   view: RecentView,

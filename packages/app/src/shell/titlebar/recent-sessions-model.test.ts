@@ -28,7 +28,6 @@ import {
 
 const session = (id: string, updated: number, extra: Partial<SessionInfo> = {}): SessionInfo => ({
   id,
-  projectID: "project",
   cost: 0,
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
   time: { created: 1, updated },
@@ -621,7 +620,7 @@ test("only a new root session reloads Recent", () => {
   const created = (sessionID: string, parentID?: string) => ({
     ...envelope(sessionID),
     type: "session.created" as const,
-    data: { sessionID, projectID: "project", zone: { zone: "test", directory: "/project" }, slug: sessionID, version: "1", parentID },
+    data: { sessionID, zoneID: "project", zone: { zone: "test", directory: "/project" }, slug: sessionID, version: "1", parentID },
   })
 
   const cases: [ZoneCodeEvent, boolean][] = [

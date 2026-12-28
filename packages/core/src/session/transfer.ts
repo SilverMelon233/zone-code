@@ -5,7 +5,6 @@ import { Tool } from "@zonecode/schema/tool"
 import { eq, inArray } from "drizzle-orm"
 import { Clock, Context, DateTime, Effect, Layer, Schema } from "effect"
 import { map } from "effect/Array"
-import path from "path"
 import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { App } from "../app.js"
 import { Bus } from "../bus.js"
@@ -13,11 +12,8 @@ import { Database } from "../database/database.js"
 import { DatabaseBatch } from "../database/batch.js"
 import { Instance } from "../instance/service.js"
 import { Location } from "../location.js"
-import { Project } from "../project.js"
-import { upsertProject } from "../project/sql.js"
-import { AbsolutePath, RelativePath } from "../schema.js"
+import { AbsolutePath } from "../schema.js"
 import { Session } from "../session.js"
-import { Workspace } from "../workspace.js"
 import { InvalidLocationError } from "./error.js"
 import { Slug } from "../util/slug.js"
 import { SessionBlob } from "./blob.js"
@@ -64,7 +60,6 @@ const layer = Layer.effect(
     const bus = yield* Bus.Service
     const { db } = yield* Database.Service
     const instances = yield* Instance.Service
-    const projects = yield* Project.Service
     const sessions = yield* Session.Service
     const encodeMessage = Schema.encodeSync(SessionMessage.Info)
 
@@ -109,15 +104,7 @@ const layer = Layer.effect(
           if (taken) return yield* new MessageConflictError({ sessionID })
         }
         if (input.data.info.parentID) yield* sessions.get(input.data.info.parentID)
-        const project = yield* projects.resolve(input.zone.directory, {
-          local: false,
-          workspaceID: Workspace.ID.make(`zone:${zone}`),
-        })
-        yield* upsertProject(db, project, false).pipe(Effect.orDie)
         const importedAt = yield* Clock.currentTimeMillis
-        const subpath = RelativePath.make(
-          path.relative(project.directory, input.zone.directory).replaceAll("\\", "/"),
-        )
         const messages = settled.map((message, index) => {
           const encoded = encodeMessage(message)
           const { id: _, type, ...data } = encoded
@@ -137,9 +124,7 @@ const layer = Layer.effect(
           split.some((row) => row.moved) &&
           (yield* SessionBlob.enabledFor(instances, {
             ...input.data.info,
-            projectID: project.id,
             zone: input.zone,
-            subpath,
           }))
         // Staged before the transaction, so its write lock isn't held while every file is written.
         if (media) yield* Effect.forEach(split, (row) => SessionBlob.save(row.blobs), { discard: true })
@@ -151,9 +136,7 @@ const layer = Layer.effect(
               parentID: input.data.info.parentID,
               slug: Slug.create(),
               version: app.version,
-              projectID: project.id,
               zone: input.zone,
-              subpath,
               title: input.data.info.title,
               agent: input.data.info.agent,
               model: input.data.info.model,
@@ -240,7 +223,7 @@ const layer = Layer.effect(
 export const node = makeGlobalNode({
   service: Service,
   layer,
-  deps: [App.node, Bus.node, Database.node, Instance.node, Project.node, Session.node, Workspace.node],
+  deps: [App.node, Bus.node, Database.node, Instance.node, Session.node],
 })
 
 function isSettled(message: SessionMessage.Info) {

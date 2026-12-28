@@ -5,12 +5,10 @@ import { Bus } from "@zonecode/core/bus"
 import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { Location } from "@zonecode/core/location"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { SessionProjector } from "@zonecode/core/session/projector"
 import { SessionTable } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
 import { Event } from "@zonecode/schema/event"
-import { Project } from "@zonecode/schema/project"
 import type { WorkspaceID } from "@zonecode/schema/workspace-id"
 import { AbsolutePath } from "@zonecode/schema/schema"
 import { SessionID } from "@zonecode/schema/session-id"
@@ -34,12 +32,11 @@ const Global = Bus.ephemeral({ type: "test.routing.global", schema: { sessionID:
 
 const seed = Effect.fn(function* (ref: Location.Ref = a) {
   const database = yield* Database.Service
-  yield* database.db.insert(ProjectTable).values({ id: Project.ID.global, worktree: a.directory, sandboxes: [] }).run()
   yield* database.db
     .insert(SessionTable)
     .values({
       id,
-      project_id: Project.ID.global,
+      
       directory: ref.directory,
       workspace_id: ref.zone ? (`zone:${ref.zone}` as WorkspaceID) : null,
       slug: "routing",
@@ -76,14 +73,13 @@ describe("Bus Session routing", () => {
       const second = yield* watch(bus, otherZone)
       const moved = yield* bus.publish(
         SessionEvent.Moved,
-        { sessionID: id, zone: otherZone, projectID: Project.ID.global },
+        { sessionID: id, zone: otherZone },
         { zone: a },
       )
       const after = yield* delta(bus)
       const same = yield* bus.publish(SessionEvent.Moved, {
         sessionID: id,
         zone: otherZone,
-        projectID: Project.ID.global,
       })
       const done = yield* bus.publish(Done, {})
       expect(yield* Fiber.join(first)).toEqual([moved, done])
@@ -96,9 +92,8 @@ describe("Bus Session routing", () => {
     Effect.gen(function* () {
       yield* seed()
       const bus = yield* Bus.Service
-      const database = yield* Database.Service
       yield* bus.publish(SessionEvent.Synthetic, { sessionID: id, text: "Fork boundary" })
-      const boundary = yield* database.db
+      const boundary = yield* (yield* Database.Service).db
         .select({ id: SessionMessageTable.id })
         .from(SessionMessageTable)
         .where(eq(SessionMessageTable.session_id, id))
@@ -193,7 +188,7 @@ describe("Bus Session routing", () => {
         Effect.forkScoped({ startImmediately: true }),
       )
       yield* bus.publish(SessionEvent.Renamed, { sessionID: id, title: "wrong location" })
-      yield* bus.publish(SessionEvent.Moved, { sessionID: id, zone: b, projectID: Project.ID.global })
+      yield* bus.publish(SessionEvent.Moved, { sessionID: id, zone: b })
       const expected = yield* bus.publish(SessionEvent.Renamed, { sessionID: id, title: "destination" })
       const done = yield* bus.publish(Done, {})
       expect(yield* Fiber.join(typed)).toEqual([expected])
@@ -203,11 +198,6 @@ describe("Bus Session routing", () => {
 
   it.effect("snapshots routing across creation and moves for slow subscribers", () =>
     Effect.gen(function* () {
-      const database = yield* Database.Service
-      yield* database.db
-        .insert(ProjectTable)
-        .values({ id: Project.ID.global, worktree: a.directory, sandboxes: [] })
-        .run()
       const bus = yield* Bus.Service
       const gate = yield* Deferred.make<void>()
       const first = yield* watch(bus, a, gate)
@@ -215,12 +205,11 @@ describe("Bus Session routing", () => {
       const created = yield* bus.publish(SessionEvent.Created, {
         sessionID: id,
         zone: a,
-        projectID: Project.ID.global,
         slug: "routing",
         version: "test",
       })
       const before = yield* bus.publish(SessionEvent.Renamed, { sessionID: id, title: "before" })
-      const moved = yield* bus.publish(SessionEvent.Moved, { sessionID: id, zone: b, projectID: Project.ID.global })
+      const moved = yield* bus.publish(SessionEvent.Moved, { sessionID: id, zone: b })
       const after = yield* delta(bus)
       const done = yield* bus.publish(Done, {})
       yield* Deferred.succeed(gate, undefined)
@@ -242,8 +231,7 @@ describe("Bus Session routing", () => {
       const missing = yield* delta(bus)
       const done = yield* bus.publish(Done, {})
 
-      const database = yield* Database.Service
-      expect(yield* database.db.select().from(SessionTable).where(eq(SessionTable.id, id)).get()).toBeUndefined()
+      expect(yield* (yield* Database.Service).db.select().from(SessionTable).where(eq(SessionTable.id, id)).get()).toBeUndefined()
       expect(yield* Fiber.join(first)).toEqual([deleted, done])
       expect(yield* Fiber.join(second)).toEqual([done])
       expect(yield* Fiber.join(global)).toEqual([deleted, missing, done])
@@ -259,7 +247,7 @@ describe("Bus Session routing", () => {
       const second = yield* watch(bus, b, gate)
       const events = yield* bus.publishAll([
         [SessionEvent.Renamed, { sessionID: id, title: "before" }],
-        [SessionEvent.Moved, { sessionID: id, zone: b, projectID: Project.ID.global }],
+        [SessionEvent.Moved, { sessionID: id, zone: b }],
         [SessionEvent.Renamed, { sessionID: id, title: "after" }],
         [SessionEvent.Deleted, { sessionID: id }],
       ])
@@ -280,13 +268,13 @@ describe("Bus Session routing", () => {
       const single = yield* bus
         .publish(
           SessionEvent.Moved,
-          { sessionID: id, zone: b, projectID: Project.ID.global },
+          { sessionID: id, zone: b },
           { commit: () => Effect.die("rollback") },
         )
         .pipe(Effect.exit)
       const batch = yield* bus
         .publishAll([
-          [SessionEvent.Moved, { sessionID: id, zone: b, projectID: Project.ID.global }],
+          [SessionEvent.Moved, { sessionID: id, zone: b }],
           [SessionEvent.Renamed, { sessionID: id, title: "rollback" }, { commit: () => Effect.die("rollback") }],
         ])
         .pipe(Effect.exit)
@@ -311,7 +299,7 @@ describe("Bus Session routing", () => {
         type: Bus.versionedType(SessionEvent.Moved.type, 1),
         seq: 0,
         aggregateID: id,
-        data: { sessionID: id, zone: b, projectID: Project.ID.global },
+        data: { sessionID: id, zone: b },
       })
       const after = yield* delta(bus)
       const replayID = Event.ID.create()

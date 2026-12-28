@@ -20,8 +20,6 @@ import { PluginHooks } from "@zonecode/core/plugin/hooks"
 import { PluginSupervisor } from "@zonecode/core/plugin/supervisor"
 import { Location } from "@zonecode/core/location"
 import { Session } from "@zonecode/core/session"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { App } from "@zonecode/core/app"
 import { Model } from "@zonecode/core/model"
 import { Provider } from "@zonecode/core/provider"
@@ -123,16 +121,10 @@ const insertSession = (id: Session.ID, title?: string, created?: number, model?:
   Effect.gen(function* () {
     const { db } = yield* Database.Service
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-      .pipe(Effect.orDie)
-    yield* db
       .insert(SessionTable)
       .values({
         id,
-        project_id: Project.ID.global,
+        
         slug: id,
         directory: "/project",
         title,
@@ -211,7 +203,6 @@ it.effect("generates a title from the sole user message and renames the session"
       "x-session-affinity": sessionID,
       "X-Session-Id": sessionID,
       "User-Agent": App.useragent(App.make()),
-      "x-zonecode-project": Project.ID.global,
       "x-zonecode-session": sessionID,
       "x-zonecode-client": "zonecode",
     })
@@ -534,16 +525,10 @@ it.effect("generates a title for an explicitly requested child session", () =>
     const sessionID = Session.ID.make("ses_title_child")
     const { db } = yield* Database.Service
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-      .pipe(Effect.orDie)
-    yield* db
       .insert(SessionTable)
       .values({
         id: sessionID,
-        project_id: Project.ID.global,
+        
         parent_id: Session.ID.make("ses_title_parent"),
         slug: sessionID,
         directory: "/project",

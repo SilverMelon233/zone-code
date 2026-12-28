@@ -10,7 +10,7 @@ export const TAB_POSITIONS = ["top", "side"] as const
 export type TabPosition = (typeof TAB_POSITIONS)[number]
 
 /** Sessions list grouping. Groups you make always show first, whatever this says; tabs only use those. */
-export const GROUP_BYS = ["none", "status", "project", "server", "date"] as const
+export const GROUP_BYS = ["none", "status", "zone", "server", "date"] as const
 
 export type GroupBy = (typeof GROUP_BYS)[number]
 
@@ -50,7 +50,7 @@ export const AUTO_ARCHIVES = ["never", "7", "30"] as const
 export type AutoArchive = (typeof AUTO_ARCHIVES)[number]
 
 /** What a Detailed or Custom row can show. Title is required; status is always a mark in the time slot, not an item. */
-export const ROW_ITEMS = ["title", "time", "projectName", "branch", "worktree", "server", "subagents"] as const
+export const ROW_ITEMS = ["title", "time", "zoneName", "branch", "worktree", "server", "subagents"] as const
 
 export type RowItem = (typeof ROW_ITEMS)[number]
 
@@ -62,7 +62,7 @@ export type Lane = (typeof LANES)[number]
  * Items with a choice of form. Branch, worktree and server show as an icon alone or as an icon and a name, and below
  * 200 px always as icons. The project name shows as its avatar, the avatar and name, or the name only.
  */
-export const FORM_ITEMS = ["branch", "worktree", "server", "projectName"] as const
+export const FORM_ITEMS = ["branch", "worktree", "server", "zoneName"] as const
 
 export type FormItem = (typeof FORM_ITEMS)[number]
 
@@ -85,10 +85,10 @@ export type RowLayout = {
 /** Detailed rows: title and time, then project, worktree and branch, then the server on a line of its own. */
 export const DEFAULT_ROW_LAYOUT: RowLayout = {
   line1: ["title", "time"],
-  line2: ["projectName", "worktree", "branch"],
+  line2: ["zoneName", "worktree", "branch"],
   line3: ["server"],
   hidden: ["subagents"],
-  forms: { branch: "name", worktree: "icon", server: "name", projectName: "name" },
+  forms: { branch: "name", worktree: "icon", server: "name", zoneName: "name" },
 }
 
 /** A Custom layout before you change it: Detailed's lines, with the branch as an icon whose name is its tooltip. */
@@ -168,8 +168,8 @@ export type NavSession = {
   id: string
   server: ServerConnection.Key
   title: string
-  /** Undefined for a session outside any project. Unique per server only: compare with `server`. */
-  projectID: string | undefined
+  /** The session's zone, unique per server only: compare with `server`. */
+  zoneID: string | undefined
   zone: string
   directory: string
   /** The worktree directory when it differs from the project's root. */
@@ -196,7 +196,7 @@ export type NavDraft = {
   key: DraftKey
   draftID: string
   server: ServerConnection.Key
-  projectID: string | undefined
+  zoneID: string | undefined
   zone: string
   directory: string
   /** The start of the draft's text. */
@@ -307,8 +307,8 @@ export type DateSection = (typeof DATE_SECTIONS)[number]
 export type SectionHeading =
   | { type: "pinned" }
   | { type: "status"; status: StatusSection }
-  /** `projectID` undefined is "No project". `name` falls back to the project id. */
-  | { type: "project"; server: ServerConnection.Key; projectID: string | undefined; name: string }
+  /** `zoneID` undefined is "No zone". `name` falls back to the zone id. */
+  | { type: "zone"; server: ServerConnection.Key; zoneID: string | undefined; name: string }
   | { type: "server"; server: ServerConnection.Key; name: string }
   | { type: "date"; date: DateSection }
   | { type: "group"; group: NavigationGroup }
@@ -351,7 +351,7 @@ export type SeedInput = {
   /** The Consolidated prototype's Tabs or List (`settings.appearance.navigation()`). */
   prototypeNavigation: "tabs" | "list"
   /** Its tab grouping (`settings.appearance.tabGrouping()`). */
-  prototypeGrouping: "none" | "project" | "server"
+  prototypeGrouping: "none" | "zone" | "server"
   /** Customize's show-subagents choice, when that organization is active. */
   customizeSubagents: boolean
   current: NavigationSettings

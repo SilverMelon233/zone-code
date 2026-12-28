@@ -5,8 +5,7 @@ import { Base64Url } from "effect/encoding"
 import { Agent } from "./agent.js"
 import { Location } from "./location.js"
 import { Model } from "./model.js"
-import { Project } from "./project.js"
-import { AbsolutePath, DateTimeUtcFromMillis, optional, RelativePath, statics } from "./schema.js"
+import { AbsolutePath, DateTimeUtcFromMillis, optional, statics } from "./schema.js"
 import { SessionEvent } from "./session-event.js"
 import { SessionID } from "./session-id.js"
 import { SessionMetadata } from "./session-metadata.js"
@@ -36,7 +35,6 @@ export const Info = Schema.Struct({
     sessionID: ID,
     boundary: ForkBoundary,
   }).pipe(optional),
-  projectID: Project.ID,
   agent: Agent.ID.pipe(optional),
   model: Model.Ref.pipe(optional),
   cost: Money.USD,
@@ -55,7 +53,6 @@ export const Info = Schema.Struct({
   }),
   title: Schema.String.pipe(optional),
   zone: Location.Ref,
-  subpath: RelativePath.pipe(optional),
   metadata: Metadata.pipe(optional),
   /** Evaluated after the agent's rules; the last matching rule wins. */
   permissions: Permission.Ruleset.pipe(optional),
@@ -104,19 +101,11 @@ const ListFilterFields = {
 export const ListFilter = Schema.Struct({
   ...ListFilterFields,
   directory: AbsolutePath.pipe(Schema.optional),
-  project: Project.ID.pipe(Schema.optional),
-  subpath: RelativePath.pipe(Schema.optional),
 }).annotate({ identifier: "Session.ListFilter" })
 export interface ListFilter extends Schema.Schema.Type<typeof ListFilter> {}
 
 const ListCursorInput = Schema.Union([
   Schema.Struct({ ...ListFilterFields, directory: AbsolutePath, anchor: ListAnchor }),
-  Schema.Struct({
-    ...ListFilterFields,
-    project: Project.ID,
-    subpath: RelativePath.pipe(Schema.optional),
-    anchor: ListAnchor,
-  }),
   Schema.Struct({ ...ListFilterFields, anchor: ListAnchor }),
 ])
 const ListCursorJson = Schema.fromJsonString(ListCursorInput)

@@ -87,7 +87,7 @@ const layer = Layer.effect(
         sessionID?: SessionSchema.ID,
       ) {
         const effective = cwd ?? { absolute: location.directory, environment }
-        if (!discovery.project || !effective.environment.available) return source(Effect.succeed(Instructions.removed))
+        if (!discovery.location || !effective.environment.available) return source(Effect.succeed(Instructions.removed))
         // Do not wake a cold or lazy sandbox just to probe for the zone guide before the model calls a tool.
         if ((yield* environments.availability(effective.environment.id))._tag !== "Ready")
           return source(

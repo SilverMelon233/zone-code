@@ -94,8 +94,8 @@ export function homeSessionsQuery(conn: ServerConnection.Any | undefined, ctx: S
   })
 }
 
-export function projectSessionDirectories(project: LocalProject) {
-  return [project.worktree]
+export function projectSessionDirectories(project: LocalProject): string[] {
+  return [project.canonical ?? project.worktree]
 }
 
 export async function lookupHomeSession(ctx: ServerCtx, sessionID: string, signal?: AbortSignal) {

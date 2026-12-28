@@ -1,9 +1,8 @@
-import type { Config } from "@/runtime/server/types"
-import type { ProjectListOutput } from "@zonecode/client/promise"
+import type { Config, Project } from "@/runtime/server/types"
+import type { ZoneListOutput } from "@zonecode/client/promise"
 import { retry } from "@zonecode/util/retry"
 import type { SetStoreFunction } from "solid-js/store"
 import type { GlobalStore } from "./types"
-import { normalizeProjectInfo } from "./utils"
 import { QueryClient, queryOptions } from "@tanstack/solid-query"
 import type { ServerScope } from "@/runtime/server/scope"
 
@@ -14,42 +13,43 @@ export const loadGlobalConfigQuery = (scope: ServerScope) =>
     queryFn: async (): Promise<Config> => ({}),
   })
 
-type ProjectApi = {
-  readonly list: () => Promise<ProjectListOutput>
+type ZoneApi = {
+  readonly list: () => Promise<ZoneListOutput>
 }
 
-// Metadata only, in the server's order (most recently active first). Worktree inventories load per project when a
-// view shows it (see workspaces/inventory).
-export const loadProjectsQuery = (scope: ServerScope, projects: ProjectApi) =>
+/** Builds client project-shaped views from the server's zones, most recently active first. */
+export function projectsFromZones(zones: ZoneListOutput): Project[] {
+  return zones.map((zone, index) => ({
+    id: `zone:${zone.name}`,
+    zone: zone.name,
+    canonical: zone.home,
+    worktree: zone.home,
+    name: zone.name,
+    sandboxes: [],
+    time: { created: 0, updated: 0, active: zones.length - index },
+  }))
+}
+
+export const loadProjectsQuery = (scope: ServerScope, zones: ZoneApi) =>
   queryOptions({
     queryKey: [scope, "project"],
-    queryFn: () =>
-      retry(() =>
-        projects
-          .list()
-          .then((items) => items.flatMap((project) => (project?.id ? [normalizeProjectInfo(project)] : []))),
-      ),
+    queryFn: () => retry(() => zones.list().then(projectsFromZones)),
   })
 
 export function loadProjects(input: {
   scope: ServerScope
-  project: ProjectApi
+  zones: ZoneApi
   setGlobalStore: SetStoreFunction<GlobalStore>
   queryClient: QueryClient
 }) {
-  return input.queryClient.fetchQuery(loadProjectsQuery(input.scope, input.project)).then((data) =>
-    input.setGlobalStore(
-      "project",
-      data.map((project) =>
-        project,
-      ),
-    ),
+  return input.queryClient.fetchQuery(loadProjectsQuery(input.scope, input.zones)).then((data) =>
+    input.setGlobalStore("project", data),
   )
 }
 
 export async function bootstrapGlobal(input: {
   serverAPI: {
-    readonly project: ProjectApi
+    readonly zone: ZoneApi
   }
   scope: ServerScope
   setGlobalStore: SetStoreFunction<GlobalStore>
@@ -59,7 +59,7 @@ export async function bootstrapGlobal(input: {
     input.queryClient.fetchQuery(loadGlobalConfigQuery(input.scope)),
     loadProjects({
       scope: input.scope,
-      project: input.serverAPI.project,
+      zones: input.serverAPI.zone,
       setGlobalStore: input.setGlobalStore,
       queryClient: input.queryClient,
     }),

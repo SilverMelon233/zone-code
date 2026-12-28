@@ -1,7 +1,7 @@
 import { DateTime, Schema } from "effect"
 import { Model } from "@zonecode/schema/model"
 import { Provider } from "@zonecode/schema/provider"
-import { AbsolutePath, RelativePath } from "../schema.js"
+import { AbsolutePath } from "../schema.js"
 import { SessionCwdStore } from "./cwd-store.js"
 import { SessionSchema } from "./schema.js"
 import type { SessionTable } from "./sql.js"
@@ -14,7 +14,6 @@ const decodeRevert = Schema.decodeUnknownSync(PersistedRevert)
 export function fromRow(row: typeof SessionTable.$inferSelect): SessionSchema.Info {
   return SessionSchema.Info.make({
     id: row.id,
-    projectID: row.project_id,
     title: row.title ?? undefined,
     parentID: row.parent_id ?? undefined,
     fork:
@@ -46,7 +45,6 @@ export function fromRow(row: typeof SessionTable.$inferSelect): SessionSchema.In
       directory: AbsolutePath.make(row.directory),
       zone: ZoneDaemon.zoneNameOfWorkspace(row.workspace_id),
     },
-    subpath: row.path ? RelativePath.make(row.path) : undefined,
     metadata: SessionCwdStore.readStored(row.metadata).metadata,
     permissions: row.permission ?? undefined,
     revert: row.revert ? decodeRevert(row.revert) : undefined,

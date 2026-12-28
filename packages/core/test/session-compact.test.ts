@@ -11,7 +11,6 @@ import { Bus } from "@zonecode/core/bus"
 import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { makeLocationServiceMap } from "./fixture/location-service-map"
 import type { LocationServices } from "@zonecode/core/location-services"
-import { Project } from "@zonecode/core/project"
 import { Session } from "@zonecode/core/session"
 import { SessionCompaction } from "@zonecode/core/session/compaction"
 import { SessionEvent } from "@zonecode/core/session/event"
@@ -22,7 +21,6 @@ import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
 import { SessionStore } from "@zonecode/core/session/store"
 import { Effect, Layer, Stream } from "effect"
 import { testEffect } from "./lib/effect"
-import { globalProjectNode } from "./lib/project"
 import { languageModel } from "../../ai/test/lib/model"
 import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
@@ -68,7 +66,6 @@ const it = testEffect(
     LayerNode.group([Database.node, Bus.node, SessionProjector.node, SessionStore.node, Session.node]),
     [
       LocationServiceMap.node.replace(locations),
-      Project.node.replace(globalProjectNode),
       SessionExecution.node.replace(SessionExecution.noopLayer), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
 

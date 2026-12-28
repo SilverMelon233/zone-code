@@ -434,7 +434,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     // The server narrows by the first word; the title match then needs the whole query.
     requestSessionSearch: (word, signal) => sessions.search(word, signal).then(() => undefined),
     searchSessions: (query) => {
-      const project = sdk().current?.project.id
+      const zone = sdk().current?.zone
 
       const open = new Set(
         tabs.store.flatMap((tab) => (tab.type === "session" && tab.server === server.key ? [tab.sessionId] : [])),
@@ -447,7 +447,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
           const mention = entry.sessionID && parseSessionMention(entry.sessionID)
 
           if (!mention) return []
-          const local = !project || entry.project?.id === project || entry.directory === sdk().directory
+          const local = !zone || entry.directory === sdk().directory
 
           // A bare `@` offers this project's recent sessions; other projects appear once a title is typed.
           if (!query && !local) return []

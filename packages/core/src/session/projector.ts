@@ -27,7 +27,7 @@ import { Money } from "@zonecode/schema/money"
 import type { TokenUsage } from "@zonecode/schema/token-usage"
 import type { SessionSchema } from "./schema.js"
 import { SessionHistory } from "./history.js"
-import { AbsolutePath, RelativePath } from "../schema.js"
+import { AbsolutePath } from "../schema.js"
 import { ZoneDaemon } from "../zone/client.js"
 
 type DatabaseService = Database.Interface["db"]
@@ -204,11 +204,9 @@ const projectFork = Effect.fn("SessionProjector.projectFork")(function* (
       fork_session_id: event.data.parentID,
       fork_boundary: event.data.boundary,
       tip_id: (tipID ?? null) as SessionMessage.ID | null,
-      project_id: parent.project_id,
       workspace_id: parent.workspace_id,
       slug: Slug.create(),
       directory: parent.directory,
-      path: parent.path,
       title: forkTitle(parent.title ?? undefined),
       agent: parent.agent,
       model: parent.model,
@@ -347,8 +345,6 @@ function run(db: DatabaseService, event: MessageEvent) {
           .select({
             directory: SessionTable.directory,
             workspaceID: SessionTable.workspace_id,
-            projectID: SessionTable.project_id,
-            subpath: SessionTable.path,
           })
           .from(SessionTable)
           .where(eq(SessionTable.id, event.data.sessionID))
@@ -362,8 +358,6 @@ function run(db: DatabaseService, event: MessageEvent) {
                       directory: AbsolutePath.make(row.directory),
                       zone: ZoneDaemon.zoneNameOfWorkspace(row.workspaceID),
                     },
-                    projectID: row.projectID,
-                    subpath: row.subpath === null ? undefined : RelativePath.make(row.subpath),
                   }
                 : undefined,
             ),
@@ -856,12 +850,10 @@ function projectSession(
           .insert(SessionTable)
           .values({
             id: event.data.sessionID,
-            project_id: event.data.projectID,
             workspace_id: event.data.zone.zone ? (`zone:${event.data.zone.zone}` as Workspace.ID) : null,
             parent_id: event.data.parentID,
             slug: event.data.slug,
             directory: event.data.zone.directory,
-            path: event.data.subpath,
             title: event.data.title,
             agent: event.data.agent,
             model: event.data.model,
@@ -882,8 +874,6 @@ function projectSession(
         yield* run(db, event)
         yield* setSession(db, event.data.sessionID, {
           directory: event.data.zone.directory,
-          path: event.data.subpath,
-          ...(event.data.projectID ? { project_id: event.data.projectID } : {}),
           workspace_id: event.data.zone.zone ? (`zone:${event.data.zone.zone}` as Workspace.ID) : null,
           time_updated: event.created,
         })

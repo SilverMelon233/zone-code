@@ -45,8 +45,6 @@ const PublicLocationSwitched = Schema.Struct({
   zone: Location.PublicRef,
   previous: Schema.Struct({
     zone: Location.PublicRef,
-    projectID: SessionMessage.LocationSwitched.fields.projectID,
-    subpath: SessionMessage.LocationSwitched.fields.subpath,
   }).pipe(Schema.optional),
 }).annotate({ identifier: "Session.Message.LocationSwitched" })
 

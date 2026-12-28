@@ -1,7 +1,6 @@
 import { Agent } from "@zonecode/schema/agent"
 import { Permission } from "@zonecode/schema/permission"
 import { PermissionSaved } from "@zonecode/schema/permission-saved"
-import { Project } from "@zonecode/schema/project"
 import { Session } from "@zonecode/schema/session"
 import { Context, Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSchema, OpenApi } from "effect/http-api"
@@ -41,11 +40,7 @@ export const makePermissionGroup = <
     )
     .add(
       HttpApiEndpoint.get("permission.saved.list", "/api/permission/saved", {
-        query: Schema.Struct({
-          projectID: Project.ID.pipe(Schema.optional).annotateKey({
-            description: "Project whose saved permissions to list. Defaults to the project of the requested location.",
-          }),
-        }),
+        query: ZoneQuery,
         success: Schema.Struct({ data: Schema.Array(PermissionSaved.Info) }),
       })
         .middleware(locationMiddleware)
@@ -53,7 +48,7 @@ export const makePermissionGroup = <
           OpenApi.annotations({
             identifier: "permission.saved.list",
             summary: "List saved permissions",
-            description: "Retrieve saved permissions, optionally filtered by project.",
+            description: "Retrieve saved permissions for the requested zone.",
           }),
         ),
     )
@@ -71,7 +66,7 @@ export const makePermissionGroup = <
           identifier: "permission.saved.update",
           summary: "Update saved permission",
           description:
-            "Change the action or resource of a saved permission. Fails with a conflict when the project already has a saved permission with the same action and resource.",
+            "Change the action or resource of a saved permission. Fails with a conflict when the zone already has a saved permission with the same action and resource.",
         }),
       ),
     )

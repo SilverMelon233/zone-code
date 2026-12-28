@@ -37,7 +37,7 @@ export type Editor = {
 export interface Interface extends State.Transformable<Editor> {
   // Discovery policy lives here because internal plugins have no per-composition options channel.
   // Move it into plugin config once plugins can consume their own options.
-  readonly project: boolean
+  readonly location: boolean
   readonly global: boolean
   // Retained for compatibility; zone instruction loading no longer uses CLAUDE.md.
   readonly claude: boolean
@@ -46,7 +46,7 @@ export interface Interface extends State.Transformable<Editor> {
 }
 
 export const Options = Schema.Struct({
-  project: Schema.optional(Schema.Boolean),
+  location: Schema.optional(Schema.Boolean),
   global: Schema.optional(Schema.Boolean),
   claude: Schema.optional(Schema.Boolean),
 })
@@ -98,7 +98,7 @@ export const layer = (options?: Options) =>
       })
 
       return Service.of({
-        project: options?.project !== false,
+        location: options?.location !== false,
         global: options?.global !== false,
         claude: options?.claude !== false,
         transform: state.transform,

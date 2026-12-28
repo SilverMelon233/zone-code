@@ -21,8 +21,6 @@ import { SessionMessageTable } from "../../src/session/message-table.js"
 import { SessionExecution } from "@zonecode/core/session/execution"
 import { SessionInbox } from "@zonecode/core/session/inbox"
 import { SessionStore } from "@zonecode/core/session/store"
-import { ProjectTable } from "@zonecode/core/project/sql"
-import { Project } from "@zonecode/core/project"
 import { SessionID } from "@zonecode/schema/session-id"
 import { SdkPlugins } from "@zonecode/core/plugin/sdk"
 import { Reference } from "@zonecode/core/reference"
@@ -111,7 +109,7 @@ const references = (directory: string) =>
       yield* plugins.awaitActivation
       const service = yield* Reference.Service
       const location = yield* Location.Service
-      return { list: yield* service.list(), project: location.project.id }
+      return { list: yield* service.list(), project: location.zone }
     }).pipe(
       Effect.scoped,
       Effect.provide(locations.get(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory) }))),
@@ -289,16 +287,10 @@ describe("HomeMemoryPlugin", () => {
       const recentID = SessionID.make("ses_home_mem_recent")
       const now = Date.now()
       yield* database.db
-        .insert(ProjectTable)
-        .values({ id: Project.ID.global, worktree: AbsolutePath.make(project.path), sandboxes: [] })
-        .onConflictDoNothing()
-        .run()
-        .pipe(Effect.orDie)
-      yield* database.db
         .insert(SessionTable)
         .values({
           id: recentID,
-          project_id: Project.ID.global,
+          
           slug: recentID,
           directory: project.path,
           title: "Project chat",

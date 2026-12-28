@@ -39,9 +39,9 @@ export const makeArtifact = Effect.gen(function* () {
       }
       if (options.zone !== undefined) return requestRef(request)
       if (options.artifactID !== undefined) {
-        const directory = yield* Artifact.locate(database, options.artifactID)
-        if (directory !== undefined) {
-          return Location.Ref.make({ zone: "config", directory: AbsolutePath.make(directory) })
+        const located = yield* Artifact.locate(database, options.artifactID)
+        if (located !== undefined) {
+          return Location.Ref.make({ zone: located.zone, directory: AbsolutePath.make(located.directory) })
         }
       }
       return requestRef(request)

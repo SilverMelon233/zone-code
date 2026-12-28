@@ -41,14 +41,12 @@ import { Mime } from "../mime.js"
 import { Pdf } from "../pdf.js"
 import { Permission } from "../permission.js"
 import { PluginHooks } from "../plugin/hooks.js"
-import { Project } from "../project.js"
 import { QuestionTool } from "../tool/plugin/question.js"
 import { Tool } from "../tool.js"
 import { SessionAffinity } from "./affinity.js"
 import { SessionHookMessage } from "./hook-message.js"
 import { MediaLimit } from "./media-limit.js"
 import { SessionModelTransport } from "./model-transport.js"
-import { SessionProjectFallback } from "./project-fallback.js"
 import { SessionRunnerModel } from "./runner/model.js"
 import { SessionSchema } from "./schema.js"
 import { SessionSystemPrompt } from "./system-prompt.js"
@@ -134,7 +132,6 @@ export const replay = (input: History) => {
         (item): SessionHookMessage.RequestMessage => {
           const next =
             message.metadata === undefined || item.id !== message.id ? item : { ...item, metadata: message.metadata }
-          if (message.type === "user" && message.files?.length) SessionProjectFallback.attachFiles(next, message.files)
           return next
         },
       ),
@@ -458,7 +455,6 @@ export interface Interface {
   /** Apply provider routing and HTTP hooks to a prepared request without changing its prompt. */
   readonly provider: (
     scope: Omit<PluginHooks.Domains["session"]["model.request"], "baseURL" | "headers">,
-    projectID: Project.ID,
     base: LLMRequest,
   ) => Effect.Effect<Pick<Prepared, "request" | "options">>
   readonly primary: (input: Input) => Effect.Effect<Prepared<SessionContext>>
@@ -476,7 +472,6 @@ export const layer = Layer.effect(
     const transport = yield* SessionModelTransport.Service
     const app = yield* App.Service
     const mediaLimits = Option.getOrUndefined(yield* Effect.serviceOption(MediaLimit.Service))
-    const projectFallback = yield* SessionProjectFallback.make
     const prepare = Effect.fn("SessionModelRequest.prepare")(function* <
       S extends SessionRequest & { tools?: Definitions },
     >(kind: SessionRequestKind, input: Input, shape: (draft: SessionRequest, tools: Definitions) => Effect.Effect<S>) {
@@ -566,8 +561,7 @@ export const layer = Layer.effect(
         native: Object.keys(native).length === 0 ? undefined : native,
       })
 
-      const projectID = yield* projectFallback.resolve(session.id, session.projectID, input.messages)
-      const prepared = yield* provider(scope, projectID, base)
+      const prepared = yield* provider(scope, base)
       // HTTP hooks wrap every HTTP request, including the WebSocket fallback path. The route decides
       // which transport actually carries the request, so both hook families are always offered.
       const interceptor: SessionModelTransport.Interceptor | undefined =
@@ -631,7 +625,7 @@ export const layer = Layer.effect(
       }
     })
 
-    const provider: Interface["provider"] = Effect.fnUntraced(function* (scope, projectID, base) {
+    const provider: Interface["provider"] = Effect.fnUntraced(function* (scope, base) {
       const baseURL = base.model.api.baseURL
       const modelHook = yield* hooks.trigger("session", "model.request", {
         ...scope,
@@ -639,7 +633,6 @@ export const layer = Layer.effect(
         headers: {
           ...base.http?.headers,
           "User-Agent": App.useragent(app),
-          "x-zonecode-project": projectID,
           "x-zonecode-client": app.name,
         },
       })
@@ -711,7 +704,6 @@ export const node = makeLocationNode({
     Flag.node,
     MediaLimit.node,
     Location.node,
-    Project.node,
     Environment.node,
     FSUtil.node,
     Global.node,

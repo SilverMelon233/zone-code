@@ -15,7 +15,6 @@ import { Session } from "@zonecode/schema/session"
 import type { SessionRequestKind, SessionRequestMessage } from "@zonecode/plugin/effect/session"
 import { Location } from "@zonecode/core/location"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
-import { Project } from "@zonecode/core/project"
 import { AbsolutePath } from "@zonecode/core/schema"
 import type { SessionHookMessage } from "@zonecode/core/session/hook-message"
 import { SessionModelRequest } from "@zonecode/core/session/model-request"
@@ -33,7 +32,6 @@ const KINDS: ReadonlyArray<SessionRequestKind> = ["primary", "compaction", "titl
 
 const session = Session.Info.make({
   id: Session.ID.make("ses_hook_kind"),
-  projectID: Project.ID.global,
   cost: Money.USD.zero,
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
   time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },

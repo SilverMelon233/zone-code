@@ -97,7 +97,6 @@ export function createComposerProjectControls(props: { draftId: string }) {
     servers: servers.visible.length > 1 ? ready().map(promptServer) : undefined,
     zone: location().zone,
     directory: location().directory,
-    projectID: location().current?.project.id,
     server: servers.visible.length > 1 ? ServerConnection.key(projectServer()) : undefined,
     select: selectProject,
     add: addProject,

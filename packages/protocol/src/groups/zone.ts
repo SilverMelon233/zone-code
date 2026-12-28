@@ -32,7 +32,7 @@ export const ZoneGroup = HttpApiGroup.make("server.zone")
         identifier: "zone.list",
         summary: "List zones",
         description:
-          "List the zones zone-daemon serves with their resource limits. A zone is a workspace (wrk_zone_<zone>) with root /home/<zone>.",
+          "List the zones zone-daemon serves with their resource limits. A zone is a workspace with root /home/<zone>.",
       }),
     ),
   )
@@ -51,7 +51,7 @@ export const ZoneGroup = HttpApiGroup.make("server.zone")
         identifier: "zone.create",
         summary: "Create zone",
         description:
-          "Create a new zone through zone-daemon and return it. Each project is its own zone rooted at /home/<name>.",
+          "Create a new zone through zone-daemon and return it. Each zone is rooted at /home/<name>.",
       }),
     ),
   )

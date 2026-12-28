@@ -85,7 +85,8 @@ const layer = Layer.effect(
         const target = classify(id)
         if (target.type === "local") return ready
         if (target.type === "workspace") {
-          if (yield* workspaces.connected(target.id)) return ready
+          // Zone workspaces are served directly by zone-daemon and never need waking or provisioning.
+          if (id.startsWith("zone:") || (yield* workspaces.connected(target.id))) return ready
           if (yield* workspaces.exists(target.id)) return cold
           return { _tag: "Unavailable", error: new Workspace.NotFound({ workspaceID: target.id }) }
         }

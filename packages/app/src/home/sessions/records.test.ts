@@ -3,13 +3,15 @@ import type { SessionInfo } from "@zonecode/client/promise"
 import type { LocalProject } from "@/shell/state/layout"
 import { buildHomeSessionRecords, homeSessionLocation } from "./records"
 
-const session = (id: string, directory: string, projectID: string) =>
-  // SAFETY: buildHomeSessionRecords only reads id, projectID, title, location.directory, and time.
+const session = (id: string, directory: string, zoneID: string) =>
+  // SAFETY: buildHomeSessionRecords only reads id, zoneID, title, location.directory, and time.
   ({
     id,
-    projectID,
+    zoneID,
     title: id,
-    zone: { zone: "test", directory },
+    zone: { zone: zoneID, directory },
+    cost: 0,
+    tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 1, updated: 1 },
   }) as SessionInfo
 
@@ -46,20 +48,7 @@ describe("buildHomeSessionRecords", () => {
     })
 
     expect(records[0]?.project).toMatchObject({ id: "project-a", worktree: "/repo/a" })
-    expect(records[0]?.projectName).toBe("Project A")
-  })
-
-  test("uses the session directory instead of the global root project", () => {
-    const global: LocalProject = { id: "global", worktree: "/" }
-
-    const records = buildHomeSessionRecords({
-      sessions: () => [session("g", "/Users/dev/lol-parser", "global")],
-      projectDirectories: () => undefined,
-      projects: () => [global],
-    })
-
-    expect(records[0]?.project).toMatchObject({ id: "global", worktree: "/Users/dev/lol-parser" })
-    expect(records[0]?.projectName).toBe("lol-parser")
+    expect(records[0]?.zoneName).toBe("Project A")
   })
 
   test("prefers the added project whose directory matches over a sibling entry with the same ID", () => {

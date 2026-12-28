@@ -150,10 +150,6 @@ import type {
   CredentialActivateOutput,
   CredentialRemoveInput,
   CredentialRemoveOutput,
-  ProjectListInput,
-  ProjectListOutput,
-  ProjectUpdateInput,
-  ProjectUpdateOutput,
   ZoneListOutput,
   ZoneCreateInput,
   ZoneCreateOutput,
@@ -489,8 +485,6 @@ export function make(options: ClientOptions) {
               parentID: input?.["parentID"],
               archived: input?.["archived"],
               directory: input?.["directory"],
-              project: input?.["project"],
-              subpath: input?.["subpath"],
               cursor: input?.["cursor"],
             },
             successStatus: 200,
@@ -937,7 +931,6 @@ export function make(options: ClientOptions) {
               query: {
                 from: input?.["from"],
                 to: input?.["to"],
-                project: input?.["project"],
                 timezone: input?.["timezone"],
                 tools: input?.["tools"],
               },
@@ -2051,37 +2044,6 @@ export function make(options: ClientOptions) {
           requestOptions,
         ),
     },
-    project: {
-      list: (input?: ProjectListInput, requestOptions?: RequestOptions) =>
-        request<ProjectListOutput>(
-          {
-            method: "GET",
-            path: `/api/project`,
-            query: { archived: input?.["archived"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      update: (input: ProjectUpdateInput, requestOptions?: RequestOptions) =>
-        request<ProjectUpdateOutput>(
-          {
-            method: "PATCH",
-            path: `/api/project/${encodeURIComponent(input.projectID)}`,
-            body: {
-              canonical: input["canonical"],
-              name: input["name"],
-              icon: input["icon"],
-              commands: input["commands"],
-            },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
-          requestOptions,
-        ),
-    },
     zone: {
       list: (requestOptions?: RequestOptions) =>
         request<{ readonly data: ZoneListOutput }>(
@@ -2153,7 +2115,7 @@ export function make(options: ClientOptions) {
             {
               method: "GET",
               path: `/api/permission/saved`,
-              query: { projectID: input?.["projectID"] },
+              query: { zone: input?.["zone"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
               empty: false,

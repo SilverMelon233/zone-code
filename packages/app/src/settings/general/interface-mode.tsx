@@ -42,7 +42,7 @@ export function InterfaceModeSetting() {
         <SettingsRow title={language.t("settings.general.row.tabGrouping.title")} description="">
           <Select
             data-action="settings-tab-grouping"
-            options={["none", "project", "server"] as const}
+            options={["none", "zone", "server"] as const}
             current={settings.appearance.tabGrouping()}
             label={(value) => language.t(`settings.general.row.tabGrouping.${value}`)}
             onSelect={(value) => value && settings.appearance.setTabGrouping(value)}

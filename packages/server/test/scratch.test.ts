@@ -10,7 +10,7 @@ it.live("sessions move only within their zone root", () =>
   Effect.gen(function* () {
     const api = yield* serveRoutes({
       database: { path: ":memory:" },
-      config: { project: false, claude: false },
+      config: { location: false, claude: false },
       fs: { filewatcher: false },
       models: { fetch: false },
     })

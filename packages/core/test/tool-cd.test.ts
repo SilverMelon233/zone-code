@@ -18,8 +18,6 @@ import { Machines } from "@zonecode/core/machine/machines"
 import { Permission } from "@zonecode/core/permission"
 import { Plugin } from "@zonecode/core/plugin"
 import { PluginHost } from "@zonecode/core/plugin/host"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionCwd } from "@zonecode/core/session/cwd"
@@ -142,14 +140,8 @@ const seedSession = (directory: AbsolutePath, sessionID: SessionSchema.ID) =>
   Effect.gen(function* () {
     const db = (yield* Database.Service).db
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: directory, sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-      .pipe(Effect.orDie)
-    yield* db
       .insert(SessionTable)
-      .values({ id: sessionID, project_id: Project.ID.global, directory, slug: "cd-test", version: "test" })
+      .values({ id: sessionID,  directory, slug: "cd-test", version: "test" })
       .run()
       .pipe(Effect.orDie)
   })

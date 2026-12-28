@@ -8,7 +8,6 @@ import { SessionStats } from "@zonecode/schema/session-stats"
 import { TokenUsage } from "@zonecode/schema/token-usage"
 import { Money } from "@zonecode/schema/money"
 import { InstructionEntry } from "@zonecode/schema/instruction-entry"
-import { Project } from "@zonecode/schema/project"
 import { DateTimeUtcFromMillis, NonNegativeInt, optional, PositiveInt } from "@zonecode/schema/schema"
 import { Event } from "@zonecode/schema/event"
 import { SessionLegacy } from "@zonecode/schema/session-legacy"
@@ -126,9 +125,6 @@ export const SessionsQuery = Schema.Struct({
   directory: Session.ListFilter.fields.directory.annotateKey({
     description: "Only sessions whose directory is exactly this absolute path.",
   }),
-  subpath: Session.ListFilter.fields.subpath.annotateKey({
-    description: "With project, only sessions at this path relative to the project directory.",
-  }),
   cursor: Session.ListCursor.pipe(Schema.optional).annotateKey({
     description:
       "Opaque cursor from a previous page's cursor.next or cursor.previous. It carries that page's filters and order, so other filters are ignored.",
@@ -170,7 +166,6 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
           to: Schema.NumberFromString.pipe(Schema.optional).annotateKey({
             description: "End of the range in Unix milliseconds, exclusive. Defaults to now.",
           }),
-          project: Project.ID.pipe(Schema.optional),
           timezone: Schema.String.pipe(Schema.optional).annotateKey({
             description: "IANA time zone used to group activity by day. Defaults to UTC.",
           }),
@@ -374,7 +369,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
         OpenApi.annotations({
           identifier: "session.move",
           summary: "Move session",
-          description: "Move a session to another project directory at the requested delivery boundary.",
+          description: "Move a session to another directory at the requested delivery boundary.",
         }),
       ),
     )

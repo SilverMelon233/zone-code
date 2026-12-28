@@ -12,7 +12,7 @@ function row(key: string, input: Partial<RecentViewRow> = {}): RecentViewRow {
     updated: now,
     created: now,
     status: "read",
-    project: undefined,
+    zone: undefined,
     server: "local",
     ...input,
   }
@@ -74,14 +74,14 @@ describe("recentGroups", () => {
     ])
   })
 
-  test("project groups go A to Z with sessions outside a project last", () => {
+  test("zone groups go A to Z with sessions outside a zone last", () => {
     const rows = [
       row("loose"),
-      row("z", { project: { key: "local:/z", label: "zeta" } }),
-      row("a", { project: { key: "local:/a", label: "alpha" } }),
+      row("z", { zone: { key: "local:/z", label: "zeta" } }),
+      row("a", { zone: { key: "local:/a", label: "alpha" } }),
     ]
 
-    expect(membership(recentGroups(rows, view({ groupBy: "project", emptyGroups: true }), context))).toEqual([
+    expect(membership(recentGroups(rows, view({ groupBy: "zone", emptyGroups: true }), context))).toEqual([
       ["local:/a", ["a"]],
       ["local:/z", ["z"]],
       ["none", ["loose"]],

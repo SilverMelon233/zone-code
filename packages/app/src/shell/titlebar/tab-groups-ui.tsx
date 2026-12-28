@@ -161,8 +161,8 @@ export const { use: useTabGroups, provider: TabGroupsProvider } = createSimpleCo
             title: language.t("session.tab.session"),
             server: tab.server,
             serverLabel,
-            projectID: project?.id,
-            projectName: project ? displayName(project) : displayName({ worktree: tab.directory }),
+            zoneID: project?.id,
+            zoneName: project ? displayName(project) : displayName({ worktree: tab.directory }),
             directory: tab.directory,
             active: false,
           }
@@ -184,8 +184,8 @@ export const { use: useTabGroups, provider: TabGroupsProvider } = createSimpleCo
           title: sessionTabTitle(session ? session.title : persistedInfo?.title, language.t("session.tab.session")),
           server: tab.server,
           serverLabel,
-          projectID: project?.id,
-          projectName: project ? displayName(project) : directory ? displayName({ worktree: directory }) : undefined,
+          zoneID: project?.id,
+          zoneName: project ? displayName(project) : directory ? displayName({ worktree: directory }) : undefined,
           directory,
           active: false,
         }

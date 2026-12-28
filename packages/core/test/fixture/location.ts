@@ -3,7 +3,6 @@ import { WorkspaceConnector } from "@zonecode/core/environment/workspace-connect
 import { makeLocalDriver } from "@zonecode/core/environment/index"
 import { ChildProcessSpawner } from "effect/process"
 import { CrossSpawnSpawner } from "@zonecode/util/cross-spawn-spawner"
-import { Project } from "@zonecode/core/project"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Workspace } from "@zonecode/core/workspace"
 import { WorkspaceProvider } from "@zonecode/core/workspace/provider"
@@ -22,12 +21,10 @@ export const tempWorkspaceRoots = Layer.succeed(
   } as never),
 )
 
-export function location(ref: Location.Ref, input: { projectDirectory?: AbsolutePath; vcs?: Project.Vcs } = {}) {
-  const directory = input.projectDirectory ?? ref.directory
+export function location(ref: Location.Ref, input: { projectDirectory?: AbsolutePath; vcs?: { readonly type: "git" | "hg"; readonly store: AbsolutePath } } = {}) {
   return {
     directory: ref.directory,
     zone: ref.zone,
-    project: { id: Project.ID.global, directory, canonical: directory },
     vcs: input.vcs,
   } satisfies Location.Interface
 }

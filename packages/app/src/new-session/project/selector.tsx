@@ -34,7 +34,7 @@ export type PromptProjectControls = {
   servers?: PromptServer[]
   zone: string
   directory: string
-  projectID?: string
+  zoneID?: string
   server?: string
   /** Moves the draft to a project. */
   select: (zone: string, directory: string, server?: string) => void
@@ -53,7 +53,7 @@ export function createPromptProjectController(input: { controls: Accessor<Prompt
       projects.find(
         (project) =>
           pathKey(project.worktree) === key || project.sandboxes?.some((sandbox) => pathKey(sandbox) === key),
-      ) ?? projects.find((project) => controls.projectID && project.id === controls.projectID)
+      ) ?? projects.find((project) => controls.zoneID && (project.id === controls.zoneID || project.zone === controls.zone))
     )
   }
 

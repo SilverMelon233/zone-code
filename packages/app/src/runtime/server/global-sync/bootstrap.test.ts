@@ -4,24 +4,22 @@ import { ZoneCode } from "@zonecode/client/promise"
 import { createStore } from "solid-js/store"
 import { bootstrapGlobal, loadProjectsQuery } from "./bootstrap"
 import { ServerScope } from "@/runtime/server/scope"
-import { createServerTransport } from "@/runtime/server/client"
 import type { ServerSync } from "@/runtime/server/sync"
 
-test("bootstraps projects through the native store setter and preserves subsequent updates", async () => {
+test("bootstraps zones as project-shaped records through the native store setter", async () => {
   const api = ZoneCode.make({
     baseUrl: "http://zonecode.local",
     fetch: Object.assign(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(new Request(input, init).url)
 
-        if (url.pathname === "/api/location")
+        if (url.pathname === "/api/zone")
           return Response.json({
-            directory: "/repo",
-            project: { id: "project", directory: "/repo", canonical: "/repo" },
+            data: [
+              { name: "zone001", home: "/home/zone001", workspaceID: "zone:zone001", memoryMax: 0, cpuMax: 0, pidsMax: 0 },
+              { name: "zone002", home: "/home/zone002", workspaceID: "zone:zone002", memoryMax: 0, cpuMax: 0, pidsMax: 0 },
+            ],
           })
-
-        if (url.pathname === "/api/project")
-          return Response.json([{ id: "project", canonical: "/repo", time: { created: 1, updated: 1 }, sandboxes: [] }])
         throw new Error(`Unexpected request: ${url.pathname}`)
       },
       { preconnect() {} },
@@ -39,75 +37,18 @@ test("bootstraps projects through the native store setter and preserves subseque
 
   try {
     await bootstrapGlobal({ serverAPI: api, scope: ServerScope.local, setGlobalStore: setStore, queryClient })
-    expect(store.project.map((project) => [project.id, project.worktree])).toEqual([["project", "/repo"]])
-
-    setStore("project", (projects) => projects.map((project) => ({ ...project, name: "Renamed" })))
-    expect(store.project[0]?.name).toBe("Renamed")
-    setStore("project", [])
-    expect(store.project).toEqual([])
-
-    await bootstrapGlobal({ serverAPI: api, scope: ServerScope.local, setGlobalStore: setStore, queryClient })
-    expect(store.project.map((project) => [project.id, project.worktree])).toEqual([["project", "/repo"]])
+    expect(store.project.map((project) => [project.id, project.worktree])).toEqual([
+      ["zone:zone001", "/home/zone001"],
+      ["zone:zone002", "/home/zone002"],
+    ])
     expect(store.config).toEqual({})
   } finally {
     queryClient.clear()
   }
 })
 
-// Chromium aborts in-flight loopback requests with ERR_NETWORK_CHANGED when Windows reconfigures an
-// adapter; the client wraps that as ClientError("Transport"), which the bootstrap retry must see through.
-test("recovers project metadata after the connection to the server is dropped", async () => {
-  const body = JSON.stringify([{ id: "project", canonical: "/repo", time: { created: 1, updated: 1 }, sandboxes: [] }])
-  let dropped = 0
-  const requests: string[] = []
-
-  const server = Bun.listen({
-    hostname: "127.0.0.1",
-    port: 0,
-    socket: {
-      open(socket) {
-        if (dropped >= 2) return
-        dropped += 1
-        socket.terminate()
-      },
-      data(socket, chunk) {
-        requests.push(String(chunk).split(" ")[0] ?? "")
-        socket.end(
-          `HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: ${Buffer.byteLength(body)}\r\naccess-control-allow-origin: *\r\nconnection: close\r\n\r\n${body}`,
-        )
-      },
-    },
-  })
-
-  const transport = createServerTransport({ http: { url: `http://127.0.0.1:${server.port}` } })
-  const originalSetTimeout = globalThis.setTimeout
-
-  const fastRetryTimeout = (fn: TimerHandler, ms?: number, ...args: unknown[]) => {
-    const delay = ms ?? 0
-
-    return originalSetTimeout(fn, delay >= 400 && delay <= 1_200 ? 0 : ms, ...args)
-  }
-
-  // SAFETY: test-only wrapper preserving the setTimeout signature while collapsing retry() backoff (500ms / 1000ms).
-  globalThis.setTimeout = Object.assign(fastRetryTimeout, originalSetTimeout) as typeof setTimeout
-
-  try {
-    const result = await new QueryClient({ defaultOptions: { queries: { retry: false } } }).fetchQuery(
-      loadProjectsQuery(ServerScope.local, transport.api.project),
-    )
-
-    expect(dropped).toBe(2)
-    // happy-dom's fetch adds a CORS preflight; only the GET is the retried API call.
-    expect(requests.filter((method) => method === "GET")).toHaveLength(1)
-    expect(result).toMatchObject([{ id: "project", worktree: "/repo" }])
-  } finally {
-    globalThis.setTimeout = originalSetTimeout
-    server.stop(true)
-  }
-})
-
 describe("query keys", () => {
-  test("loads project metadata in server order without enumerating any project's worktrees", async () => {
+  test("loads zones in server order from /api/zone", async () => {
     const requests: string[] = []
 
     const api = ZoneCode.make({
@@ -117,32 +58,25 @@ describe("query keys", () => {
           const url = new URL(new Request(input, init).url)
           requests.push(url.pathname)
 
-          if (url.pathname !== "/api/project") throw new Error(`Unexpected request: ${url}`)
+          if (url.pathname !== "/api/zone") throw new Error(`Unexpected request: ${url}`)
 
-          return Response.json([
-            ...Array.from({ length: 300 }, (_, index) => ({
-              id: `historical-${index.toString().padStart(3, "0")}`,
-              canonical: `/history/${index}`,
-              time: { created: 1, updated: 1 },
-              sandboxes: [],
-            })),
-            { id: "b", canonical: "/b", time: { created: 1, updated: 1 }, sandboxes: [] },
-            { id: "a", canonical: "/a", time: { created: 1, updated: 1 }, sandboxes: ["/a/legacy"] },
-            { id: "test", canonical: "/tmp/zonecode-test-1", time: { created: 1, updated: 1 }, sandboxes: [] },
-          ])
+          return Response.json({
+            data: [
+              { name: "b", home: "/home/b", workspaceID: "zone:b", memoryMax: 0, cpuMax: 0, pidsMax: 0 },
+              { name: "a", home: "/home/a", workspaceID: "zone:a", memoryMax: 0, cpuMax: 0, pidsMax: 0 },
+            ],
+          })
         },
         { preconnect() {} },
       ),
     })
 
-    const result = await new QueryClient().fetchQuery(loadProjectsQuery(ServerScope.local, api.project))
+    const result = await new QueryClient().fetchQuery(loadProjectsQuery(ServerScope.local, api.zone))
 
-    expect(requests).toEqual(["/api/project"])
-    expect(result).toHaveLength(303)
-    expect(result.slice(300)).toMatchObject([
-      { id: "b", worktree: "/b", sandboxes: [] },
-      { id: "a", worktree: "/a", sandboxes: ["/a/legacy"] },
-      { id: "test", worktree: "/tmp/zonecode-test-1" },
+    expect(requests).toEqual(["/api/zone"])
+    expect(result).toMatchObject([
+      { id: "zone:b", worktree: "/home/b", zone: "b" },
+      { id: "zone:a", worktree: "/home/a", zone: "a" },
     ])
   })
 })

@@ -29,7 +29,6 @@ import { Model } from "@zonecode/schema/model"
 import { Money } from "@zonecode/schema/money"
 import { Permission } from "@zonecode/schema/permission"
 import { PermissionSaved } from "@zonecode/schema/permission-saved"
-import { Project } from "@zonecode/schema/project"
 import { AgentAttachment, FileAttachment, Prompt, PromptMention } from "@zonecode/schema/prompt"
 import { PromptInput } from "@zonecode/schema/prompt-input"
 import { Provider } from "@zonecode/schema/provider"
@@ -84,7 +83,6 @@ const effectTypeReferences = [
   ...namespaceTypes("Money", "@zonecode/schema/money", Money),
   ...namespaceTypes("Permission", "@zonecode/schema/permission", Permission),
   ...namespaceTypes("PermissionSaved", "@zonecode/schema/permission-saved", PermissionSaved),
-  ...namespaceTypes("Project", "@zonecode/schema/project", Project),
   ...namespaceTypes("PromptInput", "@zonecode/schema/prompt-input", PromptInput),
   ...namespaceTypes("Provider", "@zonecode/schema/provider", Provider),
   ...namespaceTypes("Push", "@zonecode/schema/push", Push),

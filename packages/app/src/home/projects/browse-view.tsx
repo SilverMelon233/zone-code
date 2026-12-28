@@ -43,9 +43,9 @@ export default function ProjectBrowserView(props: { initial?: ProjectBrowserTarg
 
       return (global.serverCtx(server)?.projects.used() ?? [])
         .filter((project) =>
-          [label, displayName(project), project.worktree].some((value) => value.toLowerCase().includes(match)),
+          [label, displayName(project), project.canonical].some((value) => value.toLowerCase().includes(match)),
         )
-        .map((project) => ({ server, label, project, directory: project.worktree }))
+        .map((project) => ({ server, label, project, directory: project.canonical }))
     })
   })
 
@@ -185,7 +185,7 @@ function ProjectSessions(props: { target: ProjectBrowserTarget; back: () => void
     const conn = connection()
 
     if (dialog.closing || !conn || unavailable()) return
-    const directory = project().worktree
+    const directory = project().canonical ?? project().worktree
     dialog.close()
 
     if (session) return actions.openProjectSession(conn, directory, session)

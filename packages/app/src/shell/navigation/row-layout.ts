@@ -78,11 +78,11 @@ export function resetLayout() {
 /** A layout as settings stored it: saved before Line 3, or before Worktree or the project name had a form. */
 type StoredLayout = Omit<RowLayout, "line3" | "forms"> & {
   line3?: RowItem[]
-  forms: Omit<RowLayout["forms"], "worktree" | "projectName"> & { worktree?: ItemForm; projectName?: ItemForm }
+  forms: Omit<RowLayout["forms"], "worktree" | "zoneName"> & { worktree?: ItemForm; zoneName?: ItemForm }
 }
 
 const complete = (layout: StoredLayout): layout is RowLayout =>
-  layout.line3 !== undefined && layout.forms.worktree !== undefined && layout.forms.projectName !== undefined
+  layout.line3 !== undefined && layout.forms.worktree !== undefined && layout.forms.zoneName !== undefined
 
 export function normalizeLayout(layout: StoredLayout | undefined): RowLayout {
   if (!layout) return resetLayout()

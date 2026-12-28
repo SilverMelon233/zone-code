@@ -104,7 +104,7 @@ export const PermissionHandler = HttpApiBuilder.group(Api, "server.permission", 
           const saved = yield* PermissionSaved.Service
           return {
             data: yield* saved.list({
-              projectID: ctx.query.projectID ?? location.project.id,
+              zone: location.zone,
             }),
           }
         }),

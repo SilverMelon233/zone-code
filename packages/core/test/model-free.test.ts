@@ -6,7 +6,6 @@ import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Location } from "@zonecode/core/location"
 import { Model } from "@zonecode/core/model"
 import { ModelResolver } from "@zonecode/core/model-resolver"
-import { Project } from "@zonecode/core/project"
 import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
@@ -64,13 +63,12 @@ for (const flag of [undefined, "1"]) {
           if (!disabled) return
           const session = Session.Info.make({
             id: Session.ID.make("ses_free_model"),
-            projectID: Project.ID.global,
+            zone: ref,
             title: "test",
             model: { id: free, providerID },
             cost: Money.USD.zero,
             tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
             time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
-            zone: ref,
           })
           const failure = yield* runner
             .resolve(session, models.available, { kind: "primary", agent: Agent.ID.make("build") })

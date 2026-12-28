@@ -40,7 +40,7 @@ export function useSessionTabAvatarState(
 
     if (!ctx) return false
 
-    const project = projectSettingsKey(ctx.sdk.scope, ctx.data.session.get(sessionId())?.projectID)
+    const project = projectSettingsKey(ctx.sdk.scope, ctx.data.session.get(sessionId())?.zone.zone)
 
     return attention(ctx, sessionId(), settings.permissions.autoApproves(project))
   })
@@ -145,7 +145,7 @@ export function useWindowTabActivity(): Accessor<WindowTabActivity> {
             const muted = global.sessionPreferences.muted(tab.server, tab.sessionId)
 
             const autoApprove = settings.permissions.autoApproves(
-              projectSettingsKey(ctx.sdk.scope, session?.projectID),
+              projectSettingsKey(ctx.sdk.scope, session?.zone.zone),
             )
 
             const isWaiting = !muted && attention(ctx, tab.sessionId, autoApprove)

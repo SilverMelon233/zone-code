@@ -11,7 +11,6 @@ import { EnvironmentPath } from "./environment/path.js"
 import { Flag } from "./flag.js"
 import { Location } from "./location.js"
 import { Permission } from "./permission.js"
-import { Project } from "./project.js"
 import { AbsolutePath } from "./schema.js"
 import type { SessionErrors } from "./session/error.js"
 import type { Tool } from "./tool.js"
@@ -136,6 +135,24 @@ interface Placed {
   readonly ready?: boolean
 }
 
+/** Walks up from `directory` for the nearest checkout marker, like the removed Project.root helper. */
+const repoRoot = (
+  files: Environment.Interface["files"],
+  directory: string,
+  rules: path.PlatformPath,
+): Effect.Effect<string | undefined> =>
+  Effect.gen(function* () {
+    for (let current = directory; ; current = rules.dirname(current)) {
+      for (const marker of [".git", ".hg"]) {
+        const info = yield* Environment.typeFollowing(files, rules.join(current, marker)).pipe(
+          Effect.catchCause(() => Effect.succeed(undefined)),
+        )
+        if (info !== undefined) return current
+      }
+      if (rules.dirname(current) === current) return undefined
+    }
+  }).pipe(Effect.catchCause(() => Effect.succeed(undefined)))
+
 const slash = (value: string) => value.replaceAll("\\", "/")
 const formatPath = (value: string, rules: path.PlatformPath) => (rules === path.win32 ? slash(value) : value)
 
@@ -143,7 +160,6 @@ const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
     const environment = yield* Environment.Service
-    const exists = (file: string) => Environment.exists(environment.files, file)
     const location = yield* Location.Service
     const currentWorkingDirectory = yield* Environment.workingDirectoryResolver
     const permission = yield* Permission.Service
@@ -261,7 +277,10 @@ const layer = Layer.effect(
       const rules = environment.path
       const format = (value: string) => formatPath(value, rules)
       const absolute = located.place.absolute
-      const worktree = rules.resolve(location.project.directory)
+      const worktree =
+        rules.parse(location.directory).root === location.directory
+          ? location.directory
+          : ((yield* repoRoot(environment.files, location.directory, rules)) ?? location.directory)
       // A path that is textually under a cwd on another machine is still this server's own.
       const internal =
         (located.place.environment.id === workingDirectory.environment.id &&
@@ -327,7 +346,7 @@ const layer = Layer.effect(
       const contents = format(narrowCold ? input.absolute : rules.join(directory, "*"))
       const root =
         !machine && input.ready && input.targetEnvironment.id === environment.id
-          ? yield* Project.root({ exists }, directory, undefined, rules)
+          ? yield* repoRoot(input.targetEnvironment.files, directory, rules)
           : undefined
       return {
         action: "external_directory",

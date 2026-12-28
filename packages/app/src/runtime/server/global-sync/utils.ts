@@ -1,6 +1,5 @@
 import type { AgentInfo, ModelListOutput, ProviderListOutput } from "@zonecode/client/promise"
-import type { Agent, Project, Provider, ProviderListResponse } from "@/runtime/server/types"
-import type { Project as CurrentProject } from "@zonecode/client/promise"
+import type { Agent, Provider, ProviderListResponse } from "@/runtime/server/types"
 import { unwrap } from "solid-js/store"
 
 export { pathKey as directoryKey, type PathKey as DirectoryKey } from "@/workspaces/path-key"
@@ -142,19 +141,3 @@ export function normalizeProviderList(
   return result
 }
 
-export function normalizeProjectInfo(project: Project | CurrentProject): Project {
-  const worktree = "canonical" in project ? project.canonical : project.worktree
-
-  return {
-    ...project,
-    worktree,
-  }
-}
-
-export function updateProjectInfo(project: Project, update: CurrentProject): Project {
-  return {
-    ...project,
-    ...update,
-    worktree: update.canonical,
-  }
-}

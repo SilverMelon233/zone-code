@@ -1,7 +1,6 @@
 import { index, sqliteTable, text } from "drizzle-orm/sqlite-core"
 import type { Artifact } from "@zonecode/schema/artifact"
 import type { Schema } from "effect"
-import type { ProjectID } from "@zonecode/schema/project-id"
 import type { SessionID } from "@zonecode/schema/session-id"
 import { Timestamps } from "../database/schema.sql.js"
 
@@ -9,7 +8,7 @@ export const ArtifactTable = sqliteTable(
   "artifact",
   {
     id: text().$type<Artifact.ID>().primaryKey(),
-    project_id: text().$type<ProjectID>().notNull(),
+    zone: text().notNull(),
     /** The Session that published it. No foreign key: deleting that Session keeps the artifact. */
     session_id: text().$type<SessionID>(),
     directory: text().notNull(),
@@ -30,7 +29,7 @@ export const ArtifactTable = sqliteTable(
     ...Timestamps,
   },
   (table) => [
-    index("artifact_project_idx").on(table.project_id, table.time_updated),
+    index("artifact_zone_idx").on(table.zone, table.time_updated),
     index("artifact_session_idx").on(table.session_id),
   ],
 )

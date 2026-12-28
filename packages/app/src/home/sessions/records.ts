@@ -8,7 +8,7 @@ import { getFilename } from "@zonecode/util/path"
 export type HomeSessionRecord = {
   session: SessionInfo
   project: LocalProject
-  projectName: string
+  zoneName: string
 }
 
 export function homeSessionLocation(directory: string, branch?: string) {
@@ -33,26 +33,36 @@ export function buildHomeSessionRecords(input: {
     .map((session) => {
       const project = input.resolveProject?.(session) ??
         homeProjectForSession(session, input.projects()) ?? {
-          id: session.projectID,
+          id: session.zone.zone,
           worktree: session.zone.directory,
         }
 
-      return { session, project, projectName: displayName(project) }
+      return { session, project, zoneName: displayName(project) }
     })
 }
 
 // Worktree inventories load on demand, so a worktree session may not match any directory yet;
 // the session's project ID still identifies its added project.
-export function homeProjectForSession<T extends { id?: string; worktree: string; sandboxes?: readonly string[] }>(
+export function homeProjectForSession<T extends { id?: string; zone?: string; worktree: string; sandboxes?: readonly string[] }>(
   session: SessionInfo,
   projects: readonly T[],
 ) {
   const directory = pathKey(session.zone.directory)
 
+  const byDirectory = projects
+    .filter(
+      (item) =>
+        pathKey(item.worktree) === directory ||
+        directory.startsWith(pathKey(item.worktree).replace(/\/$/, "") + "/") ||
+        item.sandboxes?.some((sandbox) => pathKey(sandbox) === directory),
+    )
+    .sort((a, b) => b.worktree.length - a.worktree.length)[0]
+
   return (
+    byDirectory ??
     projects.find(
       (item) =>
-        pathKey(item.worktree) === directory || item.sandboxes?.some((sandbox) => pathKey(sandbox) === directory),
-    ) ?? (session.projectID === "global" ? undefined : projects.find((item) => item.id === session.projectID))
+        item.zone === session.zone.zone || item.id === session.zone.zone || item.id === `zone:${session.zone.zone}`,
+    )
   )
 }

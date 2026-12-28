@@ -27,8 +27,6 @@ import { Event } from "@zonecode/schema/event"
 import { App } from "@zonecode/core/app"
 import { Permission } from "@zonecode/core/permission"
 import { EventTable } from "@zonecode/core/event/sql"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { Form } from "@zonecode/core/form"
 import { Job } from "@zonecode/core/job"
 import { AbsolutePath } from "@zonecode/core/schema"
@@ -406,7 +404,7 @@ const layer = Layer.unwrap(
         ),
     })
     const instructionContext = Layer.mock(InstructionDiscovery.Service, {
-      project: true,
+      location: true,
       global: true,
       claude: true,
       load: () => Effect.succeed(Instructions.empty),
@@ -555,7 +553,7 @@ const insertSession = (id: Session.ID, parentID?: Session.ID) =>
       .values({
         id,
         parent_id: parentID,
-        project_id: Project.ID.global,
+        
         slug: id,
         directory: "/project",
         workspace_id: "zone:test" as any,
@@ -593,12 +591,6 @@ const setup = Effect.gen(function* () {
       })
     }
   })
-  yield* db
-    .insert(ProjectTable)
-    .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-    .onConflictDoNothing()
-    .run()
-    .pipe(Effect.orDie)
   yield* insertSession(sessionID)
   const state = yield* RunnerState
   const session = yield* Session.Service
@@ -1519,7 +1511,6 @@ describe("SessionRunnerLLM", () => {
         type: "move",
         payload: {
           zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") }),
-          projectID: Project.ID.global,
         },
         delivery: "queue",
       },
@@ -1734,7 +1725,6 @@ describe("SessionRunnerLLM", () => {
       yield* s.bus.publish(SessionEvent.Moved, {
         sessionID,
         zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") }),
-        projectID: Project.ID.global,
       })
       expect(
         yield* s.db.select().from(InstructionStateTable).where(eq(InstructionStateTable.session_id, sessionID)).get(),
@@ -1768,7 +1758,6 @@ describe("SessionRunnerLLM", () => {
         type: "move",
         payload: {
           zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") }),
-          projectID: Project.ID.global,
         },
         delivery: "queue",
       },
@@ -1799,7 +1788,6 @@ describe("SessionRunnerLLM", () => {
         type: "move",
         payload: {
           zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") }),
-          projectID: Project.ID.global,
         },
         delivery: "queue",
       },
@@ -1846,7 +1834,6 @@ describe("SessionRunnerLLM", () => {
             type: "move",
             payload: {
               zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
-              projectID: Project.ID.global,
             },
             delivery,
           },
@@ -1891,7 +1878,6 @@ describe("SessionRunnerLLM", () => {
         type: "move",
         payload: {
           zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
-          projectID: Project.ID.global,
         },
         delivery: "steer",
       },
@@ -1929,7 +1915,6 @@ describe("SessionRunnerLLM", () => {
         type: "move",
         payload: {
           zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
-          projectID: Project.ID.global,
         },
         delivery: "steer",
       },
@@ -3116,7 +3101,6 @@ describe("SessionRunnerLLM", () => {
         type: "move",
         payload: {
           zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/project") }),
-          projectID: Project.ID.global,
         },
         delivery: "steer",
       },
@@ -5356,7 +5340,7 @@ describe("SessionRunnerLLM", () => {
       sessionID,
       item: {
         type: "move",
-        payload: { zone: location, projectID: Project.ID.global },
+        payload: { zone: location },
         delivery: "queue",
       },
     })
@@ -6022,7 +6006,6 @@ describe("SessionRunnerLLM", () => {
       "x-session-affinity": sessionID,
       "X-Session-Id": sessionID,
       "User-Agent": App.useragent(App.make()),
-      "x-zonecode-project": Project.ID.global,
       "x-zonecode-session": sessionID,
       "x-zonecode-client": "zonecode",
     })

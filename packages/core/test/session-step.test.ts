@@ -1,3 +1,4 @@
+import { RelativePath } from "@zonecode/core/schema"
 import { expect } from "bun:test"
 import { ai, StreamEvent } from "@zonecode/ai/effect"
 import { ChatCompletions } from "@zonecode/ai/apis"
@@ -7,9 +8,6 @@ import { Bus } from "@zonecode/core/bus"
 import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { EventTable } from "@zonecode/core/event/sql"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
-import { AbsolutePath, RelativePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionMessage } from "@zonecode/core/session/message"
 import type { SessionModelRequest } from "@zonecode/core/session/model-request"
@@ -68,12 +66,8 @@ for (const fixture of [
         ),
       )
       yield* db
-        .insert(ProjectTable)
-        .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-        .run()
-      yield* db
         .insert(SessionTable)
-        .values({ id: sessionID, project_id: Project.ID.global, slug: "step", directory: "/project", version: "test" })
+        .values({ id: sessionID,  slug: "step", directory: "/project", version: "test" })
         .run()
       const model = SessionRunnerModel.resolved(
         languageModel({
@@ -184,12 +178,8 @@ it.effect("records the cost the endpoint reports instead of the catalog price", 
       ),
     )
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .run()
-    yield* db
       .insert(SessionTable)
-      .values({ id: sessionID, project_id: Project.ID.global, slug: "step", directory: "/project", version: "test" })
+      .values({ id: sessionID,  slug: "step", directory: "/project", version: "test" })
       .run()
     const model = SessionRunnerModel.resolved(
       languageModel({
@@ -265,13 +255,8 @@ const stopTwoTools = (how: {
       ),
     )
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-    yield* db
       .insert(SessionTable)
-      .values({ id: sessionID, project_id: Project.ID.global, slug: "step", directory: "/project", version: "test" })
+      .values({ id: sessionID,  slug: "step", directory: "/project", version: "test" })
       .run()
     const model = SessionRunnerModel.resolved(
       languageModel({
@@ -425,13 +410,8 @@ it.live("stops a running sibling tool when another tool's permission is declined
       ),
     )
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-    yield* db
       .insert(SessionTable)
-      .values({ id: sessionID, project_id: Project.ID.global, slug: "step", directory: "/project", version: "test" })
+      .values({ id: sessionID,  slug: "step", directory: "/project", version: "test" })
       .run()
     const model = SessionRunnerModel.resolved(
       languageModel({
@@ -546,13 +526,8 @@ const failTools = (locationClosed: boolean, ...errors: SessionModelRequest.Execu
       ),
     )
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-    yield* db
       .insert(SessionTable)
-      .values({ id: sessionID, project_id: Project.ID.global, slug: "step", directory: "/project", version: "test" })
+      .values({ id: sessionID,  slug: "step", directory: "/project", version: "test" })
       .run()
     const model = SessionRunnerModel.resolved(
       languageModel({
@@ -720,14 +695,10 @@ for (const finish of ["stop", "content-filter"] as const) {
           ),
         )
         yield* db
-          .insert(ProjectTable)
-          .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-          .run()
-        yield* db
           .insert(SessionTable)
           .values({
             id: sessionID,
-            project_id: Project.ID.global,
+            
             slug: "step",
             directory: "/project",
             version: "test",
@@ -813,14 +784,10 @@ it.effect("returns Outcome.EmptyResponse for a stop or tool-calls response witho
       ),
     )
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .run()
-    yield* db
       .insert(SessionTable)
       .values({
         id: sessionID,
-        project_id: Project.ID.global,
+        
         slug: "step",
         directory: "/project",
         version: "test",

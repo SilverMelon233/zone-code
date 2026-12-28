@@ -40,7 +40,7 @@ export function SidebarViewMenu(props: {
   const filterKinds = () => FILTER_KINDS.filter((kind) => kind !== "server" || multiServer())
 
   const groupings = () =>
-    SIDEBAR_GROUPINGS.filter((value) => multiServer() || (value !== "server" && value !== "server-project"))
+    SIDEBAR_GROUPINGS.filter((value) => multiServer() || (value !== "server" && value !== "server-zone"))
 
   return (
     <Menu gutter={4} modal={false} placement="bottom-start">
@@ -156,7 +156,7 @@ export function SidebarViewMenu(props: {
   )
 }
 
-const FILTER_KINDS: readonly SidebarFilterKind[] = ["status", "server", "project"]
+const FILTER_KINDS: readonly SidebarFilterKind[] = ["status", "server", "zone"]
 
 function SubTrigger(props: { label: string; children?: JSX.Element }) {
   return (
@@ -183,7 +183,7 @@ function filterOptions(
 }
 
 function filterCount(state: SidebarViewState) {
-  return state.filters.status.length + state.filters.server.length + state.filters.project.length
+  return state.filters.status.length + state.filters.server.length + state.filters.zone.length
 }
 
 function selectedValues(state: SidebarViewState, kind: SidebarFilterKind): readonly string[] {

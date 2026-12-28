@@ -18,7 +18,7 @@ import {
 } from "./location-missing-machine"
 import "./location-missing.css"
 
-export function SessionLocationMissing(props: { sessionID: string; projectID: string; directory: string; zone?: string }) {
+export function SessionLocationMissing(props: { sessionID: string; directory: string; zone?: string }) {
   const language = useLanguage()
   const server = useServer()
   const data = useData()

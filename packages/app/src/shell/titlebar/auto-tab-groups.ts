@@ -1,22 +1,22 @@
 import type { ServerConnection } from "@/runtime/server/registry"
 import { tabKey, type Tab } from "@/shell/tabs/tabs"
 
-export type TabGrouping = "none" | "project" | "server"
+export type TabGrouping = "none" | "zone" | "server"
 
-/** An open tab with what it groups by: its server, and its project on that server when it has one. */
+/** An open tab with what it groups by: its server, and its zone on that server when it has one. */
 export type AutoTabGroupItem = {
   tab: Tab
   server: ServerConnection.Key
-  project: string | undefined
+  zone: string | undefined
 }
 
 export type AutoTabGroup = {
   key: string
-  /** "other" holds the tabs with no project, after every project, without a header. */
-  kind: "project" | "server" | "other"
+  /** "other" holds the tabs with no zone, after every zone, without a header. */
+  kind: "zone" | "server" | "other"
   server: ServerConnection.Key | undefined
-  project: string | undefined
-  /** In project grouping, the same project also has a group on another server. */
+  zone: string | undefined
+  /** In zone grouping, the same zone also has a group on another server. */
   spansServers: boolean
   collapsed: boolean
   /** Every tab in the group, in order. */
@@ -28,7 +28,7 @@ export type AutoTabGroup = {
 const OTHER = "other"
 
 /**
- * Open tabs grouped by project or server, in the order each group's first tab appears. Returns undefined when nothing
+ * Open tabs grouped by zone or server, in the order each group's first tab appears. Returns undefined when nothing
  * groups them: grouping is off, or it is by server and there is only one.
  */
 export function autoTabGroups(input: {
@@ -46,13 +46,13 @@ export function autoTabGroups(input: {
     ...Map.groupBy(input.items, (item) => {
       if (grouping === "server") return `server:${item.server}`
 
-      return item.project === undefined ? OTHER : `project:${item.server}\u0000${item.project}`
+      return item.zone === undefined ? OTHER : `zone:${item.server}\u0000${item.zone}`
     }),
   ]
 
-  const projectServers = Map.groupBy(
+  const zoneServers = Map.groupBy(
     buckets.flatMap(([key, rows]) => (key === OTHER ? [] : [rows[0]])),
-    (item) => item.project,
+    (item) => item.zone,
   )
 
   return [...buckets.filter(([key]) => key !== OTHER), ...buckets.filter(([key]) => key === OTHER)].map(
@@ -65,8 +65,8 @@ export function autoTabGroups(input: {
         key,
         kind,
         server: kind === "other" ? undefined : rows[0].server,
-        project: kind === "project" ? rows[0].project : undefined,
-        spansServers: kind === "project" && (projectServers.get(rows[0].project)?.length ?? 0) > 1,
+        zone: kind === "zone" ? rows[0].zone : undefined,
+        spansServers: kind === "zone" && (zoneServers.get(rows[0].zone)?.length ?? 0) > 1,
         collapsed,
         allTabs: tabs,
         tabs: collapsed ? tabs.filter((tab) => tabKey(tab) === current) : tabs,
@@ -77,7 +77,7 @@ export function autoTabGroups(input: {
 
 /**
  * The saved tab order with each group's tabs together, groups in the order they first appear. Tabs outside every group
- * (pinned, or with no project yet) keep their places, so a project that loads late joins its group where it was.
+ * (pinned, or with no zone yet) keep their places, so a zone that loads late joins its group where it was.
  */
 export function groupedTabOrder(order: readonly string[], groups: readonly AutoTabGroup[]) {
   const grouped = groups.flatMap((group) => (group.kind === "other" ? [] : group.allTabs.map(tabKey)))

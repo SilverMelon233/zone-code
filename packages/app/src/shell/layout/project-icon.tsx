@@ -10,7 +10,7 @@ import { splitProps } from "solid-js"
 import type { LocalProject } from "@/shell/state/layout"
 
 type ProjectIconProps = Omit<ProjectAvatarProps, "fallback" | "src" | "variant"> & {
-  project: Pick<LocalProject, "id" | "name" | "worktree" | "icon">
+  project: Partial<Pick<LocalProject, "id" | "name" | "worktree" | "icon">> & { worktree: string }
   fallback?: string
   icon?: LocalProject["icon"]
 }

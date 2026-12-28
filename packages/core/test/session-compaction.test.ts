@@ -20,9 +20,7 @@ import { SessionTable } from "@zonecode/core/session/sql"
 import { SessionMessageTable } from "../src/session/message-table.js"
 import { SessionStore } from "@zonecode/core/session/store"
 import { Session } from "@zonecode/core/session"
-import { Project } from "@zonecode/core/project"
 import { Location } from "@zonecode/core/location"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { Agent } from "@zonecode/core/agent"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Money } from "@zonecode/schema/money"
@@ -376,16 +374,10 @@ const insertSession = (id: Session.ID, overrides?: Partial<typeof SessionTable.$
   Effect.gen(function* () {
     const db = (yield* Database.Service).db
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-      .pipe(Effect.orDie)
-    yield* db
       .insert(SessionTable)
       .values({
         id,
-        project_id: Project.ID.global,
+        
         slug: id,
         directory: "/project",
         title: id,

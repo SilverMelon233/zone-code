@@ -114,7 +114,7 @@ export function createChildStoreManager(input: {
         return {
           state: "",
           config: "",
-          worktree: location?.project.directory ?? "",
+          worktree: location?.directory ?? "",
           directory: location?.directory ?? directory,
           home: input.global.path.home,
         }

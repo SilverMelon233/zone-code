@@ -3,7 +3,7 @@ import { Persistence } from "@/runtime/persistence/schema"
 import type { ServerConnection } from "@/runtime/server/registry"
 import type { Tab } from "@/shell/tabs/tabs"
 
-export const TAB_GROUP_MODES = ["none", "server", "project"] as const
+export const TAB_GROUP_MODES = ["none", "server", "zone"] as const
 
 export type TabGroupMode = (typeof TAB_GROUP_MODES)[number]
 
@@ -58,15 +58,15 @@ export type ResolvedTabMeta = {
   title: string
   server: ServerConnection.Key
   serverLabel: string
-  projectID: string | undefined
-  projectName: string | undefined
+  zoneID: string | undefined
+  zoneName: string | undefined
   directory: string | undefined
   active: boolean
 }
 
 export type ComputedTabGroup = {
   key: string
-  kind: "ungrouped" | "manual" | "server" | "project"
+  kind: "ungrouped" | "manual" | "server" | "zone"
   manualId?: string
   server?: ServerConnection.Key
   directory?: string
@@ -120,7 +120,7 @@ export function nextManualGroupNumber(
  */
 export function assignStableGroupColors(
   seeds: readonly string[],
-  prefix: "server:" | "project:",
+  prefix: "server:" | "zone:",
   remembered: Readonly<Record<string, TabGroupColor>>,
 ): Map<string, TabGroupColor> {
   const unique = [...new Set(seeds)].toSorted()
@@ -128,7 +128,7 @@ export function assignStableGroupColors(
   const out = new Map<string, TabGroupColor>()
 
   unique.forEach((seed) => {
-    if (prefix === "project:" && seed === "other") {
+    if (prefix === "zone:" && seed === "other") {
       out.set(seed, "gray")
 
       return
@@ -156,7 +156,7 @@ export function assignStableGroupColors(
  * reorder or recolor the groups that remain.
  */
 export function rememberAutoGroups(groups: readonly ComputedTabGroup[] | undefined, state: TabGroupsState) {
-  const auto = (groups ?? []).filter((group) => group.kind === "server" || group.kind === "project")
+  const auto = (groups ?? []).filter((group) => group.kind === "server" || group.kind === "zone")
   const order = state.groupOrder ?? []
   const known = new Set(order)
   const added = auto.filter((group) => !known.has(group.key))
@@ -178,7 +178,7 @@ export function matchesTabFilter(meta: ResolvedTabMeta, rawQuery: string) {
   return (
     meta.title.toLocaleLowerCase().includes(query) ||
     meta.serverLabel.toLocaleLowerCase().includes(query) ||
-    (meta.projectName?.toLocaleLowerCase().includes(query) ?? false) ||
+    (meta.zoneName?.toLocaleLowerCase().includes(query) ?? false) ||
     (meta.directory?.toLocaleLowerCase().includes(query) ?? false)
   )
 }
@@ -374,15 +374,15 @@ export function buildComputedTabGroups(input: {
     return applySavedGroupOrder(groups, input.state.groupOrder)
   }
 
-  const projectSeedOf = (item: ResolvedTabMeta) => item.projectID ?? item.directory ?? "other"
+  const projectSeedOf = (item: ResolvedTabMeta) => item.zoneID ?? item.directory ?? "other"
 
-  const colorMap = assignStableGroupColors(input.items.map(projectSeedOf), "project:", input.state.colors ?? {})
+  const colorMap = assignStableGroupColors(input.items.map(projectSeedOf), "zone:", input.state.colors ?? {})
 
   const buckets = [...Map.groupBy(filtered, projectSeedOf)]
 
   const groups = buckets.map(([projectKey, rows]): ComputedTabGroup => {
-    const key = `project:${projectKey}`
-    const defaultName = rows[0]?.projectName ?? input.labels.other
+    const key = `zone:${projectKey}`
+    const defaultName = rows[0]?.zoneName ?? input.labels.other
     const override = input.state.overrides[key]
     const defaultColor = colorMap.get(projectKey) ?? "gray"
     const collapsed = searching ? false : !!input.state.collapsed[key]
@@ -390,7 +390,7 @@ export function buildComputedTabGroups(input: {
 
     return {
       key,
-      kind: "project",
+      kind: "zone",
       server: rows[0]?.server,
       directory: rows[0]?.directory,
       defaultName,

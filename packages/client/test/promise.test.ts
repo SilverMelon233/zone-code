@@ -14,7 +14,6 @@ test("exposes every standard HTTP API group", () => {
     "provider",
     "integration",
     "credential",
-    "project",
     "zone",
     "form",
     "permission",
@@ -162,7 +161,6 @@ test("nests a method under client.experimental exactly when its route is experim
     "voice.session",
   ])
   expect(Object.keys(client.shell)).toEqual(["list", "create", "get", "output", "remove"])
-  expect(Object.keys(client.project)).toEqual(["list", "update"])
 })
 
 test("config.get returns ordered config entries for a location", async () => {
@@ -262,29 +260,6 @@ test("client errors keep the reason and describe the failure in the message", as
       message: "UnsupportedContentType: text/html",
     },
   )
-})
-
-test("project.update uses the global project contract", async () => {
-  let request: Request | undefined
-  const project = {
-    id: "proj_test",
-    canonical: "/tmp/project",
-    commands: { start: "bun install" },
-    time: { created: 1, updated: 2 },
-    sandboxes: [],
-  }
-  const client = ZoneCode.make({
-    baseUrl: "http://localhost:3000",
-    fetch: async (input, init) => {
-      request = input instanceof Request ? input : new Request(input, init)
-      return Response.json(project)
-    },
-  })
-
-  expect(await client.project.update({ projectID: "proj_test", commands: { start: "bun install" } })).toEqual(project)
-  expect(request?.method).toBe("PATCH")
-  expect(request?.url).toBe("http://localhost:3000/api/project/proj_test")
-  expect(await request?.json()).toEqual({ commands: { start: "bun install" } })
 })
 
 test("generate.text uses the locationless public contract", async () => {

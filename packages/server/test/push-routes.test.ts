@@ -19,7 +19,7 @@ const start = Effect.fnUntraced(function* () {
     models: { fetch: false },
     config: {
       directory,
-      project: false,
+      location: false,
     },
     fs: { filewatcher: false },
     hostname: "127.0.0.1",

@@ -163,7 +163,7 @@ export function buildSessionHistoryLayer(
         Layer.mock(ReferenceInstructions.Service, { load: () => Effect.succeed(Instructions.empty) }),
       ),
       Config.node.replace(Config.testLayer()),
-      InstructionDiscovery.node.replace(InstructionDiscovery.configured({ project: false, global: false })),
+      InstructionDiscovery.node.replace(InstructionDiscovery.configured({ location: false, global: false })),
       PluginSupervisor.node.replace(Layer.empty),
       Plugin.node.replace(Layer.mock(Plugin.Service, { awaitActivation: Effect.void })),
       LocationWatcher.node.replace(buildAgentWatcher),

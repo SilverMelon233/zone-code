@@ -18,9 +18,7 @@ import { Machines } from "@zonecode/core/machine/machines"
 import { Permission } from "@zonecode/core/permission"
 import { PermissionPolicy } from "@zonecode/core/permission/policy"
 import { PermissionSaved } from "@zonecode/core/permission/saved"
-import { Project } from "@zonecode/core/project"
 import { ToolSearch } from "@zonecode/core/tool/search"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { SessionCwd } from "@zonecode/core/session/cwd"
 import { SessionCwdInstructions } from "@zonecode/core/session/cwd-instructions"
@@ -140,7 +138,7 @@ const buildLayer = (options: {
       ),
       Flag.node.replace(Flag.testLayer([], { overrides: options.machinesFlag === false ? "-machines" : "machines" })),
       InstructionDiscovery.node.replace(
-        Layer.mock(InstructionDiscovery.Service, { project: true, global: true, claude: true }),
+        Layer.mock(InstructionDiscovery.Service, { location: true, global: true, claude: true }),
       ),
       ...(options.denyExternal
         ? [
@@ -186,14 +184,8 @@ const seedSession = (directory: string, id: SessionSchema.ID, permission: Permis
   Effect.gen(function* () {
     const db = (yield* Database.Service).db
     yield* db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make(directory), sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-      .pipe(Effect.orDie)
-    yield* db
       .insert(SessionTable)
-      .values({ id, project_id: Project.ID.global, directory, slug: id, version: "test", permission })
+      .values({ id,  directory, slug: id, version: "test", permission })
       .run()
       .pipe(Effect.orDie)
   })
@@ -447,7 +439,7 @@ describe("Environments", () => {
         expect([coldReq.resources, coldReq.save]).toEqual([[`${promptWrk}:/outside/prompted/ok.txt`], undefined])
         yield* permission.reply({ requestID: coldReq.id, reply: "always" })
         expect((yield* Fiber.join(okFiber)).resource).toBe(`${promptWrk}:/outside/prompted/ok.txt`)
-        expect(yield* saved.list({ projectID: Project.ID.global })).toEqual([])
+        expect(yield* saved.list({ zone: "test" })).toEqual([])
       }).pipe(Effect.provide(layer))
     }),
   )
@@ -521,14 +513,8 @@ describe("Environments", () => {
         const sessionID = SessionSchema.ID.make("ses_lazy_sandbox_inst")
         const wrkID = yield* workspaces.create({ id: Workspace.ID.make("wrk_test_zone"), provider: "fake" })
         yield* db
-          .insert(ProjectTable)
-          .values({ id: Project.ID.global, worktree: dir, sandboxes: [] })
-          .onConflictDoNothing()
-          .run()
-          .pipe(Effect.orDie)
-        yield* db
           .insert(SessionTable)
-          .values({ id: sessionID, project_id: Project.ID.global, directory: dir, workspace_id: wrkID, slug: "lazy", version: "test" })
+          .values({ id: sessionID,  directory: dir, workspace_id: wrkID, slug: "lazy", version: "test" })
           .run()
           .pipe(Effect.orDie)
 
@@ -858,11 +844,11 @@ describe("Environments", () => {
           { action: "read", resource: "src/public/*", effect: "allow" },
         ])
         yield* saved.add({
-          projectID: Project.ID.global,
+          zone: "test",
           action: "external_directory",
           resources: ["/outside/public/*"],
         })
-        yield* saved.add({ projectID: Project.ID.global, action: "read", resources: ["/outside/public/*"] })
+        yield* saved.add({ zone: "test", action: "read", resources: ["/outside/public/*"] })
 
         expect((yield* access.authorizeRead("src/public/ok.ts", ctx)).resource).toBe("src/public/ok.ts")
         expect((yield* access.authorizeRead("/outside/public/ok.ts", ctx)).resource).toBe("/outside/public/ok.ts")

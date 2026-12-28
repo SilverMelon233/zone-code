@@ -70,16 +70,6 @@ export function SessionCopyMenu(props: { server: ServerConnection.Key; session: 
                   </Menu.Item>
                 )}
               </Show>
-              <Menu.Item
-                onSelect={() =>
-                  void copy(session().projectID, {
-                    title: language.t("toast.project.copyID.failed.title"),
-                    description: language.t("toast.project.copyID.failed.description"),
-                  })
-                }
-              >
-                {language.t("session.copy.projectID")}
-              </Menu.Item>
             </Menu.SubContent>
           </Menu.Portal>
         </Menu.Sub>

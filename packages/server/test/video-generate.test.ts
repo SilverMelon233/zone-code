@@ -41,7 +41,7 @@ const serve = (dir: string) =>
       database: { path: path.join(dir, "zonecode.db") },
       config: {
         directory: dir,
-        project: false,
+        location: false,
       },
       models: { fetch: false },
       fs: { filewatcher: false },

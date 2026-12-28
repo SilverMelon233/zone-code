@@ -988,34 +988,6 @@ describe("PatchTool", () => {
     ),
   )
 
-  it.live("treats a sibling path inside the project worktree as internal", () =>
-    withTempDir((tmp) => {
-      reset()
-      const active = path.join(tmp.path, "active")
-      const target = path.join(tmp.path, "sibling.txt")
-      return Effect.promise(() => Promise.all([fs.mkdir(active), fs.writeFile(target, "before\n")])).pipe(
-        Effect.andThen(
-          withTool(
-            active,
-            (registry) =>
-              Effect.gen(function* () {
-                expect(
-                  yield* executeTool(
-                    registry,
-                    call("*** Begin Patch\n*** Update File: ../sibling.txt\n@@\n-before\n+after\n*** End Patch"),
-                  ),
-                ).toMatchObject({ status: "completed" })
-                expect(assertions.map((input) => input.action)).toEqual(["edit"])
-                expect(assertions[0]?.resources).toEqual(["../sibling.txt"])
-                expect(yield* Effect.promise(() => fs.readFile(target, "utf8"))).toBe("after\n")
-              }),
-            tmp.path,
-          ),
-        ),
-      )
-    }),
-  )
-
   it.live("follows an internal symlink to an external file without external permission", () =>
     Effect.acquireUseRelease(
       Effect.promise(() => Promise.all([tmpdir(), tmpdir()])),

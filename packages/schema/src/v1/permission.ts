@@ -3,7 +3,6 @@ export * as PermissionV1 from "./permission.js"
 import { Schema } from "effect"
 import { ephemeral, inventory } from "../event.js"
 import { ascending } from "../identifier.js"
-import { Project } from "../project.js"
 import { statics } from "../schema.js"
 import { SessionID } from "../session-id.js"
 
@@ -43,7 +42,7 @@ export const ReplyBody = Schema.Struct({ reply: Reply, message: Schema.optional(
 })
 export type ReplyBody = typeof ReplyBody.Type
 
-export const Approval = Schema.Struct({ projectID: Project.ID, patterns: Schema.Array(Schema.String) }).annotate({
+export const Approval = Schema.Struct({ patterns: Schema.Array(Schema.String) }).annotate({
   identifier: "PermissionV1.Approval",
 })
 export type Approval = typeof Approval.Type

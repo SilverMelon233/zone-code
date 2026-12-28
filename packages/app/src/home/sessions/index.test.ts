@@ -16,7 +16,6 @@ const session = (id: string, input: Partial<SessionInfo> = {}) =>
   // SAFETY: fixtures spell every other field of the info they model, and each test only reads those fields.
   ({
     id,
-    projectID: "project",
     title: id,
     time: { created: 1, updated: 1 },
     zone: { zone: "test", directory: "/repo" },

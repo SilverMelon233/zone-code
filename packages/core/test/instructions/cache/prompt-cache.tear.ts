@@ -214,8 +214,8 @@ class Model {
         const child = this.sessions.at(-1)!
         child.forkedFrom = { last: parent.last, before }
         // The fork starts from the parent's instructions at the boundary: updates the parent got after it may be sent.
-        const copied = new Set((await this.app.notices(id)).map((notice) => notice.seq))
-        for (const notice of await this.app.notices(parent.id))
+        const copied = new Set((await this.app.notices(id)).map((notice: { seq: number }) => notice.seq))
+        for (const notice of await this.app.notices(parent.id) as Array<{ seq: number; keys: Iterable<string> }>)
           if (!copied.has(notice.seq)) for (const key of notice.keys) child.dirty.add(key)
         for (const key of parent.dirty) child.dirty.add(key)
         child.toolsChanged = parent.toolsChanged

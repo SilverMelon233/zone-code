@@ -3,7 +3,6 @@ import { Bus } from "@zonecode/core/bus"
 import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { EventTable } from "@zonecode/core/event/sql"
-import { Project } from "@zonecode/core/project"
 import { Session } from "@zonecode/core/session"
 import { SessionEvent } from "@zonecode/core/session/event"
 import { SessionExecution } from "@zonecode/core/session/execution"
@@ -13,7 +12,6 @@ import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Effect } from "effect"
 import { eq } from "drizzle-orm"
 import { testEffect } from "./lib/effect"
-import { globalProjectNode } from "./lib/project"
 import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 const it = testEffect(
@@ -21,7 +19,6 @@ const it = testEffect(
     LayerNode.group([Database.node, Bus.node, SessionProjector.node, SessionStore.node, Session.node]),
     [
       Bus.node.replace(Bus.configured({ persist: true })),
-      Project.node.replace(globalProjectNode),
       SessionExecution.node.replace(SessionExecution.noopLayer), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
 

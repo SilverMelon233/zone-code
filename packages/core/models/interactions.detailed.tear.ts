@@ -147,7 +147,7 @@ const detailedHost = host<CoreApp<InteractionsServices>, Action, unknown, Snap>(
           yield* seed
           const saved = yield* PermissionSaved.Service
           const loc = yield* Location.Service
-          const rules = yield* saved.list({ projectID: loc.project.id })
+          const rules = yield* saved.list({ zone: loc.zone })
           const hadSaved =
             spec.save !== undefined && rules.some((r) => r.action === spec.action && r.resource === spec.save)
           const res = yield* startPermAssert(id, action.session, {
@@ -157,7 +157,7 @@ const detailedHost = host<CoreApp<InteractionsServices>, Action, unknown, Snap>(
             resources: [spec.resource],
             save: spec.save ? [spec.save] : undefined,
           })
-          const rulesAfter = hadSaved ? yield* saved.list({ projectID: loc.project.id }) : []
+          const rulesAfter = hadSaved ? yield* saved.list({ zone: loc.zone }) : []
           const stillSaved =
             spec.save !== undefined && rulesAfter.some((r) => r.action === spec.action && r.resource === spec.save)
           return { op: action.op, id, kind: action.kind, outcome: res.outcome, hadSaved, stillSaved }
@@ -209,7 +209,7 @@ const detailedHost = host<CoreApp<InteractionsServices>, Action, unknown, Snap>(
         Effect.gen(function* () {
           const saved = yield* PermissionSaved.Service
           const loc = yield* Location.Service
-          const rule = (yield* saved.list({ projectID: loc.project.id })).find((r) => r.id === action.ruleId)
+          const rule = (yield* saved.list({ zone: loc.zone })).find((r) => r.id === action.ruleId)
           yield* saved.remove(PermissionSaved.ID.make(action.ruleId))
           return { op: action.op, key: rule ? `${rule.action}::${rule.resource}` : undefined }
         }),
@@ -396,7 +396,7 @@ const detailedHost = host<CoreApp<InteractionsServices>, Action, unknown, Snap>(
           .sort()
         const detPermOutcomes: Record<string, PermOutcome> = {}
         for (const [id, rec] of tracker.perms) if (id.startsWith(DET_PERM_PREFIX)) detPermOutcomes[id] = rec.outcome
-        const detSavedRules = (yield* saved.list({ projectID: loc.project.id })).map((r) => ({
+        const detSavedRules = (yield* saved.list({ zone: loc.zone })).map((r) => ({
           id: r.id,
           action: r.action,
           resource: r.resource,

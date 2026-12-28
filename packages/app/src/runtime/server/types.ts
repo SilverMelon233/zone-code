@@ -1,8 +1,15 @@
 /* oxlint-disable anti-slop/no-unsafe-dictionary-type -- option and settings bags are passed along as the server sends them */
-import type { ProjectListOutput } from "@zonecode/client/promise"
-
-export type Project = Omit<ProjectListOutput[number], "canonical"> & {
+/** Client-side view of a zone, shaped like the former project record. */
+export type Project = {
+  id: string
+  zone?: string
+  canonical: string
   worktree: string
+  name?: string
+  icon?: { url?: string; override?: string; color?: string }
+  commands?: { start?: string }
+  sandboxes: string[]
+  time: { created: number; updated: number; active: number; archived?: number }
 }
 
 export type FileNode = {

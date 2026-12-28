@@ -468,14 +468,14 @@ export function ActiveSessionComposerRegion(props: {
 
       if (!ref || !info || !sameDirectory(info.zone.directory, ref.directory)) return
 
-      return { directory: info.zone.directory, sessionID: info.id, projectID: info.projectID }
+      return { directory: info.zone.directory, sessionID: info.id, zone: info.zone.zone }
     },
     undefined,
     {
       equals: (previous, next) =>
         previous?.directory === next?.directory &&
         previous?.sessionID === next?.sessionID &&
-        previous?.projectID === next?.projectID,
+        previous?.zone === next?.zone,
     },
   )
 
@@ -716,7 +716,7 @@ export function ActiveSessionComposerRegion(props: {
           {(current) => (
             <SessionLocationMissing
               sessionID={current.sessionID}
-              projectID={current.projectID}
+              zone={current.zone}
               directory={current.directory}
             />
           )}

@@ -4,13 +4,11 @@ import { Database } from "@zonecode/core/database/database"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Bus } from "@zonecode/core/bus"
-import { Project } from "@zonecode/core/project"
 import { Session } from "@zonecode/core/session"
 import { SessionProjector } from "@zonecode/core/session/projector"
 import { SessionExecution } from "@zonecode/core/session/execution"
 import { SessionStore } from "@zonecode/core/session/store"
 import { testEffect } from "./lib/effect"
-import { globalProjectNode } from "./lib/project"
 import { memoryWorkspaceNode, memoryWorkspaceProviderNode } from "./fixture/location"
 
 const awaited: Session.ID[] = []
@@ -20,7 +18,7 @@ const execution = Layer.mock(SessionExecution.Service, {
 const it = testEffect(
   AppNodeBuilder.build(
     LayerNode.group([Database.node, Bus.node, SessionProjector.node, SessionStore.node, Session.node]),
-    [Project.node.replace(globalProjectNode), SessionExecution.node.replace(execution), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
+    [SessionExecution.node.replace(execution), memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
 
 describe("Session.wait", () => {

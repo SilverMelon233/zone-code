@@ -66,7 +66,7 @@ const serve = (database: string, mediaBlob: boolean) =>
     // Its own global config directory, so the developer's global config can't add remote MCP servers.
     config: {
       directory: path.dirname(database),
-      project: false,
+      location: false,
       content: JSON.stringify(mediaBlob ? { experimental: { media_blob: true } } : {}),
     },
     models: { fetch: false },
@@ -299,7 +299,7 @@ it.live("follows experimental.media_blob from the session's project config and s
       const handler = yield* ServerFetch.make({
         app: { version: "test" },
         database: { path: database },
-        config: { directory: global, project: true, claude: false },
+        config: { directory: global, location: true, claude: false },
         models: { fetch: false },
         fs: { filewatcher: false },
       })

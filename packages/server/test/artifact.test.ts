@@ -40,7 +40,7 @@ it.live("manages local artifacts through /api/experimental/artifacts when enable
     const server = yield* serveRoutes({
       app: { version: "test" },
       database: { path: path.join(dir, "zonecode.db") },
-      config: { directory: global, project: true, claude: false },
+      config: { directory: global, location: true, claude: false },
       models: { fetch: false },
       fs: { filewatcher: false },
     })

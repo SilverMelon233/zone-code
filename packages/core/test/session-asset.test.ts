@@ -14,7 +14,6 @@ import { Environment } from "@zonecode/core/environment/index"
 import { Environments } from "@zonecode/core/environments"
 import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { Machines } from "@zonecode/core/machine/machines"
-import { Project } from "@zonecode/core/project"
 import { Session } from "@zonecode/core/session"
 import { SessionAsset } from "@zonecode/core/session/asset"
 import { SessionEvent } from "@zonecode/core/session/event"
@@ -28,7 +27,6 @@ import { Workspace } from "@zonecode/core/workspace"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { makeDurableObjectStorage } from "./fixture/durable-object-storage"
 import { promptLocationNode } from "./fixture/prompt-location"
-import { globalProjectNode } from "./lib/project"
 import { advance, drain } from "./lib/clock"
 import { testEffect } from "./lib/effect"
 import { memoryWorkspaceNode, memoryWorkspaceProviderNode, localWorkspaceConnector } from "./fixture/location"
@@ -97,7 +95,6 @@ const it = testEffect(
     ]),
     [
       Bus.node.replace(Bus.configured({ persist: true })),
-      Project.node.replace(globalProjectNode),
       LocationServiceMap.node.replace(promptLocationNode),
       SessionExecution.node.replace(SessionExecution.noopLayer),
       Environments.node.replace(Layer.succeed(Environments.Service, environments)),

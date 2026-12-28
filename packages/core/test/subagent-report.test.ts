@@ -12,10 +12,7 @@ import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { makeLocationServiceMap } from "./fixture/location-service-map"
 import type { LocationServices } from "@zonecode/core/location-services"
 import { Model } from "@zonecode/core/model"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { Provider } from "@zonecode/core/provider"
-import { AbsolutePath } from "@zonecode/core/schema"
 import { SessionEvent } from "@zonecode/core/session/event"
 import { SessionDoorbell } from "@zonecode/core/session/doorbell"
 import { SessionExecution } from "@zonecode/core/session/execution"
@@ -1412,17 +1409,11 @@ function seedSessions(
   return Effect.gen(function* () {
     const { agent, ...rest } = values
     yield* database.db
-      .insert(ProjectTable)
-      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
-      .onConflictDoNothing()
-      .run()
-      .pipe(Effect.orDie)
-    yield* database.db
       .insert(SessionTable)
       .values(
         sessionIDs.map((id) => ({
           id,
-          project_id: Project.ID.global,
+          
           slug: id,
           directory: "/project",
           title: id,

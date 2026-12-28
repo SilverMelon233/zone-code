@@ -13,8 +13,6 @@ import { Job } from "@zonecode/core/job"
 import { Location } from "@zonecode/core/location"
 import { LocationActivity } from "@zonecode/core/location-activity"
 import { LocationServiceMap, type LocationServices } from "@zonecode/core/location-services"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionExecution } from "@zonecode/core/session/execution"
@@ -61,7 +59,6 @@ const locations = Layer.effect(
             Location.Service.of({
               directory: ref.directory,
               zone: ref.zone,
-              project: { id: Project.ID.global, directory: ref.directory, canonical: ref.directory },
             }),
           ),
           Layer.effect(
@@ -131,16 +128,11 @@ describe("LocationActivity eviction", () => {
         const ref = LocationServiceMap.canonical({ zone: "test", directory: AbsolutePath.make("/project") })
         const idle = Location.Ref.make({ zone: "idle", directory: ref.directory })
         yield* db
-          .insert(ProjectTable)
-          .values({ id: Project.ID.global, worktree: ref.directory, sandboxes: [] })
-          .run()
-          .pipe(Effect.orDie)
-        yield* db
           .insert(SessionTable)
           .values(
             sessionIDs.map((sessionID) => ({
               id: sessionID,
-              project_id: Project.ID.global,
+              
               workspace_id: "zone:test" as any,
               slug: "question",
               directory: ref.directory,
@@ -208,15 +200,10 @@ describe("LocationActivity eviction", () => {
         const ref = LocationServiceMap.canonical({ zone: "test", directory: AbsolutePath.make("/project") })
         const idle = Location.Ref.make({ zone: "idle", directory: ref.directory })
         yield* db
-          .insert(ProjectTable)
-          .values({ id: Project.ID.global, worktree: ref.directory, sandboxes: [] })
-          .run()
-          .pipe(Effect.orDie)
-        yield* db
           .insert(SessionTable)
           .values({
             id: sessionID,
-            project_id: Project.ID.global,
+            
             workspace_id: "zone:test" as any,
             slug: "background",
             directory: ref.directory,

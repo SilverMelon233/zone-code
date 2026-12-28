@@ -216,7 +216,7 @@ export function TabNavItem(
     return sessionTabTitle(session ? session.title : props.fallbackTitle, language.t("session.tab.session"))
   })
 
-  const projectName = createMemo(() => {
+  const zoneName = createMemo(() => {
     const session = props.session
 
     if (!session) return
@@ -691,7 +691,7 @@ export function TabNavItem(
           setPopoverOpen(value)
         }}
         data={{
-          projectName: projectName(),
+          zoneName: zoneName(),
           title: props.session?.title,
           path: previewPath(),
           serverName: serverLabel(),

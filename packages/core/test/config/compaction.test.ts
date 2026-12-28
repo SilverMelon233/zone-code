@@ -16,7 +16,6 @@ import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
 import { Session } from "@zonecode/core/session"
 import { Agent } from "@zonecode/core/agent"
 import { Location } from "@zonecode/core/location"
-import { Project } from "@zonecode/core/project"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { ConfigObservers } from "@zonecode/core/config/plugin/observers"
 import { ConfigCompaction } from "@zonecode/schema/config/compaction"
@@ -193,7 +192,6 @@ describe("ConfigObservers.compaction", () => {
 
 const session = Session.Info.make({
   id: Session.ID.make("ses_compaction_config"),
-  projectID: Project.ID.global,
   cost: Money.USD.zero,
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
   time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },

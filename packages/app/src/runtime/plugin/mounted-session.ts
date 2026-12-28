@@ -317,20 +317,17 @@ export function createMountedSession(session: SessionModel) {
     const zone = input.zone
     const info = () => server.ctx.data.session.get(id)
 
-    // Global sync adds the worktrees found on disk. Raw metadata stands in until global sync lists the project.
     const project = createMemo(() => {
       const value = info()
 
       return (value && server.ctx.projects.forSession(value)) || sessionProject(server.ctx.data, value, directory)
     })
 
-    // Only a project opened at this exact directory; a session in a project subfolder has none.
+    // Only a zone opened at this exact directory; a session in a zone subfolder has none.
     const listedProject = createMemo(() => {
       const key = pathKey(directory)
 
-      return server.ctx.projects
-        .list()
-        .find((item) => pathKey(item.worktree) === key || item.sandboxes?.some((sandbox) => pathKey(sandbox) === key))
+      return server.ctx.projects.list().find((item) => pathKey(item.worktree) === key)
     })
 
     const local = createMemo(() => !sessionInWorkspace(server.ctx.sync.data.project, info(), directory))

@@ -5,7 +5,6 @@ import { ConfigPolicy } from "@zonecode/schema/config/policy"
 import { Permission } from "@zonecode/core/permission"
 import { Config } from "@zonecode/core/config"
 import { Location } from "@zonecode/core/location"
-import { Project } from "@zonecode/core/project"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Environment, makeMemoryDriver } from "@zonecode/core/environment/index"
 import { Integration } from "@zonecode/core/integration"
@@ -170,11 +169,6 @@ describe("ConfigPolicyPlugin.Plugin", () => {
           Location.Info.make({
             zone: "test",
             directory: AbsolutePath.make("/workspace"),
-            project: {
-              id: Project.ID.global,
-              directory: AbsolutePath.make("/workspace"),
-              canonical: AbsolutePath.make("/workspace"),
-            },
           }),
         ),
       )

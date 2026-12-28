@@ -217,7 +217,7 @@ describe("Shell unified lifecycle and remote output capture", () => {
         })
 
         // Off-Location remote output path is project-scoped under /tmp when home is absent and prefixed with target ID.
-        const expectedPath = `/tmp/zonecode-shell-${loc.project.id}/${info.id}.out`
+        const expectedPath = `/tmp/zonecode-shell-${loc.zone}/${info.id}.out`
         expect(info.file).toBe(EnvironmentPath.format(env.id, expectedPath))
         const parsed = EnvironmentPath.parse(info.file)
         expect(parsed).toEqual({ environment: env.id, path: expectedPath })
@@ -385,19 +385,19 @@ describe("Shell unified lifecycle and remote output capture", () => {
         const posixCwd = yield* shell.create({ command: "echo posix", cwd: "/repo", environment: env })
         expect(EnvironmentPath.parse(posixCwd.file)).toEqual({
           environment: env.id,
-          path: `C:\\zonecode-shell-${loc.project.id}\\${posixCwd.id}.out`,
+          path: `C:\\zonecode-shell-${loc.zone}\\${posixCwd.id}.out`,
         })
 
         const driveRelative = yield* shell.create({ command: "echo rel", cwd: "C:sub", environment: env })
         expect(EnvironmentPath.parse(driveRelative.file)).toEqual({
           environment: env.id,
-          path: `C:\\zonecode-shell-${loc.project.id}\\${driveRelative.id}.out`,
+          path: `C:\\zonecode-shell-${loc.zone}\\${driveRelative.id}.out`,
         })
 
         const driveRoot = yield* shell.create({ command: "echo d", cwd: "D:\\work", environment: env })
         expect(EnvironmentPath.parse(driveRoot.file)).toEqual({
           environment: env.id,
-          path: `D:\\zonecode-shell-${loc.project.id}\\${driveRoot.id}.out`,
+          path: `D:\\zonecode-shell-${loc.zone}\\${driveRoot.id}.out`,
         })
       }).pipe(Effect.provide(shellLayer()))
     }),
@@ -417,7 +417,7 @@ describe("Shell unified lifecycle and remote output capture", () => {
         const access = yield* FileAccess.Service
         const info = yield* shell.create({ command: "seq 2050", cwd: "/workspace" })
         // Same environment as the sandboxed Location: plain POSIX path (no wrk_...: prefix).
-        expect(info.file).toBe(`/tmp/zonecode-shell-${loc.project.id}/${info.id}.out`)
+        expect(info.file).toBe(`/tmp/zonecode-shell-${loc.zone}/${info.id}.out`)
         const res = yield* shell.result(info)
         expect(res.capture?.truncated).toBe(true)
 
@@ -1180,7 +1180,7 @@ describe("Shell worker-owned remote output files", () => {
         const loc = yield* Location.Service
         const info = yield* shell.create({ command: "build", cwd: "/work", environment: machine.environment })
 
-        const expectedPath = `/tmp/zonecode-shell-${loc.project.id}/${info.id}.out`
+        const expectedPath = `/tmp/zonecode-shell-${loc.zone}/${info.id}.out`
         expect(EnvironmentPath.parse(info.file)).toEqual({ environment: machine.environment.id, path: expectedPath })
         expect(worker.runs[0]?.outputFile).toBe(expectedPath)
         yield* worker.runs[0]!.exit(0)

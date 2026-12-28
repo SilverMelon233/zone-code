@@ -117,7 +117,7 @@ export function createHomeSessionSearchController(
     const records = sessions.data
       // Reading a pending query's data suspends, which remounts Home and clears what was typed.
       .searchRecords(remote.isPending ? [] : (remote.data?.() ?? []), archived())
-      .filter((record) => `${sessionLabel(record.session)} ${record.projectName}`.toLowerCase().includes(value))
+      .filter((record) => `${sessionLabel(record.session)} ${record.zoneName}`.toLowerCase().includes(value))
 
     const exact = selectSearchExact(searchState())
 

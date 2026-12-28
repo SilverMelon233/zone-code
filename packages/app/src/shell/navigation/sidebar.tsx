@@ -103,11 +103,11 @@ export function NavigationSessions(props: {
   const source = props.navigation.source
   const entryOf = props.navigation.entryOf
 
-  const projectOf = (server: ServerConnection.Key, projectID: string) =>
+  const projectOf = (server: ServerConnection.Key, zoneID: string) =>
     global
       .serverCtx(server)
       ?.projects.list()
-      .find((project) => project.id === projectID)
+      .find((project) => project.id === zoneID)
 
   const [state, setState] = persisted(Persist.window("navigation.sessions"), SessionsViewSchema, {
     collapsed: {},
@@ -306,13 +306,13 @@ export function NavigationSessions(props: {
       onRenameGroup={(id, name) => props.groups.rename(id, name)}
       onRecolorGroup={(id, color) => props.groups.recolor(id, color)}
       onUngroup={(id) => props.groups.ungroup(id)}
-      onEditProject={(server, projectID) => {
-        const project = projectOf(server, projectID)
+      onEditProject={(server, zoneID) => {
+        const project = projectOf(server, zoneID)
 
         if (project) settingsSurface.openProject({ server, project: project.worktree })
       }}
-      onCloseProject={(server, projectID) => {
-        const project = projectOf(server, projectID)
+      onCloseProject={(server, zoneID) => {
+        const project = projectOf(server, zoneID)
 
         if (project) projectActions.closeProject(server, project)
       }}

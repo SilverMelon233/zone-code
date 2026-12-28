@@ -2,9 +2,8 @@ export * as SessionInbox from "./session-inbox.js"
 
 import { Schema } from "effect"
 import { Location } from "./location.js"
-import { Project } from "./project.js"
 import { Attachment, Prompt } from "./prompt.js"
-import { DateTimeUtcFromMillis, optional, RelativePath } from "./schema.js"
+import { DateTimeUtcFromMillis, optional } from "./schema.js"
 import { SessionID } from "./session-id.js"
 import { SessionMessage } from "./session-message.js"
 
@@ -41,8 +40,6 @@ export const CompactionPayload = Schema.Struct({}).annotate({ identifier: "Sessi
 export interface MovePayload extends Schema.Schema.Type<typeof MovePayload> {}
 export const MovePayload = Schema.Struct({
   zone: Location.Ref,
-  projectID: Project.ID,
-  subpath: RelativePath.pipe(optional),
 }).annotate({ identifier: "Session.Inbox.MovePayload" })
 
 const UserItem = Schema.Struct({ type: Schema.tag("user"), payload: UserPayload, delivery: Delivery })

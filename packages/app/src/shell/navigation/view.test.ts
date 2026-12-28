@@ -32,7 +32,7 @@ const session = (id: string, patch: Partial<NavSession> = {}): NavSession => ({
   id,
   server: LOCAL,
   title: id,
-  projectID: "app",
+  zoneID: "app",
   zone: "app",
   directory: "/repo/app",
   worktree: undefined,
@@ -49,7 +49,7 @@ const draft = (id: string, patch: Partial<NavDraft> = {}): NavDraft => ({
   key: draftKey(id),
   draftID: id,
   server: LOCAL,
-  projectID: "app",
+  zoneID: "app",
   zone: "app",
   directory: "/repo/app",
   preview: `draft ${id}`,
@@ -61,9 +61,9 @@ const draft = (id: string, patch: Partial<NavDraft> = {}): NavDraft => ({
 const SESSIONS = [
   ...Array.from({ length: 20 }, (_, index) => session(`app-${index}`, { activity: NOW - (index + 1) * minute })),
   ...Array.from({ length: 8 }, (_, index) =>
-    session(`web-${index}`, { server: REMOTE, projectID: "web", activity: NOW - (index + 1) * 2 * minute }),
+    session(`web-${index}`, { server: REMOTE, zoneID: "web", activity: NOW - (index + 1) * 2 * minute }),
   ),
-  session("loose", { projectID: undefined, activity: NOW - 10 * day }),
+  session("loose", { zoneID: undefined, activity: NOW - 10 * day }),
 ]
 
 const input = (patch: Partial<ViewInput> = {}): ViewInput => ({
@@ -167,7 +167,7 @@ describe("navigationView", () => {
   test("projects list only their sessions inside Show, with no Show more", () => {
     const sessions = replace(session("app-19", { activity: NOW - 8 * day }))
 
-    const app = section(view({ sessions }, { groupBy: "project", show: "week" }).sections, `project:${key("app")}`)
+    const app = section(view({ sessions }, { groupBy: "zone", show: "week" }).sections, `zone:${key("app")}`)
 
     expect(app?.rows).toHaveLength(19)
     expect(keys(app)).not.toContain(key("app-19"))
@@ -177,38 +177,38 @@ describe("navigationView", () => {
   test("a project or server with nothing inside Show drops out, unless every one would", () => {
     const old = (id: string, patch: Partial<NavSession> = {}) => session(id, { activity: NOW - 30 * day, ...patch })
 
-    const sessions = [session("app-0"), old("web-0", { server: REMOTE, projectID: "web" })]
+    const sessions = [session("app-0"), old("web-0", { server: REMOTE, zoneID: "web" })]
 
     const ids = (groupBy: NavigationSettings["groupBy"], list = sessions) =>
       view({ sessions: list }, { groupBy, show: "week" }).sections.map((item) => item.id)
 
-    expect(ids("project")).toEqual([`project:${key("app")}`])
+    expect(ids("zone")).toEqual([`zone:${key("app")}`])
     expect(ids("server")).toEqual([`server:${LOCAL}`])
 
-    const stale = view({ sessions: [old("app-0")] }, { groupBy: "project", show: "week" }).sections
+    const stale = view({ sessions: [old("app-0")] }, { groupBy: "zone", show: "week" }).sections
 
-    expect(stale.map((item) => item.id)).toEqual([`project:${key("app")}`])
+    expect(stale.map((item) => item.id)).toEqual([`zone:${key("app")}`])
     expect(stale[0]?.more).toBe(1)
   })
 
   test("projects all stay with Show more when none has a recent session, even beside a pinned or running one", () => {
     const sessions = [
       session("app-0", { activity: NOW - 30 * day }),
-      session("web-0", { server: REMOTE, projectID: "web", activity: NOW - 30 * day }),
-      session("pinned", { projectID: "other", activity: NOW - 30 * day }),
-      session("runs", { projectID: "other", status: "working", activity: NOW - 30 * day }),
+      session("web-0", { server: REMOTE, zoneID: "web", activity: NOW - 30 * day }),
+      session("pinned", { zoneID: "other", activity: NOW - 30 * day }),
+      session("runs", { zoneID: "other", status: "working", activity: NOW - 30 * day }),
     ]
 
     const result = view(
       { sessions, pins: [key("pinned")] },
-      { groupBy: "project", show: "week", runningAtBottom: true },
+      { groupBy: "zone", show: "week", runningAtBottom: true },
     ).sections
 
-    const projects = result.filter((item) => item.heading?.type === "project")
+    const projects = result.filter((item) => item.heading?.type === "zone")
 
-    expect(projects.map((item) => item.id)).toContain(`project:${key("app")}`)
-    expect(projects.map((item) => item.id)).toContain(`project:${key("web", REMOTE)}`)
-    expect(projects.find((item) => item.id === `project:${key("app")}`)?.more).toBe(1)
+    expect(projects.map((item) => item.id)).toContain(`zone:${key("app")}`)
+    expect(projects.map((item) => item.id)).toContain(`zone:${key("web", REMOTE)}`)
+    expect(projects.find((item) => item.id === `zone:${key("app")}`)?.more).toBe(1)
   })
 
   test("the selected session, sessions that need you and running ones show past the window", () => {
@@ -297,7 +297,7 @@ describe("navigationView", () => {
 
     expect(result.sections.map((item) => item.id).slice(0, 3)).toEqual(["group:release", "group:empty", "main"])
     expect(keys(section(result.sections, "group:release"))).toEqual([key("app-1"), key("app-2"), key("app-3")])
-    expect(view({ groups }, { groupBy: "project", show: "all" }).sections[0]?.id).toBe("group:release")
+    expect(view({ groups }, { groupBy: "zone", show: "all" }).sections[0]?.id).toBe("group:release")
     expect(section(result.sections, "group:empty")?.rows).toEqual([])
     expect(section(result.sections, "group:release")?.rows[0]).toMatchObject({ group: { id: "release" } })
     expect(keys(section(result.sections, "main"))).not.toContain(key("app-3"))
@@ -543,18 +543,18 @@ describe("navigationView", () => {
   test("a collapsed section keeps its selected row and marks what it hides", () => {
     const sessions = replace(
       session("app-3", { status: "unread" }),
-      session("web-2", { server: REMOTE, projectID: "web", status: "question", requestSince: NOW - minute }),
+      session("web-2", { server: REMOTE, zoneID: "web", status: "question", requestSince: NOW - minute }),
     )
 
-    const collapsed = { [`project:${key("app")}`]: true, [`project:${key("web", REMOTE)}`]: true }
+    const collapsed = { [`zone:${key("app")}`]: true, [`zone:${key("web", REMOTE)}`]: true }
 
-    const result = view({ sessions, selected: key("app-8"), view: { collapsed, expanded: {} } }, { groupBy: "project" })
+    const result = view({ sessions, selected: key("app-8"), view: { collapsed, expanded: {} } }, { groupBy: "zone" })
 
-    const app = section(result.sections, `project:${key("app")}`)
+    const app = section(result.sections, `zone:${key("app")}`)
 
     expect(app).toMatchObject({ collapsed: true, collapsible: true, more: 0, hiddenMark: "unread" })
     expect(keys(app)).toEqual([key("app-8")])
-    expect(section(result.sections, `project:${key("web", REMOTE)}`)?.hiddenMark).toBe("attention")
+    expect(section(result.sections, `zone:${key("web", REMOTE)}`)?.hiddenMark).toBe("attention")
   })
 
   test("empty when there is no session or draft", () => {

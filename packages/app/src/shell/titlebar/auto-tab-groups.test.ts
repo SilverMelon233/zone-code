@@ -7,20 +7,20 @@ const A = ServerConnection.Key.make("http://127.0.0.1:4096")
 
 const B = ServerConnection.Key.make("http://127.0.0.1:4097")
 
-const item = (server: ServerConnection.Key, id: string, project: string | undefined): AutoTabGroupItem => ({
+const item = (server: ServerConnection.Key, id: string, zone: string | undefined): AutoTabGroupItem => ({
   tab: { type: "session", server, sessionId: id },
   server,
-  project,
+  zone,
 })
 
 const ids = (tabs: Tab[]) => tabs.map((tab) => (tab.type === "session" ? tab.sessionId : tab.draftID))
 
 const group = (
   items: AutoTabGroupItem[],
-  options: { grouping?: "project" | "server"; collapsed?: string[]; current?: Tab } = {},
+  options: { grouping?: "zone" | "server"; collapsed?: string[]; current?: Tab } = {},
 ) =>
   autoTabGroups({
-    grouping: options.grouping ?? "project",
+    grouping: options.grouping ?? "zone",
     servers: 2,
     items,
     collapsed: Object.fromEntries((options.collapsed ?? []).map((key) => [key, true])),
@@ -30,9 +30,9 @@ const group = (
 test("groups follow their first tab, and tabs with no project come last", () => {
   const groups = group([item(A, "1", undefined), item(A, "2", "web"), item(A, "3", "api"), item(A, "4", "web")])
 
-  expect(groups?.map((value) => [value.kind, value.project, ids(value.tabs)])).toEqual([
-    ["project", "web", ["2", "4"]],
-    ["project", "api", ["3"]],
+  expect(groups?.map((value) => [value.kind, value.zone, ids(value.tabs)])).toEqual([
+    ["zone", "web", ["2", "4"]],
+    ["zone", "api", ["3"]],
     ["other", undefined, ["1"]],
   ])
 })
@@ -40,7 +40,7 @@ test("groups follow their first tab, and tabs with no project come last", () => 
 test("the same project on two servers is two groups that both say so", () => {
   const groups = group([item(A, "1", "web"), item(B, "2", "web"), item(A, "3", "api")])
 
-  expect(groups?.map((value) => [value.server, value.project, value.spansServers])).toEqual([
+  expect(groups?.map((value) => [value.server, value.zone, value.spansServers])).toEqual([
     [A, "web", true],
     [B, "web", true],
     [A, "api", false],

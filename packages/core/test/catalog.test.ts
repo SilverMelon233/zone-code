@@ -11,11 +11,9 @@ import { Location } from "@zonecode/core/location"
 import { Model } from "@zonecode/core/model"
 import { ModelResolver } from "@zonecode/core/model-resolver"
 import { Provider } from "@zonecode/core/provider"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { State } from "@zonecode/core/state"
 import { SessionTable } from "@zonecode/core/session/sql"
-import { Project } from "@zonecode/schema/project"
 import { Session } from "@zonecode/schema/session"
 import { Money } from "@zonecode/schema/money"
 import { withEnv } from "./fixture/env"
@@ -774,18 +772,12 @@ describe("Provider and Model", () => {
           }),
         )
       })
-      const projectID = Project.ID.make("default-model-project")
-      yield* db
-        .insert(ProjectTable)
-        .values({ id: projectID, worktree: AbsolutePath.make("/default-model"), name: "default-model", sandboxes: [] })
-        .run()
-        .pipe(Effect.orDie)
       const session = (id: string, time: number, model: string, parent?: string) =>
         db
           .insert(SessionTable)
           .values({
             id: Session.ID.make(id),
-            project_id: projectID,
+            
             parent_id: parent === undefined ? undefined : Session.ID.make(parent),
             slug: id,
             directory: "/default-model",

@@ -6,8 +6,6 @@ import { TestClock } from "effect/testing"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Database } from "@zonecode/core/database/database"
-import { Project } from "@zonecode/core/project"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
 import { SessionSearchBuild } from "@zonecode/core/session/search-build"
@@ -24,15 +22,10 @@ const directory = AbsolutePath.make("/project")
 
 const setup = Effect.gen(function* () {
   const db = (yield* Database.Service).db
-  yield* db
-    .insert(ProjectTable)
-    .values({ id: Project.ID.global, worktree: directory, sandboxes: [] })
-    .run()
-    .pipe(Effect.orDie)
   const insert = (id: string, title: string) =>
     db
       .insert(SessionTable)
-      .values({ id: Session.ID.make(id), project_id: Project.ID.global, slug: id, directory, title, version: "test" })
+      .values({ id: Session.ID.make(id),  slug: id, directory, title, version: "test" })
       .run()
       .pipe(Effect.orDie)
   yield* Effect.forEach(["ses_a", "ses_b", "ses_c"], (id) => insert(id, `Existing walrus ${id}`))
@@ -176,15 +169,10 @@ describe("SessionSearchBuild", () => {
       const build = Context.get(ctx, SessionSearchBuild.Service)
       yield* db.run("PRAGMA busy_timeout = 1")
       yield* db
-        .insert(ProjectTable)
-        .values({ id: Project.ID.global, worktree: directory, sandboxes: [] })
-        .run()
-        .pipe(Effect.orDie)
-      yield* db
         .insert(SessionTable)
         .values({
           id: Session.ID.make("ses_a"),
-          project_id: Project.ID.global,
+          
           slug: "ses_a",
           directory,
           title: "Locked walrus",

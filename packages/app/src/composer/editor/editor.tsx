@@ -93,7 +93,7 @@ const COMPOSER_SUGGESTION_CONTEXT_RESERVE = 80
 export type ComposerSecretItem = {
   readonly name: string
   readonly scope: "global" | "project"
-  readonly projectID?: string
+  readonly zoneID?: string
 }
 
 export type ComposerEditorProps = {

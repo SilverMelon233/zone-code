@@ -40,7 +40,7 @@ it.live("lists background jobs by session, kind, and descendants until completio
       {
         app: { version: "test" },
         database: { path: path.join(dir, "zonecode.db") },
-        config: { directory: global, project: false, claude: false },
+        config: { directory: global, location: false, claude: false },
         models: { fetch: false },
         fs: { filewatcher: false },
       },
@@ -207,7 +207,7 @@ it.live("cancels background jobs quietly when asked, and emits a cancelled notic
       {
         app: { version: "test" },
         database: { path: path.join(dir, "zonecode.db") },
-        config: { directory: global, project: false, claude: false },
+        config: { directory: global, location: false, claude: false },
         models: { fetch: false },
         fs: { filewatcher: false },
       },

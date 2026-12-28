@@ -5,15 +5,13 @@ import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { FSUtil } from "@zonecode/util/fs-util"
 import { Global } from "@zonecode/util/global"
 import { Cause, Context, Effect, Layer, Schema } from "effect"
-import path from "path"
 import { Bus } from "../bus.js"
 import { Database } from "../database/database.js"
 import { FileAccess } from "../file-access.js"
 import { Instance } from "../instance/service.js"
 import { Location } from "../location.js"
 import { LocationServiceMap } from "../location-service-map.js"
-import { Project } from "../project.js"
-import { AbsolutePath, RelativePath } from "../schema.js"
+import { AbsolutePath } from "../schema.js"
 import { NotFoundError } from "./error.js"
 import { SessionEvent } from "./event.js"
 import { SessionExecution } from "./execution.js"
@@ -58,7 +56,6 @@ const layer = Layer.effect(
   Effect.gen(function* () {
     const fs = yield* FSUtil.Service
     const global = yield* Global.Service
-    const projects = yield* Project.Service
     const locations = yield* LocationServiceMap.Service
     const store = yield* SessionStore.Service
     const execution = yield* SessionExecution.Service
@@ -93,13 +90,9 @@ const layer = Layer.effect(
       const info = yield* fs.stat(requested).pipe(Effect.orElseSucceed(() => undefined))
       if (!info) return yield* new DestinationNotFoundError({ directory: requested })
       if (info.type !== "Directory") return yield* new DestinationNotDirectoryError({ directory: requested })
-      // Symlinks are resolved like the project directory's, so the subpath stays inside the project.
       const directory = AbsolutePath.make(yield* fs.resolve(requested))
-      const project = yield* projects.resolve(directory)
       const destination: SessionInbox.MovePayload = {
         zone: Location.Ref.make({ directory, zone }),
-        projectID: project.id,
-        subpath: RelativePath.make(path.relative(project.directory, directory).replaceAll("\\", "/")),
       }
       yield* locations.contextEffect(destination.zone).pipe(
         Effect.scoped,
@@ -208,7 +201,6 @@ export const node = makeGlobalNode({
   deps: [
     FSUtil.node,
     Global.node,
-    Project.node,
     LocationServiceMap.node,
     SessionStore.node,
     SessionExecution.node,

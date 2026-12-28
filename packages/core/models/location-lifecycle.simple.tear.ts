@@ -16,7 +16,6 @@ import { LocationServiceMap } from "@zonecode/core/location-services"
 import { Permission } from "@zonecode/core/permission"
 import { PermissionSaved } from "@zonecode/core/permission/saved"
 import { PluginSupervisor } from "@zonecode/core/plugin/supervisor"
-import { ProjectTable } from "@zonecode/core/project/sql"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { SessionExecution } from "@zonecode/core/session/execution"
 import { SessionSchema } from "@zonecode/core/session/schema"
@@ -150,7 +149,7 @@ export function buildLocationLayer(
       ...baseReplacements(ctx),
       offlineModels,
       Config.node.replace(Config.testLayer()),
-      InstructionDiscovery.node.replace(InstructionDiscovery.configured({ project: false, global: false })),
+      InstructionDiscovery.node.replace(InstructionDiscovery.configured({ location: false, global: false })),
       PluginSupervisor.node.replace(Layer.empty),
       ...extraReplacements,
     ],
@@ -242,16 +241,9 @@ export async function locationLifecycleAct(
           const loc = yield* Location.Service
           const agents = yield* Agent.Service
           yield* db
-            .insert(ProjectTable)
-            .values({ id: loc.project.id, worktree: loc.project.directory, sandboxes: [] })
-            .onConflictDoNothing()
-            .run()
-            .pipe(Effect.orDie)
-          yield* db
             .insert(SessionTable)
             .values({
               id: LOC_SESSION,
-              project_id: loc.project.id,
               slug: "loc-s",
               directory: loc.directory,
               title: "Loc",

@@ -4,7 +4,6 @@ import { Location } from "@zonecode/core/location"
 import { Plugin } from "@zonecode/core/plugin"
 import { PluginHooks } from "@zonecode/core/plugin/hooks"
 import { PluginHost } from "@zonecode/core/plugin/host"
-import { Project } from "@zonecode/core/project"
 import { Provider } from "@zonecode/core/provider"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Session } from "@zonecode/core/session"
@@ -158,11 +157,6 @@ const confined = testEffect(
         Location.Service.of({
           zone: "confined",
           directory: confinedDirectory,
-          project: {
-            id: Project.ID.global,
-            directory: confinedDirectory,
-            canonical: confinedDirectory,
-          },
         }),
       ),
     ),
