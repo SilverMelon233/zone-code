@@ -18,6 +18,7 @@ import { SessionEvent } from "@zonecode/schema/session-event"
 import { SessionLegacy } from "@zonecode/schema/session-legacy"
 import { SessionID } from "@zonecode/schema/session-id"
 import { AbsolutePath } from "@zonecode/schema/schema"
+import { ZoneDaemon } from "./zone/client.js"
 
 export type Subscriber<D extends Event.Definition = Event.Definition> = (event: Event.Payload<D>) => Effect.Effect<void>
 export type Unsubscribe = Effect.Effect<void>
@@ -281,7 +282,7 @@ export function configured(options?: Options) {
               ref = row
                 ? {
                     directory: AbsolutePath.make(row.directory),
-                    zone: row.workspaceID?.startsWith("zone:") ? row.workspaceID.slice(5) : (row.workspaceID ?? ""),
+                    zone: ZoneDaemon.zoneNameOfWorkspace(row.workspaceID),
                   }
                 : undefined
               updates.set(owner, ref)

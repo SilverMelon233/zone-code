@@ -48,6 +48,12 @@ export const zoneOfWorkspace = (workspaceID: string): string | undefined => {
 
 export const workspaceOfZone = (zone: string): string => `${ZONE_WORKSPACE_PREFIX}${zone}`
 
+/** Zone name from a stored workspace id, accepting both the current `zone:<name>` and legacy `wrk_zone_<name>` forms. */
+export const zoneNameOfWorkspace = (workspaceID: string | null | undefined): string => {
+  if (!workspaceID) return ""
+  return zoneOfWorkspace(workspaceID) ?? workspaceID
+}
+
 export interface ZoneDaemonConfig {
   readonly url?: string
   readonly token?: string

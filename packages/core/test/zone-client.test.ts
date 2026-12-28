@@ -9,6 +9,9 @@ describe("zone-daemon client", () => {
     expect(ZoneDaemon.zoneOfWorkspace("wrk_zone_web")).toBe("web")
     expect(ZoneDaemon.zoneOfWorkspace("wrk_other")).toBeUndefined()
     expect(ZoneDaemon.zoneOfWorkspace("wrk_zone_")).toBeUndefined()
+    expect(ZoneDaemon.zoneNameOfWorkspace("wrk_zone_selftest")).toBe("selftest")
+    expect(ZoneDaemon.zoneNameOfWorkspace("zone:selftest")).toBe("selftest")
+    expect(ZoneDaemon.zoneNameOfWorkspace(null)).toBe("")
   })
 
   test("maps zone names back to workspace IDs", () => {

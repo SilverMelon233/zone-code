@@ -28,6 +28,7 @@ import type { TokenUsage } from "@zonecode/schema/token-usage"
 import type { SessionSchema } from "./schema.js"
 import { SessionHistory } from "./history.js"
 import { AbsolutePath, RelativePath } from "../schema.js"
+import { ZoneDaemon } from "../zone/client.js"
 
 type DatabaseService = Database.Interface["db"]
 type MessageEvent = Exclude<
@@ -359,7 +360,7 @@ function run(db: DatabaseService, event: MessageEvent) {
                 ? {
                     zone: {
                       directory: AbsolutePath.make(row.directory),
-                      zone: row.workspaceID?.startsWith("zone:") ? row.workspaceID.slice(5) : (row.workspaceID ?? ""),
+                      zone: ZoneDaemon.zoneNameOfWorkspace(row.workspaceID),
                     },
                     projectID: row.projectID,
                     subpath: row.subpath === null ? undefined : RelativePath.make(row.subpath),

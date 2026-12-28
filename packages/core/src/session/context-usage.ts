@@ -42,6 +42,7 @@ import { InstructionBlobTable, InstructionStateTable, SessionTable } from "./sql
 import { SessionMessageTable } from "./message-table.js"
 import { SessionStored } from "./stored.js"
 import { SessionSystemPrompt } from "./system-prompt.js"
+import { ZoneDaemon } from "../zone/client.js"
 
 type Db = Database.Interface["db"]
 type RawDraft = Omit<SCU.RawPart, "index" | "offsetTokens">
@@ -874,7 +875,7 @@ const loadAndPrepare = Effect.fnUntraced(function* (sessionID: SessionSchema.ID,
     sessionID,
     model,
     header.directory,
-    header.zone ?? undefined,
+    header.zone ? ZoneDaemon.zoneNameOfWorkspace(header.zone) : undefined,
     rawValues,
     includeText,
     paths,

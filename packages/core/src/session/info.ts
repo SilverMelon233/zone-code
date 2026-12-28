@@ -7,6 +7,7 @@ import { SessionSchema } from "./schema.js"
 import type { SessionTable } from "./sql.js"
 import { PersistedRevert } from "@zonecode/schema/session-revert"
 import { Money } from "@zonecode/schema/money"
+import { ZoneDaemon } from "../zone/client.js"
 
 const decodeRevert = Schema.decodeUnknownSync(PersistedRevert)
 
@@ -43,7 +44,7 @@ export function fromRow(row: typeof SessionTable.$inferSelect): SessionSchema.In
     },
     zone: {
       directory: AbsolutePath.make(row.directory),
-      zone: row.workspace_id?.startsWith("zone:") ? row.workspace_id.slice(5) : (row.workspace_id ?? ""),
+      zone: ZoneDaemon.zoneNameOfWorkspace(row.workspace_id),
     },
     subpath: row.path ? RelativePath.make(row.path) : undefined,
     metadata: SessionCwdStore.readStored(row.metadata).metadata,
