@@ -191,9 +191,9 @@ export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
       ).pipe(Layer.provideMerge(NodeHttpServer.layerHttpServices)),
       applicationScope,
     )
-    if (lifecycle) {
-      yield* installRestartContinuity(context).pipe(Effect.provideService(Scope.Scope, applicationScope))
-    }
+    // Restart continuity is part of every server boot, managed or standalone (`zonecode serve`):
+    // turns interrupted by shutdown or a crash keep their durable claim and resume on the next boot.
+    yield* installRestartContinuity(context).pipe(Effect.provideService(Scope.Scope, applicationScope))
     // Likewise the one-time session search build, once a location has sqlite_fts on.
     yield* Effect.forkIn(Context.get(context, SessionSearchBuild.Service).run, applicationScope)
     yield* Ref.set(machinesFlag, yield* machinesEnabled.pipe(Effect.provide(context)))
