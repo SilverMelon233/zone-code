@@ -346,6 +346,27 @@ const layer = Layer.unwrap(
               output: Schema.Struct({}),
               execute: () => Effect.succeed({ output: {} }),
             },
+            progress: {
+              name: "progress",
+              description: "Update progress",
+              input: Schema.Struct({
+                objective: Schema.String,
+                goal: Schema.String,
+                items: Schema.Array(
+                  Schema.Struct({
+                    id: Schema.String,
+                    content: Schema.String,
+                    status: Schema.Literals(["pending", "in_progress", "completed", "blocked", "cancelled"]),
+                    note: Schema.optional(Schema.String),
+                  }),
+                ),
+                next: Schema.Array(Schema.String),
+                blockers: Schema.Array(Schema.String),
+                decisions: Schema.Array(Schema.String),
+              }),
+              output: Schema.Struct({}),
+              execute: () => Effect.succeed({ output: {}, content: "Progress updated" }),
+            },
           },
           { },
         ),
@@ -814,6 +835,13 @@ const setupOverflowRecovery = Effect.fnUntraced(function* (s: Scenario) {
   s.requests.length = 0
 })
 
+const progressEmpty = [
+  '<context key="progress">',
+  'No progress has been recorded yet for this session.',
+  'In Build mode, use the `progress` tool to record your objective, goal, the full list of work items with their status, next steps, blockers and decisions.',
+  '</context>',
+].join("\n")
+const withProgress = (context: string) => [context, progressEmpty].join("\n\n")
 const messageTexts = (request: LLMRequest, role: "user" | "system") =>
   request.messages.flatMap((message) =>
     message.role === role ? message.content.flatMap((content) => (content.type === "text" ? [content.text] : [])) : [],
@@ -1659,7 +1687,7 @@ describe("SessionRunnerLLM", () => {
 
     expect(s.requests).toHaveLength(1)
     expect(s.requests[0]?.model).toBe(model)
-    expect(s.requests[0]?.tools.map((tool) => tool.name)).toEqual(["defect", "echo", "storefail"])
+    expect(s.requests[0]?.tools.map((tool) => tool.name)).toEqual(["defect", "echo", "progress", "storefail"])
     expect(s.requests[0]?.messages.map((message) => ({ role: message.role, content: message.content }))).toEqual([
       { role: "user", content: [{ type: "text", text: "First" }] },
       { role: "user", content: [{ type: "text", text: "Second" }] },
@@ -1965,7 +1993,7 @@ describe("SessionRunnerLLM", () => {
       const continued = s.requests.at(-1)
       if (!continued) throw new Error("Expected continuation request")
       expect(continued.messages[0]).toEqual(replacement[0])
-      expect(continued.system.map((part) => part.text)).toContain("Checkpoint instructions")
+      expect(continued.system.map((part) => part.text).join("\n")).toContain("Checkpoint instructions")
       expect(systemTexts(continued)).toEqual(["Newest instructions"])
 
       const forked = yield* s.session.fork({ sessionID, before: after.id })
@@ -1973,7 +2001,7 @@ describe("SessionRunnerLLM", () => {
       yield* s.session.resume(forked.id)
       expect(s.requests.at(-1)?.messages[0]).toEqual(replacement[0])
       // The fork keeps the parent's baseline and the copied update, as the parent's request had them.
-      expect(s.requests.at(-1)?.system.map((part) => part.text)).toContain("Checkpoint instructions")
+      expect(s.requests.at(-1)?.system.map((part) => part.text).join("\n")).toContain("Checkpoint instructions")
       expect(s.requests.at(-1)?.messages.filter((message) => message.role === "system")).toEqual([
         Message.system("Newest instructions"),
       ])
@@ -2137,7 +2165,7 @@ describe("SessionRunnerLLM", () => {
     const forked = yield* s.session.fork({ sessionID, before: second.id })
     yield* s.session.prompt({ sessionID: forked.id, text: "Forked", resume: false })
     yield* s.session.resume(forked.id)
-    expect(s.requests.at(-1)?.system.map((part) => part.text)).toEqual([defaultSystem, fakeIdentity, "Latest context"])
+    expect(s.requests.at(-1)?.system.map((part) => part.text)).toEqual([defaultSystem, fakeIdentity, withProgress("Latest context")])
     expect(systemTexts(s.requests.at(-1)!)).toEqual([])
   })
 
@@ -2174,7 +2202,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.resume
 
     expect(s.requests).toHaveLength(1)
-    expect(s.requests[0]?.system.map((part) => part.text)).toEqual([defaultSystem, fakeIdentity, "Initial context"])
+    expect(s.requests[0]?.system.map((part) => part.text)).toEqual([defaultSystem, fakeIdentity, withProgress("Initial context")])
     expect(messageRoles(s.requests[0])).toEqual(["user", "user"])
     // The projected row is authoritative: a missing row admits a fresh baseline
     // instead of rebuilding from durable events.
@@ -2217,8 +2245,8 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests[0].messages).toHaveLength(1)
     expect(s.requests[1].messages.slice(0, 1)).toEqual([...s.requests[0].messages])
     expect(s.requests.map((request) => request.system.map((part) => part.text))).toEqual([
-      [defaultSystem, fakeIdentity, "Initial context"],
-      [defaultSystem, fakeIdentity, "Initial context"],
+      [defaultSystem, fakeIdentity, withProgress("Initial context")],
+      [defaultSystem, fakeIdentity, withProgress("Initial context")],
     ])
     expect(messageRoles(s.requests[1])).toEqual(["user", "system", "user"])
     expect(s.requests[1]?.messages.at(1)?.content).toEqual([Expected.text("Changed context")])
@@ -2254,7 +2282,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.runPrompt("Second")
     const third = yield* s.runPrompt("Third")
     const before = s.requests.at(-1)?.system.map((part) => part.text)
-    expect(before).toEqual([defaultSystem, fakeIdentity, "Initial context"])
+    expect(before).toEqual([defaultSystem, fakeIdentity, withProgress("Initial context")])
 
     yield* s.bus.publish(SessionEvent.RevertEvent.Committed, { sessionID, to: third.id })
     yield* s.runPrompt("Fourth")
@@ -2279,7 +2307,7 @@ describe("SessionRunnerLLM", () => {
       expect(s.requests.at(-1)?.system.map((part) => part.text)).toEqual([
         defaultSystem,
         fakeIdentity,
-        "Initial context",
+        withProgress("Initial context"),
       ])
       expect(systemTexts(s.requests.at(-1)!)).toEqual(["Changed context", "Latest context"])
     },
@@ -2544,7 +2572,7 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests.at(-1)?.system.map((part) => part.text)).toEqual([
       expect.stringContaining("# Delegation"),
       gptIdentity,
-      "Initial context",
+      withProgress("Initial context"),
     ])
   })
 
@@ -2569,7 +2597,7 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests.at(-1)?.system.map((part) => part.text)).toEqual([
       expect.stringContaining("# Delegation"),
       gptIdentity,
-      "Initial context",
+      withProgress("Initial context"),
     ])
   })
 
@@ -2589,7 +2617,7 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests.at(-1)?.system.map((part) => part.text)).toEqual([
       "Build agent instructions",
       fakeIdentity,
-      "Initial context",
+      withProgress("Initial context"),
     ])
   })
 
@@ -2614,7 +2642,7 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests.at(-1)?.system.map((part) => part.text)).toEqual([
       "Reviewer instructions",
       fakeIdentity,
-      "Initial context",
+      withProgress("Initial context"),
     ])
     expect((yield* s.messages)[0]).toMatchObject({ type: "assistant", agent: "reviewer" })
   })
@@ -2641,7 +2669,7 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests.at(-1)?.system.map((part) => part.text)).toEqual([
       "Reviewer instructions",
       fakeIdentity,
-      "Initial context",
+      withProgress("Initial context"),
     ])
     expect((yield* s.messages)[0]).toMatchObject({ type: "assistant", agent: "reviewer" })
   })
@@ -2683,7 +2711,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.runPrompt("First")
 
     expect(s.requests.map((request) => request.system.map((part) => part.text))).toEqual([
-      [defaultSystem, fakeIdentity, "Initial context"],
+      [defaultSystem, fakeIdentity, withProgress("Initial context")],
     ])
   })
 
@@ -2702,7 +2730,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.runPrompt("First")
     expect(s.requests.map((request) => request.model)).toEqual([model])
     expect(s.requests.map((request) => request.system.map((part) => part.text))).toEqual([
-      [defaultSystem, fakeIdentity, "Initial context"],
+      [defaultSystem, fakeIdentity, withProgress("Initial context")],
     ])
   })
 
@@ -2727,13 +2755,14 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests[0]?.system.map((part) => part.text)).toEqual([
       defaultSystem,
       fakeIdentity,
-      ["Initial context", "", '<context key="deploy-target">', "production", "</context>"].join("\n"),
+      ["Initial context", '<context key="deploy-target">\nproduction\n</context>', progressEmpty].join("\n\n"),
     ])
     // Each source stays keyed, so a provider can leave out what its own harness already supplies.
     expect(s.requests[0]?.system.at(-1)?.metadata?.experimental).toEqual({
       instructions: [
         { key: "test/context", text: "Initial context" },
         { key: "api/deploy-target", text: '<context key="deploy-target">\nproduction\n</context>' },
+        { key: "api/progress", text: progressEmpty },
       ],
     })
 
@@ -2821,9 +2850,9 @@ describe("SessionRunnerLLM", () => {
     yield* s.runPrompt("Third")
 
     expect(s.requests.map((request) => request.system.map((part) => part.text))).toEqual([
-      [defaultSystem, fakeIdentity, "Initial context"],
-      [defaultSystem, fakeIdentity, "Initial context"],
-      [defaultSystem, replacementIdentity, "Initial context"],
+      [defaultSystem, fakeIdentity, withProgress("Initial context")],
+      [defaultSystem, fakeIdentity, withProgress("Initial context")],
+      [defaultSystem, replacementIdentity, withProgress("Initial context")],
     ])
     expect(messageRoles(s.requests[1])).toEqual(["user", "system", "user"])
     expect(s.requests[2]?.messages.filter((message) => message.role === "system")).toHaveLength(2)
@@ -2889,9 +2918,9 @@ describe("SessionRunnerLLM", () => {
     yield* s.runPrompt("Third")
 
     expect(s.requests.map((request) => request.system.map((part) => part.text))).toEqual([
-      [defaultSystem, fakeIdentity, "Initial context"],
-      [defaultSystem, replacementIdentity, "Initial context"],
-      [defaultSystem, replacementIdentity, "Initial context"],
+      [defaultSystem, fakeIdentity, withProgress("Initial context")],
+      [defaultSystem, replacementIdentity, withProgress("Initial context")],
+      [defaultSystem, replacementIdentity, withProgress("Initial context")],
     ])
   })
 
@@ -4736,7 +4765,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.runPrompt("Third")
 
     // Compaction already moved current values into the new epoch before the unavailable read.
-    expect(s.requests.at(-1)?.system.map((part) => part.text)).toEqual([defaultSystem, fakeIdentity, "Changed context"])
+    expect(s.requests.at(-1)?.system.map((part) => part.text)).toEqual([defaultSystem, fakeIdentity, withProgress("Changed context")])
     expect(systemTexts(s.requests.at(-1)!)).not.toContain("Changed context")
   })
 
@@ -4789,7 +4818,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.resume
 
     expect(s.requests).toHaveLength(1)
-    expect(s.requests[0]?.tools.map((tool) => tool.name)).toEqual(["defect", "echo", "storefail"])
+    expect(s.requests[0]?.tools.map((tool) => tool.name)).toEqual(["defect", "echo", "progress", "storefail"])
     expect(yield* s.context).toMatchObject([
       Expected.user("Use tools"),
       {
@@ -4871,8 +4900,8 @@ describe("SessionRunnerLLM", () => {
 
     expect(s.requests.map((request) => request.model)).toEqual([model, replacementModel])
     expect(s.requests.map((request) => request.system.map((part) => part.text))).toEqual([
-      [defaultSystem, fakeIdentity, "Initial context"],
-      [defaultSystem, replacementIdentity, "Initial context"],
+      [defaultSystem, fakeIdentity, withProgress("Initial context")],
+      [defaultSystem, replacementIdentity, withProgress("Initial context")],
     ])
     expect(systemTexts(s.requests[1])).toContain("Replacement context")
   })
@@ -8731,5 +8760,25 @@ describe("SessionRunnerLLM", () => {
     yield* s.llm.push(TestLLM.text("Done.", "msg_done"))
     yield* s.runPrompt("Finish")
     expect(yield* watched()).toEqual([])
+  })
+
+  scenario("forces a progress-only step after 100k tokens and keeps the forced tools to progress", function* (s) {
+    yield* s.runPrompt("First")
+    const ordinary = s.requests.at(-1)
+    yield* s.db
+      .update(SessionTable)
+      .set({ tokens_input: 100_001 })
+      .where(eq(SessionTable.id, sessionID))
+      .run()
+      .pipe(Effect.orDie)
+    s.requests.length = 0
+    yield* s.llm.push(TestLLM.toolCall("call-forced-progress", "echo", { text: "should not run" }))
+    yield* s.runPrompt("Second")
+
+    const forced = s.requests.find((request) => request.toolChoice !== undefined)
+    expect(forced?.tools.map((tool) => tool.name)).toEqual(["progress"])
+    expect(forced?.toolChoice).toEqual({ type: "tool", name: "progress" })
+    // The forced request keeps the same system prompt as an ordinary step, so the cache prefix is unchanged.
+    expect(forced?.system.map((part) => part.text)).toEqual(ordinary?.system.map((part) => part.text))
   })
 })

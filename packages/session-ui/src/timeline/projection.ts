@@ -1000,7 +1000,7 @@ function renderable(
 
   if (detail) return (placeOf?.(content) ?? placeContent(content, detail, "current")).placement !== "hidden"
 
-  if (content.name === "todowrite") return false
+  if (content.name === "progress") return false
 
 
   if (content.name === "question") return content.state.status !== "streaming" && content.state.status !== "running"

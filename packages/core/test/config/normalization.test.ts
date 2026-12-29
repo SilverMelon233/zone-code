@@ -448,7 +448,6 @@ describe("ConfigNormalize", () => {
         policies: [{ action: "provider.use", resource: "native", effect: "deny" }],
         experimental: {
           portable_shell_scanner: true,
-          todo: true,
           media_blob: true,
           part_rows: true,
           image_generate: { model: "openai/gpt-image-2" },
@@ -460,7 +459,6 @@ describe("ConfigNormalize", () => {
     ).toMatchObject({
       experimental: {
         portable_shell_scanner: true,
-        todo: true,
         media_blob: true,
         part_rows: true,
         image_generate: { model: { providerID: "openai", model: "gpt-image-2" } },
@@ -499,13 +497,12 @@ describe("ConfigNormalize", () => {
   test("normalizes flag booleans", () => {
     const result = normalized({
       experimental: {
-        todo: true,
         media_blob: false,
         artifacts: "yes",
-        todo_: true,
+        machines: true,
       },
     })
-    expect(result.encoded.experimental).toEqual({ todo: true, media_blob: false })
+    expect(result.encoded.experimental).toEqual({ media_blob: false, machines: true })
     expect(result.diagnostics.map((item) => [item.kind, item.path])).toEqual([["invalid", ["experimental", "artifacts"]]])
   })
 

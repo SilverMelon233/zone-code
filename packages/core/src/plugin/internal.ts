@@ -88,7 +88,9 @@ import { CancelTool } from "../tool/plugin/cancel.js"
 import { SessionSearchTools } from "../tool/plugin/session-search.js"
 import { ShellTool } from "../tool/plugin/shell.js"
 import { SubagentTool } from "../tool/plugin/subagent.js"
-import { TodoTool } from "../tool/plugin/todo.js"
+import { ProgressTool } from "../tool/plugin/progress.js"
+import { ProgressPlugin } from "./progress.js"
+import { SessionProgress } from "../session/progress.js"
 import { Tool } from "../tool.js"
 import { ToolOutput } from "../tool-output.js"
 import { WebSearchTool } from "../tool/plugin/websearch.js"
@@ -170,6 +172,7 @@ const nodes = [
   SessionSearch.node,
   SessionSearchBuild.node,
   SessionStore.node,
+  SessionProgress.node,
   SubagentJob.node,
   SharedCache.node,
   Shell.node,
@@ -198,6 +201,7 @@ const pre = [
   PlanPlugin.Plugin,
   CommandPlugin.Plugin,
   GoalPlugin.Plugin,
+  ProgressPlugin.Plugin,
   ModelsDevPlugin,
   ...ProviderPlugins,
   ...WebSearchPlugins,
@@ -223,7 +227,7 @@ const pre = [
   SessionSearchTools.Plugin,
   ShellTool.Plugin,
   SubagentTool.Plugin,
-  TodoTool.Plugin,
+  ProgressTool.Plugin,
   WebSearchTool.Plugin,
   WriteTool.Plugin,
   WarmingPlugin.Plugin,

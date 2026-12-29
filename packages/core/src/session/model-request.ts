@@ -15,6 +15,7 @@ import {
   UserMessage,
   TextPart,
   type StreamOptions,
+  type ToolChoice,
 } from "@zonecode/ai/effect"
 import type {
   SessionCompaction,
@@ -101,6 +102,8 @@ export interface Input {
   readonly messages: Array<SessionHookMessage.RequestMessage>
   /** Only the durable runner may use a stateful WebSocket. */
   readonly webSocket?: "session"
+  /** Force a tool call. A forced tool must be offered by this request. */
+  readonly toolChoice?: ToolChoice
   /** Prompt size, measured by the provider or estimated. The default output limit leaves room for it. */
   readonly inputTokens?: { readonly measured: number; readonly estimated: number }
 }
@@ -520,6 +523,10 @@ export const layer = Layer.effect(
         }),
       )
       const system = shaped.system
+      const requestedChoice = shaped.toolChoice ?? input.toolChoice
+      // A forced tool the request does not advertise would be rejected by the provider, so drop it.
+      const toolChoice =
+        requestedChoice?.type === "tool" && !hooked.has(requestedChoice.name) ? undefined : requestedChoice
       const entries = Object.entries(shaped.options)
       const generation = Object.fromEntries(
         entries.filter(([k]) => Object.hasOwn(GenerationOptions.fields, k)),
@@ -557,6 +564,7 @@ export const layer = Layer.effect(
           mediaLimits?.bounds(session.id, model),
         ),
         tools: Array.from(hooked, ([name, t]) => ({ ...t, name })),
+        ...(toolChoice === undefined ? {} : { toolChoice }),
         ...generation,
         native: Object.keys(native).length === 0 ? undefined : native,
       })

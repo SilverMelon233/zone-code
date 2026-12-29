@@ -30,7 +30,7 @@ const it = testEffect(
 )
 
 describe("SessionInstructions.readEach", () => {
-  it.effect("reads zone-root ZONEINFO.md, README.md and DEVELOP.md in order without walking ancestors", () =>
+  it.effect("reads only ZONEINFO.md at the zone root and never README.md or DEVELOP.md", () =>
     Effect.gen(function* () {
       const env = yield* Environment.Service
       const seen: string[] = []
@@ -46,17 +46,7 @@ describe("SessionInstructions.readEach", () => {
                       info: { type: "file" as const, size: 8, mtimeMs: 0 },
                       bytes: new TextEncoder().encode("zoneinfo"),
                     })
-                  : target === "/zone/README.md"
-                    ? Effect.succeed({
-                        info: { type: "file" as const, size: 5, mtimeMs: 0 },
-                        bytes: new TextEncoder().encode("readme"),
-                      })
-                    : target === "/zone/DEVELOP.md"
-                      ? Effect.succeed({
-                          info: { type: "file" as const, size: 6, mtimeMs: 0 },
-                          bytes: new TextEncoder().encode("develop"),
-                        })
-                      : Effect.fail(new Environment.NotFound({ path: target })),
+                  : Effect.fail(new Environment.NotFound({ path: target })),
               ),
             ),
         },
@@ -66,18 +56,15 @@ describe("SessionInstructions.readEach", () => {
         directory: "/zone/sub",
         names: InstructionDiscovery.filenames(),
       })
-      expect(seen).toEqual(["/zone/sub/ZONEINFO.md", "/zone/sub/README.md", "/zone/sub/DEVELOP.md"])
+      expect(seen).toEqual(["/zone/sub/ZONEINFO.md"])
       expect(result.files).toEqual([])
       const root = yield* SessionInstructions.readEach({
         environment: readEnv,
         directory: "/zone",
         names: InstructionDiscovery.filenames(),
       })
-      expect(root.files.map((file) => [file.path, file.content])).toEqual([
-        ["/zone/ZONEINFO.md", "zoneinfo"],
-        ["/zone/README.md", "readme"],
-        ["/zone/DEVELOP.md", "develop"],
-      ])
+      expect(root.files.map((file) => [file.path, file.content])).toEqual([["/zone/ZONEINFO.md", "zoneinfo"]])
+      expect(InstructionDiscovery.filenames()).toEqual(["ZONEINFO.md"])
     }),
   )
 })

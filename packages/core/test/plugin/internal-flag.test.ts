@@ -22,7 +22,6 @@ import { Plugin } from "@zonecode/core/plugin"
 import { SdkPlugins } from "@zonecode/core/plugin/sdk"
 import { AbsolutePath } from "@zonecode/core/schema"
 import { Tool } from "@zonecode/core/tool"
-import { TodoTool } from "@zonecode/core/tool/plugin/todo"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import { Global } from "@zonecode/util/global"
 import { Npm } from "@zonecode/util/npm"
@@ -81,7 +80,7 @@ const it = testEffect(
 )
 
 describe("PluginInternal flags", () => {
-  it.live("turns flagged built-in tools on for a dev-channel server with no config while keeping todo off", () =>
+  it.live("turns flagged built-in tools on for a dev-channel server with no config", () =>
     Effect.gen(function* () {
       const directory = yield* tmpdirScoped()
       const locations = yield* LocationServiceMap.Service
@@ -101,7 +100,7 @@ describe("PluginInternal flags", () => {
       expect(registered).toContain("zonecode_artifact_create")
       expect(registered).toContain("shell")
       expect(registered).toContain("zonecode_session_interrupt")
-      expect(registered).not.toContain(TodoTool.name)
+      expect(registered).toContain("progress")
       expect(direct).toContain("shell")
     }).pipe(Effect.provideService(Flag.Overrides, undefined)),
   )
@@ -117,7 +116,6 @@ describe("Flag-driven tool reloads", () => {
       const tools = yield* Tool.Service
       const config = yield* Config.Test
       const bus = yield* Bus.Service
-      yield* TodoTool.Plugin.effect(host)
       yield* ArtifactTools.Plugin.effect(host)
       yield* WebSearchTool.Plugin.effect(host)
       yield* SessionInterruptTool.Plugin.effect(host)
@@ -130,7 +128,6 @@ describe("Flag-driven tool reloads", () => {
       })
       yield* drain
       const initial = builds.count
-      expect((yield* tools.list()).map((tool) => tool.id)).not.toContain(TodoTool.name)
       expect((yield* tools.list()).map((tool) => tool.id)).toContain(CancelTool.name)
       expect((yield* tools.list()).map((tool) => tool.id)).toContain("zonecode_session_interrupt")
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain("websearch")
@@ -144,14 +141,13 @@ describe("Flag-driven tool reloads", () => {
         new Document({
           type: "document",
           info: new Info({
-            experimental: new ConfigExperimental.Info({ todo: true, artifacts: true }),
+            experimental: new ConfigExperimental.Info({ artifacts: true }),
           }),
         }),
       ])
       yield* bus.publish(Event.Updated, {})
       yield* drain
       expect(builds.count).toBe(initial + 1)
-      expect((yield* tools.list()).map((tool) => tool.id)).toContain(TodoTool.name)
       expect((yield* tools.list()).map((tool) => tool.id)).toContain("zonecode_artifact_create")
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain(CancelTool.name)
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain("websearch")
@@ -160,7 +156,6 @@ describe("Flag-driven tool reloads", () => {
       yield* bus.publish(Event.Updated, {})
       yield* drain
       expect(builds.count).toBe(initial + 2)
-      expect((yield* tools.list()).map((tool) => tool.id)).not.toContain(TodoTool.name)
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain("websearch")
     }).pipe(Effect.provideService(Flag.Overrides, undefined)),
   )

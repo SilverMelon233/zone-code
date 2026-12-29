@@ -123,9 +123,9 @@ export function configured(options?: Options) {
 
 export const node = configured()
 
-/** Zone-root instruction files: read-only zone info, user README, and developer/maintainer guide. */
+/** Zone-root instruction files: read-only zone info. README.md and DEVELOP.md stay on disk but are not injected. */
 export function filenames(_discovery?: Pick<Interface, "claude">) {
-  return ["ZONEINFO.md", "README.md", "DEVELOP.md"]
+  return ["ZONEINFO.md"]
 }
 
 export function render(files: ReadonlyArray<File>) {

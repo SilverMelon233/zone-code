@@ -58,7 +58,7 @@ export const placementMessages: SessionMessageInfo[] = [
       { metadata: { files: [{ file: "/repo/d.ts", status: "deleted" }] } },
     ),
     labTool("edit_err", "edit", "error", { path: "/repo/e.ts" }),
-    labTool("todo_1", "todowrite", "completed", { todos: [] }),
+    labTool("todo_1", "progress", "completed", {}),
     text("Done editing, here is the answer."),
   ]),
   { id: "msg_u2", type: "user", text: "run things", time: { created: 10 } },

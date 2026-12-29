@@ -50,7 +50,7 @@ export function ToolDisplay(
   const data = useData()
   const i18n = useI18n()
 
-  if (toolProps.tool === "todowrite") return null
+  if (toolProps.tool === "progress") return null
 
   const hideQuestion = () =>
     toolProps.tool === "question" && (toolProps.status === "streaming" || toolProps.status === "running")

@@ -161,7 +161,12 @@ const layer = Layer.effect(
     })
 
     const load = Effect.fn("InstructionEntry.load")(function* (sessionID: SessionSchema.ID) {
-      return Instructions.combine((yield* rows(db, sessionID, true)).map(source))
+      // Progress is rendered by its own source with a fixed template and guidance.
+      return Instructions.combine(
+        (yield* rows(db, sessionID, true))
+          .filter((entry) => entry.key !== "progress")
+          .map(source),
+      )
     })
 
     return Service.of({ list, put, remove, load })

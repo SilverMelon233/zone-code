@@ -497,7 +497,7 @@ describe("Environments", () => {
     }),
   )
 
-  it.live("skips zone ZONEINFO/README/DEVELOP probe on a cold lazy sandbox and loads them once connected", () =>
+  it.live("skips the zone ZONEINFO probe on a cold lazy sandbox and loads it once connected", () =>
     Effect.gen(function* () {
       const tmp = yield* tmpdirScoped()
       const calls: string[] = []
@@ -535,14 +535,14 @@ describe("Environments", () => {
         yield* sandbox.files.write(`${tmp.path}/DEVELOP.md`, bytes("Sandbox rules"))
         expect(calls).toEqual(["create", "connect"])
 
-        // Step 2: sandbox is now ready -> ZONEINFO.md, README.md and DEVELOP.md load automatically.
+        // Step 2: sandbox is now ready -> ZONEINFO.md loads automatically; README.md and DEVELOP.md stay on disk.
         const warmList = yield* cwdInstructions.load(cwd, sessionID)
         const warmObs = yield* InstructionState.observe(db, warmList, sessionID)
         expect(warmObs.current["core/cwd-instructions"]).toBeDefined()
         const rendered = yield* readInitial(warmList)
         expect(rendered.text).toContain("Sandbox info")
-        expect(rendered.text).toContain("Sandbox guide")
-        expect(rendered.text).toContain("Sandbox rules")
+        expect(rendered.text).not.toContain("Sandbox guide")
+        expect(rendered.text).not.toContain("Sandbox rules")
       }).pipe(Effect.provide(layer))
     }),
   )

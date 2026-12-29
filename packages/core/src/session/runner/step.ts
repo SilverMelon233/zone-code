@@ -31,6 +31,7 @@ export type Outcome = Data.TaggedEnum<{
   Compacted: {}
   TrimMedia: {}
   RequireSignature: {}
+  DropToolChoice: {}
   OutputLimit: { readonly needsContinuation: boolean }
   EmptyResponse: {}
 }>
@@ -65,6 +66,8 @@ interface Input {
   readonly recoverMedia?: (failure: AIError, request: LLMRequest) => Effect.Effect<boolean>
   /** Records that the route rejects empty thinking signatures, so the retry drops unsigned thinking. */
   readonly recoverSignature: Effect.Effect<boolean>
+  /** Records that the route rejects `toolChoice`, so the retry sends the same tools without it. */
+  readonly recoverToolChoice?: Effect.Effect<boolean>
 }
 
 const TOOLS_INTERRUPTED = { type: "aborted", message: "Tool execution interrupted" } as const
@@ -270,6 +273,20 @@ export const make = Effect.gen(function* () {
           })
           return Outcome.RequireSignature()
         }
+        if (
+          !recorded.outputStarted &&
+          streamFailure instanceof AIError &&
+          isToolChoiceRejected(streamFailure) &&
+          input.recoverToolChoice !== undefined &&
+          (yield* restore(input.recoverToolChoice))
+        ) {
+          yield* Effect.logWarning("provider rejected toolChoice; retrying without it", {
+            sessionID: input.sessionID,
+            provider: input.model.ref.providerID,
+            model: input.model.ref.id,
+          })
+          return Outcome.DropToolChoice()
+        }
         const contentFiltered =
           Exit.isSuccess(stream) && recorded.finish?.finish === "content-filter" ? recorded.failure : undefined
         const unknownFinish =
@@ -447,6 +464,13 @@ const sendsEmptySignature = (request: LLMRequest, key: string) =>
         (part) => part.type === "reasoning" && part.text.trim() !== "" && part.native?.[key]?.signature === "",
       ),
   )
+
+const isToolChoiceRejected = (error: AIError) => {
+  if (error.reason._tag === "Unsupported") return true
+  if (error.reason._tag !== "InvalidRequest") return false
+  if (error.reason.parameter === "tool_choice" || error.reason.parameter === "toolChoice") return true
+  return /tool[_ ]?choice/i.test(`${error.reason.message}\n${error.reason.body ?? ""}`)
+}
 
 const isInterruptedStream = (failure: AIError) => {
   if (failure.reason._tag === "Provider") return failure.reason.problem === "incomplete-stream"

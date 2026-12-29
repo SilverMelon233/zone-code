@@ -62,6 +62,8 @@ type Data = {
 export interface Policy {
   readonly hidden?: ReadonlySet<string>
   readonly direct?: ReadonlySet<string>
+  /** When set, only these tools are exposed (used for forced tool calls). */
+  readonly only?: ReadonlySet<string>
 }
 
 export interface SnapshotOptions {
@@ -322,9 +324,11 @@ const layer = Layer.effect(
           const policy = input ?? PermissionPolicy.empty
           const data = state.get()
           const hidden = options?.tools?.hidden
+          const only = options?.tools?.only
           const direct = new Map<string, Tool.Info>()
           for (const [name, tool] of data.tools) {
             if (hidden?.has(name)) continue
+            if (only && !only.has(name)) continue
             if (PermissionPolicy.isActionDenied(policy, tool.options?.permission ?? name)) continue
             direct.set(name, tool)
           }

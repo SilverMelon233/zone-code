@@ -30,6 +30,7 @@ import { SessionCwdInstructions } from "./cwd-instructions.js"
 import { AgentNotFoundError } from "./error.js"
 import { SessionHistory } from "./history.js"
 import { InstructionEntry } from "./instruction-entry.js"
+import { SessionProgressInstructions } from "./progress-instructions.js"
 import { SessionMessage } from "./message.js"
 import { SessionModelRequest } from "./model-request.js"
 import { SessionRunnerModel } from "./runner/model.js"
@@ -97,6 +98,11 @@ export interface Interface {
     | undefined
   >
   readonly request: SessionModelRequest.Interface
+  /** A tool snapshot narrowed to `only`, with the same permissions as the session's selection. */
+  readonly restrict: (
+    sessionID: SessionSchema.ID,
+    only: ReadonlySet<string>,
+  ) => Effect.Effect<Tool.Snapshot, AgentNotFoundError>
 }
 
 /** Location-scoped model-context loader for durable Session Steps. */
@@ -207,6 +213,8 @@ const layer = Layer.effect(
         { concurrency: "unbounded" },
       )
       const available = modelTools({ model: selected?.info, websearch: hasWebSearch })
+      // Progress is a Build-only tool; other agents report in their reply.
+      if (agent.id !== Agent.ID.make("build")) available.hidden.add("progress")
       const delegate =
         !Permission.Policy.isActionDenied(policy, "subagent") &&
         (yield* SubagentDepth.reached(session, store, config)) === undefined
@@ -237,12 +245,29 @@ const layer = Layer.effect(
           loaded.builtins,
           loaded.cwd,
           loaded.entries,
+          SessionProgressInstructions.source(sessionID, entries),
           // Last: it changes whenever the user switches agents, so the sources above stay cached.
           AgentInstructions.make(agent.info),
         ]),
         tools,
         readOnly,
       }
+    })
+
+    const restrict = Effect.fn("SessionContext.restrict")(function* (
+      sessionID: SessionSchema.ID,
+      only: ReadonlySet<string>,
+    ) {
+      const session = yield* selectSession(sessionID)
+      const agent = yield* selectAgent(session)
+      const readOnly = readOnlyMetadata(session.metadata, agent.id)
+      const policy = Permission.Policy.fromRules(
+        readOnly
+          ? [...agent.info.permissions, { action: "edit", resource: "*", effect: "deny" as const }]
+          : agent.info.permissions,
+        session.permissions ?? [],
+      )
+      return yield* registry.snapshot(policy, { tools: { only } })
     })
 
     const attachmentPaths = Effect.fn("SessionContext.attachmentPaths")(function* (
@@ -284,7 +309,7 @@ const layer = Layer.effect(
       }
     })
 
-    return Service.of({ select, load, replay, attachmentPaths, resolveModel, selectTitle, request })
+    return Service.of({ select, load, replay, attachmentPaths, resolveModel, selectTitle, request, restrict })
   }),
 )
 

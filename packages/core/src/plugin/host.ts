@@ -23,6 +23,7 @@ import { LocationServiceMap } from "../location-service-map.js"
 import { Model } from "../model.js"
 import { Session } from "../session.js"
 import { InstructionEntry } from "../session/instruction-entry.js"
+import { SessionProgress } from "../session/progress.js"
 import { Provider } from "../provider.js"
 import { PushList } from "../push/list.js"
 import { PushSender } from "../push/sender.js"
@@ -72,6 +73,7 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (_plugi
   const pushSender = yield* PushSender.Service
   const sessions = yield* Session.Service
   const instructionEntries = yield* InstructionEntry.Service
+  const progressService = yield* SessionProgress.Service
   const locationInfo = (current: Location.Interface = location) =>
     new Location.Info({
       directory: current.directory,
@@ -562,6 +564,20 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (_plugi
             ),
           ),
       },
+      progress: {
+        get: Effect.fn(function* (input) {
+          yield* sessions.get(input.sessionID).pipe(Effect.orDie)
+          return yield* progressService.read(input.sessionID)
+        }),
+        put: Effect.fn(function* (input) {
+          yield* sessions.get(input.sessionID).pipe(Effect.orDie)
+          return yield* progressService.put(input.sessionID, input.input).pipe(Effect.orDie)
+        }),
+        reconcile: Effect.fn(function* (input) {
+          yield* sessions.get(input.sessionID).pipe(Effect.orDie)
+          yield* progressService.reconcileRevert(input.sessionID)
+        }),
+      },
       instructions: {
         entry: {
           list: Effect.fn(function* (input) {
@@ -634,6 +650,7 @@ export const requirements = LayerNode.group([
   PluginHooks.node,
   Session.node,
   InstructionEntry.node,
+  SessionProgress.node,
   PushList.node,
   PushSender.node,
 ])

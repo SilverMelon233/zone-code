@@ -167,6 +167,11 @@ export function host(overrides: Overrides = {}): Plugin.Context {
         reply: () => Effect.die("unused session.form.reply"),
         cancel: () => Effect.die("unused session.form.cancel"),
       },
+      progress: overrides.session?.progress ?? {
+        get: () => Effect.die("unused session.progress.get"),
+        put: () => Effect.die("unused session.progress.put"),
+        reconcile: () => Effect.die("unused session.progress.reconcile"),
+      },
       instructions: overrides.session?.instructions ?? {
         entry: {
           list: () => Effect.die("unused session.instructions.entry.list"),

@@ -2618,7 +2618,6 @@ export type ConfigEntry =
           portable_shell_scanner?: boolean
           session_tools?: boolean
           all_flags?: boolean
-          todo?: boolean
           media_blob?: boolean
           session_asset?: boolean
           artifacts?: boolean

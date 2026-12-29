@@ -126,6 +126,7 @@ describe("held subagent restart recovery", () => {
           selectTitle: () => Effect.succeed(undefined),
           // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
           request: undefined as never,
+          restrict: () => Effect.die(new Error("unused")),
         }),
       )
       const output = Layer.succeed(

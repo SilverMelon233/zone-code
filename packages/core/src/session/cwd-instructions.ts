@@ -20,8 +20,8 @@ type Value = typeof Value.Type
 
 export interface Interface {
   /**
-   * Loads the zone root's three instruction files: ZONEINFO.md (read-only zone info),
-   * README.md (user guide) and DEVELOP.md (developer/maintainer guide). Never walks ancestors or repo subdirectories.
+   * Loads the zone root's ZONEINFO.md (read-only zone info). README.md and DEVELOP.md remain on disk but are not
+   * injected; progress replaces them as the model's working context. Never walks ancestors or repo subdirectories.
    */
   readonly load: (
     cwd: SessionCwd.Resolved | undefined,

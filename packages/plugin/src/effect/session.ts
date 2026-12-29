@@ -1,14 +1,15 @@
 import type { ExperimentalSessionApi, SessionApi } from "@zonecode/client/effect/api"
-import type { GenerationOptionsFields, SystemPart } from "@zonecode/ai/effect"
+import type { GenerationOptionsFields, SystemPart, ToolChoice } from "@zonecode/ai/effect"
 import type { Agent } from "@zonecode/schema/agent"
 import type { Model } from "@zonecode/schema/model"
+import type { Progress } from "@zonecode/schema/progress"
 import type { PromptInput } from "@zonecode/schema/prompt-input"
 import type { Session } from "@zonecode/schema/session"
 import type { SessionInbox } from "@zonecode/schema/session-inbox"
 import type { SessionError } from "@zonecode/schema/session-error"
 import type { SessionMessage } from "@zonecode/schema/session-message"
 import type { TokenUsage } from "@zonecode/schema/token-usage"
-import type { JsonSchema, Types } from "effect"
+import type { Effect, JsonSchema, Types } from "effect"
 import type { Message } from "../message.js"
 import type { ModelHooks } from "./registration.js"
 
@@ -36,6 +37,8 @@ export interface SessionRequest {
   system: Array<SystemPart>
   messages: Array<SessionRequestMessage>
   options: SessionRequestOptions
+  /** Force a tool call. A forced tool must be present in `tools`. */
+  toolChoice?: ToolChoice
 }
 
 export interface SessionContext extends SessionRequest {
@@ -259,4 +262,12 @@ export type SessionDomain = Pick<
 > &
   Pick<ExperimentalSessionApi<unknown>, "wait" | "instructions"> & {
     readonly hook: ModelHooks<SessionHooks>
+    readonly progress: {
+      readonly get: (input: { readonly sessionID: Session.ID }) => Effect.Effect<Progress.State | undefined>
+      readonly put: (input: {
+        readonly sessionID: Session.ID
+        readonly input: Progress.Input
+      }) => Effect.Effect<Progress.State>
+      readonly reconcile: (input: { readonly sessionID: Session.ID }) => Effect.Effect<void>
+    }
   }

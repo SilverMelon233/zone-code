@@ -12,7 +12,7 @@ export const MAX_BYTES = 512 * 1024
 const decoder = new TextDecoder()
 
 export interface Interface {
-  /** Retained as a no-op: zone instructions are static ZONEINFO.md + README.md + DEVELOP.md at the zone root. */
+  /** Retained as a no-op: zone instructions are the static ZONEINFO.md at the zone root. */
   readonly discover: (input: unknown) => Effect.Effect<void>
 }
 

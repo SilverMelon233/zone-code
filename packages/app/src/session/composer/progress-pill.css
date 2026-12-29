@@ -1,0 +1,81 @@
+[data-composer-pill-panel][data-slot="session-progress-panel"] {
+  width: max-content;
+  min-width: max(var(--kb-popper-anchor-width, 0px), 280px);
+  max-width: min(440px, calc(100vw - 56px));
+}
+
+[data-slot="session-progress-glyph"] {
+  color: var(--v2-icon-icon-faint);
+
+  &[data-status="in_progress"] {
+    color: var(--v2-state-fg-warning);
+  }
+
+  &[data-status="completed"] {
+    color: var(--v2-icon-icon-muted);
+  }
+
+  &[data-status="blocked"] {
+    color: var(--v2-state-fg-danger);
+  }
+}
+
+[data-slot="session-progress-section"] {
+  padding: 4px 6px;
+}
+
+[data-slot="session-progress-heading"] {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--v2-text-text-faint);
+  margin-bottom: 2px;
+}
+
+[data-slot="session-progress-text"] {
+  font-size: 13px;
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-base);
+  overflow-wrap: anywhere;
+}
+
+[data-slot="session-progress-note"] {
+  color: var(--v2-text-text-muted);
+}
+
+[data-slot="session-progress-row"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 2px 0;
+
+  &[data-status="pending"] [data-slot="session-progress-text"],
+  &[data-status="blocked"] [data-slot="session-progress-text"] {
+    color: var(--v2-text-text-muted);
+  }
+
+  &[data-status="blocked"] [data-slot="session-progress-text"] {
+    color: var(--v2-state-fg-danger);
+  }
+
+  &:is([data-status="completed"], [data-status="cancelled"]) [data-slot="session-progress-text"] {
+    color: var(--v2-text-text-faint);
+    text-decoration: line-through;
+  }
+}
+
+[data-slot="session-progress-bullet"] {
+  font-size: 13px;
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-base);
+  overflow-wrap: anywhere;
+  padding-left: 8px;
+}
+
+[data-slot="session-progress-empty"],
+[data-slot="session-progress-updated"] {
+  font-size: 11px;
+  color: var(--v2-text-text-faint);
+  padding: 4px 6px 0;
+}

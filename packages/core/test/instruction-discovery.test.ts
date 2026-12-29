@@ -106,7 +106,7 @@ function triggerAndWait<E, R>(trigger: Effect.Effect<void, E, R>) {
 }
 
 describe("ConfigInstructionPlugin.Plugin", () => {
-  it.live("loads only zone-root ZONEINFO.md, README.md and DEVELOP.md, never global or ancestor AGENTS/CLAUDE", () =>
+  it.live("loads only zone-root ZONEINFO.md, never README.md, DEVELOP.md, global or ancestor AGENTS/CLAUDE", () =>
     tmpdirScoped().pipe(
       Effect.flatMap((tmp) => {
         const directory = path.join(tmp.path, "zone")
@@ -128,29 +128,20 @@ describe("ConfigInstructionPlugin.Plugin", () => {
           })
           const discovery = yield* start()
           const watcher = yield* Watcher.Test
-          expect(yield* watcher.subscriptions()).toEqual([
-            { path: path.join(directory, "ZONEINFO.md"), type: "file" },
-            { path: path.join(directory, "README.md"), type: "file" },
-            { path: path.join(directory, "DEVELOP.md"), type: "file" },
-          ])
+          expect(yield* watcher.subscriptions()).toEqual([{ path: path.join(directory, "ZONEINFO.md"), type: "file" }])
           const initialized = yield* readInitial(yield* discovery.load())
-          expect(initialized.text).toBe(
-            [
-              `Instructions from: ${path.join(directory, "ZONEINFO.md")}\nzone info`,
-              `Instructions from: ${path.join(directory, "README.md")}\nzone readme`,
-              `Instructions from: ${path.join(directory, "DEVELOP.md")}\nzone develop`,
-            ].join("\n\n"),
-          )
+          expect(initialized.text).toBe(`Instructions from: ${path.join(directory, "ZONEINFO.md")}\nzone info`)
+          expect(initialized.text).not.toContain("zone readme")
+          expect(initialized.text).not.toContain("zone develop")
           expect(initialized.text).not.toContain("global-agents")
           expect(initialized.text).not.toContain("global-claude")
           expect(initialized.text).not.toContain("ignored")
           expect(initialized.text).not.toContain("ancestor-agents")
 
-          yield* Effect.promise(() => fs.writeFile(path.join(directory, "DEVELOP.md"), "changed"))
-          yield* emitAndWait({ type: "update", path: path.join(directory, "DEVELOP.md") })
+          yield* Effect.promise(() => fs.writeFile(path.join(directory, "ZONEINFO.md"), "changed"))
+          yield* emitAndWait({ type: "update", path: path.join(directory, "ZONEINFO.md") })
           const changed = (yield* readUpdate(yield* discovery.load(), initialized)).text
-          expect(changed).toContain(`The instructions changed:\nInstructions from: ${path.join(directory, "DEVELOP.md")}\nchanged`)
-          expect(changed).not.toContain("zone readme")
+          expect(changed).toContain(`The instructions changed:\nInstructions from: ${path.join(directory, "ZONEINFO.md")}\nchanged`)
         }).pipe(
           Effect.provide(
             instructionLayer({
@@ -167,7 +158,7 @@ describe("ConfigInstructionPlugin.Plugin", () => {
     ),
   )
 
-  it.live("keeps configured instruction files alongside zone ZONEINFO/README/DEVELOP", () =>
+  it.live("keeps configured instruction files alongside zone ZONEINFO.md", () =>
     tmpdirScoped().pipe(
       Effect.flatMap((tmp) => {
         const directory = path.join(tmp.path, "zone")
@@ -185,8 +176,6 @@ describe("ConfigInstructionPlugin.Plugin", () => {
           expect(initialized.text).toBe(
             [
               `Instructions from: ${path.join(directory, "ZONEINFO.md")}\nzone info`,
-              `Instructions from: ${path.join(directory, "README.md")}\nzone readme`,
-              `Instructions from: ${path.join(directory, "DEVELOP.md")}\nzone develop`,
               `Instructions from: ${rules}\nrule a`,
             ].join("\n\n"),
           )

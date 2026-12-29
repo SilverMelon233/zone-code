@@ -42,6 +42,7 @@ import { SessionInbox } from "@zonecode/core/session/inbox"
 import { SessionRunnerModel } from "@zonecode/core/session/runner/model"
 import { SharedCache } from "@zonecode/core/shared-cache"
 import { InstructionEntry } from "@zonecode/core/session/instruction-entry"
+import { SessionProgress } from "@zonecode/core/session/progress"
 import { LocationServiceMap } from "@zonecode/core/location-service-map"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { AbsolutePath } from "@zonecode/core/schema"
@@ -164,6 +165,7 @@ export const makePluginTestLayer = (
       SessionRunnerModel.node,
       SharedCache.node,
       InstructionEntry.node,
+      SessionProgress.node,
       LocationServiceMap.node,
       Permission.node,
       PluginHooks.node,

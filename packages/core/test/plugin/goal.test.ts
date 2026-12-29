@@ -456,6 +456,15 @@ describe("goal plugin", () => {
       yield* serve((request) => {
         if (summarize(request)) return TestLLM.text("## Objective\n- Make CI green", "summary")
         if (isReview(request)) return TestLLM.text('{"verdict":"paused","reason":"Stop here."}', "review")
+        if (request.toolChoice?.type === "tool" && request.toolChoice.name === "progress")
+          return TestLLM.toolCall("call-progress", "progress", {
+            objective: "Make CI green",
+            goal: "Finish the work",
+            items: [],
+            next: [],
+            blockers: [],
+            decisions: [],
+          })
         if (calls.remaining === 0) return TestLLM.text("On it.", "work")
         calls.remaining--
         return TestLLM.toolCall(`call-${calls.remaining}`, "missing_tool", {})
@@ -474,8 +483,10 @@ describe("goal plugin", () => {
         .filter((request) => !summarize(request) && !isReview(request))
         .map((request) => request.messages.map((message) => JSON.stringify([message.role, message.content])))
 
-      expect(steps).toHaveLength(4)
+      // One forced progress step after the compaction, then the three work steps.
+      expect(steps).toHaveLength(5)
       // The provider caches each request up to its last message, which the next step can only reuse as its prefix.
+      // Progress source guidance is appended once in the baseline; every later step only extends its prefix.
       steps
         .slice(1)
         .forEach((messages, index) => expect(messages.slice(0, steps[index]!.length)).toEqual(steps[index]!))

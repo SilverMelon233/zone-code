@@ -46,8 +46,8 @@ import {
   type SessionActivityModel,
 } from "./activity-chips"
 import { SessionComposerLane, useComposerLaneAlignment } from "./composer-lane"
-import { SessionTodoPill } from "./todo-pill"
-import { sessionTodos, todoFinished } from "./todos"
+import { SessionProgressPill } from "./progress-pill"
+import { sessionProgress } from "./progress"
 import { useOpenSessionRoute } from "../session-identity-header"
 import { resolveSessionComposerSelection } from "./selection"
 import { composerModelLabelKey, composerModelLabels, composerProviderName } from "@/composer/model-label"
@@ -543,24 +543,11 @@ export function ActiveSessionComposerRegion(props: {
   )
 
   const alignment = useComposerLaneAlignment()
-  // Matches the server: the highest-priority document that sets `experimental` decides. Migrated V1 sessions keep their
-  // old `todowrite` calls, so without this check their last plan would come back.
-
-  const todoEnabled = () =>
-    data.config
-      .list()
-      ?.flatMap((entry) => (entry.type === "document" && entry.info.experimental ? [entry.info.experimental] : []))
-      .at(-1)?.todo === true
-
-  // Like the old dock: the plan shows while the turn runs and still has work left, so stale todos never linger. The
-  // transcript is read only then, so its changes cost nothing while no plan can show.
-  const todos = createMemo(() =>
-    todoEnabled() && props.session.data.working()
-      ? sessionTodos(props.session.history.messages(), props.session.data.revertMessageID())
-      : [],
+  // The progress document is the newest completed `progress` call before the revert boundary. It stays visible
+  // whenever one exists, so the user can check the latest objective, items and blockers after the turn ends.
+  const progress = createMemo(() =>
+    sessionProgress(props.session.history.messages(), props.session.data.revertMessageID()),
   )
-
-  const todosVisible = () => todos().length > 0 && !todos().every(todoFinished)
 
   const stop = (item: SessionActivityItem) => {
     const background = props.model.region.state.background
@@ -673,8 +660,8 @@ export function ActiveSessionComposerRegion(props: {
               onStop={stop}
               onEmpty={props.model.region.focusPrompt}
             />
-            <Show when={todosVisible()}>
-              <SessionTodoPill todos={todos()} />
+            <Show when={progress()}>
+              {(value) => <SessionProgressPill progress={value()} />}
             </Show>
             <SessionPluginPills session={props.view()} screen={props.screen} alignment={alignment} />
           </SessionComposerLane>

@@ -101,20 +101,20 @@ describe("SessionCwdInstructions", () => {
     }),
   )
 
-  it.effect("loads zone-root ZONEINFO.md, README.md and DEVELOP.md, ignoring AGENTS/CLAUDE and nested files", () =>
+  it.effect("loads only zone-root ZONEINFO.md, keeping README.md and DEVELOP.md out of context", () =>
     Effect.gen(function* () {
       const loaded = yield* readInitial(yield* load(undefined))
       expect(loaded.text).toContain("Instructions from: /zone/ZONEINFO.md\nZone info")
-      expect(loaded.text).toContain("Instructions from: /zone/README.md\nUser README")
-      expect(loaded.text).toContain("Instructions from: /zone/DEVELOP.md\nDeveloper guide")
+      expect(loaded.text).not.toContain("User README")
+      expect(loaded.text).not.toContain("Developer guide")
       expect(loaded.text).not.toContain("ignored agents")
       expect(loaded.text).not.toContain("ignored claude")
       expect(loaded.text).not.toContain("ignored nested")
       // same set even when cwd points at a nested directory; zone instructions stay zone-root only
       const nested = yield* readInitial(yield* load({ absolute: AbsolutePath.make("/zone/sub"), environment: yield* Environment.Service }))
       expect(nested.text).toContain("Instructions from: /zone/ZONEINFO.md\nZone info")
-      expect(nested.text).toContain("Instructions from: /zone/README.md\nUser README")
-      expect(nested.text).toContain("Instructions from: /zone/DEVELOP.md\nDeveloper guide")
+      expect(nested.text).not.toContain("User README")
+      expect(nested.text).not.toContain("Developer guide")
       expect(nested.text).not.toContain("ignored nested")
     }),
   )

@@ -124,7 +124,7 @@ function placeFact(fact: Placeable, detail: TimelineDetail, timeline: TimelineKi
 
     const shows =
       failed ||
-      (fact.tool !== "todowrite" && (fact.tool === "question" ? settled : setting !== "hidden"))
+      (fact.tool !== "progress" && (fact.tool === "question" ? settled : setting !== "hidden"))
 
     const group: PlaceGroup =
       fact.tool === "question" && !failed
@@ -153,7 +153,7 @@ function placeFact(fact: Placeable, detail: TimelineDetail, timeline: TimelineKi
 
   // A call stopped before the model finished writing it did nothing.
   const shows =
-    fact.name !== "todowrite" &&
+    fact.name !== "progress" &&
     !(fact.stopped && !fact.called) &&
     ((fact.name === "question" ? settled : setting !== "hidden"))
 

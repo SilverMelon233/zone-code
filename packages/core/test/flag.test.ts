@@ -48,11 +48,11 @@ describe("Flag.resolve", () => {
     ["unknown", false],
   ] as const)("applies %s build defaults", (channel, enabled) => {
     expect(Flag.resolve({ entries: [], channel })).toEqual(
-      every({ enabled, source: "default" }, ["todo", "env_secrets", "model_speeds"]),
+      every({ enabled, source: "default" }, ["env_secrets", "model_speeds"]),
     )
   })
 
-  test.each(["todo", "model_speeds"] as const)(
+  test.each(["model_speeds"] as const)(
     "%s is opt-in only: on only when named in ZONECODE_FLAGS or experimental.%s",
     (key) => {
       expect(Flag.resolve({ entries: [], channel: "dev", overrides: "all" })[key]).toEqual({
@@ -131,7 +131,7 @@ describe("Flag.resolve", () => {
     const flags = Flag.resolve({
       entries: [
         document({ sqlite_fts: true, machines: false, artifacts: true }),
-        document({ subagent_depth: 2, todo: true, artifacts: false }),
+        document({ subagent_depth: 2, sqlite_fts: true, artifacts: false }),
         document({}),
         document(),
       ],
@@ -139,16 +139,15 @@ describe("Flag.resolve", () => {
     })
     expect(flags.sqlite_fts).toEqual({ enabled: true, source: "config" })
     expect(flags.machines).toEqual({ enabled: false, source: "config" })
-    expect(flags.todo).toEqual({ enabled: true, source: "config" })
     expect(flags.artifacts).toEqual({ enabled: false, source: "config" })
     expect(flags.media_blob).toEqual({ enabled: false, source: "default" })
 
     const dev = Flag.resolve({
-      entries: [document({ machines: false }), document({ todo: true })],
+      entries: [document({ machines: false }), document({ sqlite_fts: false })],
       channel: "dev",
     })
     expect(dev.machines).toEqual({ enabled: false, source: "config" })
-    expect(dev.todo).toEqual({ enabled: true, source: "config" })
+    expect(dev.sqlite_fts).toEqual({ enabled: false, source: "config" })
   })
 
   test("ZONECODE_FLAGS=all turns every flag on, and a -key in the same list still wins", () => {

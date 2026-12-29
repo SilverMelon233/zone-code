@@ -35,7 +35,7 @@ export const Plugin = {
           name: "cd",
           description: [
             "Change this session's working directory. Plain paths resolve in the current working directory's environment; use `local:/path` (or `null` to reset to the session default) to return to the server host, `gpu:/work/app` for a paired computer, or `wrk_…:/workspace` for a sandbox.",
-            "Takes effect from the next step (other tool calls in the same step keep the current working directory). Zone instructions stay the zone-root files ZONEINFO.md, README.md and DEVELOP.md; project .zonecode/ plugins stay with the session's Location.",
+            "Takes effect from the next step (other tool calls in the same step keep the current working directory). Zone instructions stay the zone-root ZONEINFO.md; project .zonecode/ plugins stay with the session's Location.",
           ].join(" "),
           input: Input,
           output: Output,

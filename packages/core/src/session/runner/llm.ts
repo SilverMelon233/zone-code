@@ -13,6 +13,7 @@ import { SessionCwd } from "../cwd.js"
 import { InstructionState } from "../instruction-state.js"
 import { SessionCompaction } from "../compaction.js"
 import { SessionContext } from "../context.js"
+import { SessionProgress } from "../progress.js"
 import { SessionEvent } from "../event.js"
 import { SessionInbox } from "../inbox.js"
 import { SessionBackground } from "../background.js"
@@ -65,6 +66,7 @@ const layer = Layer.effect(
     const lifecycle = yield* LocationLifecycle.Service
     const store = yield* SessionStore.Service
     const context = yield* SessionContext.Service
+    const progress = yield* SessionProgress.Service
     const modelTransport = yield* SessionModelTransport.Service
     const db = (yield* Database.Service).db
     const inbox = yield* SessionInbox.Service
@@ -303,9 +305,14 @@ const layer = Layer.effect(
       let recoverOverflow = true
       let mediaRecoveries = MAX_MEDIA_RECOVERIES
       let recoverSignature = true
+      let toolChoiceAllowed = true
       let recoverContinuation = true
       let retryAttempt: number | undefined
       let compactedSinceStep = false
+      // Set when the next step must call `progress`: only that tool is exposed and `toolChoice` forces it.
+      let forceProgress: "tokens" | "compaction" | undefined
+      // Decided once per logical step; retries and in-step recovery reuse the decision instead of counting again.
+      let forceChecked = false
       while (true) {
         // Reuse boundary preparation once; retries refresh context without delivering more input.
         const checked =
@@ -333,6 +340,17 @@ const layer = Layer.effect(
         yield* compaction.precompute(Effect.succeed(loaded), estimate)
         const stepLimitReached = loaded.agent.info.steps !== undefined && step >= loaded.agent.info.steps
         const endsTurnTool = undefined
+        if (!stepLimitReached && !forceChecked) {
+          forceChecked = true
+          const decision = yield* progress.decide({ sessionID, agent: loaded.agent.id })
+          if (decision._tag === "force") forceProgress = decision.reason
+          else if (decision._tag === "none") forceProgress = undefined
+          else if (decision._tag === "blocked") return false
+        }
+        const forcedTools =
+          forceProgress === undefined ? undefined : yield* context.restrict(sessionID, new Set(["progress"]))
+        const tools = forcedTools ?? loaded.tools
+        // Keep the system prompt derived from the full tool set so forcing a tool does not change the prompt prefix.
         const transcript = SessionModelRequest.baseTranscript({
           agent: loaded.agent.info,
           model: loaded.model,
@@ -346,7 +364,10 @@ const layer = Layer.effect(
             session: loaded.session,
             agent: loaded.agent.id,
             model: loaded.model,
-            tools: loaded.tools,
+            tools,
+            ...(forcedTools === undefined || !toolChoiceAllowed
+              ? {}
+              : { toolChoice: { type: "tool" as const, name: "progress" } }),
             ...(loaded.readOnly ? { readOnly: true } : {}),
             system: transcript.system,
             messages: stepLimitReached
@@ -426,11 +447,17 @@ const layer = Layer.effect(
               signatures.reject(loaded.model)
               return true
             }),
+            recoverToolChoice: Effect.sync(() => {
+              if (!toolChoiceAllowed || prepared.request.toolChoice === undefined) return false
+              toolChoiceAllowed = false
+              return true
+            }),
           })
           .pipe(Effect.provideService(Environment.CurrentWorkingDirectory, activeCwd))
         retryAttempt = undefined
         const completed = yield* SessionStep.Outcome.$match(outcome, {
           Completed: Effect.fnUntraced(function* (outcome) {
+            forceChecked = false
             // The Session is about to go idle, which leaves the background summary time to finish.
             if (!outcome.needsContinuation)
               yield* compaction.precompute(
@@ -465,6 +492,7 @@ const layer = Layer.effect(
             if (outcome.freshAssistant) assistantMessageID = SessionMessage.ID.create()
           }),
           OutputLimit: Effect.fn("SessionRunner.continueOutputLimit")(function* (outcome) {
+            forceChecked = false
             // The current response is included. User input or any other finish breaks the streak.
             const recent = yield* db
               .select({
@@ -496,6 +524,7 @@ const layer = Layer.effect(
             assistantMessageID = SessionMessage.ID.create()
           }),
           EmptyResponse: Effect.fn("SessionRunner.continueEmptyResponse")(function* () {
+            forceChecked = false
             // The current response is included. User input or any step with visible output breaks the streak.
             const recent = (yield* store.context(sessionID))
               .filter((message) => message.type === "user" || message.type === "assistant")
@@ -529,6 +558,9 @@ const layer = Layer.effect(
           }),
           RequireSignature: Effect.fnUntraced(function* () {
             recoverSignature = false
+          }),
+          DropToolChoice: Effect.fnUntraced(function* () {
+            toolChoiceAllowed = false
           }),
           RecoverFull: Effect.fnUntraced(function* () {
             recoverContinuation = false
@@ -615,6 +647,7 @@ export const node = makeLocationNode({
     Environments.node,
     aiClient,
     SessionContext.node,
+    SessionProgress.node,
     SessionModelTransport.node,
     SessionStore.node,
     SessionInbox.node,
