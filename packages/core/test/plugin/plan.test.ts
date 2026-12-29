@@ -1,6 +1,6 @@
 import { describe, expect } from "bun:test"
 import { ToolFailure } from "@zonecode/ai/effect"
-import { Effect, Option, Types } from "effect"
+import { Effect, Types } from "effect"
 import type { ToolHooks } from "@zonecode/plugin/effect/tool"
 import { Agent } from "@zonecode/core/agent"
 import { Environment } from "@zonecode/core/environment/index"
@@ -9,15 +9,11 @@ import { Permission } from "@zonecode/core/permission"
 import { Session } from "@zonecode/core/session"
 import { SessionMessage } from "@zonecode/core/session/message"
 import { Tool } from "@zonecode/schema/tool"
-import { Global } from "@zonecode/util/global"
-import path from "path"
 import { it } from "../lib/effect"
 import { host } from "./host"
 
 const sessionID = Session.ID.make("ses_plan_test")
 const plan = Agent.ID.make("plan")
-const home = "/home/plan-test"
-const planDirectory = path.join(home, ".zonecode", "plan")
 
 /** Runs the plan plugin against stubbed domains, capturing the plan agent and the tool hook. */
 const run = Effect.fnUntraced(function* () {
@@ -61,12 +57,9 @@ const run = Effect.fnUntraced(function* () {
         },
       },
     }),
-  ).pipe(
-    Effect.provideService(Global.Service, Global.Service.of({ ...Global.make(), home })),
-    Effect.provideService(Environment.Service, Environment.make(Environment.localID, driver)),
-  )
+  ).pipe(Effect.provideService(Environment.Service, Environment.make(Environment.localID, driver)))
   if (!toolHook) return yield* Effect.die("plan plugin did not register a tool hook")
-  return { toolHook, files: Environment.makeFiles(driver), planAgent }
+  return { toolHook, planAgent }
 })
 
 type ToolErrorEvent = Extract<ToolHooks["execute.after"], { readonly status: "error" }>
@@ -83,51 +76,32 @@ const toolError = (tool: "edit" | "write" | "patch", error: Tool.Error): ToolErr
 })
 
 describe("plan plugin instructions", () => {
-  it.effect("gives the plan agent its own enter and leave texts without replacing its prompt", () =>
+  it.effect("tells the plan agent files are read-only and to reply with the complete plan", () =>
     Effect.gen(function* () {
       const { planAgent } = yield* run()
       expect(planAgent.system).toBeUndefined()
       const instructions = planAgent.instructions
       if (typeof instructions !== "object") return yield* Effect.die("expected selected and unselected instructions")
       expect(instructions.selected).toContain("You are in Plan mode")
-      expect(instructions.selected).toContain("Do not create or update plan files unless the user explicitly asks you to")
-      expect(instructions.selected).toContain(planDirectory)
-      expect(instructions.selected).toContain("Do not modify any other files")
+      expect(instructions.selected).toContain("Landlock")
+      expect(instructions.selected).toContain("cannot create, modify, or delete any files")
+      expect(instructions.selected).toContain("write the complete plan directly in your reply to the user")
       expect(instructions.unselected).toContain("You are no longer the Plan agent, so you are NO LONGER in Plan mode")
     }),
   )
 })
 
 describe("plan plugin mutations", () => {
-  it.effect("does not create the Plan directory during activation", () =>
-    Effect.gen(function* () {
-      const { files } = yield* run()
-      expect(Option.isNone(yield* files.stat(planDirectory).pipe(Effect.option))).toBe(true)
-    }),
-  )
-
-  it.effect("allows edits only inside the Plan directory", () =>
+  it.effect("denies edits everywhere", () =>
     Effect.gen(function* () {
       const { planAgent } = yield* run()
-      expect(Permission.evaluate("edit", path.join(planDirectory, "work.md"), planAgent.permissions).effect).toBe(
-        "allow",
-      )
       expect(Permission.evaluate("edit", "/workspace/source.ts", planAgent.permissions).effect).toBe("deny")
       expect(Permission.evaluate("edit", "source.ts", planAgent.permissions).effect).toBe("deny")
+      expect(Permission.evaluate("edit", ".zonecode/plan/work.md", planAgent.permissions).effect).toBe("deny")
     }),
   )
 
-  it.effect("allows external directories without asking", () =>
-    Effect.gen(function* () {
-      const { planAgent } = yield* run()
-      expect(
-        Permission.evaluate("external_directory", path.join(planDirectory, "*"), planAgent.permissions).effect,
-      ).toBe("allow")
-      expect(Permission.evaluate("external_directory", "/outside/*", planAgent.permissions).effect).toBe("allow")
-    }),
-  )
-
-  it.effect("rewrites blocked mutation failures with the Plan directory", () =>
+  it.effect("rewrites blocked mutation failures for Plan mode", () =>
     Effect.gen(function* () {
       const { toolHook } = yield* run()
       for (const tool of ["edit", "write", "patch"] as const) {
@@ -143,8 +117,8 @@ describe("plan plugin mutations", () => {
           }),
         )
         yield* toolHook(event)
-        expect(event.error.message).toContain("outside the Plan directory")
-        expect(event.error.message).toContain(planDirectory)
+        expect(event.error.message).toContain("Plan mode")
+        expect(event.error.message).toContain("Landlock")
       }
     }),
   )

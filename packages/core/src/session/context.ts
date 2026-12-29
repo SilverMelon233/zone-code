@@ -194,8 +194,7 @@ const layer = Layer.effect(
       // Session permissions narrow discovery the same way they narrow the tool snapshot.
       const readOnly = readOnlyMetadata(session.metadata, agent.id)
       const policy = Permission.Policy.fromRules(
-        // The Plan agent's own rules allow edits under ~/.zonecode/plan; a read-only child gets no edits at all.
-        readOnly && agent.id !== "plan"
+        readOnly
           ? [...agent.info.permissions, { action: "edit", resource: "*", effect: "deny" as const }]
           : agent.info.permissions,
         session.permissions ?? [],
