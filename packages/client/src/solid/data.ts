@@ -1804,11 +1804,8 @@ export function createData(config: CreateDataInput) {
     return false
   }
 
-  // A subagent job's session is the parent of the child it runs, so either can place it in a tree.
   function jobWithin(job: JobInfo, ancestorID: string) {
-    return (
-      withinTree(job.sessionID, ancestorID) || (job.kind === "subagent" && withinTree(job.childSessionID, ancestorID))
-    )
+    return withinTree(job.sessionID, ancestorID)
   }
 
   function removeJobTree(rootID: string) {

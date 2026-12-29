@@ -27,7 +27,7 @@ function permissions(info?: ConfigPermissionV1.Info) {
 // Map v1 permission/tool keys onto their renamed v2 tool actions so migrated rules keep matching.
 export function normalizeAction(action: string) {
   if (action === "write" || action === "patch" || action === "apply_patch") return "edit"
-  if (action === "task") return "subagent"
+  if (action === "task") return "task"
   if (action === "bash") return "shell"
   return renamedTool(action)
 }
@@ -51,7 +51,7 @@ export function migrateAgent(info: ConfigAgentV1.Info) {
       request: Object.keys(body).length ? { body } : undefined,
       system: info.prompt,
       description: info.description,
-      mode: info.mode,
+      mode: info.mode === "subagent" ? "primary" : info.mode,
       hidden: info.hidden,
       color: info.color === undefined ? undefined : info.color.startsWith("#") ? info.color : "#aaaaaa",
       steps: info.steps,
@@ -67,7 +67,6 @@ export function migrateCommand(command: ConfigCommandV1.Info) {
     description: command.description,
     agent: command.agent,
     model: modelSelection(command.model, command.variant),
-    subagent: command.subtask,
   }
 }
 

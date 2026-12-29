@@ -2,13 +2,8 @@ import { describe, expect } from "bun:test"
 import { Duration, Effect, Layer } from "effect"
 import { Config } from "@zonecode/core/config"
 import { Document, Event, Info } from "@zonecode/schema/config"
-import { ConfigExperimental } from "@zonecode/schema/config/experimental"
 import { PluginHost } from "@zonecode/core/plugin/host"
-import { ArtifactTools } from "@zonecode/core/tool/plugin/artifact"
-import { ImageGenerateTool } from "@zonecode/core/tool/plugin/image-generate"
-import { VideoGenerateTool } from "@zonecode/core/tool/plugin/video-generate"
 import { WebSearchTool } from "@zonecode/core/tool/plugin/websearch"
-import { SessionInterruptTool } from "@zonecode/core/tool/plugin/session-interrupt"
 import { CancelTool } from "@zonecode/core/tool/plugin/cancel"
 import { PluginTestLayer } from "./fixture"
 import { drain } from "../lib/clock"
@@ -97,9 +92,7 @@ describe("PluginInternal flags", () => {
         Effect.provide(locations.get(Location.Ref.make({ zone: "test", directory: AbsolutePath.make(directory.path) }))),
       )
 
-      expect(registered).toContain("zonecode_artifact_create")
       expect(registered).toContain("shell")
-      expect(registered).toContain("zonecode_session_interrupt")
       expect(registered).toContain("progress")
       expect(direct).toContain("shell")
     }).pipe(Effect.provideService(Flag.Overrides, undefined)),
@@ -116,12 +109,8 @@ describe("Flag-driven tool reloads", () => {
       const tools = yield* Tool.Service
       const config = yield* Config.Test
       const bus = yield* Bus.Service
-      yield* ArtifactTools.Plugin.effect(host)
       yield* WebSearchTool.Plugin.effect(host)
-      yield* SessionInterruptTool.Plugin.effect(host)
       yield* CancelTool.Plugin.effect(host)
-      yield* ImageGenerateTool.Plugin.effect(host)
-      yield* VideoGenerateTool.Plugin.effect(host)
       const builds = { count: 0 }
       yield* tools.transform(() => {
         builds.count++
@@ -129,7 +118,6 @@ describe("Flag-driven tool reloads", () => {
       yield* drain
       const initial = builds.count
       expect((yield* tools.list()).map((tool) => tool.id)).toContain(CancelTool.name)
-      expect((yield* tools.list()).map((tool) => tool.id)).toContain("zonecode_session_interrupt")
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain("websearch")
 
       yield* config.setEntries([new Document({ type: "document", info: new Info({ shell: "/bin/sh" }) })])
@@ -137,26 +125,10 @@ describe("Flag-driven tool reloads", () => {
       yield* drain
       expect(builds.count).toBe(initial)
 
-      yield* config.setEntries([
-        new Document({
-          type: "document",
-          info: new Info({
-            experimental: new ConfigExperimental.Info({ artifacts: true }),
-          }),
-        }),
-      ])
-      yield* bus.publish(Event.Updated, {})
-      yield* drain
-      expect(builds.count).toBe(initial + 1)
-      expect((yield* tools.list()).map((tool) => tool.id)).toContain("zonecode_artifact_create")
-      expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain(CancelTool.name)
-      expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain("websearch")
-
       yield* config.setEntries([])
       yield* bus.publish(Event.Updated, {})
       yield* drain
-      expect(builds.count).toBe(initial + 2)
-      expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain("websearch")
+      expect(builds.count).toBe(initial)
     }).pipe(Effect.provideService(Flag.Overrides, undefined)),
   )
 })

@@ -49,20 +49,6 @@ function toItem(input: {
       ...ShellPersistent.present(recovery),
     }
   }
-  if (recovery.kind === "subagent") {
-    return {
-      kind: "subagent",
-      id: input.id,
-      sessionID: recovery.parentSessionID,
-      status: input.status,
-      ...(title !== undefined ? { title } : {}),
-      time,
-      ...progress,
-      childSessionID: recovery.childSessionID,
-      agent: recovery.agent,
-      description: recovery.description,
-    }
-  }
   if (recovery.kind === "video")
     return {
       kind: "video",

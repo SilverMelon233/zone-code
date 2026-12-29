@@ -9,22 +9,9 @@ export function modelTools(input: { readonly model?: Model.Info; readonly websea
   const hidden = new Set<string>()
   if (!input.websearch) hidden.add("websearch")
 
-  // GPT-5+ edits with patch; every other model edits with edit and write.
-  if (input.model) {
-    for (const name of usesPatch(input.model) ? ["edit", "write"] : ["patch"]) hidden.add(name)
-  }
+  // Every model edits with patch; edit and write are hidden so file changes follow one tool.
+  hidden.add("edit")
+  hidden.add("write")
 
   return { hidden, direct: new Set<string>() }
-}
-
-function usesPatch(model: Model.Info) {
-  const id = model.id.toLowerCase()
-  const modelID = model.modelID.toLowerCase()
-  return (
-    (id.includes("gpt-") || modelID.includes("gpt-")) &&
-    !id.includes("oss") &&
-    !modelID.includes("oss") &&
-    !id.includes("gpt-4") &&
-    !modelID.includes("gpt-4")
-  )
 }

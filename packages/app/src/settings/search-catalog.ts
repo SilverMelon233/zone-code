@@ -94,7 +94,7 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
     description: "settings.timeline.row.backgroundActivity.description",
     target: "settings-background-activity",
     section: "settings.timeline.title",
-    keywords: "capsule panel subagent shell background activity position alignment hidden left center right",
+    keywords: "capsule panel shell background activity position alignment hidden left center right",
   },
   {
     tab: "general",
@@ -213,7 +213,7 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
     label: "settings.experimental.row.modelRoles.title",
     target: "settings-model-roles",
     description: "settings.experimental.row.modelRoles.description",
-    keywords: "roles subagents general explore title model overrides",
+    keywords: "roles title model overrides",
   },
   {
     tab: "experimental",
@@ -357,25 +357,7 @@ export const serverSettings: Entry<SettingsServerTab | "servers">[] = [
   {
     tab: "roles",
     label: "settings.roles.title",
-    keywords: "subagents agents general explore title model",
-    available: "model-roles",
-  },
-  {
-    tab: "roles",
-    label: "settings.roles.subagent.general.title",
-    target: "settings-subagent-model-general",
-    section: "settings.roles.section.subagents",
-    description: "settings.roles.subagent.general.description",
-    keywords: "subagent general agent model override default session",
-    available: "model-roles",
-  },
-  {
-    tab: "roles",
-    label: "settings.roles.subagent.explore.title",
-    target: "settings-subagent-model-explore",
-    section: "settings.roles.section.subagents",
-    description: "settings.roles.subagent.explore.description",
-    keywords: "subagent explore search agent model override default session",
+    keywords: "agents title model",
     available: "model-roles",
   },
   {

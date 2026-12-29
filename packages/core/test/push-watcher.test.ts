@@ -237,7 +237,7 @@ describe("PushWatcher", () => {
     }),
   )
 
-  it.live("holds a finished turn while a subagent runs, and counts the background work still running", () =>
+  it.live("counts the background work still running when a turn finishes", () =>
     Effect.gen(function* () {
       const bus = yield* Bus.Service
       const key = yield* phone()
@@ -245,23 +245,16 @@ describe("PushWatcher", () => {
       active = new Set([parentID, childID])
       yield* step(parentID)
       yield* bus.publish(SessionEvent.Execution.Succeeded, { sessionID: parentID })
-      yield* step(parentID)
-      yield* bus.publish(SessionEvent.Execution.Failed, {
-        sessionID: parentID,
-        error: { type: "unknown", message: "x" },
-      })
       yield* waitUntil(Effect.sync(() => boxes.length === 1))
 
-      // A grandchild reports to the child, and a shell may never end, so neither holds the push.
-      active = new Set([parentID, grandchildID])
       background = [{ kind: "shell", sessionID: parentID, shellID: "sh_1", command: "bun dev" }]
       yield* step(parentID)
       yield* bus.publish(SessionEvent.Execution.Succeeded, { sessionID: parentID })
       yield* waitUntil(Effect.sync(() => boxes.length === 2))
 
       expect(boxes.map((box) => open(key, box).data)).toMatchObject([
-        { outcome: "failed", background: { subagent: 1 } },
-        { outcome: "succeeded", background: { shell: 1, subagent: 1 } },
+        { outcome: "succeeded" },
+        { outcome: "succeeded", background: { shell: 1 } },
       ])
     }),
   )

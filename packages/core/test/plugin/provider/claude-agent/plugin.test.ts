@@ -507,8 +507,8 @@ describe("ClaudeAgentPlugin deleted sessions", () => {
   )
 })
 
-describe("ClaudeAgentPlugin idle subagents", () => {
-  it.live("a subagent's process stops once it goes idle with no background work left", () =>
+describe("ClaudeAgentPlugin idle child sessions", () => {
+  it.live("a child session's process stops once it goes idle with no background work left", () =>
     Effect.gen(function* () {
       const claude = FakeClaude.make(
         [

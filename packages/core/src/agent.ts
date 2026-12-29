@@ -51,7 +51,7 @@ const layer = Layer.effect(
   Effect.gen(function* () {
     const bus = yield* Bus.Service
     const selectable = (agent: Info | undefined) =>
-      agent && agent.mode !== "subagent" && !agent.hidden ? agent : undefined
+      agent && !agent.hidden ? agent : undefined
     const selectedDefault = (data: Data) => {
       const configured = data.default ? selectable(data.agents.get(data.default)) : undefined
       if (configured) return configured

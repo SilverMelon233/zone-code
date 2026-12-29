@@ -292,24 +292,22 @@ describe("SessionSearch", () => {
       yield* addMessages("sub", [user("s1", "narwhal body", NOW - 2 * DAY)])
       yield* buildIndex
 
-      // Listing excludes children by default and matches directory + subdirectory without matching app_2.
+      // Listing includes every session and matches directory + subdirectory without matching app_2.
       const dirList = yield* search.search({ directory: "/work/app/" })
-      expect(dirList.items.map((s) => s.sessionID)).toEqual([ses("sub"), ses("old")])
+      expect(dirList.items.map((s) => s.sessionID)).toEqual([ses("child"), ses("sub"), ses("old")])
       expect(dirList.items[0]?.matches).toBeUndefined()
 
       // Listing pagination works.
       const page1 = yield* search.search({ limit: 2, offset: 0 })
-      expect(page1.items.map((s) => s.sessionID)).toEqual([ses("other"), ses("sub")])
+      expect(page1.items.map((s) => s.sessionID)).toEqual([ses("child"), ses("other")])
       expect(page1.next).toBe(2)
       const page2 = yield* search.search({ limit: 2, offset: 2 })
-      expect(page2.items.map((s) => s.sessionID)).toEqual([ses("old")])
+      expect(page2.items.map((s) => s.sessionID)).toEqual([ses("sub"), ses("old")])
       expect(page2.next).toBeNull()
 
-      // Search includes subagent sessions by default; subagents: false hides them.
-      const withChildren = yield* search.search({ query: "narwhal", directory: "/work/app" })
-      expect(withChildren.items.map((r) => r.sessionID).toSorted()).toEqual([ses("child"), ses("old"), ses("sub")])
-      const noChildren = yield* search.search({ query: "narwhal", directory: "/work/app", subagents: false })
-      expect(noChildren.items.map((r) => r.sessionID).toSorted()).toEqual([ses("old"), ses("sub")])
+      // Search includes every matching session in the directory.
+      const all = yield* search.search({ query: "narwhal", directory: "/work/app" })
+      expect(all.items.map((r) => r.sessionID).toSorted()).toEqual([ses("child"), ses("old"), ses("sub")])
 
       // sessionID restricts to one session (even a child).
       const scoped = yield* search.search({ query: "narwhal", sessionID: ses("child") })

@@ -49,6 +49,7 @@ const EMPTY_TEMPLATE_ZH = [
   "<context key=\"progress\">",
   "本会话尚未记录任何进度。",
   "在 Build 模式下，使用 `progress` 工具记录你的目标、阶段目标、全部工作事项及其状态、下一步、阻塞项和决策。",
+  "progress 中的所有自然语言字段（objective、goal、items 的 content 和 note、next、blockers、decisions）必须使用简体中文填写。",
   "</context>",
 ].join("\n")
 
@@ -77,6 +78,7 @@ const renderZh = (value: Progress.State | null) => {
     "决策：",
     list(value.decisions),
     `更新时间：${new Date(value.updatedAt).toISOString()}`,
+    "（所有自然语言字段必须使用简体中文填写。）",
     "</context>",
   ].join("\n")
 }

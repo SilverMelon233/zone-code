@@ -32,13 +32,9 @@ import { RipgrepBinary } from "@zonecode/core/ripgrep/binary"
 import { Shell } from "@zonecode/core/shell"
 import { ShellSelect } from "@zonecode/core/shell/select"
 import { Tool } from "@zonecode/core/tool"
-import { EditTool } from "@zonecode/core/tool/plugin/edit"
-import { GlobTool } from "@zonecode/core/tool/plugin/glob"
-import { GrepTool } from "@zonecode/core/tool/plugin/grep"
 import { PatchTool } from "@zonecode/core/tool/plugin/patch"
 import { ReadTool } from "@zonecode/core/tool/plugin/read"
 import { ShellTool } from "@zonecode/core/tool/plugin/shell"
-import { WriteTool } from "@zonecode/core/tool/plugin/write"
 import { FSUtil } from "@zonecode/util/fs-util"
 import { Global } from "@zonecode/util/global"
 import { makeLocationNode } from "@zonecode/util/effect/app-node"
@@ -64,12 +60,8 @@ const toolPlugins = makeLocationNode({
     Effect.all(
       [
         registerToolPlugin(ReadTool.Plugin),
-        registerToolPlugin(WriteTool.Plugin),
-        registerToolPlugin(EditTool.Plugin),
         registerToolPlugin(PatchTool.Plugin),
         registerToolPlugin(ShellTool.Plugin),
-        registerToolPlugin(GrepTool.Plugin),
-        registerToolPlugin(GlobTool.Plugin),
       ],
       { discard: true },
     ),
@@ -238,7 +230,12 @@ on.live("reads, writes and runs commands on a paired machine without requesting 
         output: { type: "text", content: "before\n" },
       })
       expect(
-        yield* executeTool(registry, call("write", { path: "gpu:/work/a.txt", content: "after\n" })),
+        yield* executeTool(
+          registry,
+          call("patch", {
+            patchText: "*** Begin Patch\n*** Update File: gpu:/work/a.txt\n@@\n-before\n+after\n*** End Patch",
+          }),
+        ),
       ).toMatchObject({ status: "completed" })
       expect(text((yield* machine.files.read("/work/a.txt")).bytes)).toBe("after\n")
       const running = yield* Effect.forkChild(
@@ -544,19 +541,14 @@ on.effect("reads, writes, edits, patches and lists a machine's files, leaving th
         output: { type: "directory", entries: ["a.txt"] },
       })
       expect(
-        yield* executeTool(registry, call("write", { path: "gpu:/work/new.txt", content: "created\n" })),
-      ).toMatchObject({ status: "completed", output: "Created file successfully: gpu:/work/new.txt" })
-      expect(
-        yield* executeTool(registry, call("edit", { path: "gpu:/work/a.txt", oldString: "alpha", newString: "beta" })),
-      ).toMatchObject({ status: "completed", output: "Edited gpu:/work/a.txt (1 replacement)" })
-      expect(
         yield* executeTool(
           registry,
           call("patch", {
-            patchText: "*** Begin Patch\n*** Update File: gpu:/work/a.txt\n@@\n-beta\n+gamma\n*** End Patch",
+            patchText:
+              "*** Begin Patch\n*** Add File: gpu:/work/new.txt\n+created\n*** Update File: gpu:/work/a.txt\n@@\n-alpha\n+gamma\n*** End Patch",
           }),
         ),
-      ).toMatchObject({ status: "completed", metadata: { files: [{ file: "gpu:/work/a.txt" }] } })
+      ).toMatchObject({ status: "completed", metadata: { files: [{ file: "gpu:/work/new.txt" }, { file: "gpu:/work/a.txt" }] } })
 
       expect(text((yield* machine.files.read("/work/a.txt")).bytes)).toBe("gamma\n")
       expect(text((yield* machine.files.read("/work/new.txt")).bytes)).toBe("created\n")
@@ -1130,7 +1122,9 @@ on.effect("fails an offline machine with the driver's message and writes nothing
       )
       const result = yield* executeTool(
         yield* Tool.Service,
-        call("write", { path: "gpu:/work/new.txt", content: "created\n" }),
+        call("patch", {
+          patchText: "*** Begin Patch\n*** Add File: gpu:/work/new.txt\n+created\n*** End Patch",
+        }),
       )
       expect(result.status).toBe("error")
       expect(result.error?.message).toContain("gpu is offline, command not sent")
@@ -1153,7 +1147,9 @@ on.effect("fails a home path on an offline machine with the driver's message and
       expect((yield* access.locate("gpu:~/new.txt").pipe(Effect.flip)).cause).toBeInstanceOf(Machine.NotSent)
       const result = yield* executeTool(
         yield* Tool.Service,
-        call("write", { path: "gpu:~/new.txt", content: "created\n" }),
+        call("patch", {
+          patchText: "*** Begin Patch\n*** Add File: gpu:~/new.txt\n+created\n*** End Patch",
+        }),
       )
       expect(result.status).toBe("error")
       expect(result.error?.message).toBe("gpu is offline, command not sent")
@@ -1332,10 +1328,12 @@ off.effect("leaves a local file failure's model-visible text as it was", () =>
       yield* Effect.promise(() => fs.writeFile(path.join(tmp.path, "blocker"), "not a folder"))
       const result = yield* executeTool(
         yield* Tool.Service,
-        call("write", { path: "blocker/child.txt", content: "blocked\n" }),
+        call("patch", {
+          patchText: "*** Begin Patch\n*** Add File: blocker/child.txt\n+blocked\n*** End Patch",
+        }),
       )
       expect(result.status).toBe("error")
-      expect(result.error?.message).toBe("Unable to write blocker/child.txt")
+      expect(result.error?.message).toContain("blocker/child.txt")
     }).pipe(Effect.provide(graph(tools)))
   }),
 )
@@ -1539,7 +1537,9 @@ on.effect("locks a machine file apart from a local file with the same path, and 
       const edit = yield* Effect.forkChild(
         executeTool(
           yield* Tool.Service,
-          call("edit", { path: "gpu:/work/a", oldString: "one", newString: "two" }),
+          call("patch", {
+            patchText: "*** Begin Patch\n*** Update File: gpu:/work/a\n@@\n-one\n+two\n*** End Patch",
+          }),
         ).pipe(Effect.tap(() => Deferred.succeed(edited, undefined))),
         { startImmediately: true },
       )
@@ -1555,30 +1555,9 @@ on.effect("locks a machine file apart from a local file with the same path, and 
       yield* Fiber.join(second)
       expect(yield* Fiber.join(edit)).toMatchObject({
         status: "completed",
-        output: "Edited gpu:/work/a (1 replacement)",
       })
+      expect(text((yield* machine.files.read("/work/a")).bytes)).toBe("two\n")
       expect(order).toEqual(["local", "machine", "second"])
-    }).pipe(Effect.provide(graph(tools)))
-  }),
-)
-
-on.effect("refuses search on a machine instead of searching this server's disk", () =>
-  withTempDir((tmp) => {
-    const tools = fixture(tmp.path)
-    return Effect.gen(function* () {
-      const machines = yield* Machines.Service
-      const { id } = yield* connected(machines, "gpu")
-      const machine = yield* machines.get(id)
-      yield* machine.files.mkdir("/work")
-      const registry = yield* Tool.Service
-      for (const [name, input] of [
-        ["grep", { pattern: "alpha", path: "gpu:/work" }],
-        ["glob", { pattern: "*", path: "gpu:/work" }],
-      ] as const) {
-        const result = yield* executeTool(registry, call(name, input))
-        expect(result.status).toBe("error")
-        expect(result.error?.message).toBe("Search is not available on gpu yet.")
-      }
     }).pipe(Effect.provide(graph(tools)))
   }),
 )

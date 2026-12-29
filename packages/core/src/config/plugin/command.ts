@@ -11,8 +11,6 @@ import { Agent } from "../../agent.js"
 import { Command } from "../../command.js"
 import { Config } from "../../config.js"
 import { Location } from "../../location.js"
-import { Session } from "../../session.js"
-import { SubagentJob } from "../../session/subagent-job.js"
 import { ShellSelect } from "../../shell/select.js"
 import { FSUtil } from "@zonecode/util/fs-util"
 import { ConfigMarkdown } from "../markdown.js"
@@ -35,9 +33,6 @@ export const Plugin = define({
     const location = yield* Location.Service
     const processes = yield* AppProcess.Service
     const shell = yield* ShellSelect.Service
-    const sessions = yield* Session.Service
-    const agents = yield* Agent.Service
-    const subagents = yield* SubagentJob.Service
     const load = Effect.fn("ConfigCommandPlugin.load")(function* () {
       return yield* Effect.forEach(yield* config.entries(), loadEntry).pipe(Effect.map((documents) => documents.flat()))
     })
@@ -51,7 +46,6 @@ export const Plugin = define({
     yield* ctx.command.transform((editor) => {
       for (const document of loaded.documents) {
         for (const [name, command] of Object.entries(document.commands ?? {})) {
-          const subagent = command.subagent ?? command.subtask
           editor.add({
             name,
             description: command.description,
@@ -72,31 +66,6 @@ export const Plugin = define({
                   processes,
                   shell,
                 })
-                if (subagent ?? commandAgent?.mode === "subagent") {
-                  const parent = yield* sessions.get(input.sessionID)
-                  const selected = yield* agents.select(agent ?? parent.agent)
-                  const child = yield* sessions.create({
-                    parentID: parent.id,
-                    title: command.description ?? name,
-                    agent: selected.id,
-                    model: model ?? selected.info?.model ?? parent.model,
-                  })
-                  yield* sessions.prompt({
-                    ...input.prompt,
-                    sessionID: child.id,
-                    text: ["You are a subagent spawned by another session.", text].join("\n"),
-                    resume: false,
-                  })
-                  const recovery = {
-                    kind: "subagent" as const,
-                    parentSessionID: parent.id,
-                    childSessionID: child.id,
-                    agent: selected.id,
-                    description: command.description ?? name,
-                  }
-                  yield* subagents.start(recovery)
-                  return
-                }
                 if (agent !== undefined) {
                   const session = yield* ctx.session.get({ sessionID: input.sessionID })
                   if (session.agent !== agent) yield* ctx.session.switchAgent({ sessionID: input.sessionID, agent })

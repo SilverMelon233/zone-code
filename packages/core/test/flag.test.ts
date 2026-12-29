@@ -131,7 +131,7 @@ describe("Flag.resolve", () => {
     const flags = Flag.resolve({
       entries: [
         document({ sqlite_fts: true, machines: false, artifacts: true }),
-        document({ subagent_depth: 2, sqlite_fts: true, artifacts: false }),
+        document({ sqlite_fts: true, artifacts: false }),
         document({}),
         document(),
       ],
@@ -185,7 +185,7 @@ describe("Flag.resolve", () => {
   test("a global all_flags survives a project experimental block, and a project all_flags: false stops it", () => {
     const global = document({ all_flags: true })
     expect(
-      Flag.resolve({ entries: [global, document({ subagent_depth: 2, sqlite_fts: false })], channel: "latest" }),
+      Flag.resolve({ entries: [global, document({ sqlite_fts: false })], channel: "latest" }),
     ).toEqual({
       ...every({ enabled: true, source: "config" }, ["todo", "env_secrets", "model_speeds"]),
       sqlite_fts: { enabled: false, source: "config" },
@@ -222,7 +222,7 @@ describe("Flag.enabled", () => {
         Effect.forkScoped({ startImmediately: true }),
       )
       expect(flags.current().artifacts.enabled).toBe(true)
-      yield* config.setEntries([document({ artifacts: true, sqlite_fts: false, subagent_depth: 2 })])
+      yield* config.setEntries([document({ artifacts: true, sqlite_fts: false })])
       yield* bus.publish(Event.Updated, {})
       yield* drain
       expect(changes).toEqual([])

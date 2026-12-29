@@ -132,8 +132,6 @@ const layer = Layer.effectDiscard(
         sessionID,
         yield* sessions.active,
       )
-      if (outcome === "succeeded" && running.some((job) => job.kind === "subagent" && job.sessionID === sessionID))
-        return
       const background: Record<string, number> = {}
       for (const job of running) {
         background[job.kind] = (background[job.kind] ?? 0) + 1

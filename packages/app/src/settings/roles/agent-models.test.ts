@@ -34,52 +34,24 @@ describe("agent model selection", () => {
     expect(parseAgentModelRef("not-a-model")).toBeUndefined()
   })
 
-  test("extracts global agent models and visible subagents while ignoring project entries", () => {
+  test("extracts global agent models while ignoring project entries", () => {
     const entries: ConfigEntry[] = [
       document({
         title: { model: { providerID: "anthropic", model: "claude-haiku-5-5" } },
-        explore: { model: { providerID: "openai", model: "gpt-5-mini", variant: "low" } },
-        reviewer: { mode: "subagent", description: "Reviews diffs", model: { providerID: "anthropic", model: "claude-sonnet-4-6" } },
-        analyst: { mode: "all", description: "Analyzes traces" },
-        secret: { mode: "subagent", hidden: true },
-        writer: { mode: "primary" },
-        disabledSubagent: { mode: "subagent", disabled: true },
-      }),
-      document({
-        general: { description: "Custom general description" },
+        reviewer: { mode: "all", description: "Reviews diffs", model: { providerID: "anthropic", model: "claude-sonnet-4-6" } },
+        disabled: { mode: "all", disabled: true, model: { providerID: "openai", model: "gpt-5" } },
       }),
       directory("/project/.zonecode"),
       document({
-        explore: { model: { providerID: "project", model: "ignored" } },
-        projectOnly: { mode: "subagent", description: "Should not appear globally" },
+        reviewer: { model: { providerID: "project", model: "ignored" } },
       }),
     ]
 
     expect(extractGlobalAgentModels(entries)).toEqual({
       models: {
         title: "anthropic/claude-haiku-5-5",
-        explore: "openai/gpt-5-mini#low",
         reviewer: "anthropic/claude-sonnet-4-6",
       },
-      subagents: [
-        { id: "general", builtin: true, description: "Custom general description" },
-        { id: "explore", builtin: true },
-        { id: "analyst", builtin: false, description: "Analyzes traces" },
-        { id: "reviewer", builtin: false, description: "Reviews diffs" },
-      ],
-    })
-  })
-
-  test("omits built-in subagents disabled in global config", () => {
-    const entries: ConfigEntry[] = [
-      document({
-        explore: { disabled: true },
-      }),
-    ]
-
-    expect(extractGlobalAgentModels(entries)).toEqual({
-      models: {},
-      subagents: [{ id: "general", builtin: true }],
     })
   })
 

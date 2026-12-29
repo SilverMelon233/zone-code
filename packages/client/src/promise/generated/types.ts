@@ -976,19 +976,6 @@ export type JobShell = {
   persistent?: boolean
 }
 
-export type JobSubagent = {
-  kind: "subagent"
-  id: string
-  sessionID: SessionID
-  status: JobStatus
-  title?: string
-  time: JobTime
-  progress?: JobProgress
-  childSessionID: SessionID
-  agent: string
-  description: string
-}
-
 export type JobImage = {
   kind: "image"
   id: string
@@ -2282,7 +2269,7 @@ export type ConnectionInfo = ConnectionCredentialInfo | ConnectionEnvInfo
 
 export type ReferenceSource = ReferenceLocalSource | ReferenceGitSource
 
-export type JobInfo = JobShell | JobSubagent | JobImage | JobVideo
+export type JobInfo = JobShell | JobImage | JobVideo
 
 export type FormField1 =
   | FormStringField1
@@ -2359,7 +2346,6 @@ export type SessionMessageCompaction =
 export type SessionStatsInfo = {
   range: { from: number; to: number }
   sessions: number
-  subagents: number
   prompts: number
   steps: number
   tokens: TokenUsageInfo
@@ -2500,7 +2486,7 @@ export type ConfigEntry =
             request?: { headers?: { [x: string]: string }; body?: { [x: string]: JsonValue } }
             system?: string
             description?: string
-            mode?: "subagent" | "primary" | "all"
+            mode?: "primary" | "all"
             hidden?: boolean
             color?: string
             steps?: number
@@ -2549,8 +2535,6 @@ export type ConfigEntry =
             description?: string
             agent?: string
             model?: ConfigModelShort | { providerID: string; model: string; variant?: string }
-            subagent?: boolean
-            subtask?: boolean
           }
         }
         instructions?: Array<string>
@@ -2652,7 +2636,6 @@ export type ConfigEntry =
           image_generate?:
             | boolean
             | { model?: ConfigModelShort | { providerID: string; model: string; variant?: string } }
-          subagent_depth?: number
           location_idle_timeout?: string | false
           machine_relays?: Array<string> | false
           policies?: Array<{
@@ -2799,7 +2782,7 @@ export type AgentInfo = {
   system?: string
   instructions?: string | { selected: string; unselected: string }
   description?: string
-  mode: "subagent" | "primary" | "all"
+  mode: "primary" | "all"
   hidden: boolean
   color?: AgentColor
   steps?: number
@@ -4538,7 +4521,7 @@ export type ExperimentalArtifactsViewOutput = globalThis.Uint8Array
 
 export type ExperimentalJobListInput = {
   readonly sessionID?: string | undefined
-  readonly kind?: ("shell" | "subagent" | "image" | "video") | undefined
+  readonly kind?: ("shell" | "image" | "video") | undefined
   readonly status?: ("running" | "completed" | "error" | "cancelled") | undefined
   readonly descendants?: boolean | undefined
 }

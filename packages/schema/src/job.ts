@@ -6,7 +6,7 @@ import { optional } from "./schema.js"
 import { SessionID } from "./session-id.js"
 import { ShellPersistent } from "./shell-persistent.js"
 
-export const Kind = Schema.Literals(["shell", "subagent", "image", "video"]).annotate({
+export const Kind = Schema.Literals(["shell", "image", "video"]).annotate({
   identifier: "Job.Kind",
 })
 export type Kind = typeof Kind.Type
@@ -64,15 +64,6 @@ export const Shell = Schema.Struct({
   ...ShellPersistent.fields,
 }).annotate({ identifier: "Job.Shell" })
 
-export interface Subagent extends Schema.Schema.Type<typeof Subagent> {}
-export const Subagent = Schema.Struct({
-  kind: Schema.tag("subagent"),
-  ...Base,
-  childSessionID: SessionID,
-  agent: Schema.String,
-  description: Schema.String,
-}).annotate({ identifier: "Job.Subagent" })
-
 export interface Image extends Schema.Schema.Type<typeof Image> {}
 export const Image = Schema.Struct({
   kind: Schema.tag("image"),
@@ -88,7 +79,7 @@ export const Video = Schema.Struct({
   path: Schema.String,
 }).annotate({ identifier: "Job.Video" })
 
-export const Info = Schema.Union([Shell, Subagent, Image, Video]).pipe(
+export const Info = Schema.Union([Shell, Image, Video]).pipe(
   Schema.toTaggedUnion("kind"),
   Schema.annotate({ identifier: "Job.Info" }),
 )

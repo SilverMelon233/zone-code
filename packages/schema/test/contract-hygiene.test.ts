@@ -160,7 +160,6 @@ describe("contract hygiene", () => {
       Job.Status,
       Job.Time,
       Job.Shell,
-      Job.Subagent,
       Job.Image,
       Job.Info,
       Model.Ref,

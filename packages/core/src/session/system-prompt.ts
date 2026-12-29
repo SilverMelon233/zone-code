@@ -14,7 +14,6 @@ export function render(prompt: string, tools: string[], locale: PromptLocale = "
   const guidance = locale === "zh" ? PromptLocale.TOOL_GUIDANCE_ZH : PromptLocale.TOOL_GUIDANCE
   const instructions: string[] = []
   if (tools.includes("shell")) instructions.push(...guidance.shell)
-  if (tools.includes("write")) instructions.push(...guidance.write)
-  if (tools.includes("edit")) instructions.push(...guidance.edit)
+  if (tools.includes("patch")) instructions.push(...guidance.patch)
   return prompt.replace("${ZONECODE_TOOL_GUIDANCE}", instructions.join("\n"))
 }

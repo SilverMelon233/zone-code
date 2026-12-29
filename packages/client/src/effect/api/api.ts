@@ -440,7 +440,6 @@ export type ExperimentalSessionStatsInput = {
 export type ExperimentalSessionStatsOutput = {
   readonly range: { readonly from: DateTime.Utc; readonly to: DateTime.Utc }
   readonly sessions: number
-  readonly subagents: number
   readonly prompts: number
   readonly steps: number
   readonly tokens: {

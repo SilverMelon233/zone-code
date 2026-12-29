@@ -19,7 +19,6 @@ import { fileURLToPath } from "url"
 import { Mime } from "../../mime.js"
 import { SessionMessage } from "../message.js"
 import { SessionCompactionBackground } from "../compaction-background.js"
-import { SessionCompactionSubagents } from "../compaction-subagents.js"
 import { SessionHistory } from "../history.js"
 import { SessionRecentText } from "../recent-text.js"
 import type { FileAttachment, Prompt } from "@zonecode/schema/prompt"
@@ -411,7 +410,6 @@ function toLLMMessage(
     case "compaction": {
       if (message.status !== "completed") return []
       const lists = [
-        { block: SessionCompactionSubagents.format(message), note: SessionCompactionSubagents.NOTE },
         { block: SessionCompactionBackground.format(message), note: SessionCompactionBackground.NOTE },
       ]
         .filter((list) => list.block)

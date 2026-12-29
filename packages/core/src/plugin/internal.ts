@@ -63,31 +63,16 @@ import { SessionInstructions } from "../session/instructions.js"
 import { SessionSearch } from "../session/search.js"
 import { SessionSearchBuild } from "../session/search-build.js"
 import { SessionStore } from "../session/store.js"
-import { SubagentJob } from "../session/subagent-job.js"
 import { SharedCache } from "../shared-cache.js"
 import { Shell } from "../shell.js"
 import { ShellSelect } from "../shell/select.js"
 import { Snapshot } from "../snapshot.js"
 import { Watcher } from "../filesystem/watcher.js"
 import { PatchTool } from "../tool/plugin/patch.js"
-import { EditTool } from "../tool/plugin/edit.js"
-import { GlobTool } from "../tool/plugin/glob.js"
-import { GrepTool } from "../tool/plugin/grep.js"
-import { ClassifyTool } from "../tool/plugin/classify.js"
-import { ImageGenerateTool } from "../tool/plugin/image-generate.js"
-import { VideoGenerateTool } from "../tool/plugin/video-generate.js"
-import { CdTool } from "../tool/plugin/cd.js"
-import { MachineTools } from "../tool/plugin/machine.js"
-import { ZoneCodeTools } from "../tool/plugin/zonecode.js"
 import { QuestionTool } from "../tool/plugin/question.js"
 import { ReadTool } from "../tool/plugin/read.js"
-import { ArtifactTools } from "../tool/plugin/artifact.js"
-import { CrossSessionTools } from "../tool/plugin/cross-session.js"
-import { SessionInterruptTool } from "../tool/plugin/session-interrupt.js"
 import { CancelTool } from "../tool/plugin/cancel.js"
-import { SessionSearchTools } from "../tool/plugin/session-search.js"
 import { ShellTool } from "../tool/plugin/shell.js"
-import { SubagentTool } from "../tool/plugin/subagent.js"
 import { ProgressTool } from "../tool/plugin/progress.js"
 import { ProgressPlugin } from "./progress.js"
 import { SessionProgress } from "../session/progress.js"
@@ -95,7 +80,6 @@ import { Tool } from "../tool.js"
 import { ToolOutput } from "../tool-output.js"
 import { WebSearchTool } from "../tool/plugin/websearch.js"
 import { WellKnown } from "../wellknown.js"
-import { WriteTool } from "../tool/plugin/write.js"
 import { AgentPlugin } from "./agent.js"
 import { CommandPlugin } from "./command.js"
 import { IdentityPlugin } from "./identity.js"
@@ -173,7 +157,6 @@ const nodes = [
   SessionSearchBuild.node,
   SessionStore.node,
   SessionProgress.node,
-  SubagentJob.node,
   SharedCache.node,
   Shell.node,
   ShellSelect.node,
@@ -209,27 +192,12 @@ const pre = [
   ...OptimizePlugin.Plugins,
   VerbosityPlugin.Plugin,
   IdentityPlugin.Plugin,
-  EditTool.Plugin,
-  GlobTool.Plugin,
-  GrepTool.Plugin,
-  ImageGenerateTool.Plugin,
-  VideoGenerateTool.Plugin,
-  ClassifyTool.Plugin,
-  ZoneCodeTools.Plugin,
   QuestionTool.Plugin,
   ReadTool.Plugin,
-  ArtifactTools.Plugin,
   CancelTool.Plugin,
-  CdTool.Plugin,
-  MachineTools.Plugin,
-  CrossSessionTools.Plugin,
-  SessionInterruptTool.Plugin,
-  SessionSearchTools.Plugin,
   ShellTool.Plugin,
-  SubagentTool.Plugin,
   ProgressTool.Plugin,
   WebSearchTool.Plugin,
-  WriteTool.Plugin,
   WarmingPlugin.Plugin,
 ] as const satisfies readonly InternalPlugin[]
 

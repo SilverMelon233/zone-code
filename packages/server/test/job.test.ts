@@ -64,7 +64,6 @@ it.live("lists background jobs by session, kind, and descendants until completio
 
     const fgGate = yield* Deferred.make<string>()
     const shellGate = yield* Deferred.make<string>()
-    const subagentGate = yield* Deferred.make<string>()
     const childShellGate = yield* Deferred.make<string>()
     const imageGate = yield* Deferred.make<string>()
 
@@ -88,21 +87,6 @@ it.live("lists background jobs by session, kind, and descendants until completio
     const shellBg = yield* jobs.background("sh_root")
 
     yield* jobs.start({
-      id: child.id,
-      type: "subagent",
-      title: "audit routes",
-      recovery: {
-        kind: "subagent",
-        parentSessionID: rootID,
-        childSessionID: childID,
-        agent: "explore",
-        description: "audit routes",
-      },
-      run: Deferred.await(subagentGate),
-    })
-    const subagentBg = yield* jobs.background(child.id)
-
-    yield* jobs.start({
       id: "sh_child",
       type: "shell",
       title: "pytest",
@@ -120,19 +104,10 @@ it.live("lists background jobs by session, kind, and descendants until completio
     })
     const imageBg = yield* jobs.background("img_other")
 
-    // Direct session query returns only root's own shell + subagent jobs, not child's shell or other's image.
+    // Direct session query returns only root's own shell jobs, not child's shell or other's image.
     const direct = yield* Effect.promise(() => api.experimental.job.list({ sessionID: root.id }))
     expect(direct).toMatchObject([
       { kind: "shell", id: "sh_root", sessionID: root.id, status: "running", shellID: "sh_root", command: "bun test" },
-      {
-        kind: "subagent",
-        id: child.id,
-        sessionID: root.id,
-        status: "running",
-        childSessionID: child.id,
-        agent: "explore",
-        description: "audit routes",
-      },
     ])
 
     // Kind filter selects shell jobs for that session directly.
@@ -143,7 +118,7 @@ it.live("lists background jobs by session, kind, and descendants until completio
     const withDescendants = yield* Effect.promise(() =>
       api.experimental.job.list({ sessionID: root.id, descendants: true }),
     )
-    expect(withDescendants.map((item) => item.id)).toEqual(["sh_root", child.id, "sh_child"])
+    expect(withDescendants.map((item) => item.id)).toEqual(["sh_root", "sh_child"])
 
     // Unfiltered list returns every unconsumed background job on the server.
     const all = yield* Effect.promise(() => api.experimental.job.list())
@@ -165,7 +140,7 @@ it.live("lists background jobs by session, kind, and descendants until completio
       (yield* Effect.promise(() => api.experimental.job.list({ sessionID: root.id, status: "running" }))).map(
         (item) => item.id,
       ),
-    ).toEqual([child.id])
+    ).toEqual([])
     expect(
       (yield* Effect.promise(() => api.experimental.job.list({ sessionID: root.id, status: "completed" }))).map(
         (item) => item.id,
@@ -177,10 +152,8 @@ it.live("lists background jobs by session, kind, and descendants until completio
 
     // Cleanup remaining test jobs.
     yield* Deferred.succeed(fgGate, "done")
-    yield* Deferred.succeed(subagentGate, "done")
     yield* Deferred.succeed(childShellGate, "done")
     yield* Deferred.succeed(imageGate, "done")
-    if (subagentBg?.notificationID) yield* jobs.completeBackground(subagentBg.notificationID)
     if (childShellBg?.notificationID) yield* jobs.completeBackground(childShellBg.notificationID)
     if (imageBg?.notificationID) yield* jobs.completeBackground(imageBg.notificationID)
   }),

@@ -110,9 +110,7 @@ export function layer(options: { readonly timeToLive?: Duration.Input; readonly 
         // Waiting on a question, a long tool call, or a background job emits no durable activity.
         const owners = [
           ...(yield* execution.active),
-          ...(yield* jobs.runningBackground).flatMap((recovery) =>
-            recovery.kind === "subagent" ? [recovery.childSessionID, recovery.parentSessionID] : [recovery.sessionID],
-          ),
+          ...(yield* jobs.runningBackground).map((recovery) => recovery.sessionID),
         ]
         const occupied = new Set(
           (yield* Effect.forEach(owners, (sessionID) => sessions.get(sessionID))).flatMap((session) =>

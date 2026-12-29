@@ -8,7 +8,7 @@ import { Permission } from "../permission.js"
 
 const plan = Agent.ID.make("plan")
 
-const selected = `You are in Plan mode. All files are protected by Landlock: you cannot create, modify, or delete any files, and you cannot change permissions or owners. Do not ask a subagent to modify files either.
+const selected = `You are in Plan mode. All files are protected by Landlock: you cannot create, modify, or delete any files, and you cannot change permissions or owners.
 
 Explore and gather enough information first. Once you have everything you need, write the complete plan directly in your reply to the user.
 

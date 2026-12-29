@@ -2,7 +2,7 @@ import { Button } from "@zonecode/ui/button"
 import { useDialog } from "@zonecode/ui/context/dialog"
 import { Icon } from "@zonecode/ui/icon"
 import { Slash } from "@zonecode/ui/slash"
-import { type Component, createMemo, For, type JSX, Show } from "solid-js"
+import { type Component, createMemo, type JSX, Show } from "solid-js"
 
 import { useModels } from "@/providers/models/models"
 import { DialogSelectModel } from "@/providers/models/select-dialog"
@@ -12,32 +12,9 @@ import { SettingsList } from "@/settings/list"
 import { SettingsRow } from "@/settings/row"
 import { SettingsServerDataScope } from "@/settings/server-scope"
 import { ZoneProvider } from "@/workspaces/zone"
-import {
-  createAgentModelSelection,
-  createAgentModelsController,
-  parseAgentModelRef,
-  type BuiltinSubagentID,
-  type SubagentEntry,
-} from "./agent-models"
+import { createAgentModelSelection, createAgentModelsController, parseAgentModelRef } from "./agent-models"
 
 import "@/settings/settings.css"
-
-const BUILTIN_SUBAGENT_COPY: Record<
-  BuiltinSubagentID,
-  {
-    readonly title: "settings.roles.subagent.general.title" | "settings.roles.subagent.explore.title"
-    readonly description: "settings.roles.subagent.general.description" | "settings.roles.subagent.explore.description"
-  }
-> = {
-  general: {
-    title: "settings.roles.subagent.general.title",
-    description: "settings.roles.subagent.general.description",
-  },
-  explore: {
-    title: "settings.roles.subagent.explore.title",
-    description: "settings.roles.subagent.explore.description",
-  },
-}
 
 function RoleModelRow(rowProps: {
   directory?: string
@@ -158,17 +135,6 @@ export const SettingsRoles: Component<{
   const language = useLanguage()
   const agentModels = createAgentModelsController()
 
-  const subagentTitle = (entry: SubagentEntry) =>
-    entry.builtin ? language.t(BUILTIN_SUBAGENT_COPY[entry.id].title) : entry.id
-
-  const subagentDescription = (entry: SubagentEntry) => {
-    if (entry.description) return entry.description
-
-    if (entry.builtin) return language.t(BUILTIN_SUBAGENT_COPY[entry.id].description)
-
-    return language.t("settings.roles.subagent.custom.description")
-  }
-
   return (
     <>
       <div class="settings-tab-header">
@@ -182,40 +148,6 @@ export const SettingsRoles: Component<{
       </div>
 
       <div class="settings-tab-body settings-tab-body--sectioned settings-roles">
-        <Show when={agentModels.subagentIds().length > 0}>
-          <section class="settings-section">
-            <h3 class="settings-section-title">{language.t("settings.roles.section.subagents")}</h3>
-            <SettingsList>
-              <For each={agentModels.subagentIds()}>
-                {(id) => {
-                  const entry = () => agentModels.subagent(id)
-
-                  const name = () => {
-                    const current = entry()
-
-                    return current ? subagentTitle(current) : id
-                  }
-
-                  return (
-                    <RoleModelRow
-                      directory={props.directory}
-                      agentID={id}
-                      agentModels={agentModels}
-                      title={name()}
-                      description={entry() ? subagentDescription(entry()!) : ""}
-                      clampDescription={!entry()?.builtin}
-                      defaultLabel={language.t("settings.roles.sameAsSession")}
-                      action={`settings-subagent-model-${id}`}
-                      selectLabel={language.t("settings.roles.subagent.selectLabel", { agent: name() })}
-                      resetLabel={language.t("settings.roles.subagent.resetLabel", { agent: name() })}
-                    />
-                  )
-                }}
-              </For>
-            </SettingsList>
-          </section>
-        </Show>
-
         <section class="settings-section">
           <h3 class="settings-section-title">{language.t("settings.roles.section.background")}</h3>
           <SettingsList>

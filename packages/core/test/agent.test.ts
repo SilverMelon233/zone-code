@@ -59,11 +59,11 @@ describe("Agent", () => {
       yield* agent.transform((editor) =>
         editor.update(id, (info) => {
           info.description = "Reviews code"
-          info.mode = "subagent"
+          info.mode = "primary"
         }),
       )
 
-      expect(yield* agent.get(id)).toMatchObject({ id, description: "Reviews code", mode: "subagent" })
+      expect(yield* agent.get(id)).toMatchObject({ id, description: "Reviews code", mode: "primary" })
       expect((yield* agent.list()).map((info) => info.id)).toEqual([id])
     }),
   )
@@ -78,13 +78,10 @@ describe("Agent", () => {
         editor.update(Agent.ID.make("reviewer"), (info) => {
           info.mode = "primary"
         })
-        editor.update(Agent.ID.make("explore"), (info) => {
-          info.mode = "subagent"
-        })
         editor.default(Agent.ID.make("reviewer"))
       })
 
-      expect((yield* agent.list()).map((info) => String(info.id))).toEqual(["reviewer", "build", "explore"])
+      expect((yield* agent.list()).map((info) => String(info.id))).toEqual(["reviewer", "build"])
     }),
   )
 
@@ -165,8 +162,6 @@ describe("Agent", () => {
       expect(agents.map((item) => String(item.id)).sort()).toEqual([
         "build",
         "compaction",
-        "explore",
-        "general",
         "summary",
         "title",
       ])
@@ -188,21 +183,13 @@ describe("Agent", () => {
       expect(Permission.evaluate("external_directory", path.join(global.config, "*"), permissions).effect).toBe("allow")
       expect(Permission.evaluate("external_directory", path.join(global.tmp, "*"), permissions).effect).toBe("allow")
       expect(Permission.evaluate("external_directory", "/outside/*", permissions).effect).toBe("allow")
-      const explore = yield* agent.get(Agent.ID.make("explore"))
-      expect(Permission.evaluate("shell", "git log -5", explore?.permissions ?? []).effect).toBe("allow")
-      expect(Permission.evaluate("edit", "src/index.ts", explore?.permissions ?? []).effect).toBe("deny")
-      expect(Permission.evaluate("read", ".env", explore?.permissions ?? []).effect).toBe("ask")
-      expect(Permission.evaluate("read", ".env.local", explore?.permissions ?? []).effect).toBe("ask")
-      expect(Permission.evaluate("read", ".env.example", explore?.permissions ?? []).effect).toBe("allow")
-      expect(Permission.evaluate("read", "src/index.ts", explore?.permissions ?? []).effect).toBe("allow")
-      expect(Permission.evaluate("external_directory", "/outside/*", explore?.permissions ?? []).effect).toBe("allow")
       for (const item of agents) {
         expect(item.permissions.some((rule) => rule.action === "bash" && rule.effect !== "deny")).toBe(false)
       }
     }),
   )
 
-  it.effect("lets general start subagents but not explore", () =>
+  it.effect("does not register subagent or explore agents", () =>
     Effect.gen(function* () {
       const agent = yield* Agent.Service
       yield* AgentPlugin.Plugin.effect(
@@ -211,13 +198,8 @@ describe("Agent", () => {
         }),
       )
 
-      const general = yield* agent.get(Agent.ID.make("general"))
-      const explore = yield* agent.get(Agent.ID.make("explore"))
-      expect(general?.mode).toBe("subagent")
-      expect(explore?.mode).toBe("subagent")
-      expect(Permission.evaluate("subagent", "*", general?.permissions ?? []).effect).not.toBe("deny")
-      expect(Permission.evaluate("question", "*", general?.permissions ?? []).effect).toBe("deny")
-      expect(Permission.evaluate("subagent", "*", explore?.permissions ?? []).effect).toBe("deny")
+      expect(yield* agent.get(Agent.ID.make("general"))).toBeUndefined()
+      expect(yield* agent.get(Agent.ID.make("explore"))).toBeUndefined()
     }),
   )
 })

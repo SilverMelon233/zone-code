@@ -51,7 +51,6 @@ export type ShellPanelState =
 /** What runs in the background right now. `enabled`: the background activity setting shows the capsule. */
 export type ShellPanelWork = {
   readonly enabled: boolean
-  readonly subagents: readonly SessionActivityItem[]
   readonly shells: readonly SessionActivityItem[]
 }
 
@@ -189,7 +188,6 @@ export function selectShellPanelView(state: ShellPanelState, work: ShellPanelWor
   const held = shell && !running(work, shell.item) ? 1 : 0
 
   const counts = {
-    subagents: work.subagents.length,
     shells: work.shells.length + held,
   }
 
@@ -199,7 +197,7 @@ export function selectShellPanelView(state: ShellPanelState, work: ShellPanelWor
 
   return {
     counts,
-    active: work.enabled && (counts.subagents > 0 || counts.shells > 0),
+    active: work.enabled && counts.shells > 0,
     open: state.status === "list" || state.status === "shell",
     enter: state.status !== "disposed" && state.enter,
     shell: shell?.item,
@@ -316,13 +314,11 @@ function running(work: ShellPanelWork, item: SessionActivityItem) {
 }
 
 function stoppable(work: ShellPanelWork, item: SessionActivityItem) {
-  if (item.type === "shell") return running(work, item)
-
-  return work.subagents.some((subagent) => subagent.key === item.key)
+  return running(work, item)
 }
 
 function count(work: ShellPanelWork) {
-  return work.subagents.length + work.shells.length
+  return work.shells.length
 }
 
 function changed(state: ShellPanelState, effects: readonly ShellPanelEffect[] = NO_EFFECTS): ShellPanelTransition {

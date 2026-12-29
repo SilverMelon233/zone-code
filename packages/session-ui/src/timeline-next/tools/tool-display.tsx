@@ -2,13 +2,10 @@ import { useI18n } from "@zonecode/ui/context/i18n"
 import { createMemo, Match, Show, splitProps, Switch, type Component } from "solid-js"
 import { Dynamic } from "solid-js/web"
 import { GenericTool } from "../../components/basic-tool"
-import { useData } from "../../context"
 import { stoppedShell } from "../../tools/run-machine"
 import {
-  sessionLink,
   toolDisplayError,
   toolErrorSubtitle,
-  toolInput,
   toolMetadata,
   ToolRegistry,
   type ToolProps,
@@ -47,27 +44,12 @@ export function ToolDisplay(
   },
 ) {
   const [, toolProps] = splitProps(props, ["grouped"])
-  const data = useData()
   const i18n = useI18n()
 
   if (toolProps.tool === "progress") return null
 
   const hideQuestion = () =>
     toolProps.tool === "question" && (toolProps.status === "streaming" || toolProps.status === "running")
-
-  const taskId = createMemo(() => {
-    if (props.tool !== "subagent") return undefined
-
-    return toolMetadata(props.metadata).sessionID || undefined
-  })
-
-  const taskHref = createMemo(() => sessionLink(taskId(), data.sessionHref))
-
-  const taskSubtitle = createMemo(() => {
-    if (props.tool !== "subagent") return undefined
-
-    return toolInput(props.input).description || taskId()
-  })
 
   const errorSubtitle = createMemo(() => toolErrorSubtitle(props, i18n))
   const error = createMemo(() => toolDisplayError(props))
@@ -117,18 +99,7 @@ export function ToolDisplay(
                   defaultOpen={toolProps.defaultOpen}
                   open={toolProps.open}
                   onOpenChange={toolProps.onOpenChange}
-                  subtitle={taskSubtitle() ?? errorSubtitle()}
-                  href={taskHref()}
-                  onSubtitleClick={(event) => {
-                    if (!data.navigateToSession) return
-
-                    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-                    const id = taskId()
-
-                    if (!id) return
-                    event.preventDefault()
-                    data.navigateToSession(id)
-                  }}
+                  subtitle={errorSubtitle()}
                 />
               )
             }}

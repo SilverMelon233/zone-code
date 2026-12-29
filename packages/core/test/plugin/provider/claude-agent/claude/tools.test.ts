@@ -42,7 +42,7 @@ describe("Claude tool steps", () => {
       const prompt = TestTools.prompt()
       const steps = []
       for (let i = 0; i < 3; i++) {
-        // Subagents and unanswered permission prompts can keep ZoneCode's tools running this long.
+        // Unanswered permission prompts can keep ZoneCode's tools running this long.
         yield* TestClock.adjust(ClaudeSessions.IDLE_MS * 2)
         const parts = yield* TestTools.step(test.model, prompt)
         steps.push(parts)

@@ -728,20 +728,17 @@ export interface Composer {
   focused(): boolean
 }
 
-/** A running subagent or background shell command of the session. */
+/** A running background shell command of the session. */
 export interface BackgroundTask {
   /** The task's id. */
   id: string
   /**
    * What runs.
    * - `shell`: a shell command.
-   * - `subagent`: a subagent.
    */
-  type: "shell" | "subagent"
+  type: "shell"
   /** The task's display label. */
   label: string
-  /** The subagent's name, for `subagent` tasks. */
-  agent?: string
 }
 
 /**
@@ -782,7 +779,7 @@ export interface MountedSession extends SessionRef {
   readonly directory: string
   /** The session runs in the project root rather than a worktree. Reactive. */
   readonly local: boolean
-  /** Running subagents and background shell commands of the session; empty once another session is routed. */
+  /** Running background shell commands of the session; empty once another session is routed. */
   readonly background: readonly BackgroundTask[]
 }
 

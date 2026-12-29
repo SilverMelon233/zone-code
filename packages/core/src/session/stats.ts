@@ -99,7 +99,6 @@ export const get = Effect.fn("SessionStats.get")(function* (input: Input = {}) {
   const ranges = windows(from, to)
   const toolMode = input.tools ?? "summary"
   const sessions = new Set<string>()
-  const subagents = new Set<string>()
   const activity = new Map<string, number>()
   const models = new Map<string, ModelAggregate>()
   const tools = new Map<string, ToolAggregate>()
@@ -145,8 +144,7 @@ export const get = Effect.fn("SessionStats.get")(function* (input: Input = {}) {
           Effect.tap((rows) =>
             Effect.sync(() => {
               rows.forEach((row) => {
-                if (row.parentID === null) sessions.add(row.sessionID)
-                else subagents.add(row.sessionID)
+                sessions.add(row.sessionID)
                 if (row.type === "user") {
                   if (row.parentID === null) totals.prompts++
                   return
@@ -340,7 +338,6 @@ export const get = Effect.fn("SessionStats.get")(function* (input: Input = {}) {
   return {
     range: { from: DateTime.makeUnsafe(from), to: DateTime.makeUnsafe(to) },
     sessions: sessions.size,
-    subagents: subagents.size,
     prompts: totals.prompts,
     steps: totals.steps,
     tokens: totals.tokens,

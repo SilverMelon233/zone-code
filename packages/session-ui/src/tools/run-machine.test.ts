@@ -1,16 +1,10 @@
 import { describe, expect, test } from "bun:test"
 import {
   createShellRunState,
-  INITIAL_SUBAGENT_RUN_STATE,
   shellRunProps,
-  stoppedShell,
-  subagentRunProps,
   transitionShellRun,
-  transitionSubagentRun,
   viewShellRun,
-  viewSubagentRun,
   type ShellRunState,
-  type SubagentRunState,
 } from "./run-machine"
 
 type ShellTool = Parameters<typeof shellRunProps>[0]
@@ -127,73 +121,5 @@ describe("transitionShellRun", () => {
     expect(
       viewShellRun(sync(writing, { status: "streaming", input: { command: "ls" }, metadata: {}, output: undefined })),
     ).toMatchObject({ writingPlaceholder: false, command: "ls" })
-  })
-})
-
-describe("transitionSubagentRun", () => {
-  const child = { sessionID: "ses_child" }
-
-  function step(state: SubagentRunState, tool: Parameters<typeof subagentRunProps>[0], childBusy = false) {
-    return transitionSubagentRun(state, { type: "sync", props: subagentRunProps(tool, childBusy) })
-  }
-
-  test("a subagent runs until its child session goes idle", () => {
-    const delegating = step(INITIAL_SUBAGENT_RUN_STATE, { status: "streaming", metadata: {} })
-
-    expect(delegating).toBe(INITIAL_SUBAGENT_RUN_STATE)
-    expect(viewSubagentRun(delegating)).toMatchObject({ delegating: true, running: true })
-
-    const running = step(delegating, { status: "running", metadata: {} }, true)
-
-    expect(viewSubagentRun(running)).toEqual({
-      delegating: false,
-      running: true,
-      basicStatus: "running",
-    })
-
-    // The call completes with `status: "running"` while the child keeps working in the background.
-    const handoff = { status: "completed", metadata: { ...child, status: "running" } }
-    const background = step(running, handoff, true)
-
-    expect(viewSubagentRun(background)).toEqual({
-      delegating: false,
-      running: true,
-      basicStatus: "running",
-    })
-    expect(step(background, handoff, true)).toBe(background)
-    expect(viewSubagentRun(step(background, handoff))).toEqual({
-      delegating: false,
-      running: false,
-      basicStatus: "completed",
-    })
-  })
-
-  test("a failed call stops the spinner unless its child session is still busy", () => {
-    const failed = step(INITIAL_SUBAGENT_RUN_STATE, { status: "error", metadata: {} })
-
-    expect(viewSubagentRun(failed)).toMatchObject({ running: false, basicStatus: "error" })
-    expect(viewSubagentRun(step(failed, { status: "error", metadata: {} }, true)).running).toBe(true)
-  })
-})
-
-describe("stoppedShell", () => {
-  const notice = "[full output saved to /tmp/sh_1.out]\n\nCommand interrupted by the user (shell ID: sh_1)."
-
-  const stopped = {
-    tool: "shell",
-    status: "error",
-    metadata: { interrupted: true, shellID: "sh_1", notice },
-    error: `step 1\nstep 2\n\n${notice}`,
-  }
-
-  test("splits a stopped call's error into its output and the notice, each once", () => {
-    expect(stoppedShell(stopped)).toEqual({ output: "step 1\nstep 2", notice })
-  })
-
-  test("leaves every other failure, and a stopped call whose error a plugin rewrote, as an error", () => {
-    expect(stoppedShell({ ...stopped, metadata: { notice } })).toBeUndefined()
-    expect(stoppedShell({ ...stopped, tool: "read" })).toBeUndefined()
-    expect(stoppedShell({ ...stopped, status: "completed" })).toBeUndefined()
-    expect(stoppedShell({ ...stopped, error: "rewritten by a plugin" })).toBeUndefined()
   })
 })

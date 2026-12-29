@@ -26,7 +26,6 @@ const titles = new Map([
   ["glob", "ui.tool.glob"],
   ["grep", "ui.tool.grep"],
   ["browser", "ui.tool.browser"],
-  ["subagent", "ui.tool.agent.default"],
   ["webfetch", "ui.tool.fetch"],
   ["websearch", "ui.tool.searchWeb"],
   ["shell", "ui.tool.shell"],

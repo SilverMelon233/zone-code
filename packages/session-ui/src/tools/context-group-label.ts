@@ -31,8 +31,6 @@ function toolTitle(tool: Summary["toolNames"][number], i18n: UiI18n) {
       return i18n.t("ui.tool.webfetch")
     case "websearch":
       return webSearchProviderLabel(tool.provider, i18n)
-    case "subagent":
-      return i18n.t("ui.tool.agent.default")
     case "shell":
       return i18n.t("ui.tool.shell")
     case "edit":

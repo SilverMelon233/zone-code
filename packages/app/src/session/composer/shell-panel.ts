@@ -16,7 +16,6 @@ import {
 // Drives the background work menu: the list, one shell's panel, and where focus goes as they change.
 export function createShellPanel(input: {
   enabled: () => boolean
-  subagents: () => readonly SessionActivityItem[]
   shells: () => readonly SessionActivityItem[]
   stop: (item: SessionActivityItem) => Promise<boolean>
   // How a shell that left the running list ended; undefined once the server no longer knows it.
@@ -31,7 +30,6 @@ export function createShellPanel(input: {
 }) {
   const work = () => ({
     enabled: input.enabled(),
-    subagents: input.subagents(),
     shells: input.shells(),
   })
 
@@ -39,7 +37,7 @@ export function createShellPanel(input: {
 
   const [panelState, setPanelState] = createSignal(
     createShellPanelState({
-      active: initial.enabled && initial.subagents.length + initial.shells.length > 0,
+      active: initial.enabled && initial.shells.length > 0,
     }),
   )
 

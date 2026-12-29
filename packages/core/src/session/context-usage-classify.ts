@@ -41,8 +41,6 @@ export function classifyToolCall(
   metadata: unknown,
 ): { readonly cat: BucketID; readonly label: string; readonly isCm: boolean } {
   const inp = isRecord(input) ? input : undefined
-  if (name === "subagent" || name === "task")
-    return { cat: "agents", label: compact(str(inp?.description)) || name, isCm: false }
   if (FILE_DIRECT.has(name))
     return { cat: "files", label: str(inp?.path) || str(inp?.filePath) || str(inp?.pattern) || name, isCm: false }
   if (SHELL_TOOLS.has(name)) return { cat: "shell", label: compact(str(inp?.command)) || "shell", isCm: false }
@@ -50,7 +48,6 @@ export function classifyToolCall(
 }
 
 const SYNTHETIC_SRC: Readonly<Record<string, readonly [BucketID, number]>> = {
-  subagent: ["agents", 4.0],
   shell: ["shell", 3.5],
 }
 

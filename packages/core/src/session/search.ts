@@ -1,6 +1,6 @@
 export * as SessionSearch from "./search.js"
 
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, sql, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, gt, gte, inArray, lt, lte, sql, type SQL } from "drizzle-orm"
 import { Context, DateTime, Effect, Layer, Schema } from "effect"
 import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { optional } from "@zonecode/schema/schema"
@@ -131,7 +131,6 @@ interface SearchInput {
   readonly query?: string
   readonly sessionID?: Session.ID
   readonly directory?: string
-  readonly subagents?: boolean
   readonly sort?: "relevance" | "recent"
   readonly since?: string
   readonly until?: string
@@ -191,7 +190,6 @@ const listSessions = Effect.fnUntraced(function* (
   const conditions = sessionConditions({
     sessionID: input.sessionID,
     directory: input.directory,
-    subagents: input.sessionID ? true : (input.subagents ?? false),
   })
   if (range.since !== undefined) conditions.push(gte(SessionTable.time_updated, range.since))
   if (range.until !== undefined) conditions.push(lte(SessionTable.time_updated, range.until))
@@ -225,7 +223,6 @@ const searchSessions = Effect.fnUntraced(function* (
   const filters = sessionConditions({
     sessionID: input.sessionID,
     directory: input.directory,
-    subagents: input.sessionID ? true : (input.subagents ?? true),
   })
   const recent = input.sort === "recent"
   const needsTime = recent || range.since !== undefined || range.until !== undefined
@@ -662,7 +659,6 @@ function parseIsoDate(value: string, bound: "start" | "end") {
 function sessionConditions(input: {
   readonly sessionID?: Session.ID
   readonly directory?: string
-  readonly subagents: boolean
 }) {
   const conditions: SQL[] = []
   if (input.sessionID) conditions.push(eq(SessionTable.id, input.sessionID))
@@ -677,7 +673,6 @@ function sessionConditions(input: {
       sql`(${SessionTable.directory} = ${dir} OR (${SessionTable.directory} >= ${`${base}/`} AND ${SessionTable.directory} < ${`${base}0`}))`,
     )
   }
-  if (!input.subagents) conditions.push(isNull(SessionTable.parent_id))
   return conditions
 }
 

@@ -123,7 +123,7 @@ export const resolveRef = Effect.fn("Model.resolveRef")(function* (models: Inter
     )
     return yield* new ResolveRefError({
       reason: other
-        ? `Model "${ref.providerID}/${ref.id}" is ${other.type === "image" ? "an image" : other.type === "video" ? "a video" : "a decision"} model; subagents need a chat model. Use the models tool to find one.`
+        ? `Model "${ref.providerID}/${ref.id}" is ${other.type === "image" ? "an image" : other.type === "video" ? "a video" : "a decision"} model; use a chat model instead. Use the models tool to find one.`
         : `Model "${ref.providerID}/${ref.id}" is not available. Use the models tool to see what is available.`,
     })
   }

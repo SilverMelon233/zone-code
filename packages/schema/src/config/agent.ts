@@ -7,7 +7,7 @@ import { ConfigModel } from "./model.js"
 import { ConfigProvider } from "./provider.js"
 
 export const Color = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/u))
-export const Mode = Schema.Literals(["subagent", "primary", "all"])
+export const Mode = Schema.Literals(["primary", "all"])
 
 export class Info extends Schema.Class<Info>("Config.Agent")({
   model: ConfigModel.Selection.pipe(optional),

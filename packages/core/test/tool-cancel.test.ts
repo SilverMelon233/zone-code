@@ -1,68 +1,17 @@
 import { describe, expect } from "bun:test"
-import { DateTime, Effect } from "effect"
+import { Effect } from "effect"
 import { AppNodeBuilder } from "@zonecode/core/effect/app-node-builder"
 import { Bus } from "@zonecode/core/bus"
 import { Database } from "@zonecode/core/database/database"
 import { Job } from "@zonecode/core/job"
-import { Session } from "@zonecode/core/session"
-import { SessionInbox } from "@zonecode/core/session/inbox"
-import { SessionMessage } from "@zonecode/core/session/message"
-import { SessionSchema } from "@zonecode/core/session/schema"
 import { CancelTool } from "@zonecode/core/tool/plugin/cancel"
+import { SessionSchema } from "@zonecode/core/session/schema"
 import { LayerNode } from "@zonecode/util/effect/layer-node"
 import type { Context as PluginContext } from "@zonecode/plugin/effect/plugin"
 import { host } from "./plugin/host"
 import { testEffect } from "./lib/effect"
 
 const it = testEffect(AppNodeBuilder.build(LayerNode.group([Database.node, Bus.node, Job.node])))
-
-type SessionID = SessionSchema.ID
-const sessionID = (value: string) => SessionSchema.ID.make(value)
-const parent = sessionID("ses_cancel_parent")
-const child = sessionID("ses_cancel_child")
-const grandchild = sessionID("ses_cancel_grandchild")
-
-const info = (id: SessionID, parentID?: SessionID) =>
-  ({
-    id,
-    parentID,
-    title: id,
-    agent: undefined,
-    metadata: {},
-  }) as unknown as SessionSchema.Info
-
-const makeSessions = (pending: Map<SessionID, SessionInbox.Info[]>) => {
-  const sessions = new Map<SessionID, SessionSchema.Info>([
-    [parent, info(parent)],
-    [child, info(child, parent)],
-    [grandchild, info(grandchild, child)],
-  ])
-  const cancelled: Array<{ sessionID: SessionID; inboxID: SessionMessage.ID }> = []
-  const service = {
-    get: (id: SessionID) => {
-      const value = sessions.get(id)
-      return value ? Effect.succeed(value) : Effect.succeed(undefined)
-    },
-    list: (input?: { readonly parentID?: SessionID | null }) =>
-      Effect.succeed({
-        data: [...sessions.values()].filter((session) => session.parentID === (input?.parentID ?? null)),
-      }),
-    inbox: (id: SessionID) => Effect.succeed(pending.get(id) ?? []),
-    cancelInbox: (input: { readonly sessionID: SessionID; readonly inboxID: SessionMessage.ID }) =>
-      Effect.sync(() => {
-        cancelled.push(input)
-        const items = pending.get(input.sessionID) ?? []
-        pending.set(
-          input.sessionID,
-          items.filter((item) => item.id !== input.inboxID),
-        )
-      }),
-    interrupt: () => Effect.succeed(false),
-    wait: () => Effect.void,
-    active: Effect.succeed(new Set<SessionID>()),
-  }
-  return { service: service as unknown as Session.Interface, cancelled }
-}
 
 const register = (captured: { tool?: { execute: (input: unknown, context: unknown) => Effect.Effect<unknown> } }) =>
   Effect.gen(function* () {
@@ -83,96 +32,51 @@ const register = (captured: { tool?: { execute: (input: unknown, context: unknow
 
 const runCancel = (
   captured: { tool?: { execute: (input: unknown, context: unknown) => Effect.Effect<unknown> } },
-  sessions: Session.Interface,
+  sessionID: string,
   ids: ReadonlyArray<string>,
 ) =>
   Effect.gen(function* () {
     const jobs = yield* Job.Service
-    yield* register(captured).pipe(
-      Effect.provideService(Job.Service, jobs),
-      Effect.provideService(Session.Service, sessions),
-    )
+    yield* register(captured).pipe(Effect.provideService(Job.Service, jobs))
     if (!captured.tool) return yield* Effect.die("cancel tool was not registered")
-    const result = (yield* captured.tool.execute({ ids: [...ids] }, { sessionID: parent })) as { output: string }
+    const result = (yield* captured.tool.execute({ ids: [...ids] }, { sessionID })) as { output: string }
     return result.output
   })
 
 describe("CancelTool", () => {
-  it.effect("cancels an idle held subagent through stopTree even without active execution", () =>
+  it.effect("cancels running background work owned by the calling session", () =>
     Effect.gen(function* () {
       const jobs = yield* Job.Service
-      const { service } = makeSessions(new Map())
-      yield* jobs.start({
-        id: child,
-        type: "subagent",
-        recovery: {
-          kind: "subagent",
-          parentSessionID: parent,
-          childSessionID: child,
-          agent: "explore",
-          description: "Held child",
-        },
-        background: true,
-        held: true,
-        run: jobs.awaitHeld(child).pipe(Effect.as("")),
-      })
-      const captured: { tool?: { execute: (input: unknown, context: unknown) => Effect.Effect<unknown> } } = {}
-      const output = yield* runCancel(captured, service, [child])
-      expect(output).toContain(`Cancelled ${child}`)
-      expect(yield* jobs.get(child)).toBeUndefined()
-      expect(yield* jobs.pendingBackground).toEqual([])
-    }),
-  )
-
-  it.effect("cancels a reported subagent that still owns a persistent shell", () =>
-    Effect.gen(function* () {
-      const jobs = yield* Job.Service
-      const { service } = makeSessions(new Map())
-      const shell = yield* jobs.start({
-        id: "sh_cancel_persistent",
+      const job = yield* jobs.start({
+        id: "sh_cancel",
         type: "shell",
-        recovery: {
-          kind: "shell",
-          sessionID: child,
-          shellID: "sh_cancel_persistent",
-          command: "serve",
-          persistent: true,
-        },
+        recovery: { kind: "shell", sessionID: SessionSchema.ID.make("ses_cancel_parent"), shellID: "sh_cancel", command: "serve" },
         background: true,
         run: Effect.never,
       })
       const captured: { tool?: { execute: (input: unknown, context: unknown) => Effect.Effect<unknown> } } = {}
-      const output = yield* runCancel(captured, service, [child])
-      expect(output).toContain(`Cancelled ${child}`)
-      expect(yield* jobs.get(shell.id)).toBeUndefined()
+      const output = yield* runCancel(captured, "ses_cancel_parent", [job.id])
+      expect(output).toContain(`Cancelled ${job.id}`)
+      expect(yield* jobs.get(job.id)).toBeUndefined()
       expect(yield* jobs.pendingBackground).toEqual([])
     }),
   )
 
-  it.effect("treats a pending notice in a grandchild subtree as busy and stops the tree", () =>
+  it.effect("reports missing work and work owned by another session", () =>
     Effect.gen(function* () {
       const jobs = yield* Job.Service
-      const pending = new Map<SessionID, SessionInbox.Info[]>([
-        [
-          grandchild,
-          [
-            {
-              id: SessionMessage.ID.create(),
-              sessionID: grandchild,
-              type: "user",
-              payload: { text: "pending notice" },
-              delivery: "queue",
-              time: { created: DateTime.makeUnsafe(0) },
-            },
-          ],
-        ],
-      ])
-      const { service, cancelled } = makeSessions(pending)
+      const job = yield* jobs.start({
+        id: "sh_other_session",
+        type: "shell",
+        recovery: { kind: "shell", sessionID: SessionSchema.ID.make("ses_other"), shellID: "sh_other_session", command: "serve" },
+        background: true,
+        run: Effect.never,
+      })
       const captured: { tool?: { execute: (input: unknown, context: unknown) => Effect.Effect<unknown> } } = {}
-      const output = yield* runCancel(captured, service, [child])
-      expect(output).toContain(`Cancelled ${child}`)
-      expect(cancelled.map((item) => item.sessionID)).toContain(grandchild)
-      expect(yield* jobs.pendingBackground).toEqual([])
+      const output = yield* runCancel(captured, "ses_cancel_parent", [job.id, "sh_missing"])
+      expect(output).toContain(`No running background work with id ${job.id}.`)
+      expect(output).toContain("No running background work with id sh_missing.")
+      expect((yield* jobs.get(job.id))?.status).toBe("running")
     }),
   )
 })

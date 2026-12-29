@@ -790,7 +790,7 @@ describe("Provider and Model", () => {
           .pipe(Effect.orDie)
 
       yield* session("ses_root", 10, "test/middle")
-      // A subagent session is newer but never picks the default.
+      // A child session is newer but never picks the default.
       yield* session("ses_child", 20, "test/old", "ses_root")
       expect((yield* models.default())?.id).toBe(Model.ID.make("middle"))
 

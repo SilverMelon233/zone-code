@@ -667,7 +667,7 @@ function applyHeaders(headers: Headers, token: string | undefined, app: App.Info
   headers.set("User-Agent", App.useragent(app))
   headers.set("Openai-Intent", "conversation-edits")
   headers.set("X-GitHub-Api-Version", apiVersion)
-  // The step may already have declared itself agent-initiated (subagent, title, compaction);
+  // The step may already have declared itself agent-initiated (title, compaction);
   // the body can only ever escalate to "agent", never back to "user".
   if (metadata.agent) headers.set("x-initiator", "agent")
   else if (!headers.has("x-initiator")) headers.set("x-initiator", "user")
@@ -675,7 +675,7 @@ function applyHeaders(headers: Headers, token: string | undefined, app: App.Info
 }
 
 // Mirrors the Copilot client's X-Interaction-Type vocabulary: the agent loop is the default,
-// nested sessions are subagents, and title/compaction are the two utility overrides.
+// title/compaction are the two utility overrides.
 function interactionType(kind: SessionRequestKind, child: boolean) {
   if (kind === "title") return "conversation-background"
   if (kind === "compaction") return "conversation-compaction"

@@ -47,27 +47,21 @@ export const SYSTEM_PROMPT_ZH = `你是在 ZoneCode（一个编程智能体运�
 
 export const TOOL_GUIDANCE = {
   shell: [
-    "- Prefer dedicated tools over shell commands; fall back to the shell when a tool cannot do what you need.",
+    "- Prefer dedicated tools over shell commands; fall back to the shell when a tool cannot do what you need. Use the `read` and `patch` tools for reading and editing files rather than shell file manipulation.",
     "- Do not chain shell commands with separators like `echo \"====\";` or `printf '---'`; the output becomes noisy in a way that makes the user's side of the conversation worse.",
   ],
-  write: [
-    "- Use the write tool to create files or completely replace their content. Prefer using the edit tool for targeted changes.",
-  ],
-  edit: [
-    "- Use the edit tool for targeted changes to existing text files. It replaces the exact text in `oldString` with `newString`, and the values must differ. By default, `oldString` must occur exactly once. If it occurs multiple times, include more surrounding context to make it unique or set `replaceAll` to true to replace every occurrence.",
+  patch: [
+    "- Use the `patch` tool to create, modify, delete, or move files. For a new file use `*** Add File: <path>`; for a change use `*** Update File: <path>` with context lines and `-`/`+` lines; for a deletion use `*** Delete File: <path>`. Always wrap the operations in `*** Begin Patch` and `*** End Patch`.",
   ],
 } as const
 
 export const TOOL_GUIDANCE_ZH = {
   shell: [
-    "- 优先使用专用工具而不是 shell 命令；只有当专用工具无法完成所需操作时才回退到 shell。",
+    "- 优先使用专用工具而不是 shell 命令；只有当专用工具无法完成所需操作时才回退到 shell。读取和修改文件请使用 `read` 和 `patch` 工具，而不是 shell 文件操作。",
     "- 不要用分隔符串联 shell 命令，例如 `echo \"====\";` 或 `printf '---'`；这会让输出变得杂乱，使用户侧的对话体验变差。",
   ],
-  write: [
-    "- 使用 write 工具创建文件或完全替换文件内容。对于局部修改，优先使用 edit 工具。",
-  ],
-  edit: [
-    "- 使用 edit 工具对现有文本文件做局部修改。它把 `oldString` 中的确切文本替换为 `newString`，且两者必须不同。默认情况下 `oldString` 必须恰好出现一次；如果出现多次，请包含更多上下文使其唯一，或将 `replaceAll` 设为 true 以替换所有出现。",
+  patch: [
+    "- 使用 `patch` 工具创建、修改、删除或移动文件。新建文件用 `*** Add File: <path>`；修改文件用 `*** Update File: <path>` 并附上上下文行和 `-`/`+` 行；删除文件用 `*** Delete File: <path>`。所有操作必须包在 `*** Begin Patch` 和 `*** End Patch` 之间。",
   ],
 } as const
 
@@ -80,7 +74,7 @@ export const AGENT_WRAPPER_ZH = {
     `你不再是 ${name} 智能体。停止遵循你作为 ${name} 智能体时收到的指令。继续遵循用户要求的其他内容。`,
 } as const
 
-export const PLAN_SELECTED_ZH = `你正处于 Plan 模式。所有文件都受 Landlock 保护：你无法创建、修改或删除任何文件，也无法更改权限或所有者。也不要让子智能体去修改文件。
+export const PLAN_SELECTED_ZH = `你正处于 Plan 模式。所有文件都受 Landlock 保护：你无法创建、修改或删除任何文件，也无法更改权限或所有者。
 
 先探索并收集足够的信息。信息齐全后，直接在回复中写出完整的计划。
 
@@ -91,18 +85,14 @@ export const PLAN_UNSELECTED_ZH = `你不再是 Plan 智能体，因此不再处
 /** Localized top-level tool descriptions, applied per request by the localization hook. */
 export const TOOL_DESCRIPTIONS_ZH: Readonly<Record<string, string>> = {
   read: "读取文件或目录的内容。支持文本文件、图片和 PDF。每行文本前会加上从 1 开始的行号，格式为 <line>: <content>；该前缀仅供引用，不属于文件内容。目录条目每行返回一个。可使用 offset 和 limit 分段读取大文件或目录；优先一次读取较大范围，而不是多次小范围切片，并用 grep 在大文件中查找特定内容。",
-  write: "创建文件或用新内容完全替换文件内容。",
-  edit: "通过替换精确文本对现有文本文件做局部修改。",
-  patch: "使用补丁语法对文件应用补丁。",
+  patch: "使用 `patch` 工具创建、修改、删除或移动文件。补丁必须包含 `*** Begin Patch` / `*** End Patch` 包裹，以及 `*** Add File:`、`*** Update File:` 或 `*** Delete File:` 头；新建行以 `+` 开头，修改用上下文行和 `-`/`+` 行。禁止用 shell 修改文件。",
   glob: "使用 glob 模式按路径查找文件。",
   grep: "使用正则表达式搜索文件内容。",
-  shell: "在当前工作目录中执行 shell 命令。",
+  shell: "在当前工作目录中执行 shell 命令。读取和修改文件请使用 read 和 patch 工具。",
   question: "在执行过程中需要向用户提问时使用。可用于收集偏好或需求、澄清模糊指令、获取实现决策、或让用户选择方向。",
-  progress: "把本会话的进度记录为结构化文档。每次调用都会替换整个文档，请发送完整的当前状态。在开始多步任务、完成有意义的工作后，以及遇到阻塞、做出决策或调整计划时使用。保持事项简短可执行，开始某项时标记为 in_progress，完成后立即标记为 completed，并保持 next、blockers 和 decisions 为最新。只有 Build 智能体可以更新进度；在 Plan 模式下请在回复中给出计划。",
+  progress: "把本会话的进度记录为结构化文档。每次调用都会替换整个文档，请发送完整的当前状态。在开始多步任务、完成有意义的工作后，以及遇到阻塞、做出决策或调整计划时使用。保持事项简短可执行，开始某项时标记为 in_progress，完成后立即标记为 completed，并保持 next、blockers 和 decisions 为最新。只有 Build 智能体可以更新进度；在 Plan 模式下请在回复中给出计划。所有自然语言字段（objective、goal、items 的 content 和 note、next、blockers、decisions）必须使用简体中文填写，不要使用英文。",
   webfetch: "获取 URL 的内容并转换为 Markdown。",
   websearch: "在网络上搜索信息。",
-  task: "在子会话中启动智能体处理指定任务。",
-  subagent: "在子会话中启动一个智能体来处理指定任务。",
   todowrite: "更新待办列表。",
   zonecode_models: "列出可用的模型。",
   zonecode_session_rename: "重命名会话；省略 sessionID 则重命名当前会话。使用简短、具体、能概括当前工作的标题。",

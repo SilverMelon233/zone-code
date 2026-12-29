@@ -5,7 +5,6 @@ import type { Job } from "../job.js"
 import { OutstandingItem } from "../job/recovery.js"
 import type { SessionMessage } from "./message.js"
 import type { SessionSchema } from "./schema.js"
-import { SubagentCompletion } from "./subagent-completion.js"
 
 /** The most running jobs one checkpoint lists. The rest still report back when they finish. */
 export const MAX = 20
@@ -23,12 +22,12 @@ export const collect = (jobs: Pick<Job.Interface, "runningBackground">, sessionI
     Effect.map((running) =>
       running
         .flatMap((recovery): OutstandingItem[] => {
-          if (recovery.kind === "subagent" || recovery.sessionID !== sessionID) return []
+          if (recovery.sessionID !== sessionID) return []
           if (recovery.kind === "shell")
             return [
               {
                 ...recovery,
-                command: SubagentCompletion.truncate(SubagentCompletion.clean(recovery.command), MAX_COMMAND_CHARS),
+                command: recovery.command.length > MAX_COMMAND_CHARS ? `${recovery.command.slice(0, MAX_COMMAND_CHARS - 1)}…` : recovery.command,
               },
             ]
           if (recovery.kind === "video") return [{ kind: "video", sessionID: recovery.sessionID, path: recovery.path }]
@@ -49,7 +48,7 @@ export const format = (message: SessionMessage.CompactionCompleted) => {
   return [
     "<background-work>",
     // Every item ran in the compacting session, so no line names its session.
-    ...items.map((item) => SubagentCompletion.line(item, item.sessionID)),
+    ...items.map((item) => item.kind === "shell" ? `- shell (${item.shellID}): ${item.command.replace(/\s+/g, " ").trim()}` : item.kind === "image" ? `- image (${item.model}): ${item.path}` : `- video (${item.path})`),
     "</background-work>",
   ].join("\n")
 }

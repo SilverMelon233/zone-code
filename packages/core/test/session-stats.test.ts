@@ -188,8 +188,7 @@ describe("SessionStats", () => {
         tools: "detail",
       })
 
-      expect(stats.sessions).toBe(2)
-      expect(stats.subagents).toBe(1)
+      expect(stats.sessions).toBe(3)
       expect(stats.prompts).toBe(1)
       expect(stats.steps).toBe(3)
       expect(stats.tokens).toEqual({ input: 42, output: 22, reasoning: 10, cache: { read: 18, write: 6 } })

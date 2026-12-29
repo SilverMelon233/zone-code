@@ -289,18 +289,13 @@ export const { use: useLanguage, provider: LanguageProvider } = createSimpleCont
     const plural = (key: PluralKey, count: number, params?: Record<string, string | number | boolean>) =>
       pluralForm(key, pluralCategory(intl(), count), { ...params, count })
 
-    // "2 subagents · 1 shell", or one group alone, as the iOS app's background-work capsule reads.
-    const activityGroups = (counts: { subagents: number; shells: number }) =>
-      [
-        counts.subagents ? plural("session.activity.subagents", counts.subagents) : undefined,
-        counts.shells ? plural("session.activity.shells", counts.shells) : undefined,
-      ].filter((group) => group !== undefined)
-
-    const activitySummary = (counts: { subagents: number; shells: number }) =>
-      activityGroups(counts).reduceRight(
-        (rest, group) => (rest ? t("session.activity.summary", { subagents: group, shells: rest }) : group),
-        "",
+    // "2 shells", or empty when nothing runs, as the background-work capsule reads.
+    const activityGroups = (counts: { shells: number }) =>
+      [counts.shells ? plural("session.activity.shells", counts.shells) : undefined].filter(
+        (group) => group !== undefined,
       )
+
+    const activitySummary = (counts: { shells: number }) => activityGroups(counts).join("")
 
     const tDynamic = <Key extends Extract<keyof Dictionary, string>>(
       key: TranslationKey<Key>,
@@ -318,15 +313,8 @@ export const { use: useLanguage, provider: LanguageProvider } = createSimpleCont
       return richTemplateParts(current[key] ?? key, params)
     }
 
-    const activitySummaryRich = (
-      counts: { subagents: number; shells: number },
-      render: (label: string) => JSX.Element,
-    ): JSX.Element =>
-      activityGroups(counts).reduceRight<JSX.Element | undefined>(
-        (rest, group) =>
-          rest ? rich("session.activity.summary", { subagents: render(group), shells: rest }) : render(group),
-        undefined,
-      ) ?? render("")
+    const activitySummaryRich = (counts: { shells: number }, render: (label: string) => JSX.Element): JSX.Element =>
+      render(activityGroups(counts).join(""))
 
     const list = (items: readonly JSX.Element[]) => localizedListParts(intl(), items)
 

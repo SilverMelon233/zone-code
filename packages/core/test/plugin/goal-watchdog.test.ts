@@ -24,7 +24,7 @@ const it = testEffect(
     offlineModels, memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
 const sessionID = Session.ID.make("ses_goal_watchdog")
-// A subagent working for the goal Session, and the subagent's own subagent.
+// A child working for the goal Session, and the child's own child.
 const child = Session.ID.make("ses_goal_watchdog_child")
 const grandchild = Session.ID.make("ses_goal_watchdog_grandchild")
 const unrelated = Session.ID.make("ses_goal_watchdog_unrelated")
@@ -186,7 +186,7 @@ describe("goal plugin waiting", () => {
       yield* plugin.command("Ship the release")
       yield* plugin.emit("session.execution.succeeded")
 
-      // A subagent below the goal Session works past the limit; each of its steps restarts the wait.
+      // A descendant below the goal Session works past the limit; each of its steps restarts the wait.
       yield* TestClock.adjust(Duration.subtract(GoalPlugin.WAIT_LIMIT, Duration.minutes(1)))
       yield* plugin.step(child)
       yield* TestClock.adjust(Duration.subtract(GoalPlugin.WAIT_LIMIT, Duration.minutes(1)))

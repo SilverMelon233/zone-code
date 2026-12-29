@@ -36,7 +36,7 @@ export const Info = Schema.Struct({
     optional,
   ),
   description: Schema.String.pipe(optional),
-  mode: Schema.Literals(["subagent", "primary", "all"]),
+  mode: Schema.Literals(["primary", "all"]),
   hidden: Schema.Boolean,
   color: Color.pipe(optional),
   steps: PositiveInt.pipe(optional),

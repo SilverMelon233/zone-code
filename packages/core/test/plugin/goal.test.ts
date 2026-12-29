@@ -214,26 +214,19 @@ describe("goal plugin", () => {
     }),
   )
 
-  it.live("waits for a background subagent instead of judging", () =>
+  it.live("waits for a background job instead of judging", () =>
     Effect.gen(function* () {
       const session = yield* project()
       const sessions = yield* Session.Service
       const jobs = yield* Job.Service
-      const child = yield* sessions.create({ parentID: session.id, title: "Explore", agent: Agent.ID.make("build") })
       const done = yield* Deferred.make<string>()
       yield* jobs.start({
-        id: child.id,
-        type: "subagent",
-        recovery: {
-          kind: "subagent",
-          parentSessionID: session.id,
-          childSessionID: child.id,
-          agent: "explore",
-          description: "Explore",
-        },
+        id: "goal-image-job",
+        type: "image",
+        recovery: { kind: "image", sessionID: session.id, path: "/tmp/out.png", model: "test/painter" },
         run: Deferred.await(done),
       })
-      yield* jobs.background(child.id)
+      yield* jobs.background("goal-image-job")
       const verdicts = reviewer('{"verdict":"done","reason":"The report is written."}')
       yield* serve(verdicts.respond)
 
@@ -242,10 +235,10 @@ describe("goal plugin", () => {
       expect(verdicts.asked()).toBe(0)
       expect(yield* goal(session.id)).toMatchObject({ status: "active", rounds: 0 })
 
-      // The subagent's notice wakes the Session, and the reviewer runs once nothing is outstanding.
+      // The job's notice wakes the Session, and the reviewer runs once nothing is outstanding.
       yield* Deferred.succeed(done, "Found everything")
-      yield* jobs.wait({ id: child.id })
-      yield* sessions.synthetic({ sessionID: session.id, text: "Subagent finished" })
+      yield* jobs.wait({ id: "goal-image-job" })
+      yield* sessions.synthetic({ sessionID: session.id, text: "Job finished" })
       yield* sessions.wait(session.id)
       expect(verdicts.asked()).toBe(1)
       expect(yield* goal(session.id)).toMatchObject({ status: "complete" })
@@ -258,20 +251,6 @@ describe("goal plugin", () => {
       const sessions = yield* Session.Service
       const jobs = yield* Job.Service
       const child = yield* sessions.create({ parentID: session.id, title: "Explore", agent: Agent.ID.make("build") })
-      const grandchild = yield* sessions.create({ parentID: child.id, title: "Dig", agent: Agent.ID.make("build") })
-      yield* jobs.start({
-        id: grandchild.id,
-        type: "subagent",
-        recovery: {
-          kind: "subagent",
-          parentSessionID: child.id,
-          childSessionID: grandchild.id,
-          agent: "explore",
-          description: "Dig",
-        },
-        run: Effect.never,
-      })
-      yield* jobs.background(grandchild.id)
       yield* jobs.start({
         id: "child-shell",
         type: "shell",
@@ -292,8 +271,7 @@ describe("goal plugin", () => {
       yield* sessions.command({ sessionID: session.id, command: "goal", text: "Write the report" })
       yield* sessions.wait(session.id)
 
-      // The grandchild reports to the child, so the reviewer runs. With none of the Session's own shells running,
-      // "wait" is not offered and counts as an unusable answer.
+      // With none of the Session's own shells running, "wait" is not offered and counts as an unusable answer.
       expect(verdicts.asked()).toBe(2)
       expect(prompts[0]).toContain("No background shells are running.")
       expect(yield* goal(session.id)).toMatchObject({ status: "complete", reason: "The report is written." })

@@ -48,7 +48,7 @@ export const outstanding = Effect.fnUntraced(function* (
   const owned = yield* Effect.filter(
     yield* jobs.runningBackground,
     (recovery) =>
-      descends(store, parents, recovery.kind === "subagent" ? recovery.parentSessionID : recovery.sessionID, sessionID),
+      descends(store, parents, recovery.sessionID, sessionID),
   )
   const items: OutstandingItem[] = owned.map((recovery) => {
     if (recovery.kind === "shell")
@@ -60,32 +60,15 @@ export const outstanding = Effect.fnUntraced(function* (
       }
     if (recovery.kind === "image")
       return { kind: "image" as const, sessionID: recovery.sessionID, path: recovery.path, model: recovery.model }
-    if (recovery.kind === "video") return { kind: "video" as const, sessionID: recovery.sessionID, path: recovery.path }
-    return {
-      kind: "subagent" as const,
-      sessionID: recovery.parentSessionID,
-      childSessionID: recovery.childSessionID,
-      agent: recovery.agent,
-      description: recovery.description,
-    }
+    return { kind: "video" as const, sessionID: recovery.sessionID, path: recovery.path }
   })
   if (!active || active.size === 0) return items
-  const children = new Set(items.flatMap((item) => (item.kind === "subagent" ? [item.childSessionID] : [])))
   for (const activeID of active) {
-    if (activeID === sessionID || children.has(activeID)) continue
+    if (activeID === sessionID) continue
     // A cancelled child may still be draining while it cleans up.
     const tracked = jobs.get ? yield* jobs.get(activeID) : undefined
     if (tracked?.status === "cancelled") continue
     if (!(yield* descends(store, parents, activeID, sessionID))) continue
-    const info = yield* store.get(activeID)
-    if (!info?.parentID) continue
-    items.push({
-      kind: "subagent",
-      sessionID: info.parentID,
-      childSessionID: activeID,
-      agent: info.agent ?? "subagent",
-      description: info.title ?? "Subagent",
-    })
   }
   return items
 })
@@ -220,12 +203,7 @@ export const blocking = Effect.fnUntraced(function* (sessionID: SessionSchema.ID
     ({ recovery }) =>
       recovery.kind === "shell" && ShellPersistent.isMarked(recovery)
         ? Effect.succeed(false)
-        : descends(
-            deps.store,
-            parents,
-            recovery.kind === "subagent" ? recovery.parentSessionID : recovery.sessionID,
-            sessionID,
-          ),
+        : descends(deps.store, parents, recovery.sessionID, sessionID),
   )
   const items: BlockingItem[] = owned.map(({ id, recovery }) => ({ kind: "job" as const, id, recovery }))
   if (deps.pending) {

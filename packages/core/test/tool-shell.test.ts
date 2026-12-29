@@ -2344,7 +2344,7 @@ describe("ShellTool persistent shells", () => {
       sessionID,
     })
 
-  it.live("wakes a reported or settling subagent with a normal notice for a persistent shell", () =>
+  it.live("wakes a child session with a normal notice for a persistent shell", () =>
     withTempDir((tmp) => {
       reset()
       return withSession(tmp.path, (registry) =>
@@ -2352,77 +2352,34 @@ describe("ShellTool persistent shells", () => {
           const sessions = yield* Session.Service
           const jobs = yield* Job.Service
           const parent = yield* sessions.get(sessionID)
-          const idleChild = yield* sessions.create({ parentID: parent.id, title: "reported-child" })
-          const settlingChild = yield* sessions.create({ parentID: parent.id, title: "settling-child" })
+          const child = yield* sessions.create({ parentID: parent.id, title: "child" })
 
-          const gate = yield* Deferred.make<void>()
-          const subagent = yield* jobs.start({
-            id: settlingChild.id,
-            type: "subagent",
-            background: true,
-            recovery: {
-              kind: "subagent",
-              parentSessionID: parent.id,
-              childSessionID: settlingChild.id,
-              agent: "explore",
-              description: "settling child",
-            },
-            run: Deferred.await(gate).pipe(Effect.as("")),
-          })
-          expect(yield* jobs.prepareSubagentReport(settlingChild.id)).toMatchObject({ mode: "background" })
-
-          const idle = yield* executePersistentShell(registry, idleChild.id, "call-reported-child")
-          const settling = yield* executePersistentShell(registry, settlingChild.id, "call-settling-child")
-          const idleShellID = String(idle.metadata?.shellID)
-          const settlingShellID = String(settling.metadata?.shellID)
-          const noticeOf = (inbox: ReadonlyArray<{ type: string; payload: unknown }>, shellID: string) =>
+          const completed = yield* executePersistentShell(registry, child.id, "call-child")
+          const shellID = String(completed.metadata?.shellID)
+          const noticeOf = (inbox: ReadonlyArray<{ type: string; payload: unknown }>) =>
             inbox.find(
               (item) =>
                 item.type === "synthetic" &&
                 (item.payload as { metadata?: { shellID?: string } }).metadata?.shellID === shellID,
             ) as { payload: { text: string; metadata: Record<string, unknown> } } | undefined
           yield* waitUntil(
-            Effect.all([
-              sessions.inbox(idleChild.id),
-              sessions.inbox(settlingChild.id),
-              jobs.get(idleShellID),
-              jobs.get(settlingShellID),
-            ]).pipe(
-              Effect.map(
-                ([idleInbox, settlingInbox, idleJob, settlingJob]) =>
-                  noticeOf(idleInbox, idleShellID) !== undefined &&
-                  noticeOf(settlingInbox, settlingShellID) !== undefined &&
-                  idleJob === undefined &&
-                  settlingJob === undefined,
-              ),
+            Effect.all([sessions.inbox(child.id), jobs.get(shellID)]).pipe(
+              Effect.map(([inbox, job]) => noticeOf(inbox) !== undefined && job === undefined),
             ),
           )
 
-          for (const [child, shellID] of [
-            [idleChild, idleShellID],
-            [settlingChild, settlingShellID],
-          ] as const) {
-            const notice = noticeOf(yield* sessions.inbox(child.id), shellID)
-            expect(notice?.payload.text).toContain(
-              `<background-result kind="shell" id="${shellID}" state="completed" command="${helloCommand}">`,
-            )
-            expect(notice?.payload.text).toContain("hello")
-            expect(notice?.payload.metadata).toMatchObject({
-              source: "shell",
-              shellID,
-              state: "completed",
-            })
-            expect(notice?.payload.metadata).not.toHaveProperty("persistent")
-          }
-          expect(
-            (yield* jobs.pendingBackground).filter(
-              (item) => item.id === idleShellID || item.id === settlingShellID,
-            ),
-          ).toEqual([])
-
-          if (subagent.notificationID) yield* jobs.completeBackground(subagent.notificationID)
-          yield* Deferred.succeed(gate, undefined)
-          yield* jobs.wait({ id: settlingChild.id })
+          const notice = noticeOf(yield* sessions.inbox(child.id))
+          expect(notice?.payload.text).toContain(
+            `<background-result kind="shell" id="${shellID}" state="completed" command="${helloCommand}">`,
+          )
+          expect(notice?.payload.text).toContain("hello")
+          expect(notice?.payload.metadata).toMatchObject({
+            source: "shell",
+            shellID,
+            state: "completed",
+          })
+          expect(notice?.payload.metadata).not.toHaveProperty("persistent")
+          expect((yield* jobs.pendingBackground).filter((item) => item.id === shellID)).toEqual([])
         }),
       )
     }),
@@ -2464,87 +2421,18 @@ describe("ShellTool persistent shells", () => {
       return recorded
     })
 
-  it.live(
-    "a reattached persistent shell wakes a reported subagent with a normal notice, as well as a main session and a live subagent",
-    () =>
-      Effect.gen(function* () {
-        const sessions = yield* Session.Service
-        const jobs = yield* Job.Service
-        const parent = yield* sessions.create({
-          title: "notify-parent",
-          zone: "test",
-        })
-        const reportedChild = yield* sessions.create({ parentID: parent.id, title: "reported-child" })
-        const reportGate = yield* Deferred.make<void>()
-        const reportedJob = yield* jobs.start({
-          id: reportedChild.id,
-          type: "subagent",
-          background: true,
-          recovery: {
-            kind: "subagent",
-            parentSessionID: parent.id,
-            childSessionID: reportedChild.id,
-            agent: "explore",
-            description: "reported child",
-          },
-          run: Deferred.await(reportGate).pipe(Effect.as("")),
-        })
-        // The subagent has already reported: its report is settling while its own work continues.
-        expect(yield* jobs.prepareSubagentReport(reportedChild.id)).toMatchObject({ mode: "background" })
-
-        const reported = yield* reattachShell(reportedChild.id, true)
-        expect(reported).toHaveLength(1)
-        expect(reported[0]).toMatchObject({
-          sessionID: reportedChild.id,
-          description: "serve",
-          metadata: { source: "shell", state: "completed" },
-        })
-        expect(reported[0]?.resume).not.toBe(false)
-        expect(reported[0]?.text).toContain('<background-result kind="shell"')
-        expect(reported[0]?.text).toContain("serve")
-        expect(reported[0]?.metadata).not.toHaveProperty("persistent")
-        const shellID = reported[0]?.metadata?.shellID
-        expect(shellID).toEqual(expect.any(String))
-        expect((yield* jobs.pendingBackground).filter((item) => item.id === shellID)).toEqual([])
-
-        const unchanged = yield* reattachShell(reportedChild.id)
-        expect(unchanged).toMatchObject([{ sessionID: reportedChild.id }])
-        expect(unchanged[0]?.resume).not.toBe(false)
-        expect(unchanged[0]?.text).toContain('<background-result kind="shell"')
-
-        const main = yield* sessions.create({
-          title: "notify-main",
-          zone: "test",
-        })
-        const mainResult = yield* reattachShell(main.id, true)
-        expect(mainResult).toMatchObject([{ sessionID: main.id }])
-        expect(mainResult[0]?.resume).not.toBe(false)
-
-        const liveChild = yield* sessions.create({ parentID: parent.id, title: "notify-live-child" })
-        const gate = yield* Deferred.make<void>()
-        const subagentJob = yield* jobs.start({
-          id: liveChild.id,
-          type: "subagent",
-          background: true,
-          recovery: {
-            kind: "subagent",
-            parentSessionID: parent.id,
-            childSessionID: liveChild.id,
-            agent: "explore",
-            description: "live child",
-          },
-          run: Deferred.await(gate).pipe(Effect.as("")),
-        })
-        const live = yield* reattachShell(liveChild.id, true)
-        expect(live).toMatchObject([{ sessionID: liveChild.id }])
-        expect(live[0]?.resume).not.toBe(false)
-        expect(live[0]?.text).toContain('<background-result kind="shell"')
-
-        yield* jobs.cancel(subagentJob.id, { quiet: true })
-        yield* Deferred.succeed(gate, undefined)
-        yield* jobs.cancel(reportedJob.id, { quiet: true })
-        yield* Deferred.succeed(reportGate, undefined)
-      }),
+  it.live("a reattached persistent shell wakes its session with a normal notice", () =>
+    Effect.gen(function* () {
+      const sessions = yield* Session.Service
+      const main = yield* sessions.create({ title: "notify-main", zone: "test" })
+      const mainResult = yield* reattachShell(main.id, true)
+      expect(mainResult).toMatchObject([{ sessionID: main.id }])
+      expect(mainResult[0]?.resume).not.toBe(false)
+      expect(mainResult[0]?.text).toContain('<background-result kind="shell"')
+      expect(mainResult[0]?.metadata).not.toHaveProperty("persistent")
+      const unchanged = yield* reattachShell(main.id)
+      expect(unchanged).toMatchObject([{ sessionID: main.id }])
+    }),
   )
 })
 

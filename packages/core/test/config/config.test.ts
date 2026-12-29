@@ -713,7 +713,7 @@ describe("Config", () => {
             request: { headers: { "x-console": "1" }, body: { effort: "high" } },
             permissions: [{ action: "*", resource: "*", effect: "allow" }, deny, ask],
           },
-          reviewer: { model: "anthropic/claude-sonnet-4-5", description: "Reviews", mode: "subagent", steps: 5 },
+          reviewer: { model: "anthropic/claude-sonnet-4-5", description: "Reviews", mode: "primary", steps: 5 },
         },
       }),
     }).info
@@ -721,7 +721,7 @@ describe("Config", () => {
       decodeInfo({
         agents: {
           build: { model: "remote/chat", system: "Console.", permissions: [deny, ask] },
-          reviewer: { description: "Reviews", mode: "subagent", steps: 5 },
+          reviewer: { description: "Reviews", mode: "primary", steps: 5 },
         },
       }).agents,
     )
@@ -1646,10 +1646,6 @@ describe("Config", () => {
       expect(() => decode(invalid)).toThrow()
   })
 
-  test("migrates the v1 experimental subagent depth", () => {
-    expect(migrateV1({ experimental: { subagent_depth: 2 } }).experimental?.subagent_depth).toBe(2)
-  })
-
   test("migrates the v1 update policy", () => {
     expect(migrateV1({ autoupdate: false }).update).toBe("disable")
     expect(migrateV1({ autoupdate: "notify" }).update).toBe("notify")
@@ -1808,7 +1804,7 @@ describe("Config", () => {
   })
 
   for (const subtask of [true, false]) {
-    test(`migrates v1 command configuration with subtask: ${subtask}`, () => {
+    test(`migrates v1 command configuration ignoring subtask: ${subtask}`, () => {
       expect(
         migrateV1({
           command: {
@@ -1828,7 +1824,6 @@ describe("Config", () => {
           description: "Review code",
           agent: "reviewer",
           model: { providerID: "anthropic", model: "claude", variant: "high" },
-          subagent: subtask,
         },
       })
     })
@@ -1846,7 +1841,7 @@ describe("Config", () => {
         },
       }).permissions,
     ).toEqual([
-      { action: "subagent", resource: "*", effect: "ask" },
+      { action: "task", resource: "*", effect: "ask" },
       { action: "shell", resource: "git status", effect: "allow" },
       { action: "shell", resource: "*", effect: "deny" },
       { action: "edit", resource: "*", effect: "deny" },

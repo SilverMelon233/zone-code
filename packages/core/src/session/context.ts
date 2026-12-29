@@ -7,7 +7,6 @@ import { Context, Effect, Layer } from "effect"
 import { Agent } from "../agent.js"
 import type { SessionRequestKind } from "@zonecode/plugin/effect/session"
 import { BlobStore } from "../blob-store.js"
-import { Config } from "../config.js"
 import { Database } from "../database/database.js"
 import { Environment } from "../environment/index.js"
 import { FileAccess } from "../file-access.js"
@@ -40,7 +39,6 @@ import { SessionStore } from "./store.js"
 import { ThinkingSignature } from "./thinking-signature.js"
 import { SessionBlob } from "./blob.js"
 import type { AttachmentPaths } from "./runner/to-llm-message.js"
-import { SubagentDepth } from "./subagent-depth.js"
 import { readOnlyMetadata } from "./read-only.js"
 import { modelTools } from "../tool/model-policy.js"
 
@@ -120,7 +118,6 @@ const layer = Layer.effect(
     const entries = yield* InstructionEntry.Service
     const flags = yield* Flag.Service
     const blobs = yield* BlobStore.Service
-    const config = yield* Config.Service
     const environment = yield* Environment.Service
     const location = yield* Location.Service
     const sessionCwd = yield* SessionCwd.make
@@ -216,10 +213,6 @@ const layer = Layer.effect(
       const available = modelTools({ model: selected?.info, websearch: hasWebSearch })
       // Progress is a Build-only tool; other agents report in their reply.
       if (agent.id !== Agent.ID.make("build")) available.hidden.add("progress")
-      const delegate =
-        !Permission.Policy.isActionDenied(policy, "subagent") &&
-        (yield* SubagentDepth.reached(session, store, config)) === undefined
-      if (!delegate) available.hidden.add("subagent")
       const tools = yield* registry.snapshot(policy, { tools: available })
       const cwd = yield* sessionCwd.current(session.id)
       const loaded = yield* Effect.all(
@@ -337,7 +330,6 @@ export const node = makeLocationNode({
   deps: [
     Agent.node,
     BlobStore.node,
-    Config.node,
     Model.node,
     Database.node,
     Environment.node,

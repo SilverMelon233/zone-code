@@ -241,7 +241,7 @@ it.live("updates and clears subagent models independently while preserving sibli
   },
   "agents": {
     "reviewer": {
-      "mode": "subagent",
+      "mode": "primary",
       "description": "Review changes"
     }
   }
@@ -320,7 +320,7 @@ it.live("preserves V1 agent and mode sibling fields when setting or clearing the
         `{
   "agent": {
     "reviewer": {
-      "mode": "subagent",
+      "mode": "primary",
       "description": "Strict code reviewer",
       "prompt": "Check edge cases",
       "model": "legacy/old"
@@ -359,7 +359,7 @@ it.live("preserves V1 agent and mode sibling fields when setting or clearing the
 
     const afterSet = yield* readConfigDoc(server, config)
     expect(afterSet?.info.agents?.reviewer).toMatchObject({
-      mode: "subagent",
+      mode: "primary",
       description: "Strict code reviewer",
       system: "Check edge cases",
       model: { providerID: "anthropic", model: "claude-sonnet-4-6", variant: "high" },
@@ -388,7 +388,7 @@ it.live("preserves V1 agent and mode sibling fields when setting or clearing the
 
     const afterClear = yield* readConfigDoc(server, config)
     expect(afterClear?.info.agents?.reviewer?.model).toBeUndefined()
-    expect(afterClear?.info.agents?.reviewer?.mode).toBe("subagent")
+    expect(afterClear?.info.agents?.reviewer?.mode).toBe("primary")
     expect(afterClear?.info.agents?.reviewer?.description).toBe("Strict code reviewer")
     expect(afterClear?.info.agents?.reviewer?.system).toBe("Check edge cases")
 

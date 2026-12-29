@@ -25,53 +25,8 @@ const store: SessionBackground.Lookup = {
   get: (sessionID) => Effect.succeed(sessions.get(sessionID)),
 }
 
-const noJobs = { runningBackground: Effect.succeed([]) }
-
 describe("SessionBackground.outstanding", () => {
-  it.effect("includes active descendants with their agent and title", () =>
-    Effect.gen(function* () {
-      const items = yield* SessionBackground.outstanding(noJobs, store, root, new Set([root, child, grandchild, other]))
-
-      expect(items).toEqual([
-        { kind: "subagent", sessionID: root, childSessionID: child, agent: "explore", description: "Child work" },
-        { kind: "subagent", sessionID: child, childSessionID: grandchild, agent: "subagent", description: "Subagent" },
-      ])
-    }),
-  )
-
-  it.effect("does not duplicate running background children or include itself and unrelated sessions", () =>
-    Effect.gen(function* () {
-      const items = yield* SessionBackground.outstanding(
-        {
-          runningBackground: Effect.succeed([
-            {
-              kind: "subagent" as const,
-              parentSessionID: root,
-              childSessionID: child,
-              agent: "explore",
-              description: "Already running",
-            },
-          ]),
-        },
-        store,
-        root,
-        new Set([root, child, other]),
-      )
-
-      expect(items).toEqual([
-        {
-          kind: "subagent",
-          sessionID: root,
-          childSessionID: child,
-          agent: "explore",
-          description: "Already running",
-        },
-      ])
-      expect(yield* SessionBackground.outstanding(noJobs, store, root, new Set([root, other]))).toEqual([])
-    }),
-  )
-
-  it.effect("includes persistent shells in outstanding so cancelling a subagent stops them", () =>
+  it.effect("includes background jobs owned by the session or its descendants", () =>
     Effect.gen(function* () {
       const persistent = {
         kind: "shell" as const,
@@ -80,38 +35,20 @@ describe("SessionBackground.outstanding", () => {
         command: "serve",
         persistent: true,
       }
-      expect(
-        yield* SessionBackground.outstanding({ runningBackground: Effect.succeed([persistent]) }, store, root),
-      ).toEqual([{ kind: "shell", sessionID: child, shellID: "sh_persistent", command: "serve" }])
-      const mixed = yield* SessionBackground.outstanding(
+      const items = yield* SessionBackground.outstanding(
         {
           runningBackground: Effect.succeed([
             persistent,
             { kind: "shell" as const, sessionID: child, shellID: "sh_owned", command: "bun test" },
+            { kind: "image" as const, sessionID: other, path: "/tmp/x.png", model: "test/painter" },
           ]),
         },
         store,
         root,
       )
-      expect(mixed).toEqual([
+      expect(items).toEqual([
         { kind: "shell", sessionID: child, shellID: "sh_persistent", command: "serve" },
         { kind: "shell", sessionID: child, shellID: "sh_owned", command: "bun test" },
-      ])
-    }),
-  )
-
-  it.effect("skips cancelled descendants when job state is available", () =>
-    Effect.gen(function* () {
-      const jobs = {
-        runningBackground: Effect.succeed([]),
-        get: (sessionID: string) =>
-          Effect.succeed(
-            sessionID === child ? info(child, "cancelled") : info(grandchild, "running", SessionMessage.ID.create()),
-          ),
-      }
-
-      expect(yield* SessionBackground.outstanding(jobs, store, root, new Set([child, grandchild]))).toEqual([
-        { kind: "subagent", sessionID: child, childSessionID: grandchild, agent: "subagent", description: "Subagent" },
       ])
     }),
   )
@@ -119,7 +56,7 @@ describe("SessionBackground.outstanding", () => {
 
 const info = (id: SessionSchema.ID, status: Job.Status, notificationID?: SessionMessage.ID): Job.Info => ({
   id,
-  type: "subagent",
+  type: "shell",
   status,
   started_at: 0,
   ...(notificationID ? { notificationID } : {}),

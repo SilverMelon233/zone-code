@@ -25,19 +25,7 @@ const Video = Schema.Struct({
   sessionID: SessionSchema.ID,
   path: Schema.String,
 })
-const subagent = {
-  kind: Schema.Literal("subagent"),
-  childSessionID: SessionSchema.ID,
-  agent: Schema.String,
-  description: Schema.String,
-}
-
-export const OutstandingItem = Schema.Union([
-  Shell,
-  Image,
-  Video,
-  Schema.Struct({ ...subagent, sessionID: SessionSchema.ID }),
-])
+export const OutstandingItem = Schema.Union([Shell, Image, Video])
 export type OutstandingItem = typeof OutstandingItem.Type
 
 export const RecoverySchema = Schema.Union([
@@ -56,13 +44,6 @@ export const RecoverySchema = Schema.Union([
         authorizedExternal: Schema.Array(Schema.String),
       }),
     ),
-  }),
-  Schema.Struct({
-    ...subagent,
-    parentSessionID: SessionSchema.ID,
-    outstanding: Schema.optionalKey(Schema.Array(OutstandingItem)),
-    /** Report cursor: only turns after this sequence belong to a held subagent's next report. */
-    afterSeq: Schema.optionalKey(Schema.Number),
   }),
 ])
 

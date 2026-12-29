@@ -496,23 +496,12 @@ describe("LocationServiceMap", () => {
           const blockedTools = blockedState.tools.map((tool) => tool.name)
           expect(blockedTools.filter(builtIn).sort()).toEqual([
             "cancel",
-            "edit",
-            "glob",
-            "grep",
             "patch",
             "progress",
             "question",
             "read",
             "shell",
-            "subagent",
             "websearch",
-            "write",
-            "zonecode_models",
-            "zonecode_session_create",
-            "zonecode_session_interrupt",
-            "zonecode_session_move",
-            "zonecode_session_prompt",
-            "zonecode_session_rename",
           ])
           const allowedState = yield* update(allowed.path, allowedID)
           expect(allowedState.providers.some((provider) => provider.id === allowedID)).toBe(true)
@@ -522,23 +511,12 @@ describe("LocationServiceMap", () => {
           media.forEach((name) => expect(allowedTools.includes(name)).toBe(blockedTools.includes(name)))
           expect(allowedTools.filter(builtIn).sort()).toEqual([
             "cancel",
-            "edit",
-            "glob",
-            "grep",
             "patch",
             "progress",
             "question",
             "read",
             "shell",
-            "subagent",
             "websearch",
-            "write",
-            "zonecode_models",
-            "zonecode_session_create",
-            "zonecode_session_interrupt",
-            "zonecode_session_move",
-            "zonecode_session_prompt",
-            "zonecode_session_rename",
           ])
         }),
       ),

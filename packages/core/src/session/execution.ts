@@ -1,17 +1,14 @@
 export * as SessionExecution from "./execution.js"
 
-import { Cause, Clock, Context, Effect, Exit, Layer } from "effect"
+import { Cause, Context, Effect, Exit, Layer } from "effect"
 import { Bus } from "../bus.js"
 import { Database } from "../database/database.js"
 import { Job } from "../job.js"
 import { Instance } from "../instance/service.js"
-import { SessionBackground } from "./background.js"
 import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { SessionDoorbell } from "./doorbell.js"
-import { SessionEvent } from "./event.js"
 import { SessionInbox } from "./inbox.js"
-import { SubagentReport } from "./execution/subagent-report.js"
-import { SessionProjector } from "./projector.js"
+import { SessionEvent } from "./event.js"
 import { SessionRunCoordinator } from "./run-coordinator.js"
 import { SessionRunner } from "./runner/index.js"
 import { SessionSchema } from "./schema.js"
@@ -53,23 +50,8 @@ export interface Interface {
   ) => Effect.Effect<boolean>
   /** Resolves once this process owns no active execution for the Session. Returns immediately when idle and never starts work. */
   readonly awaitIdle: (sessionID: SessionSchema.ID) => Effect.Effect<void>
-  /** Rechecks a held subagent report after blocking work settles or is cancelled. */
-  readonly recheckSubagent?: (
-    sessionID: SessionSchema.ID,
-    options?: { readonly restart?: boolean; readonly poke?: () => boolean },
-  ) => Effect.Effect<void>
   /** Clears a ringing doorbell when the inbox has nothing drainable left. */
   readonly silenceIdle?: (sessionID: SessionSchema.ID) => Effect.Effect<boolean>
-  /** Rechecks every held subagent report after blocking inbox work is cancelled. */
-  readonly recheckSubagentReports?: () => Effect.Effect<void>
-  /** Restores held-report bookkeeping for a rehydrated unclaimed subagent row after restart. */
-  readonly restoreHeldSubagent?: (sessionID: SessionSchema.ID, afterSeq?: number) => Effect.Effect<void>
-  /** Stops a cancelled idle held subagent's tree and optionally delivers its cancelled report. */
-  readonly cancelIdleSubagent?: (
-    sessionID: SessionSchema.ID,
-    stop: Effect.Effect<void>,
-    options: { readonly report: boolean },
-  ) => Effect.Effect<void>
 }
 
 /** Routes execution from a Session ID to its selected instance's runner. */
@@ -96,7 +78,6 @@ export const layer = Layer.effect(
     const instances = yield* Instance.Service
     const bus = yield* Bus.Service
     const jobs = yield* Job.Service
-    const inbox = yield* SessionInbox.Service
     const db = (yield* Database.Service).db
     const logLifecycle = <A>(sessionID: SessionSchema.ID, effect: Effect.Effect<A>) =>
       effect.pipe(
@@ -152,39 +133,9 @@ export const layer = Layer.effect(
           }),
         )
         .pipe(Effect.orDie)
-    // The report coordinator is built first so the run coordinator's hooks can use it, while its
-    // poke and draining dependencies bind late to the coordinator the hooks belong to.
     const holder: {
       coordinator?: SessionRunCoordinator.Coordinator<SessionSchema.ID, SessionRunner.RunError, InterruptReason>
     } = {}
-    const poke = (sessionID: SessionSchema.ID) =>
-      Effect.suspend(() => (holder.coordinator ? holder.coordinator.poke(sessionID) : Effect.void))
-    const subagentReport = SubagentReport.make({
-      store,
-      jobs,
-      inbox,
-      poke,
-      ring: (sessionID) => SessionDoorbell.ring(db, sessionID),
-      draining: Effect.suspend<ReadonlySet<SessionSchema.ID>, never, never>(() =>
-        holder.coordinator ? holder.coordinator.draining : Effect.succeed(new Set<SessionSchema.ID>()),
-      ),
-      active: Effect.suspend<ReadonlySet<SessionSchema.ID>, never, never>(() =>
-        holder.coordinator ? holder.coordinator.activeNonStopping : Effect.succeed(new Set<SessionSchema.ID>()),
-      ),
-      isActive: (sessionID) =>
-        Effect.suspend<boolean, never, never>(() =>
-          holder.coordinator ? holder.coordinator.isActive(sessionID) : Effect.succeed(false),
-        ),
-      awaitIdle: (sessionID) =>
-        Effect.suspend<void, never, never>(() =>
-          holder.coordinator ? holder.coordinator.awaitIdle(sessionID) : Effect.void,
-        ),
-      pending: (sessionID) => SessionBackground.pendingInbox(db, store, sessionID),
-    })
-    yield* Effect.acquireRelease(
-      jobs.onSettled(() => subagentReport.recheckAll()),
-      (unsubscribe) => unsubscribe,
-    )
     // Why a Session's execution is being interrupted, read from the coordinator once it exists.
     let interruption: (sessionID: SessionSchema.ID) => InterruptReason | undefined = () => undefined
     // Stops a running execution as a user's stop, silencing its doorbell without resuming control work.
@@ -242,18 +193,10 @@ export const layer = Layer.effect(
       },
       started: (sessionID, force, live, continued) =>
         Effect.gen(function* () {
-          // Bind before the started publication yields to SQLite so a cancel arriving during
-          // that window still matches this generation.
-          const before = yield* jobs.currentGeneration(sessionID)
           const event = yield* bus
             .publish(SessionEvent.Execution.Started, { sessionID }, claimOnCommit(sessionID, force, live, continued))
             .pipe(Effect.catchTag("Silenced", () => Effect.succeed(undefined)))
           if (event === undefined) return "silenced" as const
-          const bound = before?.running ? before : yield* jobs.currentGeneration(sessionID)
-          subagentReport.started(sessionID, {
-            startedSeq: event.durable.seq,
-            boundGeneration: bound?.running ? bound.generation : undefined,
-          })
           return true
         }).pipe((effect) => logLifecycle(sessionID, effect)),
       drain: (sessionID, force, continued) =>
@@ -290,41 +233,12 @@ export const layer = Layer.effect(
           Effect.gen(function* () {
             const outcome = terminal(exit, reason)
             if (outcome.type === "interrupted" && outcome.reason === "shutdown") {
-              subagentReport.clear(sessionID)
               // Shutdown keeps the claim and the running Job row for restart continuity.
               yield* bus.publish(SessionEvent.Execution.Interrupted, { sessionID, reason: "shutdown" })
               return
             }
-            // Claim the Job generation before cancelling it so the settlement commit owns its outbox row.
-            const settlement = yield* subagentReport.prepare(sessionID, outcome)
             if (outcome.type === "interrupted") yield* jobs.cancel(sessionID)
-            const publish: Effect.Effect<unknown> = publishTerminal(bus, sessionID, outcome, settlement.commit)
-            // A claimed Job skips its own persistence. If both publications roll back, save
-            // the idle summary, claim release and outbox together without the event.
-            const fallback = Effect.fnUntraced(function* (error: unknown) {
-              yield* Effect.logError("Failed to publish subagent terminal event", { sessionID, error })
-              const time = yield* Clock.currentTimeMillis
-              yield* db
-                .transaction(
-                  () =>
-                    SessionProjector.setIdle(db, sessionID, { outcome: outcome.type, time }).pipe(
-                      Effect.andThen(settlement.commit),
-                    ),
-                  { behavior: "immediate" },
-                )
-                .pipe(Effect.orDie)
-            })
-            yield* settlement.mode === "background"
-              ? publish.pipe(
-                  Effect.catchDefect(() => publish.pipe(Effect.delay("100 millis"))),
-                  Effect.catchDefect(fallback),
-                )
-              : publish
-            // Post-commit delivery is best effort: a retained outbox marker is recovered on the
-            // next restart, and a delivery defect must not fail the settled hook.
-            yield* settlement.deliver.pipe(
-              Effect.ignoreCause({ log: "Error", message: "Subagent report delivery failed" }),
-            )
+            yield* publishTerminal(bus, sessionID, outcome, () => store.release(sessionID))
           }),
         ),
     })
@@ -359,28 +273,6 @@ export const layer = Layer.effect(
       poke: coordinator.poke,
       awaitIdle: coordinator.awaitIdle,
       silenceIdle,
-      recheckSubagent: (sessionID, options) =>
-        subagentReport
-          .recheck(sessionID, options)
-          .pipe(
-            Effect.catchCause((cause) =>
-              Cause.hasInterruptsOnly(cause)
-                ? Effect.failCause(cause)
-                : Effect.logWarning("Failed to recheck held subagent", { sessionID, cause }).pipe(Effect.asVoid),
-            ),
-          ),
-      recheckSubagentReports: () => subagentReport.recheckAll(),
-      restoreHeldSubagent: (sessionID, afterSeq) => subagentReport.restoreHeld(sessionID, afterSeq),
-      cancelIdleSubagent: (sessionID, stop, options) =>
-        subagentReport
-          .cancelIdle(sessionID, stop, options.report)
-          .pipe(
-            Effect.catchCause((cause) =>
-              Cause.hasInterruptsOnly(cause)
-                ? Effect.failCause(cause)
-                : Effect.logWarning("Failed to cancel held subagent", { sessionID, cause }).pipe(Effect.asVoid),
-            ),
-          ),
     })
   }),
 )
@@ -390,7 +282,7 @@ function publishTerminal(
   bus: Bus.Interface,
   sessionID: SessionSchema.ID,
   outcome: ReturnType<typeof terminal>,
-  commit: (seq: number) => Effect.Effect<void>,
+  commit: () => Effect.Effect<void>,
 ) {
   if (outcome.type === "succeeded") return bus.publish(SessionEvent.Execution.Succeeded, { sessionID }, { commit })
   if (outcome.type === "interrupted") {

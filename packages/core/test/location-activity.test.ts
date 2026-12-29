@@ -188,62 +188,49 @@ describe("LocationActivity eviction", () => {
     )
   }
 
-  for (const owner of ["shell", "subagent child", "subagent parent"] as const)
-    it.effect(`keeps a location with a running background job owned by its ${owner} until the job finishes`, () =>
-      Effect.gen(function* () {
-        const db = (yield* Database.Service).db
-        const map = yield* LocationServiceMap.Service
-        const jobs = yield* Job.Service
-        const sessionID = Session.ID.make("ses_background_job")
-        // The other side of the subagent is unknown, so only the owner's location can keep the graph.
-        const missing = Session.ID.make("ses_missing")
-        const ref = LocationServiceMap.canonical({ zone: "test", directory: AbsolutePath.make("/project") })
-        const idle = Location.Ref.make({ zone: "idle", directory: ref.directory })
-        yield* db
-          .insert(SessionTable)
-          .values({
-            id: sessionID,
-            
-            workspace_id: "zone:test" as any,
-            slug: "background",
-            directory: ref.directory,
-            title: "Background job",
-            version: "test",
-          })
-          .run()
-          .pipe(Effect.orDie)
-        yield* Location.Service.pipe(Effect.provide(map.get(ref)), Effect.scoped)
-        yield* Location.Service.pipe(Effect.provide(map.get(idle)), Effect.scoped)
-        const finish = yield* Deferred.make<string>()
-        const job = yield* jobs.start({
-          id: "job_background",
-          type: owner === "shell" ? "shell" : "subagent",
-          recovery:
-            owner === "shell"
-              ? { kind: "shell", sessionID, shellID: "shell_background", command: "sleep 9999" }
-              : {
-                  kind: "subagent",
-                  parentSessionID: owner === "subagent parent" ? sessionID : missing,
-                  childSessionID: owner === "subagent child" ? sessionID : missing,
-                  agent: "general",
-                  description: "Background subagent",
-                },
-          run: Deferred.await(finish),
+  it.effect("keeps a location with a running background job owned by its session until the job finishes", () =>
+    Effect.gen(function* () {
+      const db = (yield* Database.Service).db
+      const map = yield* LocationServiceMap.Service
+      const jobs = yield* Job.Service
+      const sessionID = Session.ID.make("ses_background_job")
+      const ref = LocationServiceMap.canonical({ zone: "test", directory: AbsolutePath.make("/project") })
+      const idle = Location.Ref.make({ zone: "idle", directory: ref.directory })
+      yield* db
+        .insert(SessionTable)
+        .values({
+          id: sessionID,
+          workspace_id: "zone:test" as any,
+          slug: "background",
+          directory: ref.directory,
+          title: "Background job",
+          version: "test",
         })
-        yield* jobs.background(job.id)
+        .run()
+        .pipe(Effect.orDie)
+      yield* Location.Service.pipe(Effect.provide(map.get(ref)), Effect.scoped)
+      yield* Location.Service.pipe(Effect.provide(map.get(idle)), Effect.scoped)
+      const finish = yield* Deferred.make<string>()
+      const job = yield* jobs.start({
+        id: "job_background",
+        type: "shell",
+        recovery: { kind: "shell", sessionID, shellID: "shell_background", command: "sleep 9999" },
+        run: Deferred.await(finish),
+      })
+      yield* jobs.background(job.id)
 
-        yield* TestClock.adjust("1 minute")
-        yield* TestClock.adjust("62 minutes")
-        // The idle sibling expired in the same sweep; the job keeps its location.
-        expect(yield* map.keys).toEqual([ref])
-        expect((yield* jobs.get(job.id))?.status).toBe("running")
+      yield* TestClock.adjust("1 minute")
+      yield* TestClock.adjust("62 minutes")
+      // The idle sibling expired in the same sweep; the job keeps its location.
+      expect(yield* map.keys).toEqual([ref])
+      expect((yield* jobs.get(job.id))?.status).toBe("running")
 
-        yield* Deferred.succeed(finish, "done")
-        yield* jobs.wait({ id: job.id })
-        yield* TestClock.adjust("62 minutes")
-        expect(yield* map.keys).toEqual([])
-      }),
-    )
+      yield* Deferred.succeed(finish, "done")
+      yield* jobs.wait({ id: job.id })
+      yield* TestClock.adjust("62 minutes")
+      expect(yield* map.keys).toEqual([])
+    }),
+  )
 
   for (const [timeout, after, evicted] of [
     ["10 minutes", "11 minutes", true],

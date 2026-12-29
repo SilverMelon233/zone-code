@@ -23,7 +23,7 @@ import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { Effect, Option, Schema } from "effect"
 import { createTwoFilesPatch, diffLines } from "diff"
 import { Dynamic } from "solid-js/web"
-import { type SessionSummary, useData } from "../context"
+import { useData } from "../context"
 import { useFileComponent } from "@zonecode/ui/context/file"
 import { type UiI18n, useI18n } from "@zonecode/ui/context/i18n"
 import { BasicTool, GenericTool } from "../components/basic-tool"
@@ -44,7 +44,6 @@ import { TextShimmer } from "@zonecode/ui/text-shimmer"
 import { AnimatedNumber } from "@zonecode/ui/animated-number"
 import { changedFileDiff, patchFileGroups } from "../components/apply-patch-file"
 import { animate } from "@kitlangton/solid-motion"
-import { SessionProgressIndicatorV2 } from "../v2/components/session-progress-indicator-v2"
 import type {
   FileDiffInfo,
   SessionMessageAssistantReasoning,
@@ -67,15 +66,10 @@ import { createShellFollower } from "./shell-output"
 import {
   createShellRunState,
   shellRunProps,
-  subagentRunProps,
   transitionShellRun,
-  transitionSubagentRun,
   viewShellRun,
-  viewSubagentRun,
-  INITIAL_SUBAGENT_RUN_STATE,
   stoppedShell,
   type ShellRunEvent,
-  type SubagentRunState,
 } from "./run-machine"
 import { LinkedText } from "../components/linked-text"
 import { ToolResultImages, type ToolImage } from "./tool-result-images"
@@ -270,19 +264,6 @@ export function sessionLink(id: string | undefined, href?: (id: string) => strin
   if (!id) return undefined
 
   return href?.(id)
-}
-
-function taskSession(
-  description: string | undefined,
-  parentID: string | undefined,
-  sessions: SessionSummary[] | undefined,
-) {
-  if (!parentID) return undefined
-
-  return (sessions ?? [])
-    .filter((session) => session.parentID === parentID && !session.time?.archived)
-    .filter((session) => (description ? session.title?.startsWith(description) : true))
-    .sort((a, b) => (b.time.created ?? 0) - (a.time.created ?? 0))[0]?.id
 }
 
 export function ExaOutput(props: { output?: string }) {
@@ -1214,25 +1195,10 @@ export function ToolDisplay(
     grouped?: boolean
   },
 ) {
-  const data = useData()
   const i18n = useI18n()
 
   if (props.tool === "progress") return null
   const hideQuestion = () => props.tool === "question" && (props.status === "streaming" || props.status === "running")
-
-  const taskId = createMemo(() => {
-    if (props.tool !== "subagent") return undefined
-
-    return toolMetadata(props.metadata).sessionID || undefined
-  })
-
-  const taskHref = createMemo(() => sessionLink(taskId(), data.sessionHref))
-
-  const taskSubtitle = createMemo(() => {
-    if (props.tool !== "subagent") return undefined
-
-    return toolInput(props.input).description || taskId()
-  })
 
   const errorSubtitle = createMemo(() => toolErrorSubtitle(props, i18n))
   const error = createMemo(() => toolDisplayError(props))
@@ -1278,18 +1244,7 @@ export function ToolDisplay(
                   defaultOpen={props.defaultOpen}
                   open={props.open}
                   onOpenChange={props.onOpenChange}
-                  subtitle={taskSubtitle() ?? errorSubtitle()}
-                  href={taskHref()}
-                  onSubtitleClick={(event) => {
-                    if (!data.navigateToSession) return
-
-                    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-                    const id = taskId()
-
-                    if (!id) return
-                    event.preventDefault()
-                    data.navigateToSession(id)
-                  }}
+                  subtitle={errorSubtitle()}
                 />
               )
             }}
@@ -1604,113 +1559,6 @@ ToolRegistry.register({
       >
         <ExaOutput output={props.output} />
       </BasicTool>
-    )
-  },
-})
-
-ToolRegistry.register({
-  name: "subagent",
-  render(props) {
-    const data = useData()
-    const i18n = useI18n()
-
-    const input = createMemo(() => toolInput(props.input))
-    const metadata = createMemo(() => toolMetadata(props.metadata))
-
-    const childSessionId = createMemo(
-      () => metadata().sessionID || taskSession(input().description, data.sessionID, data.store.session),
-    )
-
-    const title = createMemo(() => taskAgentName(input().agent, data.store.agent) ?? i18n.t("ui.tool.agent.default"))
-
-    const run = createMemo((state: SubagentRunState) => {
-      const id = childSessionId()
-      const childBusy = !!id && (data.store.session_status[id]?.type ?? "idle") !== "idle"
-
-      return transitionSubagentRun(state, {
-        type: "sync",
-        props: subagentRunProps({ status: props.status, metadata: metadata() }, childBusy),
-      })
-    }, INITIAL_SUBAGENT_RUN_STATE)
-
-    const view = createMemo(() => viewSubagentRun(run()))
-
-    const subtitle = createMemo(() => input().description || childSessionId())
-
-    const href = createMemo(() => sessionLink(childSessionId(), data.sessionHref))
-    const clickable = createMemo(() => !!(childSessionId() && (data.navigateToSession || href())))
-
-    const open = () => {
-      const id = childSessionId()
-
-      if (!id) return
-      data.navigateToSession?.(id)
-    }
-
-    const navigate = (event: MouseEvent) => {
-      if (!data.navigateToSession) return
-
-      if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-      event.preventDefault()
-      open()
-    }
-
-    const navigateKey = (event: KeyboardEvent) => {
-      if (!clickable() || href()) return
-
-      if (event.key !== "Enter" && event.key !== " ") return
-      event.preventDefault()
-      open()
-    }
-
-    const trigger = () => (
-      <div data-component="task-tool-card">
-        <div data-component="task-tool-surface">
-          <div data-slot="basic-tool-tool-info-structured">
-            <div data-slot="basic-tool-tool-info-main">
-              <Show when={view().running}>
-                <SessionProgressIndicatorV2 />
-              </Show>
-              <span data-component="task-tool-title">{title()}</span>
-              <Show when={subtitle()}>
-                <span data-slot="basic-tool-tool-subtitle">{subtitle()}</span>
-              </Show>
-            </div>
-            <Show when={clickable()}>
-              <div data-component="task-tool-action">
-                <Icon name="chevron-right" size="normal" />
-              </div>
-            </Show>
-          </div>
-        </div>
-      </div>
-    )
-
-    return (
-      <Show
-        when={view().delegating}
-        fallback={
-          <BasicTool
-            icon="task"
-            status={view().basicStatus}
-            trigger={trigger()}
-            hideDetails
-            triggerAsLink
-            triggerHref={href()}
-            clickable={clickable()}
-            onTriggerClick={navigate}
-            onTriggerKeyDown={navigateKey}
-          />
-        }
-      >
-        <div
-          data-component="task-tool-delegating"
-          class="flex h-9 w-fit max-w-full items-center gap-2 rounded-[8px] bg-v2-background-bg-layer-02 px-3 text-[13px] font-[530] leading-text-compact tracking-[-0.04px] text-v2-text-text-base"
-        >
-          <SessionProgressIndicatorV2 />
-          <span class="min-w-0 truncate">{i18n.t("ui.tool.agent.delegating")}</span>
-        </div>
-      </Show>
     )
   },
 })

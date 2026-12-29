@@ -5,8 +5,7 @@ import { useDialog } from "@zonecode/ui/context/dialog"
 import { isScrollKeyTarget, scrollKey, scrollKeyOwner } from "@zonecode/ui/scroll-view"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { useNavigate } from "@solidjs/router"
-import { Match } from "effect"
-import { createEffect, createMemo, mapArray, on, onCleanup, onMount, Show, untrack, type Accessor } from "solid-js"
+import { createEffect, createMemo, on, onCleanup, onMount, Show, untrack, type Accessor } from "solid-js"
 import { Composer } from "@/composer/composer"
 import { VoiceComposer } from "@/voice/composer"
 import { useComposerState } from "@/composer/persistence"
@@ -39,21 +38,11 @@ import { createSessionComposerController, type SessionComposerController } from 
 import { SessionQueuePanel } from "./queue-panel"
 import { claimFailure, recentFailure, SessionGoLimitTray } from "./go-limit-tray"
 import { SessionFreeLimitPanel, useFreeLimit } from "./free-limit-panel"
-import {
-  reuseActivityItems,
-  SessionActivityChips,
-  type SessionActivityItem,
-  type SessionActivityModel,
-} from "./activity-chips"
+import { reuseActivityItems, SessionActivityChips, type SessionActivityItem } from "./activity-chips"
 import { SessionComposerLane, useComposerLaneAlignment } from "./composer-lane"
 import { SessionProgressPill } from "./progress-pill"
 import { sessionProgress } from "./progress"
-import { useOpenSessionRoute } from "../session-identity-header"
 import { resolveSessionComposerSelection } from "./selection"
-import { composerModelLabelKey, composerModelLabels, composerProviderName } from "@/composer/model-label"
-import { useProviders } from "@/providers/catalog/providers"
-import { providerIconID } from "@/providers/provider-icon"
-import { SubagentBar } from "./subagent-bar"
 import { createSessionRequestModel } from "../requests/model"
 import type { Region } from "@/runtime/plugin/panels"
 import { SessionLocationMissing } from "./location-missing"
@@ -470,7 +459,6 @@ export function ActiveSessionComposerRegion(props: {
   const data = useData()
   const server = useServerSDK()
   const language = useLanguage()
-  const openRoute = useOpenSessionRoute()
 
   // Only the server's LocationNotFoundError for the session's own Location replaces the composer.
   // A refetched session info (on reconnect) must not remount the keyed view and close its open menu.
@@ -492,58 +480,6 @@ export function ActiveSessionComposerRegion(props: {
     },
   )
 
-  const providers = useProviders(() => props.session.data.info()?.zone)
-
-  const modelLabels = createMemo(() =>
-    composerModelLabels(
-      providers.all(),
-      providers.connected().map((provider) => provider.id),
-    ),
-  )
-
-  const activityModel = (sessionID: string): SessionActivityModel | undefined => {
-    const ref =
-      data.session.get(sessionID)?.model ??
-      data.session.message.list(sessionID).findLast((message) => message.type === "assistant")?.model
-
-    if (!ref) return
-    const provider = providers.all().get(ref.providerID)
-    const catalogModel = provider?.models?.[ref.id]
-    const label = modelLabels().get(composerModelLabelKey(ref.providerID, ref.id))
-
-    return {
-      providerIcon: providerIconID({ id: ref.providerID, canonical: provider?.canonical }, ref.id),
-      name: label?.model ?? catalogModel?.name ?? ref.id,
-      variant: ref.variant,
-    }
-  }
-
-  const subagentTasks = createMemo(() =>
-    props.model.region.state.background.tasks().filter((task) => task.type === "subagent"),
-  )
-
-  // The tasks are listed again on every update to the parent or to any child, so each child resolves its model in a
-  // memo of its own, which runs again only when that child's session or messages change.
-  const subagentModels = mapArray(
-    () => subagentTasks().map((task) => task.sessionID),
-    (sessionID) => createMemo(() => activityModel(sessionID)),
-  )
-
-  const subagents = createMemo<SessionActivityItem[]>((previous = []) => {
-    const models = subagentModels()
-
-    return reuseActivityItems(
-      previous,
-      subagentTasks().map((task, index) => ({
-        ...task,
-        agent: task.agent ?? data.session.get(task.sessionID)?.agent,
-        model: models[index](),
-        key: task.id,
-        target: task.id,
-      })),
-    )
-  })
-
   const shells = createMemo<SessionActivityItem[]>((previous = []) =>
     reuseActivityItems(
       previous,
@@ -561,25 +497,10 @@ export function ActiveSessionComposerRegion(props: {
   )
 
   const stop = (item: SessionActivityItem) => {
-    const background = props.model.region.state.background
-
-    // A subagent stops with everything its tree still runs.
-    const request: Promise<unknown> = Match.value(item).pipe(
-      Match.when({ type: "subagent" }, (subagent) =>
-        Promise.all([
-          ...(data.session.status(subagent.sessionID) === "running"
-            ? [server.api.session.interrupt({ sessionID: subagent.sessionID })]
-            : []),
-          ...(subagent.jobs ?? []).map(background.cancelJob),
-        ]),
-      ),
-      Match.orElse((shell) =>
-        server.api.shell.remove({
-          id: shell.target,
-          zone: data.shell.get(shell.target)?.location.zone ?? location().zone,
-        }),
-      ),
-    )
+    const request = server.api.shell.remove({
+      id: item.target,
+      zone: data.shell.get(item.target)?.location.zone ?? location().zone,
+    })
 
     return request.then(
       () => true,
@@ -610,64 +531,17 @@ export function ActiveSessionComposerRegion(props: {
       ),
   }
 
-  const subagentModel = () => {
-    const ref =
-      props.session.data.info()?.model ??
-      props.session.history.messages().findLast((message) => message.type === "assistant")?.model
-
-    if (!ref) return
-    const label = modelLabels().get(composerModelLabelKey(ref.providerID, ref.id))
-
-    return {
-      provider: label
-        ? label.provider
-        : composerProviderName(
-            ref.providerID,
-            providers.all(),
-            providers.connected().map((provider) => provider.id),
-          ),
-      name: label?.model ?? ref.id,
-      variant: ref.variant,
-    }
-  }
-
-  const subagentStatus = () => {
-    if (props.session.data.working()) return "running"
-
-    return props.session.data.info()?.outcome
-  }
-
   const freeLimit = useFreeLimit(() => props.model.composer.model.paid)
 
   return (
     <SessionComposerRegion
       controller={props.model.region}
-      subagent={
-        <Show when={props.session.data.info()}>
-          {(info) => (
-            <SubagentBar
-              agent={info().agent}
-              model={subagentModel()}
-              status={subagentStatus()}
-              started={info().time.created}
-              ended={subagentStatus() === "running" ? undefined : (info().time.idle ?? info().time.updated)}
-              onBack={props.model.region.openParent}
-            />
-          )}
-        </Show>
-      }
       above={
         <Show when={!missing() && !props.session.data.isChild()}>
           <SessionComposerLane>
             <SessionActivityChips
-              subagents={subagents()}
               shells={shells()}
               shell={shell}
-              onOpen={(item) => {
-                const current = props.session.identity.params.id
-
-                if (current) openRoute(current, item.sessionID)
-              }}
               onStop={stop}
               onEmpty={props.model.region.focusPrompt}
             />

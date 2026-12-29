@@ -322,21 +322,20 @@ describe("Job", () => {
     }),
   )
 
-  it.live("persists backgroundAll ownership before releasing a blocked subagent", () =>
+  it.live("persists backgroundAll ownership before releasing a blocked session", () =>
     Effect.gen(function* () {
       const jobs = yield* Job.Service
       const parentSessionID = SessionSchema.ID.make("ses_background_parent")
       const latch = yield* Deferred.make<void>()
       const recovery = {
-        kind: "subagent" as const,
-        parentSessionID,
-        childSessionID: SessionSchema.ID.make("ses_background_child"),
-        agent: "explore",
-        description: "Explore background recovery",
+        kind: "shell" as const,
+        sessionID: parentSessionID,
+        shellID: "shell_background",
+        command: "sleep 60",
       }
       const job = yield* jobs.start({
-        id: recovery.childSessionID,
-        type: "subagent",
+        id: recovery.shellID,
+        type: "shell",
         recovery,
         run: Deferred.await(latch).pipe(Effect.as("done")),
       })
@@ -442,14 +441,13 @@ describe("Job", () => {
       const jobs = yield* Job.Service
       const interrupted = yield* Deferred.make<void>()
       const job = yield* jobs.start({
-        id: "ses_interrupted_child",
-        type: "subagent",
+        id: "shell_interrupted",
+        type: "shell",
         recovery: {
-          kind: "subagent",
-          parentSessionID: SessionSchema.ID.make("ses_interrupted_parent"),
-          childSessionID: SessionSchema.ID.make("ses_interrupted_child"),
-          agent: "explore",
-          description: "Continue after shutdown",
+          kind: "shell",
+          sessionID: SessionSchema.ID.make("ses_interrupted_parent"),
+          shellID: "shell_interrupted",
+          command: "sleep 60",
         },
         run: Deferred.await(interrupted).pipe(Effect.andThen(Effect.interrupt)),
       })
@@ -533,8 +531,8 @@ describe("Job", () => {
       yield* jobs.cancel("shell_cancel_one")
       yield* jobs.cancelSession(SessionSchema.ID.make("ses_cancel_hook"))
       expect(cancelled).toEqual(["shell_cancel_one", "shell_cancel_session"])
-      // A quiet cancel runs the hook too, and its work still sees a caller cancel as it stops (a subagent interrupts its
-      // child on that). The job is marked so no notice follows, and it leaves no outbox row or entry.
+      // A quiet cancel runs the hook too, and its work still sees a caller cancel as it stops. The job is marked so no
+      // notice follows, and it leaves no outbox row or entry.
       const seen: boolean[] = []
       const quiet = yield* jobs.start({
         id: "shell_cancel_quiet",
@@ -627,181 +625,6 @@ describe("Job", () => {
     }),
   )
 
-  it.live("classifies a backgrounded subagent report and marks it settling", () =>
-    Effect.gen(function* () {
-      const jobs = yield* Job.Service
-      const latch = yield* Deferred.make<void>()
-      const recovery = {
-        kind: "subagent" as const,
-        parentSessionID: SessionSchema.ID.make("ses_report_parent"),
-        childSessionID: SessionSchema.ID.make("ses_report_child"),
-        agent: "explore",
-        description: "Report work",
-      }
-      const job = yield* jobs.start({
-        id: recovery.childSessionID,
-        type: "subagent",
-        title: "Report work",
-        recovery,
-        background: true,
-        run: Deferred.await(latch).pipe(Effect.as("done")),
-      })
-      if (!job.notificationID) return yield* Effect.die("background marker missing")
-
-      expect(yield* jobs.currentGeneration(job.id)).toMatchObject({ running: true })
-      expect(yield* jobs.prepareSubagentReport(job.id)).toEqual({
-        mode: "background",
-        notificationID: job.notificationID,
-        recovery,
-        startedAt: job.started_at,
-      })
-      expect(yield* jobs.currentGeneration(job.id)).toMatchObject({ running: false })
-      expect(yield* jobs.prepareSubagentReport(job.id)).toEqual({ mode: "none" })
-      expect(yield* jobs.currentGeneration("job_missing")).toBeUndefined()
-
-      yield* Deferred.succeed(latch, undefined)
-      yield* jobs.wait({ id: job.id })
-      // The settlement commit owns the terminal row while this generation is settling.
-      // Settling must not overwrite it with a stale running-period value.
-      expect(yield* jobs.pendingBackground).toMatchObject([{ notificationID: job.notificationID, status: "running" }])
-      yield* jobs.recordSubagentReport({
-        notificationID: job.notificationID,
-        recovery,
-        status: "completed",
-        output: "done",
-        startedAt: job.started_at,
-      })
-      expect(yield* jobs.pendingBackground).toMatchObject([
-        { notificationID: job.notificationID, status: "completed", output: "done" },
-      ])
-      yield* jobs.completeBackground(job.notificationID)
-    }),
-  )
-
-  it.live("starts a fresh generation while the previous subagent report is settling", () =>
-    Effect.gen(function* () {
-      const jobs = yield* Job.Service
-      const latch = yield* Deferred.make<void>()
-      const recovery = {
-        kind: "subagent" as const,
-        parentSessionID: SessionSchema.ID.make("ses_settling_parent"),
-        childSessionID: SessionSchema.ID.make("ses_settling_child"),
-        agent: "explore",
-        description: "Settling work",
-      }
-      const job = yield* jobs.start({
-        id: recovery.childSessionID,
-        type: "subagent",
-        recovery,
-        background: true,
-        run: Deferred.await(latch).pipe(Effect.as("old")),
-      })
-      const generation = (yield* jobs.currentGeneration(job.id))?.generation
-      if (generation === undefined) return yield* Effect.die("generation missing")
-      const oldWait = yield* jobs.wait({ id: job.id }).pipe(Effect.forkChild({ startImmediately: true }))
-
-      expect(yield* jobs.prepareSubagentReport(job.id)).toMatchObject({ mode: "background" })
-      expect(yield* jobs.currentGeneration(job.id)).toEqual({ generation, running: false })
-
-      const replacementLatch = yield* Deferred.make<string>()
-      yield* jobs.start({
-        id: job.id,
-        type: "subagent",
-        recovery,
-        background: true,
-        run: Deferred.await(replacementLatch),
-      })
-      const current = yield* jobs.currentGeneration(job.id)
-      expect(current?.generation).not.toBe(generation)
-      expect(current?.running).toBe(true)
-
-      yield* Deferred.succeed(latch, undefined)
-      // The superseded generation still resolves its waiters instead of dropping the settlement.
-      expect(yield* Fiber.join(oldWait)).toMatchObject({
-        timedOut: false,
-        info: { status: "completed", output: "old" },
-      })
-      expect(yield* jobs.get(job.id)).toMatchObject({ status: "running" })
-
-      yield* Deferred.succeed(replacementLatch, "new")
-      expect((yield* jobs.wait({ id: job.id })).info).toMatchObject({ status: "completed", output: "new" })
-    }),
-  )
-
-  it.live("matches an external cancel to its busy period through the bound generation", () =>
-    Effect.gen(function* () {
-      const jobs = yield* Job.Service
-      const recovery = {
-        kind: "subagent" as const,
-        parentSessionID: SessionSchema.ID.make("ses_cancel_bound_parent"),
-        childSessionID: SessionSchema.ID.make("ses_cancel_bound_child"),
-        agent: "explore",
-        description: "Cancelled during the busy period",
-      }
-      const job = yield* jobs.start({
-        id: recovery.childSessionID,
-        type: "subagent",
-        recovery,
-        background: true,
-        run: Effect.never,
-      })
-      const generation = (yield* jobs.currentGeneration(job.id))?.generation
-      if (generation === undefined) return yield* Effect.die("generation missing")
-
-      yield* jobs.cancel(job.id)
-      expect(yield* jobs.get(job.id)).toMatchObject({ status: "cancelled" })
-      // The cancel consumed the live entry; its matching generation still belongs to this busy period.
-      expect(yield* jobs.prepareSubagentReport(job.id, generation - 1)).toEqual({ mode: "none" })
-      expect(yield* jobs.prepareSubagentReport(job.id, generation)).toMatchObject({ mode: "background" })
-      expect(yield* jobs.prepareSubagentReport(job.id)).toEqual({ mode: "none" })
-    }),
-  )
-
-  it.live("writes subagent outbox rows with pure SQL upserts outside the live registry", () =>
-    Effect.gen(function* () {
-      const jobs = yield* Job.Service
-      const db = (yield* Database.Service).db
-      const notificationID = SessionMessage.ID.create()
-      const recovery = {
-        kind: "subagent" as const,
-        parentSessionID: SessionSchema.ID.make("ses_outbox_parent"),
-        childSessionID: SessionSchema.ID.make("ses_outbox_child"),
-        agent: "explore",
-        description: "Outbox report",
-      }
-
-      yield* jobs.recordSubagentReport({
-        notificationID,
-        recovery,
-        status: "completed",
-        output: "report body",
-        startedAt: 1234,
-      })
-      expect(yield* jobs.get(recovery.childSessionID)).toBeUndefined()
-      expect(yield* jobs.pendingBackground).toMatchObject([
-        { id: recovery.childSessionID, notificationID, status: "completed", output: "report body", recovery },
-      ])
-
-      yield* jobs.recordSubagentReport({ notificationID, recovery, status: "error", error: "failed" })
-      const rows = yield* db.select().from(JobTable).all()
-      expect(rows).toHaveLength(1)
-      expect(rows[0]).toMatchObject({
-        notification_id: notificationID,
-        id: recovery.childSessionID,
-        session_id: recovery.parentSessionID,
-        child_session_id: recovery.childSessionID,
-        kind: "subagent",
-        status: "error",
-        output: null,
-        error: "failed",
-        time_created: 1234,
-      })
-
-      yield* jobs.deleteBackgroundRow(notificationID)
-      expect(yield* jobs.pendingBackground).toEqual([])
-    }),
-  )
-
   it.live("publishes generic Job.Progress on experimental.job.updated and backgroundJobs with dedup", () =>
     Effect.gen(function* () {
       const jobs = yield* Job.Service
@@ -864,15 +687,14 @@ describe("Job", () => {
       const jobs = yield* Job.Service
       const notificationID = SessionMessage.ID.create()
       const recovery = {
-        kind: "subagent" as const,
-        parentSessionID: SessionSchema.ID.make("ses_atomic_parent"),
-        childSessionID: SessionSchema.ID.make("ses_atomic_child"),
-        agent: "explore",
-        description: "Atomic start",
+        kind: "shell" as const,
+        sessionID: SessionSchema.ID.make("ses_atomic_session"),
+        shellID: "shell_atomic",
+        command: "sleep 60",
       }
       const job = yield* jobs.start({
-        id: recovery.childSessionID,
-        type: "subagent",
+        id: recovery.shellID,
+        type: "shell",
         recovery,
         notificationID,
         background: true,
@@ -914,45 +736,19 @@ describe("Job", () => {
     }),
   )
 
-  it.live("matches a creation-tick cancellation without a bound generation exactly once", () =>
-    Effect.gen(function* () {
-      const jobs = yield* Job.Service
-      const recovery = {
-        kind: "subagent" as const,
-        parentSessionID: SessionSchema.ID.make("ses_creation_parent"),
-        childSessionID: SessionSchema.ID.make("ses_creation_child"),
-        agent: "explore",
-        description: "Cancelled on creation",
-      }
-      yield* jobs.start({
-        id: recovery.childSessionID,
-        type: "subagent",
-        recovery,
-        background: true,
-        run: Effect.never,
-      })
-      yield* jobs.cancel(recovery.childSessionID)
-
-      // The started hook never ran, so no generation was bound; the cancel still owns this period.
-      expect(yield* jobs.prepareSubagentReport(recovery.childSessionID)).toMatchObject({ mode: "background" })
-      expect(yield* jobs.prepareSubagentReport(recovery.childSessionID)).toEqual({ mode: "none" })
-    }),
-  )
-
-  it.live("excludes settling and consumed work from running background snapshots", () =>
+  it.live("excludes consumed work from running background snapshots", () =>
     Effect.gen(function* () {
       const jobs = yield* Job.Service
       const latch = yield* Deferred.make<void>()
       const recovery = {
-        kind: "subagent" as const,
-        parentSessionID: SessionSchema.ID.make("ses_snapshot_parent"),
-        childSessionID: SessionSchema.ID.make("ses_snapshot_child"),
-        agent: "explore",
-        description: "Snapshot work",
+        kind: "shell" as const,
+        sessionID: SessionSchema.ID.make("ses_snapshot_session"),
+        shellID: "shell_snapshot",
+        command: "sleep 60",
       }
       const job = yield* jobs.start({
-        id: recovery.childSessionID,
-        type: "subagent",
+        id: recovery.shellID,
+        type: "shell",
         recovery,
         background: true,
         run: Deferred.await(latch).pipe(Effect.as("done")),
@@ -961,20 +757,16 @@ describe("Job", () => {
       if (!notificationID) return yield* Effect.die("background marker missing")
 
       expect(yield* jobs.runningBackground).toEqual([recovery])
-      expect(yield* jobs.prepareSubagentReport(recovery.childSessionID)).toMatchObject({ mode: "background" })
-      expect(yield* jobs.runningBackground).toEqual([])
 
-      // A settling live entry without its row must not leak back into the durable list.
       yield* jobs.deleteBackgroundRow(notificationID)
-      expect(yield* jobs.backgroundJobs).toEqual([])
+      expect(yield* jobs.backgroundJobs).toEqual([{ ...recovery, id: recovery.shellID, status: "running", time: { started: job.started_at } }])
 
       yield* Deferred.succeed(latch, undefined)
-      yield* jobs.wait({ id: recovery.childSessionID })
+      yield* jobs.wait({ id: recovery.shellID })
       yield* jobs.completeBackground(notificationID)
       expect(yield* jobs.runningBackground).toEqual([])
     }),
   )
-
 })
 
 describe("Job quiescence helpers", () => {

@@ -2,7 +2,7 @@ export * as ConfigExperimental from "./experimental.js"
 
 import { Record, Schema } from "effect"
 import { Machine } from "../machine.js"
-import { NonNegativeInt, optional } from "../schema.js"
+import { optional } from "../schema.js"
 import { ConfigFlag } from "./flag.js"
 import { ConfigModel } from "./model.js"
 import { ConfigPolicy } from "./policy.js"
@@ -62,9 +62,6 @@ export class Info extends Schema.Class<Info>("ConfigExperimental.Info")({
       description:
         "Settings for the generate_image tool, which is offered while a connected provider has an image model.",
     }),
-  subagent_depth: NonNegativeInt.pipe(optional).annotate({
-    description: "Maximum subagent nesting depth. Defaults to 2.",
-  }),
   location_idle_timeout: Schema.Union([Schema.DurationFromString, Schema.Literal(false)])
     .pipe(optional)
     .annotate({

@@ -8,7 +8,6 @@ import { Model } from "@zonecode/schema/model"
 import { Session } from "@zonecode/core/session"
 import { SessionExecution } from "@zonecode/core/session/execution"
 import { Job } from "@zonecode/core/job"
-import { SubagentJob } from "@zonecode/core/session/subagent-job"
 import { Agent } from "@zonecode/core/agent"
 import { SessionInbox } from "@zonecode/schema/session-inbox"
 import { SessionMessage } from "@zonecode/schema/session-message"
@@ -56,7 +55,6 @@ const it = testEffect(
       ShellSelect.node,
       Session.node,
       Job.node,
-      SubagentJob.node,
       Agent.node,
     ]),
     [

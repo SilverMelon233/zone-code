@@ -54,7 +54,6 @@ export const Info = Schema.Struct({
     to: DateTimeUtcFromMillis,
   }),
   sessions: NonNegativeInt,
-  subagents: NonNegativeInt,
   prompts: NonNegativeInt,
   steps: NonNegativeInt,
   tokens: TokenUsage.Info,

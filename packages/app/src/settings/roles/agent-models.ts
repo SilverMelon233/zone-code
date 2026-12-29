@@ -1,7 +1,6 @@
 import type { ConfigEntry } from "@zonecode/client/promise"
 import { Predicate } from "effect"
-import { batch, createMemo } from "solid-js"
-import { createStore, reconcile } from "solid-js/store"
+import { createMemo } from "solid-js"
 import type { useModels } from "@/providers/models/models"
 import type { ModelSelection } from "@/providers/models/selection"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -22,30 +21,14 @@ export type AgentModelRef = {
   readonly variant?: string
 }
 
-export type BuiltinSubagentID = "general" | "explore"
-
-export type SubagentEntry =
-  | { readonly id: BuiltinSubagentID; readonly builtin: true; readonly description?: string }
-  | { readonly id: string; readonly builtin: false; readonly description?: string }
-
 export type GlobalAgentModelsSnapshot = {
   readonly models: Readonly<Record<string, string>>
-  readonly subagents: readonly SubagentEntry[]
 }
 
 export type AgentModelController = {
   readonly current: () => string
   readonly select: (value: string) => void
 }
-
-const BUILTIN_SUBAGENT_IDS: readonly BuiltinSubagentID[] = ["general", "explore"]
-
-const BUILTIN_SUBAGENT_SET = new Set<string>(BUILTIN_SUBAGENT_IDS)
-
-const DEFAULT_SUBAGENTS = {
-  general: { id: "general", builtin: true },
-  explore: { id: "explore", builtin: true },
-} satisfies Record<BuiltinSubagentID, SubagentEntry>
 
 function formatConfigModelSelection(value: ConfigModelValue | undefined) {
   if (!value) return ""
@@ -94,30 +77,8 @@ export function extractGlobalAgentModels(entries: readonly ConfigEntry[]): Globa
     [...agents.entries()].flatMap(([id, agent]) => (agent.model ? [[id, agent.model]] : [])),
   )
 
-  const builtins: SubagentEntry[] = BUILTIN_SUBAGENT_IDS.flatMap((id): SubagentEntry[] => {
-    const config = agents.get(id)
-
-    if (config?.disabled) return []
-
-    return config?.description ? [{ id, builtin: true, description: config.description }] : [{ id, builtin: true }]
-  })
-
-  const custom: SubagentEntry[] = [...agents.entries()]
-    .filter(
-      ([id, agent]) =>
-        !BUILTIN_SUBAGENT_SET.has(id) &&
-        !agent.disabled &&
-        !agent.hidden &&
-        (agent.mode === "subagent" || agent.mode === "all"),
-    )
-    .toSorted(([a], [b]) => a.localeCompare(b))
-    .map(([id, agent]): SubagentEntry =>
-      agent.description ? { id, builtin: false, description: agent.description } : { id, builtin: false },
-    )
-
   return {
     models,
-    subagents: [...builtins, ...custom],
   }
 }
 
@@ -153,30 +114,10 @@ export function createAgentModelsController() {
   const language = useLanguage()
   const serverSdk = useServerSDK()
 
-  const [store, setStore] = createStore<{
-    ids: readonly string[]
-    entries: Record<string, SubagentEntry>
-  }>({
-    ids: [...BUILTIN_SUBAGENT_IDS],
-    entries: { ...DEFAULT_SUBAGENTS },
-  })
-
-  // Share one initial `GET /api/config` across `title` and every subagent row (including custom subagents that mount
-  // once it resolves). Post-write rereads bypass `initialLoad` and query the server fresh.
+  // Share one initial `GET /api/config` across rows that mount once it resolves. Post-write rereads bypass
+  // `initialLoad` and query the server fresh.
   const configEntries = async () => serverSdk.api.config.get().catch(() => [])
-  const initialLoad = configEntries().then((entries) => {
-    const snapshot = extractGlobalAgentModels(entries)
-
-    batch(() => {
-      setStore("ids", reconcile(snapshot.subagents.map((item) => item.id)))
-      setStore(
-        "entries",
-        reconcile(Object.fromEntries(snapshot.subagents.map((item) => [item.id, item]))),
-      )
-    })
-
-    return snapshot
-  })
+  let initialLoad: Promise<GlobalAgentModelsSnapshot> | undefined
 
   const createAgent = (agentID: string): AgentModelController => {
     let initial = true
@@ -186,8 +127,17 @@ export function createAgentModelsController() {
       initial: "",
       initialMeta: undefined,
       load: async (sdk) => {
-        const snapshot = initial ? await initialLoad : extractGlobalAgentModels(await configEntries())
-        initial = false
+        if (initial) {
+          initialLoad ??= configEntries().then(extractGlobalAgentModels)
+          const snapshot = await initialLoad
+          initial = false
+
+          return {
+            meta: undefined,
+            value: modelFor(snapshot.models, agentID),
+          }
+        }
+        const snapshot = extractGlobalAgentModels(await configEntries())
 
         return {
           meta: undefined,
@@ -213,8 +163,6 @@ export function createAgentModelsController() {
   }
 
   return {
-    subagentIds: () => store.ids,
-    subagent: (id: string) => (Object.hasOwn(store.entries, id) ? store.entries[id] : undefined),
     createAgent,
   }
 }

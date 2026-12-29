@@ -56,7 +56,7 @@ test("keeps schema fields and name out of legacy agent options", () => {
     tools: { edit: false },
     disable: false,
     description: "Reviews changes",
-    mode: "subagent",
+    mode: "primary",
     hidden: true,
     options: { existing: true },
     color: "#112233",
@@ -341,7 +341,7 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
               reviewer: {
                 model: "openrouter/openai/gpt-5",
                 description: "Review changes",
-                mode: "subagent",
+                mode: "primary",
                 permissions: [
                   { action: "edit", resource: "*", effect: "deny" },
                   { action: "read", resource: "*", effect: "deny" },
@@ -386,7 +386,7 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
       if (!reviewer) throw new Error("expected configured reviewer agent")
       expect(reviewer).toMatchObject({
         description: "Review changes",
-        mode: "subagent",
+        mode: "primary",
         hidden: true,
         model: { providerID: "openrouter", id: "openai/gpt-5", variant: "high" },
       })
@@ -420,7 +420,7 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
                 model: "anthropic/claude-sonnet",
                 system: "Review carefully.",
                 description: "Reviews changes",
-                mode: "subagent",
+                mode: "primary",
                 hidden: true,
                 color: "#ff6b6b",
                 steps: 12,
@@ -456,7 +456,7 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
       expect(reviewer).toMatchObject({
         system: "Review carefully.",
         description: "Reviews changes",
-        mode: "subagent",
+        mode: "primary",
         hidden: true,
         color: "#ff6b6b",
         steps: 12,
@@ -487,7 +487,7 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
               reviewer: {
                 model: "console/chat",
                 description: "Console reviewer",
-                mode: "subagent",
+                mode: "primary",
                 request: { headers: { "x-console": "1" } },
                 permissions: [
                   { action: "edit", resource: "*", effect: "allow" },
@@ -518,7 +518,7 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
       if (!reviewer) throw new Error("expected Console's reviewer agent")
       expect(reviewer).toMatchObject({
         description: "My reviewer",
-        mode: "subagent",
+        mode: "primary",
         model: { providerID: "console", id: "chat" },
       })
       expect(reviewer.request.headers).toEqual({})
@@ -591,7 +591,7 @@ Use native v2 fields.`,
             )
             await fs.writeFile(
               path.join(tmp.path, "agents", "themed.md"),
-              "---\ndescription: Themed\nmode: subagent\ncolor: accent\n---\nUse a theme color.",
+              "---\ndescription: Themed\nmode: primary\ncolor: accent\n---\nUse a theme color.",
             )
             await fs.writeFile(path.join(tmp.path, "agents", "disabled.md"), "---\ndisabled: true\n---\nDisabled")
             await fs.writeFile(path.join(tmp.path, "agents", "empty.md"), "")

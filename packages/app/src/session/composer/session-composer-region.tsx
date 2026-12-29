@@ -24,7 +24,6 @@ export function SessionComposerRegion(props: {
   controller: SessionComposerRegionViewController
   above?: JSX.Element
   composer: JSX.Element
-  subagent: JSX.Element
 }) {
   const controller = props.controller
 
@@ -88,7 +87,6 @@ export function SessionComposerRegion(props: {
               </div>
             )}
           </ComposerMorph>
-          <Show when={controller.showComposer() && controller.child()}>{props.subagent}</Show>
         </div>
       </div>
     </div>

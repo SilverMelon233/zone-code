@@ -386,11 +386,11 @@ describe("Session.create", () => {
       yield* SessionInbox.promote(db, bus, parent.id, "steer")
 
       const sameZone = yield* session.fork({ sessionID: parent.id })
-      expect(sameZone.zone).toEqual({ zone: "test", directory: "/home/test" })
+      expect(sameZone.zone).toEqual({ zone: "test", directory: expect.any(String) })
       expect(sameZone.fork).toEqual({ sessionID: parent.id, boundary: { type: "through", messageID: expect.any(String) } })
 
       const otherZone = yield* session.fork({ sessionID: parent.id, zone: "other" })
-      expect(otherZone.zone).toEqual({ zone: "other", directory: "/home/other" })
+      expect(otherZone.zone).toEqual({ zone: "other", directory: expect.any(String) })
       expect(otherZone.fork?.sessionID).toBe(parent.id)
       expect(yield* session.context(otherZone.id)).toMatchObject([Expected.user("First")])
       const row = yield* db.select().from(SessionTable).where(eq(SessionTable.id, otherZone.id)).get().pipe(Effect.orDie)

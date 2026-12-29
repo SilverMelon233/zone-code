@@ -40,7 +40,7 @@ import { Workspace } from "@zonecode/core/workspace"
 import { Tool } from "@zonecode/core/tool"
 import { ReadTool } from "@zonecode/core/tool/plugin/read"
 import { ShellTool } from "@zonecode/core/tool/plugin/shell"
-import { WriteTool } from "@zonecode/core/tool/plugin/write"
+import { PatchTool } from "@zonecode/core/tool/plugin/patch"
 import { FSUtil } from "@zonecode/util/fs-util"
 import { Global } from "@zonecode/util/global"
 import { AppProcess } from "@zonecode/util/process"
@@ -180,7 +180,7 @@ const toolPlugins = makeLocationNode({
   name: "test/session-cwd-tools",
   layer: Layer.effectDiscard(
     Effect.all(
-      [registerToolPlugin(ReadTool.Plugin), registerToolPlugin(WriteTool.Plugin), registerToolPlugin(ShellTool.Plugin)],
+      [registerToolPlugin(ReadTool.Plugin), registerToolPlugin(PatchTool.Plugin), registerToolPlugin(ShellTool.Plugin)],
       { discard: true },
     ),
   ),
@@ -355,7 +355,14 @@ on.live("resolves bare reads and writes inside a paired machine's cwd", () =>
         status: "completed",
         output: { type: "text", content: "before\n" },
       })
-      expect(yield* run(executeTool(registry, call("write", { path: "out.txt", content: "after\n" })))).toMatchObject({
+      expect(
+        yield* run(
+          executeTool(
+            registry,
+            call("patch", { patchText: "*** Begin Patch\n*** Add File: out.txt\n+after\n*** End Patch" }),
+          ),
+        ),
+      ).toMatchObject({
         status: "completed",
       })
       expect(text((yield* machine.files.read("/work/app/out.txt")).bytes)).toBe("after\n")

@@ -23,7 +23,6 @@ import { State } from "@zonecode/core/state"
 import { WebSearch } from "@zonecode/core/websearch"
 import { ShellSelect } from "@zonecode/core/shell/select"
 import { Job } from "@zonecode/core/job"
-import { SubagentJob } from "@zonecode/core/session/subagent-job"
 import { Global } from "@zonecode/util/global"
 import { Location } from "@zonecode/core/location"
 import { Credential } from "@zonecode/core/credential"
@@ -43,7 +42,7 @@ import { tmpdir } from "../fixture/tmpdir"
 const it = testEffect(
   Layer.merge(
     PluginTestLayer,
-    AppNodeBuilder.build(LayerNode.group([AppProcess.node, ShellSelect.node, Job.node, SubagentJob.node]), [localWorkspaceConnector]),
+    AppNodeBuilder.build(LayerNode.group([AppProcess.node, ShellSelect.node, Job.node]), [localWorkspaceConnector]),
   ),
 )
 const decode = Schema.decodeUnknownSync(Info)
@@ -434,7 +433,7 @@ function config(name: string) {
     type: "document",
     path: AbsolutePath.make(document),
     info: decode({
-      agents: { [name]: { description: `${title(name)} agent`, mode: "subagent" } },
+      agents: { [name]: { description: `${title(name)} agent`, mode: "primary" } },
       commands: { [name]: { template: `${title(name)} command`, description: `${title(name)} command` } },
       references: { [name]: `/references/${name}` },
       providers: { [name]: { models: { chat: { name: `${title(name)} model` } } } },

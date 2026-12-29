@@ -1455,16 +1455,6 @@ describe("SessionRunnerLLM", () => {
     const background = (recovery: Job.Recovery, id: string) =>
       jobs.start({ id, type: recovery.kind, recovery, run: Effect.never }).pipe(Effect.andThen(jobs.background(id)))
     yield* background({ kind: "shell", sessionID, shellID: "shell-own", command: "bun dev" }, "shell-own")
-    yield* background(
-      {
-        kind: "subagent",
-        parentSessionID: sessionID,
-        childSessionID: childID,
-        agent: "explore",
-        description: "Find callers",
-      },
-      childID,
-    )
     yield* background({ kind: "shell", sessionID: childID, shellID: "shell-child", command: "bun test" }, "shell-child")
     yield* background(
       { kind: "shell", sessionID: otherSessionID, shellID: "shell-other", command: "bun build" },
@@ -1486,7 +1476,6 @@ describe("SessionRunnerLLM", () => {
     expect(events).toHaveLength(1)
     expect(events[0]?.background).toEqual([
       { kind: "shell", sessionID, shellID: "shell-own", command: "bun dev" },
-      { kind: "subagent", sessionID, childSessionID: childID, agent: "explore", description: "Find callers" },
       { kind: "shell", sessionID: childID, shellID: "shell-child", command: "bun test" },
     ])
   })
@@ -5727,77 +5716,6 @@ describe("SessionRunnerLLM", () => {
     ])
   })
 
-  scenario("preserves a stale subagent child session in its model-visible failure", function* (s) {
-    yield* s.admit("Recover interrupted subagent")
-    yield* SessionInbox.promote(s.db, s.bus, sessionID, "steer")
-    const assistantMessageID = SessionMessage.ID.create()
-    yield* s.bus.publish(SessionEvent.Step.Started, {
-      sessionID,
-      assistantMessageID,
-      agent: Agent.ID.make("build"),
-      model: { id: ID.make("fake-model"), providerID: Provider.ID.make("fake") },
-      started: 0,
-    })
-    yield* s.bus.publish(SessionEvent.Tool.Input.Started, {
-      sessionID,
-      assistantMessageID,
-      id: "call-interrupted-subagent",
-      name: "subagent",
-    })
-    yield* s.bus.publish(SessionEvent.Tool.Input.Ended, {
-      sessionID,
-      assistantMessageID,
-      id: "call-interrupted-subagent",
-      text: '{"agent":"general"}',
-    })
-    yield* s.bus.publish(SessionEvent.Tool.Called, {
-      sessionID,
-      assistantMessageID,
-      id: "call-interrupted-subagent",
-      input: { agent: "general" },
-      executed: false,
-    })
-    yield* s.db
-      .update(SessionPartTable)
-      .set({
-        data: sql`json_set(
-          ${SessionPartTable.data},
-          '$.state.metadata',
-          json('{"sessionID":"ses_existing_child","status":"running","internal":"private"}')
-        )`,
-      })
-      .where(
-        and(
-          eq(SessionPartTable.message_id, assistantMessageID),
-          eq(SessionPartTable.call_id, "call-interrupted-subagent"),
-        ),
-      )
-      .run()
-      .pipe(Effect.orDie)
-    s.requests.length = 0
-    yield* s.llm.push([])
-    yield* s.resume
-
-    expect(yield* s.context).toMatchObject([
-      Expected.user("Recover interrupted subagent"),
-      Expected.assistant({}, [
-        Expected.failedTool(
-          { id: "call-interrupted-subagent" },
-          {
-            error: {
-              type: "aborted",
-              message: "Tool execution interrupted: subagent (sessionID: ses_existing_child)",
-            },
-            metadata: { sessionID: "ses_existing_child", status: "running", internal: "private" },
-          },
-        ),
-      ]),
-    ])
-    const modelResult = JSON.stringify(s.requests[0]?.messages.at(-1))
-    expect(modelResult).toContain("ses_existing_child")
-    expect(modelResult).not.toContain("private")
-  })
-
   scenario("settles only unfinished tools after the latest compaction after a process crash", function* (s) {
     yield* s.admit("Recover after compaction")
     yield* SessionInbox.promote(s.db, s.bus, sessionID, "steer")
@@ -5846,7 +5764,7 @@ describe("SessionRunnerLLM", () => {
       id: "call-streaming",
       name: "read",
     })
-    yield* callTool(crashed, "call-running", "subagent")
+    yield* callTool(crashed, "call-running", "read")
     yield* s.db
       .update(SessionPartTable)
       .set({ data: sql`json_set(${SessionPartTable.data}, '$.state.metadata', json('{"sessionID":"ses_child"}'))` })
@@ -5882,7 +5800,7 @@ describe("SessionRunnerLLM", () => {
         sessionID,
         assistantMessageID: crashed,
         id: "call-running",
-        error: { type: "aborted", message: "Tool execution interrupted: subagent (sessionID: ses_child)" },
+        error: { type: "aborted", message: "Tool execution interrupted: read" },
         metadata: { sessionID: "ses_child" },
         executed: true,
       },

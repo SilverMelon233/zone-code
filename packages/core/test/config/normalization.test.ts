@@ -304,7 +304,7 @@ describe("ConfigNormalize", () => {
       { action: "read", resource: "*", effect: "allow" },
       { action: "custom", resource: "first", effect: "deny" },
       { action: "custom", resource: "second", effect: "ask" },
-      { action: "subagent", resource: "*", effect: "allow" },
+      { action: "task", resource: "*", effect: "allow" },
       { action: "native", resource: "*", effect: "deny" },
     ])
   })
@@ -451,7 +451,6 @@ describe("ConfigNormalize", () => {
           media_blob: true,
           part_rows: true,
           image_generate: { model: "openai/gpt-image-2" },
-          subagent_depth: 0,
           location_idle_timeout: "2 hours",
           policies: [{ action: "provider.use", resource: "custom", effect: "allow" }],
         },
@@ -462,7 +461,6 @@ describe("ConfigNormalize", () => {
         media_blob: true,
         part_rows: true,
         image_generate: { model: { providerID: "openai", model: "gpt-image-2" } },
-        subagent_depth: 0,
         location_idle_timeout: "7200000 millis",
       },
       policies: [
@@ -720,7 +718,7 @@ describe("ConfigNormalize", () => {
       agents: {},
       providers: {},
       instructions: [],
-      experimental: { subagent_depth: 0, location_idle_timeout: false },
+      experimental: { location_idle_timeout: false },
     })
     expect(result.encoded).toMatchObject({
       snapshots: false,
@@ -729,7 +727,7 @@ describe("ConfigNormalize", () => {
       agents: {},
       providers: {},
       instructions: [],
-      experimental: { subagent_depth: 0, location_idle_timeout: false },
+      experimental: { location_idle_timeout: false },
     })
     expect(result.encoded.share).toBeUndefined()
   })
