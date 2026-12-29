@@ -303,7 +303,7 @@ export const Plugin = {
               }
               if (input.oldString === "") {
                 return yield* new ToolFailure({
-                  message: "oldString must not be empty. Use write to create or overwrite a file.",
+                  message: "oldString must not be empty. Use patch to create or overwrite a file.",
                 })
               }
 
