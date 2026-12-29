@@ -42,7 +42,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       region: "side",
       // Stored before plugins as "context".
       legacy: { context: "main" },
-      mobile: { title: ctx.t("mobile.title"), order: 40, kind: "tab", icon: "status" },
+      mobile: { title: ctx.t("mobile.title"), order: 40, kind: "menu", icon: "status" },
       list: (input) => (input.open.includes("main") ? [tab] : []),
       closed: () => ({ icon: "status" }),
       render: (props) => {

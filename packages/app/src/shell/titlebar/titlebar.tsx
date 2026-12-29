@@ -635,7 +635,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                     const tabGroups = useTabGroups()
                     const pins = usePins()
                     const prototype = () => settings.appearance.navigationPrototype()
-                    const pinnedTop = createPinnedLeading("horizontal")
                     const pinnedSide = createPinnedLeading("vertical")
                     const grouped = createAutoTabSections({ hidden: pins.holds, currentTab })
                     // New navigation's manual groups, one store shared by its tabs and its Sessions list.
@@ -983,47 +982,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                         >
                           <Show
                             when={props.verticalTabs}
-                            fallback={
-                              <>
-                                <Show
-                                  when={!newNavigation()}
-                                  fallback={
-                                    <NavigationTabs
-                                      position="top"
-                                      currentTab={currentTab()}
-                                      groups={navigationGroups}
-                                    />
-                                  }
-                                >
-                                  <Show when={prototype() && pins.visibleItems().length > 0}>
-                                    <PinnedArea orientation="horizontal" />
-                                  </Show>
-                                  <TitlebarTabStrip
-                                    leading={prototype() ? pinnedTop() : undefined}
-                                    sections={prototype() ? grouped.horizontal() : undefined}
-                                    hidden={prototype() ? pins.holds : undefined}
-                                    tabContextMenu={prototype() ? pinMenu : undefined}
-                                    tabs={tabs.visible}
-                                    currentTab={currentTab()}
-                                    onNavigate={(tab, el) => {
-                                      tabs.select(tab)
-                                      el?.scrollIntoView({ behavior: "instant" })
-                                    }}
-                                    onClose={(tab) => {
-                                      const index = tabsStore.findIndex((item) => tabKey(item) === tabKey(tab))
-
-                                      if (index !== -1) tabsStoreActions.closeTab(index)
-                                    }}
-                                    onCloseTabs={(items, keep) => tabsStoreActions.closeTabs(items.map(tabKey), keep)}
-                                    onReorder={(keys) => tabsStoreActions.reorder(keys)}
-                                  />
-                                </Show>
-                                <RecentlyClosedTabsMenu
-                                  onNewTab={openNewTab}
-                                  tooltip={language.t("command.session.new")}
-                                />
-                              </>
-                            }
+                            fallback={null}
                           >
                             {(vertical) => (
                               <Show when={vertical().mount} keyed>

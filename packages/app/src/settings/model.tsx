@@ -176,7 +176,7 @@ const appearanceSchema = Persistence.struct({
   mono: Schema.String,
   sans: Schema.String,
   terminal: Schema.String,
-  // "inbox" is experimental: the vertical layout with a server-wide session inbox in place of tabs.
+  // Only the inbox layout remains; other values stay decodable for stored settings.
   tabLayout: Schema.Literals(["horizontal", "vertical", "inbox"]),
   // Prototype (local/dev desktop builds): tabs at `tabLayout`'s position, or one list of every session.
   navigation: Persistence.optional(Schema.Literals(["tabs", "list"])),
@@ -373,7 +373,7 @@ export const defaultSettings: Settings = {
     mobileTitlebarPosition: "top",
     followUpBehavior: "steer",
   },
-  appearance: { fontSize: 14, mono: "", sans: "", terminal: "", tabLayout: "horizontal", reduceMotion: "system" },
+  appearance: { fontSize: 14, mono: "", sans: "", terminal: "", tabLayout: "inbox", reduceMotion: "system" },
   permissions: { autoApprove: false, autoApproveProjects: {} },
   notifications: { agent: false, permissions: true, questions: true, errors: false },
   sounds: {
@@ -408,8 +408,8 @@ function clampDays(days: number | undefined) {
   return Math.min(SHOW_DAYS.max, Math.max(SHOW_DAYS.min, Math.round(days)))
 }
 
-export function newNavigationAvailable(channel: ImportMetaEnv["VITE_ZONECODE_CHANNEL"], dev = false) {
-  return channel === "local" || channel === "dev" || dev
+export function newNavigationAvailable(_channel: ImportMetaEnv["VITE_ZONECODE_CHANNEL"], _dev = false) {
+  return false
 }
 
 /** Stored New navigation settings over their defaults, with row actions in their fixed order. */
@@ -642,25 +642,10 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         setTerminalFont(value: string) {
           setStore("appearance", "terminal", value.trim() ? value : "")
         },
-        // The List layout always uses the sidebar, and the prototype has no Inbox, so both read as side tabs.
-        tabLayout: createMemo((): TabLayout => {
-          const stored = store.appearance?.tabLayout ?? defaultSettings.appearance.tabLayout
-          const prototype = sidebarOrganize() === "consolidated"
-
-          // New navigation places itself: Tabs at the top use the titlebar row, everything else the sidebar.
-          if (newNavigation()) {
-            return navigation().mode === "tabs" && navigation().tabPosition === "top" ? "horizontal" : "vertical"
-          }
-
-          if (prototype && (store.appearance?.navigation === "list" || stored === "inbox")) return "vertical"
-
-          return stored
-        }),
-        /** Where tabs go when the prototype's Tabs layout is chosen, whatever the List layout forces meanwhile. */
-        tabPosition: createMemo(() => (store.appearance?.tabLayout === "horizontal" ? "horizontal" : "vertical")),
-        setTabLayout(value: TabLayout) {
-          setStore("appearance", "tabLayout", value)
-        },
+        // The inbox is the only interface layout.
+        tabLayout: createMemo((): TabLayout => "inbox"),
+        tabPosition: createMemo((): "horizontal" | "vertical" => "vertical"),
+        setTabLayout(_value: TabLayout) {},
         /** The navigation prototype (Experimental → Consolidated): pinned sessions and groups, and Tabs or List. */
         navigationPrototype: createMemo(() => sidebarOrganize() === "consolidated"),
         /** Search lives on Home and the sidebar has no Search button: the prototype, and New navigation's Sessions. */

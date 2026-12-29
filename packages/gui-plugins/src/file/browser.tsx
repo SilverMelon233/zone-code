@@ -13,6 +13,13 @@ import {
 import { createStore } from "solid-js/store"
 import { Button } from "@zonecode/ui/button"
 import { Icon } from "@zonecode/ui/icon"
+import {
+  displayName,
+  getProjectAvatarGenerated,
+  getProjectAvatarSource,
+  getProjectAvatarVariant,
+  ProjectAvatar,
+} from "@zonecode/ui/project-avatar"
 import { SessionFilePanelV2, SessionFilePanelV2Empty } from "@zonecode/session-ui/v2/session-file-panel-v2"
 import { SessionReviewV2Sidebar, SessionReviewV2SidebarToggle } from "@zonecode/session-ui/v2/session-review-v2"
 import { getFilename } from "@zonecode/util/path"
@@ -194,11 +201,25 @@ export function SessionFileBrowserTab(props: {
     return values[0]
   })
 
+  const project = createMemo(() => props.session.project ?? props.session.listedProject ?? { worktree: file.root })
   const title = createMemo(() => {
-    const project = props.session.listedProject ?? { worktree: file.root }
+    const current = project()
 
-    return project.name || getFilename(project.worktree) || project.worktree
+    return current.name || getFilename(current.worktree) || current.worktree
   })
+  const titleNode = () => (
+    <span class="flex min-w-0 items-center gap-1.5">
+      <ProjectAvatar
+        class="shrink-0"
+        aria-hidden="true"
+        fallback={displayName(project())}
+        src={getProjectAvatarSource(props.session.project?.id, props.session.project?.icon)}
+        variant={getProjectAvatarVariant(props.session.project?.icon?.color)}
+        generated={getProjectAvatarGenerated(project())}
+      />
+      <span class="truncate font-[530]">{title()}</span>
+    </span>
+  )
 
   const optionID = (path: string) => `${resultsID}-option-${(results()?.files ?? emptyFiles).indexOf(path)}`
 
@@ -239,7 +260,7 @@ export function SessionFileBrowserTab(props: {
   return (
     <SessionFilePanelV2
       toolbar={!props.mobile && !props.placeholder && !sidebarOpened()}
-      toolbarStart={<span class="truncate font-[530]">{title()}</span>}
+      toolbarStart={titleNode()}
       toolbarEnd={openInShown() ? openInButton() : undefined}
       sidebarCollapsed={!sidebarOpened()}
       sidebarSide={props.mobile ? undefined : props.state.side()}
@@ -259,7 +280,7 @@ export function SessionFileBrowserTab(props: {
           open={sidebarOpened()}
           transition={props.state.transition()}
           side={props.mobile ? undefined : props.state.side()}
-          title={<span class="truncate font-[530]">{title()}</span>}
+          title={titleNode()}
           actions={openInShown() ? openInButton() : undefined}
           filter={filter()}
           onFilterChange={setFilter}

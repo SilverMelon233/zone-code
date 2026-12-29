@@ -1,13 +1,10 @@
 import { lazy, onCleanup, Show, Suspense } from "solid-js"
 import { Panel, Slot, Style, usePanel, type Plugin } from "@zonecode/plugin/gui"
 import type Details from "./index"
-import { DetailsHeader, type DetailsMenus } from "./popover"
 import { onIdle } from "@zonecode/plugin/gui/builtin"
 
 const setup: Plugin.Setup<typeof Details> = (ctx) => {
   const sessions = ctx.sessions
-
-  const menus: DetailsMenus = new Set()
 
   const DetailsPanel = lazy(() =>
     Promise.all([import("./panel"), import("./details.css?inline")]).then(([panel, css]) => {
@@ -26,14 +23,6 @@ const setup: Plugin.Setup<typeof Details> = (ctx) => {
       void LocationMenu.preload()
     }),
   )
-
-  ctx.add(Slot, {
-    at: "session.header",
-    order: 20,
-    render: (input) => (
-      <DetailsHeader menus={menus} session={input.session} active={input.active} panel={DetailsPanel} />
-    ),
-  })
 
   ctx.add(Slot, {
     at: "session.location.menu",

@@ -21,7 +21,7 @@ import {
   SESSION_REVIEW_V2_SIDEBAR_WIDTH_MIN,
 } from "@zonecode/session-ui/v2/session-review-v2"
 import type { PanelFrame, PanelSidebar, MountedSession, SessionScreen } from "@zonecode/plugin/gui"
-import { BuiltinPanel, type BuiltinPanelTab } from "@zonecode/plugin/gui/builtin"
+import { BuiltinCommand, BuiltinPanel, type BuiltinPanelTab } from "@zonecode/plugin/gui/builtin"
 import { PanelContext } from "@zonecode/plugin/gui/host"
 import { same } from "@/runtime/persistence/equality"
 import { sessionTabPane, type SessionPane, type SessionTabs } from "@/shell/state/session-tabs"
@@ -472,7 +472,7 @@ export function createRegion(input: {
     },
     /** The side region reports whether it is open on screen, which opens a New tab in an empty one. */
     syncSideOpen: (open: boolean) => void setSideOpen(open),
-    /** Opens or closes the side region for the user. Opening moves focus into it once it lands; closing gives focus back. */
+    /** Opens or closes the side region for the user. Opening shows the file browser; closing gives focus back. */
     toggle() {
       const side = input.side()
       const focused = document.activeElement
@@ -488,9 +488,17 @@ export function createRegion(input: {
         focused instanceof HTMLElement && (focused.isContentEditable || /^(INPUT|TEXTAREA)$/.test(focused.tagName))
           ? focused
           : undefined
-      // A New tab the region opens on takes the keyboard in its field.
-      dispatchNewTabs({ type: "focus.requested", pane: "side" })
+      // Opening the side region lands on the file browser: an open file tab when there is one,
+      // otherwise the file plugin's browser launcher.
+      const files = stored().filter((item) => item.startsWith("file:"))
+      const file = files.find((item) => byKey().get(item) && active() === item) ?? files[0]
+      if (file) input.tabs().setActive(file)
+      else dispatchNewTabs({ type: "focus.requested", pane: "side" })
       side.toggle()
+      if (!file) {
+        const command = host.items(BuiltinCommand).find((item) => item.plugin === "file" && item.value.id === "browse")
+        command?.value.run(undefined)
+      }
       const key = active()
       const entry = key ? byKey().get(key) : undefined
 

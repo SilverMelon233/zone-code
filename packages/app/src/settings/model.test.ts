@@ -113,7 +113,7 @@ describe("settings schema", () => {
         mono: "",
         sans: "",
         terminal: "",
-        tabLayout: "horizontal",
+        tabLayout: "inbox",
         reduceMotion: "system",
       },
       permissions: { autoApprove: false, autoApproveProjects: {} },
@@ -326,12 +326,12 @@ describe("New navigation settings", () => {
     ])
   })
 
-  test("is offered on local and dev builds and on any dev server", () => {
-    expect(newNavigationAvailable("local")).toBe(true)
-    expect(newNavigationAvailable("dev")).toBe(true)
+  test("new navigation is disabled so the inbox layout is the only interface", () => {
+    expect(newNavigationAvailable("local")).toBe(false)
+    expect(newNavigationAvailable("dev")).toBe(false)
     expect(newNavigationAvailable("beta")).toBe(false)
     expect(newNavigationAvailable("prod")).toBe(false)
-    expect(newNavigationAvailable(undefined, true)).toBe(true)
+    expect(newNavigationAvailable(undefined, true)).toBe(false)
     expect(newNavigationAvailable(undefined)).toBe(false)
   })
 })

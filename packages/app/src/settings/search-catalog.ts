@@ -29,12 +29,6 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
   { tab: "general", label: "settings.general.row.language.title", target: "settings-language" },
   {
     tab: "general",
-    label: "settings.general.row.interfaceMode.title",
-    target: "settings-tab-layout",
-    keywords: "top side tabs inbox sidebar mode layout vertical horizontal focus pro",
-  },
-  {
-    tab: "general",
     label: "settings.general.row.sharedSidePanel.title",
     description: "settings.general.row.sharedSidePanel.description",
     target: "settings-shared-side-panel",
