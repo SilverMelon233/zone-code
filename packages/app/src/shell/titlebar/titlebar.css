@@ -72,7 +72,8 @@
   flex-direction: column;
 }
 
-[data-slot="sidebar-inbox-scroll"] {
+[data-slot="sidebar-inbox-scroll"],
+[data-slot="sidebar-inbox-working-scroll"] {
   overscroll-behavior: contain;
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;

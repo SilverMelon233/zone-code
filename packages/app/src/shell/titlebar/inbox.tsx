@@ -764,7 +764,7 @@ export function InboxSessionList(props: {
                   data-slot="sidebar-inbox-working"
                   role="group"
                   aria-labelledby={`${id}-working`}
-                  class="relative flex max-h-[40%] shrink-0 flex-col gap-2 pt-[7px]"
+                  class="relative flex max-h-[40%] min-h-0 shrink-0 flex-col gap-2 pt-[7px]"
                 >
                   <span
                     aria-hidden="true"
@@ -783,7 +783,11 @@ export function InboxSessionList(props: {
                     onToggle={props.working.onToggle}
                   />
                   <Show when={props.working.expanded || props.working.peek}>
-                    <div data-scrollable class="flex min-h-0 flex-col gap-0.5 overflow-y-auto">
+                    <div
+                      data-slot="sidebar-inbox-working-scroll"
+                      data-scrollable
+                      class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto"
+                    >
                       {props.working.rows()}
                     </div>
                   </Show>
