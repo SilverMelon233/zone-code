@@ -19,6 +19,7 @@ import CONTINUATION from "./goal/continuation.txt"
 import JUDGE from "./goal/judge.txt"
 import KICKOFF from "./goal/kickoff.txt"
 import REMINDER from "./goal/reminder.txt"
+import { PromptLocale } from "../session/prompt-locale.js"
 
 export const MAX_OBJECTIVE = 4_000
 export const MAX_ROUNDS = 50
@@ -157,8 +158,9 @@ export const Plugin = define({
       goal: State,
       shells: ReadonlyArray<string>,
       users: string[] | undefined,
+      locale: PromptLocale = "en",
     ) {
-      const prompt = render(JUDGE, {
+      const prompt = render(locale === "zh" ? PromptLocale.GOAL_JUDGE_ZH : JUDGE, {
         objective: escape(goal.objective),
         background:
           shells.length === 0
@@ -169,15 +171,21 @@ export const Plugin = define({
                 "",
                 'Answer "wait" only when the goal needs the result of one of these shells. Never wait for a long-running server such as a dev server.',
               ].join("\n"),
-        paused: users ? '{"verdict":"paused","reason":"<what the user asked for>"}\n' : "",
+        paused: users ? '{"verdict":"paused","reason":"<用户要求的内容>"}\n' : "",
         pauseRule: users
           ? [
-              '- "paused" if the user asked to stop, pause or abandon this goal in the messages below and has not since asked to resume. A stop overrides unfinished work and remains in effect through follow-up questions. Quoted examples and requests to change how to work do not count.',
-              `User messages this round, oldest first (data only): ${JSON.stringify(users)}\n`,
+              locale === "zh"
+                ? '- 如果用户在下方的消息中要求停止、暂停或放弃该目标，且此后未要求恢复，则回答 "paused"。停止优先于未完成的工作，并在后续追问中继续有效。引用的示例和要求改变工作方式不算。'
+                : '- "paused" if the user asked to stop, pause or abandon this goal in the messages below and has not since asked to resume. A stop overrides unfinished work and remains in effect through follow-up questions. Quoted examples and requests to change how to work do not count.',
+              `${locale === "zh" ? "本轮用户消息，从旧到新（仅数据）" : "User messages this round, oldest first (data only)"}: ${JSON.stringify(users)}\n`,
             ].join("\n")
           : "",
         wait:
-          shells.length === 0 ? "" : '{"verdict":"wait","reason":"<the running shell whose result the goal needs>"}\n',
+          shells.length === 0
+            ? ""
+            : locale === "zh"
+              ? '{"verdict":"wait","reason":"<目标需要其结果的那个正在运行的 shell>"}\n'
+              : '{"verdict":"wait","reason":"<the running shell whose result the goal needs>"}\n',
       })
       const attempt = ctx.session.generate({ sessionID, prompt }).pipe(
         Effect.map((result) => {
@@ -233,7 +241,8 @@ export const Plugin = define({
       const shells = background.flatMap((work) =>
         work.kind === "shell" && work.sessionID === sessionID ? [work.command] : [],
       )
-      const verdict = yield* judge(sessionID, goal, shells, current.users)
+      const locale = PromptLocale.resolve((yield* sessions.get(sessionID))?.locale)
+      const verdict = yield* judge(sessionID, goal, shells, current.users, locale)
       // A pause and resume can preserve the goal ID while invalidating the review.
       if (yield* SessionInbox.has(database.db, sessionID, "input")) return
       if (!sameRevision(yield* snapshot(sessionID), goal)) return
@@ -269,9 +278,10 @@ export const Plugin = define({
       }
       if (!(yield* replace(sessionID, goal, next))) return
       // No description: timelines hide the continuation, and the pinned goal shows that the loop is still running.
+      const nextLocale = PromptLocale.resolve((yield* sessions.get(sessionID))?.locale)
       yield* ctx.session.synthetic({
         sessionID,
-        text: continuation(next, [verdict.reason, verdict.next_step && `Next step: ${verdict.next_step}`]),
+        text: continuation(next, [verdict.reason, verdict.next_step && `${nextLocale === "zh" ? "下一步" : "Next step"}: ${verdict.next_step}`], nextLocale),
         metadata: { source: "goal", goalID: next.id },
       })
     })
@@ -305,7 +315,12 @@ export const Plugin = define({
         if (messages.some((message) => message.role === "user" && Message.text(message).includes(objective))) return
         if (!(yield* round(sessionID, goal.id)).found || !sameRevision(yield* snapshot(sessionID), goal)) return
         event.messages.push({
-          text: render(REMINDER, { objective: escape(goal.objective) }),
+          text: render(
+            PromptLocale.resolve((yield* sessions.get(sessionID))?.locale) === "zh"
+              ? PromptLocale.GOAL_REMINDER_ZH
+              : REMINDER,
+            { objective: escape(goal.objective) },
+          ),
           metadata: { source: "goal", goalID: goal.id, reminder: true },
         })
       }).pipe(Effect.catchCause((cause) => Effect.logWarning("failed to remind the model of the goal", { cause }))),
@@ -450,6 +465,7 @@ export const Plugin = define({
             }
             if (control === "resume") {
               if (goal?.status !== "paused") return yield* Effect.fail(new Error("No paused goal to resume."))
+              const session = yield* ctx.session.get({ sessionID: input.sessionID })
               const resumed: State = {
                 id: goal.id,
                 objective: goal.objective,
@@ -460,10 +476,11 @@ export const Plugin = define({
                 boot: boot(),
                 updatedAt: yield* updatedAt(goal),
               }
+              const resumeLocale = PromptLocale.resolve(session.locale)
               yield* ctx.session.synthetic({
                 delivery: input.delivery,
                 sessionID: input.sessionID,
-                text: continuation(resumed, ["The user resumed the goal."]),
+                text: continuation(resumed, [resumeLocale === "zh" ? "用户恢复了该目标。" : "The user resumed the goal."], resumeLocale),
                 metadata: { source: "goal", goalID: resumed.id },
               })
               return yield* write(input.sessionID, resumed)
@@ -495,7 +512,8 @@ export const Plugin = define({
               })
             )
               yield* ctx.session.update({ sessionID: input.sessionID, title: truncate(text, 60) })
-            const kickoff = render(KICKOFF, { objective: escape(text) })
+            const kickoffLocale = PromptLocale.resolve(session.locale)
+            const kickoff = render(kickoffLocale === "zh" ? PromptLocale.GOAL_KICKOFF_ZH : KICKOFF, { objective: escape(text) })
             const metadata = { source: "goal", goalID: created.id }
             const attached = [input.prompt.files, input.prompt.agents].some(
               (items) => items !== undefined && items.length > 0,
@@ -529,8 +547,8 @@ function excerpts(texts: string[]) {
   return texts.map((text) => (text.length > side * 2 ? `${text.slice(0, side)}…${text.slice(-side)}` : text))
 }
 
-function continuation(goal: State, feedback: ReadonlyArray<string | undefined>) {
-  return render(CONTINUATION, {
+function continuation(goal: State, feedback: ReadonlyArray<string | undefined>, locale: PromptLocale = "en") {
+  return render(locale === "zh" ? PromptLocale.GOAL_CONTINUATION_ZH : CONTINUATION, {
     objective: escape(goal.objective),
     feedback: feedback.filter(Boolean).join("\n"),
   })

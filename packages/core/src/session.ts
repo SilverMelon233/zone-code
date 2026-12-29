@@ -93,6 +93,7 @@ const DefaultListLimit = 50
 type CreateBaseInput = {
   id?: SessionSchema.ID
   title?: string
+  locale?: SessionSchema.SessionLocale
   agent?: Agent.ID
   model?: Model.Ref
   metadata?: SessionSchema.Metadata
@@ -207,6 +208,10 @@ export interface Interface {
     follow?: boolean
   }) => Stream.Stream<SessionEvent.DurableEvent | EventLog.Synced, NotFoundError>
   readonly switchAgent: (input: { sessionID: SessionSchema.ID; agent: Agent.ID }) => Effect.Effect<void, NotFoundError>
+  readonly switchLocale: (input: {
+    sessionID: SessionSchema.ID
+    locale: SessionSchema.SessionLocale
+  }) => Effect.Effect<void, NotFoundError>
   readonly switchModel: (input: { sessionID: SessionSchema.ID; model: Model.Ref }) => Effect.Effect<void, NotFoundError>
   readonly rename: (input: { sessionID: SessionSchema.ID; title: string }) => Effect.Effect<void, NotFoundError>
   readonly archive: (sessionID: SessionSchema.ID) => Effect.Effect<void, NotFoundError>
@@ -371,6 +376,7 @@ const layer = Layer.effect(
               parentID: input.parentID,
               zone: location,
               title: input.title,
+              locale: input.locale ?? parent?.locale,
               agent: input.agent,
               // Children inherit metadata and permissions the way they inherit
               // location, so host policies that read them treat the family uniformly.
@@ -616,6 +622,7 @@ const layer = Layer.effect(
       }),
       shell: (input) => sessions.operations.shell(input.sessionID, input),
       switchAgent: (input) => sessions.operations.switchAgent(input.sessionID, input),
+      switchLocale: (input) => sessions.operations.switchLocale(input.sessionID, input),
       switchModel: (input) => sessions.operations.switchModel(input.sessionID, input),
       rename: (input) => sessions.operations.rename(input.sessionID, input),
       archive: sessions.operations.archive,

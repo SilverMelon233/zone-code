@@ -177,6 +177,7 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
               .create({
                 id: ctx.payload.id,
                 title: ctx.payload.title,
+                locale: ctx.payload.locale,
                 agent: ctx.payload.agent,
                 model: ctx.payload.model,
                 metadata: ctx.payload.metadata,
@@ -350,6 +351,15 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
         Effect.fnUntraced(function* (ctx) {
           yield* session
             .switchAgent({ sessionID: ctx.params.sessionID, agent: ctx.payload.agent })
+            .pipe(Effect.catchTag("Session.NotFoundError", missingSession))
+          return HttpApiSchema.NoContent.make()
+        }),
+      )
+      .handle(
+        "session.switchLocale",
+        Effect.fnUntraced(function* (ctx) {
+          yield* session
+            .switchLocale({ sessionID: ctx.params.sessionID, locale: ctx.payload.locale })
             .pipe(Effect.catchTag("Session.NotFoundError", missingSession))
           return HttpApiSchema.NoContent.make()
         }),

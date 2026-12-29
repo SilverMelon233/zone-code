@@ -17,6 +17,7 @@ import type { Session } from "@zonecode/schema/session"
 import type { CompactionPayload, MovePayload, SyntheticPayload } from "@zonecode/schema/session-inbox"
 import type { RevertV1 } from "@zonecode/schema/session-revert"
 import type { SessionAsset } from "@zonecode/schema/session-asset"
+import type { Locale } from "@zonecode/schema/locale"
 import type { Schema } from "effect"
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
@@ -47,6 +48,7 @@ export const SessionTable = sqliteTable(
     slug: text().notNull(),
     directory: directoryColumn().notNull(),
     title: text(),
+    locale: text().$type<Locale>(),
     version: text().notNull(),
     share_url: text(),
     summary_additions: integer(),

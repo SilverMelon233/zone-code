@@ -31,6 +31,7 @@ import { AgentNotFoundError } from "./error.js"
 import { SessionHistory } from "./history.js"
 import { InstructionEntry } from "./instruction-entry.js"
 import { SessionProgressInstructions } from "./progress-instructions.js"
+import { PromptLocale } from "./prompt-locale.js"
 import { SessionMessage } from "./message.js"
 import { SessionModelRequest } from "./model-request.js"
 import { SessionRunnerModel } from "./runner/model.js"
@@ -245,9 +246,9 @@ const layer = Layer.effect(
           loaded.builtins,
           loaded.cwd,
           loaded.entries,
-          SessionProgressInstructions.source(sessionID, entries),
+          SessionProgressInstructions.source(sessionID, entries, PromptLocale.resolve(session.locale)),
           // Last: it changes whenever the user switches agents, so the sources above stay cached.
-          AgentInstructions.make(agent.info),
+          AgentInstructions.make(agent.info, PromptLocale.resolve(session.locale)),
         ]),
         tools,
         readOnly,

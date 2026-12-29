@@ -5,6 +5,7 @@ import { Effect, Option, Schema } from "effect"
 import { Instructions } from "../instructions/index.js"
 import { InstructionEntry } from "./instruction-entry.js"
 import type { SessionSchema } from "./schema.js"
+import { PromptLocale } from "./prompt-locale.js"
 
 const key = Instructions.Key.make("api/progress")
 
@@ -44,7 +45,47 @@ const EMPTY_TEMPLATE = [
   "</context>",
 ].join("\n")
 
-export const source = (sessionID: SessionSchema.ID, entries: InstructionEntry.Interface) =>
+const EMPTY_TEMPLATE_ZH = [
+  "<context key=\"progress\">",
+  "本会话尚未记录任何进度。",
+  "在 Build 模式下，使用 `progress` 工具记录你的目标、阶段目标、全部工作事项及其状态、下一步、阻塞项和决策。",
+  "</context>",
+].join("\n")
+
+const renderZh = (value: Progress.State | null) => {
+  if (value === null) return EMPTY_TEMPLATE_ZH
+  const list = (items: ReadonlyArray<string>) => (items.length === 0 ? "- （无）" : items.map((item) => `- ${item}`).join("\n"))
+  const items =
+    value.items.length === 0
+      ? "- （无）"
+      : value.items
+          .map((item) => {
+            const note = item.note ? ` — ${item.note}` : ""
+            return `- [${item.status}] (${item.id}) ${item.content}${note}`
+          })
+          .join("\n")
+  return [
+    "<context key=\"progress\">",
+    `总体目标：${value.objective || "（无）"}`,
+    `阶段目标：${value.goal || "（无）"}`,
+    "事项：",
+    items,
+    "下一步：",
+    list(value.next),
+    "阻塞项：",
+    list(value.blockers),
+    "决策：",
+    list(value.decisions),
+    `更新时间：${new Date(value.updatedAt).toISOString()}`,
+    "</context>",
+  ].join("\n")
+}
+
+export const source = (
+  sessionID: SessionSchema.ID,
+  entries: InstructionEntry.Interface,
+  locale: PromptLocale = "en",
+) =>
   Instructions.make<Progress.State | null>({
     key,
     codec: Schema.toCodecJson(Schema.Union([Progress.State, Schema.Null])),
@@ -57,8 +98,9 @@ export const source = (sessionID: SessionSchema.ID, entries: InstructionEntry.In
       }),
     ),
     render: {
-      initial: render,
-      changed: (_previous, value) => render(value),
-      removed: () => "The session progress no longer applies. Disregard it.",
+      initial: locale === "zh" ? renderZh : render,
+      changed: (_previous, value) => (locale === "zh" ? renderZh(value) : render(value)),
+      removed: () =>
+        locale === "zh" ? "本会话的进度已不再适用，请忽略。" : "The session progress no longer applies. Disregard it.",
     },
   })

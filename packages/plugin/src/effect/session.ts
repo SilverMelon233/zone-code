@@ -1,6 +1,7 @@
 import type { ExperimentalSessionApi, SessionApi } from "@zonecode/client/effect/api"
 import type { GenerationOptionsFields, SystemPart, ToolChoice } from "@zonecode/ai/effect"
 import type { Agent } from "@zonecode/schema/agent"
+import type { Locale } from "@zonecode/schema/locale"
 import type { Model } from "@zonecode/schema/model"
 import type { Progress } from "@zonecode/schema/progress"
 import type { PromptInput } from "@zonecode/schema/prompt-input"
@@ -29,6 +30,8 @@ export type SessionRequestMessage = Message & { readonly metadata?: Record<strin
 
 export interface SessionRequest {
   readonly sessionID: Session.ID
+  /** The session's interface and model-prompt locale. */
+  readonly locale?: Locale
   readonly model: Model.Ref
   /**
    * The instructions part keeps each source's text in `metadata.experimental.instructions` as `{ key, text }`. It is

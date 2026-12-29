@@ -121,6 +121,8 @@ function make(id: string, input: readonly Rule[] | Rule["optimize"], mode: Mode 
       const hook = (event: SessionHooks["context"]) =>
         Effect.gen(function* () {
           const model = yield* resolveModel(ctx, event)
+          // Chinese sessions keep the localized baseline prompt instead of the English model-family overrides.
+          if (event.locale === "zh") return
           if (!pluginRules.some((rule) => rule.optimize(model))) return
           if ((yield* ctx.agent.get({ agentID: event.agent })).data.system) return
           const system = event.system[0]

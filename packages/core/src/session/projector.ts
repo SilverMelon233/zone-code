@@ -210,6 +210,7 @@ const projectFork = Effect.fn("SessionProjector.projectFork")(function* (
       title: forkTitle(parent.title ?? undefined),
       agent: parent.agent,
       model: parent.model,
+      locale: parent.locale,
       metadata:
         event.data.zone.zone && event.data.zone.zone !== ZoneDaemon.zoneNameOfWorkspace(parent.workspace_id)
           ? SessionCwdStore.writeStored(parent.metadata, undefined)
@@ -858,6 +859,7 @@ function projectSession(
             slug: event.data.slug,
             directory: event.data.zone.directory,
             title: event.data.title,
+            locale: event.data.locale ?? null,
             agent: event.data.agent,
             model: event.data.model,
             metadata: SessionCwdStore.writeStored(event.data.metadata, undefined),
@@ -890,6 +892,11 @@ function projectSession(
       return Effect.gen(function* () {
         yield* run(db, event)
         yield* setSession(db, event.data.sessionID, { agent: event.data.agent, time_updated: event.created })
+      })
+    case SessionEvent.LocaleSelected.type:
+      return Effect.gen(function* () {
+        yield* run(db, event)
+        yield* setSession(db, event.data.sessionID, { locale: event.data.locale, time_updated: event.created })
       })
     case SessionEvent.ModelSelected.type:
       return Effect.gen(function* () {

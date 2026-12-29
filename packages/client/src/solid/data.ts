@@ -1975,6 +1975,7 @@ export function createData(config: CreateDataInput) {
       create(input: {
         id?: string
         title?: string
+        locale?: "en" | "zh"
         agent?: string
         model?: ModelRef
         zone: string

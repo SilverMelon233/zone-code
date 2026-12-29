@@ -3,6 +3,7 @@ export * as AgentInstructions from "./agent.js"
 import { Agent } from "@zonecode/schema/agent"
 import { Effect, Schema } from "effect"
 import { Instructions } from "./index.js"
+import { PromptLocale } from "../session/prompt-locale.js"
 
 // Both texts are stored with the value, so the unselected text can still be sent after the agent is edited or removed.
 // `changed` is sent when the same agent's text changes mid-session.
@@ -13,11 +14,11 @@ const key = Instructions.Key.make("core/agent")
 const codec = Schema.toCodecJson(Selected)
 
 // One key for every agent: switching between two agents with instructions is one update.
-export const make = (agent: Agent.Info): Instructions.List =>
+export const make = (agent: Agent.Info, locale: PromptLocale = "en"): Instructions.List =>
   Instructions.make({
     key,
     codec,
-    read: Effect.succeed(selected(agent) ?? Instructions.removed),
+    read: Effect.succeed(selected(agent, locale) ?? Instructions.removed),
     render: {
       initial: (current) => current.active,
       changed: (previous, current) => {
@@ -31,14 +32,21 @@ export const make = (agent: Agent.Info): Instructions.List =>
     },
   })
 
-function selected(agent: Agent.Info): Selected | undefined {
+function selected(agent: Agent.Info, locale: PromptLocale): Selected | undefined {
   if (!agent.instructions) return undefined
   if (typeof agent.instructions !== "string")
     return {
       id: agent.id,
-      active: agent.instructions.selected,
-      inactive: agent.instructions.unselected,
-      changed: agent.instructions.selected,
+      active: locale === "zh" && agent.id === "plan" ? PromptLocale.PLAN_SELECTED_ZH : agent.instructions.selected,
+      inactive: locale === "zh" && agent.id === "plan" ? PromptLocale.PLAN_UNSELECTED_ZH : agent.instructions.unselected,
+      changed: locale === "zh" && agent.id === "plan" ? PromptLocale.PLAN_SELECTED_ZH : agent.instructions.selected,
+    }
+  if (locale === "zh")
+    return {
+      id: agent.id,
+      active: PromptLocale.AGENT_WRAPPER_ZH.active(agent.name, agent.instructions),
+      changed: PromptLocale.AGENT_WRAPPER_ZH.changed(agent.name, agent.instructions),
+      inactive: PromptLocale.AGENT_WRAPPER_ZH.inactive(agent.name),
     }
   // A plugin's text often doesn't name its agent, so both texts do: models only reliably drop the right instructions
   // on leaving when they were introduced under the agent's name. The leave note says what still applies, or models

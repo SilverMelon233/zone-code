@@ -43,6 +43,8 @@ export type TokenUsageInfo = {
   cache: { read: number; write: number }
 }
 
+export type Locale = "en" | "zh"
+
 export type SessionMetadata = { [x: string]: JsonValue }
 
 export type SnapshotID = string
@@ -1178,6 +1180,16 @@ export type SessionAgentSelected = {
   durable: { aggregateID: string; seq: EventSeq; version: 1 }
   zone?: ZoneRef
   data: { sessionID: SessionID; agent: AgentID; previous?: AgentID }
+}
+
+export type SessionLocaleSelected = {
+  id: EventID
+  created: number
+  metadata?: { [x: string]: any }
+  type: "session.locale.selected"
+  durable: { aggregateID: string; seq: EventSeq; version: 1 }
+  zone?: ZoneRef
+  data: { sessionID: SessionID; locale: Locale; previous?: Locale }
 }
 
 export type SessionMoved = {
@@ -2414,6 +2426,7 @@ export type SessionInfo = {
   outcome?: "succeeded" | "failed" | "interrupted"
   time: { created: number; updated: number; busy?: number; idle?: number; viewed?: number; archived?: number }
   title?: string
+  locale?: Locale
   metadata?: SessionMetadata
   permissions?: PermissionRuleset
   revert?: SessionRevert
@@ -2433,6 +2446,7 @@ export type SessionCreated = {
     parentID?: SessionID
     slug: string
     title?: string
+    locale?: Locale
     agent?: AgentID
     model?: ModelRef
     metadata?: SessionMetadata
@@ -2929,6 +2943,7 @@ export type IntegrationInfo = {
 export type SessionEventDurable =
   | SessionCreated
   | SessionAgentSelected
+  | SessionLocaleSelected
   | SessionModelSelected
   | SessionMoved
   | SessionRenamed
@@ -2987,6 +3002,7 @@ export type V2Event =
   | AgentUpdated
   | SessionCreated
   | SessionAgentSelected
+  | SessionLocaleSelected
   | SessionModelSelected
   | SessionMoved
   | SessionRenamed
@@ -3374,6 +3390,7 @@ export type SessionCreateInput = {
   readonly id?: string | null | undefined
   readonly parentID?: string | null | undefined
   readonly title?: string | null | undefined
+  readonly locale?: ("en" | "zh") | null | undefined
   readonly agent?: string | null | undefined
   readonly model?: { readonly id: string; readonly providerID: string; readonly variant?: string } | null | undefined
   readonly zone: string
@@ -3407,6 +3424,10 @@ export type SessionForkOutput = { data: SessionInfo }["data"]
 export type SessionSwitchAgentInput = { readonly sessionID: string; readonly agent: string }
 
 export type SessionSwitchAgentOutput = void
+
+export type SessionSwitchLocaleInput = { readonly sessionID: string; readonly locale: "en" | "zh" }
+
+export type SessionSwitchLocaleOutput = void
 
 export type SessionSwitchModelInput = {
   readonly sessionID: string
@@ -3874,6 +3895,7 @@ export type ExperimentalSessionImportInput = {
       readonly archived?: number
     }
     readonly title?: string
+    readonly locale?: "en" | "zh"
     readonly metadata?: { readonly [x: string]: JsonValue }
     readonly permissions?: ReadonlyArray<{
       readonly action: string
@@ -4341,6 +4363,7 @@ export type EventSubscribeInput = {
         | "agent.updated"
         | "session.created"
         | "session.agent.selected"
+        | "session.locale.selected"
         | "session.model.selected"
         | "session.moved"
         | "session.renamed"

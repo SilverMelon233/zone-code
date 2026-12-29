@@ -14,6 +14,7 @@ import { Permission } from "./permission.js"
 import { TokenUsage } from "./token-usage.js"
 import { Revert } from "./session-revert.js"
 import { SessionFork } from "./session-fork.js"
+import { Locale } from "./locale.js"
 
 export const ID = SessionID
 export type ID = SessionID
@@ -22,6 +23,9 @@ export const Metadata = SessionMetadata
 export type Metadata = SessionMetadata
 
 export const Event = SessionEvent
+
+export const SessionLocale = Locale
+export type SessionLocale = Locale
 
 export { Revert }
 export const ForkBoundary = SessionFork.Boundary
@@ -52,6 +56,8 @@ export const Info = Schema.Struct({
     archived: DateTimeUtcFromMillis.pipe(optional),
   }),
   title: Schema.String.pipe(optional),
+  /** Interface and model-prompt locale. Absent means the default (`en`). */
+  locale: Locale.pipe(optional),
   zone: Location.Ref,
   metadata: Metadata.pipe(optional),
   /** Evaluated after the agent's rules; the last matching rule wins. */

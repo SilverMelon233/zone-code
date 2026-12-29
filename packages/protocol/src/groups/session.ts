@@ -195,6 +195,9 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
               'Creates a child session at the parent\'s location. Each time the child finishes running, it sends its last reply to the parent as a `<background-result kind="subagent">` message and wakes the parent, unless the parent has a staged revert.',
           }),
           title: Schema.String.pipe(Schema.optional),
+          locale: Session.SessionLocale.pipe(Schema.optional).annotate({
+            description: "Interface and model-prompt locale. Defaults to en; children inherit their parent's locale.",
+          }),
           agent: Agent.ID.pipe(Schema.optional),
           model: Model.Ref.pipe(Schema.optional),
           zone: Schema.String.annotate({
@@ -326,6 +329,20 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
           identifier: "session.switchAgent",
           summary: "Switch session agent",
           description: "Change the agent the session uses from its next model call on.",
+        }),
+      ),
+    )
+    .add(
+      HttpApiEndpoint.post("session.switchLocale", "/api/session/:sessionID/locale", {
+        params: { sessionID: Session.ID },
+        payload: Schema.Struct({ locale: Session.SessionLocale }),
+        success: HttpApiSchema.NoContent,
+        error: [SessionNotFoundError],
+      }).annotateMerge(
+        OpenApi.annotations({
+          identifier: "session.switchLocale",
+          summary: "Switch locale",
+          description: "Set the session's interface and model-prompt locale. Takes effect from the next model request.",
         }),
       ),
     )

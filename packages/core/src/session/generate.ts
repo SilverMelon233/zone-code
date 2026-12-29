@@ -81,6 +81,7 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
       initial: history.initial,
       messages: history.messages,
       attachmentPaths,
+      locale: session.locale,
     })
     const added = [...(history.instructionUpdate ? [Message.system(history.instructionUpdate)] : []), message]
     const estimate = SessionCompaction.estimatePrompt({

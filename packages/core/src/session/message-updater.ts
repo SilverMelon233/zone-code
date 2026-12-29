@@ -487,6 +487,7 @@ export function update(adapter: Adapter, event: SessionEvent.DurableEvent): Effe
     case "session.revert.staged":
     case "session.revert.cleared":
     case "session.revert.committed":
+    case "session.locale.selected":
       return Effect.void
     default:
       return absurd(event)

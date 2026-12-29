@@ -259,6 +259,7 @@ const transcript = (context: SessionContext.Loaded, messages: ReadonlyArray<Sess
     initial: context.initial,
     messages,
     attachmentPaths: context.attachmentPaths,
+    locale: context.session.locale,
   })
 
 const estimateRequest = (request: Pick<LLMRequest, "system" | "tools" | "messages">) =>

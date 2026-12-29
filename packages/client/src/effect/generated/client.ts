@@ -23,6 +23,8 @@ import type {
   SessionForkOutput,
   SessionSwitchAgentInput,
   SessionSwitchAgentOutput,
+  SessionSwitchLocaleInput,
+  SessionSwitchLocaleOutput,
   SessionSwitchModelInput,
   SessionSwitchModelOutput,
   SessionUpdateInput,
@@ -357,6 +359,7 @@ const EndpointSessionCreate = (raw: RawClient["server.session"]) => (input: Sess
         id: input["id"],
         parentID: input["parentID"],
         title: input["title"],
+        locale: input["locale"],
         agent: input["agent"],
         model: input["model"],
         zone: input["zone"],
@@ -406,6 +409,14 @@ const EndpointSessionSwitchAgent = (raw: RawClient["server.session"]) => (input:
     raw["session.switchAgent"]({ params: { sessionID: input["sessionID"] }, payload: { agent: input["agent"] } }).pipe(
       Effect.mapError(mapClientError),
     ),
+  )
+
+const EndpointSessionSwitchLocale = (raw: RawClient["server.session"]) => (input: SessionSwitchLocaleInput) =>
+  preserveEffect<SessionSwitchLocaleOutput>()(
+    raw["session.switchLocale"]({
+      params: { sessionID: input["sessionID"] },
+      payload: { locale: input["locale"] },
+    }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointSessionSwitchModel = (raw: RawClient["server.session"]) => (input: SessionSwitchModelInput) =>
@@ -666,6 +677,7 @@ const adaptGroupSession = (raw: RawClient["server.session"]) => ({
   remove: EndpointSessionRemove(raw),
   fork: EndpointSessionFork(raw),
   switchAgent: EndpointSessionSwitchAgent(raw),
+  switchLocale: EndpointSessionSwitchLocale(raw),
   switchModel: EndpointSessionSwitchModel(raw),
   update: EndpointSessionUpdate(raw),
   move: EndpointSessionMove(raw),

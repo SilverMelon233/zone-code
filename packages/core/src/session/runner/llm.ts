@@ -358,6 +358,7 @@ const layer = Layer.effect(
           initial: loaded.initial,
           messages: loaded.messages,
           attachmentPaths: loaded.attachmentPaths,
+          locale: loaded.session.locale,
         })
         const prepared = yield* context.request
           .primary({

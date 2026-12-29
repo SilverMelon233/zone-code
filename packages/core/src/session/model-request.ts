@@ -51,6 +51,7 @@ import { SessionModelTransport } from "./model-transport.js"
 import { SessionRunnerModel } from "./runner/model.js"
 import { SessionSchema } from "./schema.js"
 import { SessionSystemPrompt } from "./system-prompt.js"
+import { PromptLocale } from "./prompt-locale.js"
 import { type AttachmentPaths, toLLMMessages } from "./runner/to-llm-message.js"
 import type { SessionMessage } from "./message.js"
 
@@ -147,15 +148,20 @@ export const baseTranscript = (
     readonly agent: Agent.Info
     readonly tools: Tool.Snapshot
     readonly initial: ReadonlyArray<Instructions.Rendered>
+    readonly locale?: PromptLocale
   },
 ) => {
+  const locale = PromptLocale.resolve(input.locale)
   return {
     ...replay(input),
     system: [
       SystemPart.make(
         input.agent.system
           ? input.agent.system
-          : SessionSystemPrompt.make(input.tools.definitions.map((tool) => tool.name)),
+          : SessionSystemPrompt.make(
+              input.tools.definitions.map((tool) => tool.name),
+              locale,
+            ),
       ),
       {
         ...SystemPart.make(Instructions.join(input.initial)),
@@ -453,6 +459,17 @@ const bound = (
 
 type Definitions = PluginHooks.Domains["session"]["context"]["tools"]
 
+const localizeTools = <T extends { readonly name: string; readonly description: string }>(
+  tools: ReadonlyArray<T>,
+  locale: PromptLocale,
+): ReadonlyArray<T> => {
+  if (locale !== "zh") return tools
+  return tools.map((tool) => {
+    const description = PromptLocale.TOOL_DESCRIPTIONS_ZH[tool.name]
+    return description === undefined ? tool : { ...tool, description }
+  })
+}
+
 /** Builds the model request for each session flow. Each entry runs its own plugin hook. */
 export interface Interface {
   /** Apply provider routing and HTTP hooks to a prepared request without changing its prompt. */
@@ -501,6 +518,7 @@ export const layer = Layer.effect(
       const shaped = yield* shape(
         {
           sessionID: session.id,
+          locale: PromptLocale.resolve(session.locale),
           model: model.ref,
           system: input.system,
           messages: converted ? input.messages.map(SessionHookMessage.enter) : input.messages,
@@ -563,7 +581,10 @@ export const layer = Layer.effect(
           ),
           mediaLimits?.bounds(session.id, model),
         ),
-        tools: Array.from(hooked, ([name, t]) => ({ ...t, name })),
+        tools: localizeTools(
+          Array.from(hooked, ([name, t]) => ({ ...t, name })),
+          PromptLocale.resolve(session.locale),
+        ),
         ...(toolChoice === undefined ? {} : { toolChoice }),
         ...generation,
         native: Object.keys(native).length === 0 ? undefined : native,

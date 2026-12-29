@@ -177,9 +177,10 @@ const resolvePrompt = Effect.fnUntraced(function* (
   }
 
   const toolNames = sel ? sel.tools.definitions.map((t) => t.name) : []
-  const rawBase = sel?.agent.info.system ?? SessionSystemPrompt.make(toolNames)
+  const locale = sel?.session.locale === "zh" ? "zh" : "en"
+  const rawBase = sel?.agent.info.system ?? SessionSystemPrompt.make(toolNames, locale)
   const baseText =
-    sel?.agent.info.system || !model
+    sel?.agent.info.system || !model || locale === "zh"
       ? rawBase
       : OptimizePlugin.apply(rawBase, { id: model.id, name: modelName, family: info?.family }, toolNames)
   const baseSrc = sel?.agent.info.system

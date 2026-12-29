@@ -115,6 +115,17 @@ export function createActiveSessionRegion(input: {
     ),
   )
 
+  // Keep the session's server-side locale in step with the interface language so prompts and tools follow it.
+  createEffect(
+    on(
+      () => [input.session.identity.params.id, language.locale(), input.session.data.info()?.locale] as const,
+      ([id, locale, stored]) => {
+        if (!id || stored === undefined || stored === locale) return
+        void server.api.session.switchLocale({ sessionID: id, locale }).catch(() => undefined)
+      },
+    ),
+  )
+
   const openAttachment: NonNullable<SessionUserActions["openAttachment"]> = (file) => {
     const source = file.source
     const fileData = "data" in file ? file.data : undefined

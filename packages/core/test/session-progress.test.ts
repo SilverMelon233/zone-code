@@ -356,3 +356,26 @@ describe("SessionProgress service", () => {
     }),
   )
 })
+
+describe("Prompt locale", () => {
+  it.live("renders progress context guidance in Chinese for zh sessions", () =>
+    Effect.gen(function* () {
+      const sessions = yield* Session.Service
+      const session = yield* sessions.create({ zone: "test", title: "Progress zh", agent: Agent.ID.make("build") })
+      const entries = yield* (yield* Effect.promise(() => import("@zonecode/core/session/instruction-entry"))).Service
+      const { SessionProgressInstructions } = yield* Effect.promise(() => import("@zonecode/core/session/progress-instructions"))
+      const { Instructions } = yield* Effect.promise(() => import("@zonecode/core/instructions/index"))
+      const { SessionProgress } = yield* Effect.promise(() => import("@zonecode/core/session/progress"))
+      const progress = yield* SessionProgress.Service
+      yield* progress.put(session.id, validInput)
+      const zhSource = SessionProgressInstructions.source(session.id, entries, "zh")
+      const zhValues = Object.fromEntries((yield* Instructions.read(zhSource)).map((item) => [item.key, item.value]))
+      const zh = JSON.stringify(Instructions.renderInitial(zhSource, zhValues))
+      expect(zh).toContain("总体目标")
+      expect(zh).toContain("阶段目标")
+      const enSource = SessionProgressInstructions.source(session.id, entries, "en")
+      const enValues = Object.fromEntries((yield* Instructions.read(enSource)).map((item) => [item.key, item.value]))
+      expect(JSON.stringify(Instructions.renderInitial(enSource, enValues))).toContain("Objective")
+    }),
+  )
+})

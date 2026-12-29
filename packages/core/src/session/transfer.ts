@@ -138,6 +138,7 @@ const layer = Layer.effect(
               version: app.version,
               zone: input.zone,
               title: input.data.info.title,
+              locale: input.data.info.locale,
               agent: input.data.info.agent,
               model: input.data.info.model,
               metadata: input.data.info.metadata,

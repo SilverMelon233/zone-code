@@ -109,6 +109,18 @@ export const make = Effect.fn("Session.make")(function* () {
     if (current === input.agent) return
     yield* bus.publish(SessionEvent.AgentSelected, { sessionID, agent: input.agent, previous: session.agent })
   })
+  const switchLocale = Effect.fn("Session.switchLocale")(function* (
+    sessionID: SessionSchema.ID,
+    input: { locale: SessionSchema.SessionLocale },
+  ) {
+    const session = yield* get(sessionID)
+    if ((session.locale ?? "en") === input.locale) return
+    yield* bus.publish(SessionEvent.LocaleSelected, {
+      sessionID,
+      locale: input.locale,
+      previous: session.locale,
+    })
+  })
   const switchModel = Effect.fn("Session.switchModel")(function* (
     sessionID: SessionSchema.ID,
     input: { model: Model.Ref },
@@ -331,6 +343,7 @@ export const make = Effect.fn("Session.make")(function* () {
     setMetadata,
     setPermissions,
     switchAgent,
+    switchLocale,
     switchModel,
     inbox,
     prompt,
@@ -356,6 +369,7 @@ export const make = Effect.fn("Session.make")(function* () {
     const setMetadata = operations.setMetadata.bind(undefined, sessionID)
     const setPermissions = operations.setPermissions.bind(undefined, sessionID)
     const switchAgent = operations.switchAgent.bind(undefined, sessionID)
+    const switchLocale = operations.switchLocale.bind(undefined, sessionID)
     const switchModel = operations.switchModel.bind(undefined, sessionID)
     const inbox = operations.inbox.bind(undefined, sessionID)
     const prompt = operations.prompt.bind(undefined, sessionID)
@@ -384,6 +398,7 @@ export const make = Effect.fn("Session.make")(function* () {
       setMetadata,
       setPermissions,
       switchAgent,
+      switchLocale,
       switchModel,
       inbox,
       prompt,

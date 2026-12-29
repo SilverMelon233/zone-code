@@ -89,6 +89,7 @@ export type SessionCreateInput = {
   readonly id?: Session.ID | undefined
   readonly parentID?: Session.ID | undefined
   readonly title?: string | undefined
+  readonly locale?: Session.SessionLocale | undefined
   readonly agent?: Agent.ID | undefined
   readonly model?: Model.Ref | undefined
   readonly zone: string
@@ -122,6 +123,12 @@ export type SessionSwitchAgentOutput = void
 export type SessionSwitchAgentOperation<E = never> = (
   input: SessionSwitchAgentInput,
 ) => Effect.Effect<SessionSwitchAgentOutput, E>
+
+export type SessionSwitchLocaleInput = { readonly sessionID: Session.ID; readonly locale: Session.SessionLocale }
+export type SessionSwitchLocaleOutput = void
+export type SessionSwitchLocaleOperation<E = never> = (
+  input: SessionSwitchLocaleInput,
+) => Effect.Effect<SessionSwitchLocaleOutput, E>
 
 export type SessionSwitchModelInput = { readonly sessionID: Session.ID; readonly model: Model.Ref }
 export type SessionSwitchModelOutput = void
@@ -358,6 +365,7 @@ export interface SessionApi<E = never> {
   readonly remove: SessionRemoveOperation<E>
   readonly fork: SessionForkOperation<E>
   readonly switchAgent: SessionSwitchAgentOperation<E>
+  readonly switchLocale: SessionSwitchLocaleOperation<E>
   readonly switchModel: SessionSwitchModelOperation<E>
   readonly update: SessionUpdateOperation<E>
   readonly move: SessionMoveOperation<E>
@@ -598,6 +606,7 @@ export type ExperimentalSessionLogOutput =
             readonly parentID?: Session.ID | undefined
             readonly slug: string
             readonly title?: string | undefined
+            readonly locale?: Session.SessionLocale | undefined
             readonly agent?: Agent.ID | undefined
             readonly model?: Model.Ref | undefined
             readonly metadata?: Session.Metadata | undefined
@@ -616,6 +625,19 @@ export type ExperimentalSessionLogOutput =
             readonly sessionID: Session.ID
             readonly agent: Agent.ID
             readonly previous?: Agent.ID | undefined
+          }
+        }
+      | {
+          readonly id: Event.ID
+          readonly created: number
+          readonly metadata?: { readonly [x: string]: unknown } | undefined
+          readonly type: "session.locale.selected"
+          readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
+          readonly zone?: Location.PublicRef | undefined
+          readonly data: {
+            readonly sessionID: Session.ID
+            readonly locale: Session.SessionLocale
+            readonly previous?: Session.SessionLocale | undefined
           }
         }
       | {
@@ -1884,6 +1906,7 @@ export type EventSubscribeInput = {
         | "agent.updated"
         | "session.created"
         | "session.agent.selected"
+        | "session.locale.selected"
         | "session.model.selected"
         | "session.moved"
         | "session.renamed"

@@ -166,6 +166,7 @@ export function createNewSessionComposerAdapter(props: {
                       variant: selection.variant,
                     },
                     zone: props.zone(),
+                    locale: language.locale(),
                   })
                   .request.then(
                     () => {

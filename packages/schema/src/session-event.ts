@@ -17,6 +17,7 @@ import { SessionError } from "./session-error.js"
 import { Instruction } from "./instruction.js"
 import { InstructionEntry } from "./instruction-entry.js"
 import { Agent } from "./agent.js"
+import { Locale } from "./locale.js"
 import { Money } from "./money.js"
 import { Snapshot } from "./snapshot.js"
 import { TokenUsage } from "./token-usage.js"
@@ -43,6 +44,8 @@ export const Created = Event.durable({
     parentID: SessionID.pipe(optional),
     slug: Schema.String,
     title: Schema.String.pipe(optional),
+    /** Interface and model-prompt locale. Absent means the default (`en`). */
+    locale: Locale.pipe(optional),
     agent: Agent.ID.pipe(optional),
     model: Model.Ref.pipe(optional),
     /** Host-supplied annotations resolved at creation, including any inherited from a parent. */
@@ -63,6 +66,17 @@ export const AgentSelected = Event.durable({
   },
 })
 export type AgentSelected = typeof AgentSelected.Type
+
+export const LocaleSelected = Event.durable({
+  type: "session.locale.selected",
+  ...options,
+  schema: {
+    ...Base,
+    locale: Locale,
+    previous: Locale.pipe(optional),
+  },
+})
+export type LocaleSelected = typeof LocaleSelected.Type
 
 export const ModelSelected = Event.durable({
   type: "session.model.selected",
@@ -665,6 +679,7 @@ export namespace RevertEvent {
 export const Definitions = Event.inventory(
   Created,
   AgentSelected,
+  LocaleSelected,
   ModelSelected,
   Moved,
   Renamed,
