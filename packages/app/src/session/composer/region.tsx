@@ -4,7 +4,6 @@ import { getFilename, sameDirectory } from "@zonecode/util/path"
 import { useDialog } from "@zonecode/ui/context/dialog"
 import { isScrollKeyTarget, scrollKey, scrollKeyOwner } from "@zonecode/ui/scroll-view"
 import { makeEventListener } from "@solid-primitives/event-listener"
-import { useNavigate } from "@solidjs/router"
 import { createEffect, createMemo, on, onCleanup, onMount, Show, untrack, type Accessor } from "solid-js"
 import { Composer } from "@/composer/composer"
 import { VoiceComposer } from "@/voice/composer"
@@ -25,7 +24,6 @@ import { contextItemKey } from "@/composer/schema"
 import type { QuoteSource } from "@/composer/quote-source"
 import type { ComposerDelivery, ComposerQuoteAnchor } from "@zonecode/plugin/gui"
 import { useZone } from "@/workspaces/zone"
-import { requireServerKey, sessionHref } from "@/shell/routes/session"
 import { useComposerCommands } from "@/composer/commands"
 import { useSessionCommands } from "../commands/use-session-commands"
 import type { SessionModel } from "../model"
@@ -64,7 +62,6 @@ export function createActiveSessionRegion(input: {
   const language = useLanguage()
   const local = useLocal()
   const location = useZone()
-  const navigate = useNavigate()
   const platform = usePlatform()
   const prompt = useComposerState()
   const state = createSessionRequestModel()
@@ -148,12 +145,6 @@ export function createActiveSessionRegion(input: {
     }, download)
   }
 
-  const openParent = () => {
-    const id = input.session.data.parentID()
-
-    if (id) navigate(sessionHref(requireServerKey(input.session.identity.params.serverKey), id))
-  }
-
   const editable = (target: EventTarget | null | undefined) => {
     if (!(target instanceof HTMLElement)) return false
 
@@ -203,13 +194,6 @@ export function createActiveSessionRegion(input: {
       return
     }
 
-    if (event.key === "Escape" && input.session.data.isChild()) {
-      event.preventDefault()
-      openParent()
-
-      return
-    }
-
     if (active === promptRef) {
       if (event.key === "Escape") promptRef?.blur()
 
@@ -234,7 +218,7 @@ export function createActiveSessionRegion(input: {
 
     if (event.key.length !== 1 || event.key === "Unidentified" || ((event.ctrlKey || event.metaKey) && !paste)) return
 
-    if (state.blocked() || input.session.data.isChild() || !promptRef) return
+    if (state.blocked() || !promptRef) return
     promptRef.focus()
     setCursorPosition(promptRef, prompt.cursor() ?? promptLength(prompt.current()))
   }
@@ -336,7 +320,7 @@ export function createActiveSessionRegion(input: {
     jumpToMessage: input.timeline.actions.jumpToMessage,
     revert,
     focusInput: () => {
-      if (promptRef && !input.session.data.isChild()) promptRef.focus()
+      if (promptRef) promptRef.focus()
     },
     model: () => {
       const selection = controls().model.selection
@@ -357,7 +341,6 @@ export function createActiveSessionRegion(input: {
 
   const dock = {
     state,
-    parentID: input.session.data.parentID,
     centered: input.screen.centered,
     // A reader far enough up to see the jump-to-latest button stays put; anyone closer is taken to the new prompt.
     onResponseSubmit: () => {
@@ -365,7 +348,6 @@ export function createActiveSessionRegion(input: {
 
       if (input.timeline.follow.following() || !(scroll.overflow && scroll.jump)) input.timeline.actions.resume()
     },
-    openParent,
     focusPrompt: () => focusPrompt(),
     setPromptRef: (element: HTMLDivElement) => {
       promptRef = element
@@ -404,8 +386,8 @@ export function createActiveSessionRegion(input: {
     },
     quote: {
       source: () => prompt.capture().quoteSource,
-      // A child session has no composer to quote into, and a shell command takes no quotes.
-      available: () => !input.session.data.isChild() && prompt.capture().mode.current() !== "shell",
+      // A shell command takes no quotes.
+      available: () => prompt.capture().mode.current() !== "shell",
       add: (text: string, source: QuoteSource, anchor?: ComposerQuoteAnchor) => {
         const item = { type: "quote" as const, text, commentID: uuid() }
         prompt.context.add(item)
@@ -431,7 +413,6 @@ export function createActiveSessionRegion(input: {
       },
     },
     actions: {
-      // Each timeline passes its own session and child flag, which a kept timeline holds while another is routed.
       timeline: (view: TimelineActionsView) =>
         createTimelineActions(view, {
           revert: revertMessage,
@@ -537,7 +518,7 @@ export function ActiveSessionComposerRegion(props: {
     <SessionComposerRegion
       controller={props.model.region}
       above={
-        <Show when={!missing() && !props.session.data.isChild()}>
+        <Show when={!missing()}>
           <SessionComposerLane>
             <SessionActivityChips
               shells={shells()}

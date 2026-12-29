@@ -499,7 +499,7 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (_plugi
           model: input?.model,
           metadata: input?.metadata,
           permissions: input?.permissions,
-          ...(input?.parentID === undefined ? { zone: input.zone } : { parentID: input.parentID }),
+          zone: input.zone,
         }),
       get: (input) => sessions.get(input.sessionID),
       remove: (input) => sessions.remove(input.sessionID),

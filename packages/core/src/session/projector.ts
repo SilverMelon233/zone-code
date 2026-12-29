@@ -201,7 +201,6 @@ const projectFork = Effect.fn("SessionProjector.projectFork")(function* (
     .insert(SessionTable)
     .values({
       id: event.data.sessionID,
-      parent_id: null,
       fork_session_id: event.data.parentID,
       fork_boundary: event.data.boundary,
       tip_id: (tipID ?? null) as SessionMessage.ID | null,
@@ -855,7 +854,6 @@ function projectSession(
           .values({
             id: event.data.sessionID,
             workspace_id: event.data.zone.zone ? (`zone:${event.data.zone.zone}` as Workspace.ID) : null,
-            parent_id: event.data.parentID,
             slug: event.data.slug,
             directory: event.data.zone.directory,
             title: event.data.title,

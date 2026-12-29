@@ -1,10 +1,9 @@
 import type { ServerConnection } from "@/runtime/server/registry"
-import { rootSession } from "@/shell/routes/session"
 
 /** Matches `route-sync.ts`: a server that stops responding must not hold this link, or the links after it, forever. */
 export const SESSION_LOOKUP_TIMEOUT_MS = 15_000
 
-type SessionParent = { readonly id: string; readonly parentID?: string }
+type SessionParent = { readonly id: string }
 
 export type SessionLookup = {
   readonly sessionID: string
@@ -24,8 +23,6 @@ export type SessionLookupResult =
       readonly status: "found"
       readonly server: ServerConnection.Key
       readonly session: SessionParent
-      /** The session a tab opens for `session`: itself, or the root it is a subagent of. */
-      readonly rootID: string
     }
   | { readonly status: "not-found" }
 
@@ -60,11 +57,7 @@ export async function findSession(
     // A hit found before the timeout still opens: the caller only skips the tab when the window itself went away.
     if (!found) return { status: "not-found" }
 
-    const rootID = await resolveRootSessionID(found.server, found.session, lookup, timeout)
-
-    if (!rootID) return { status: "not-found" }
-
-    return { status: "found", server: found.server, session: found.session, rootID }
+    return { status: "found", server: found.server, session: found.session }
   })
 }
 
@@ -166,31 +159,4 @@ function fetchOrAbort(
       },
     )
   })
-}
-
-// The root a subagent session's tab opens, so the link shows the conversation in its place under the root session.
-async function resolveRootSessionID(
-  server: ServerConnection.Key,
-  session: SessionParent,
-  lookup: SessionLookup,
-  signal: AbortSignal,
-) {
-  if (!session.parentID) return session.id
-
-  try {
-    const root = await rootSession(session, async (sessionID) => {
-      const cached = lookup.cached(server, sessionID)
-
-      if (cached) return cached
-      const fetched = await fetchOrAbort(lookup, server, sessionID, signal)
-
-      if (!fetched) throw new Error(`Session not found: ${sessionID}`)
-
-      return fetched
-    })
-
-    return root.id
-  } catch {
-    return
-  }
 }

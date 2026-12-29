@@ -130,7 +130,7 @@
       }
     }
 
-    &.subagent-link {
+    &.tool-link {
       color: var(--v2-text-text-accent);
       text-decoration: none;
       text-underline-offset: 2px;

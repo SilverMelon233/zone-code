@@ -592,7 +592,7 @@ export function createPluginAttachment(apis: HostApis) {
       const target = server(tab.server)
 
       if (!target) return
-      Array.from(new Set([tab.sessionId, tab.routeSessionId ?? tab.sessionId])).forEach((id) => {
+      Array.from(new Set([tab.sessionId])).forEach((id) => {
         const key = `${tab.server}\n${id}`
 
         if (refs.has(key)) return
@@ -707,11 +707,8 @@ export function createPluginAttachment(apis: HostApis) {
       true,
     )
 
-  // The keys a session tab's sessions go by: the session it shows and the one it routes.
-  const tabSessions = (tab: Tab) =>
-    tab.type === "session"
-      ? [`${tab.server}\n${tab.sessionId}`, `${tab.server}\n${tab.routeSessionId ?? tab.sessionId}`]
-      : []
+  // The keys a session tab's session goes by.
+  const tabSessions = (tab: Tab) => (tab.type === "session" ? [`${tab.server}\n${tab.sessionId}`] : [])
 
   // Who each open side region belongs to: the panel whose `Layout.toggle` opened it, or the user. Read straight from
   // the shell tabs, so a session missing from `sessions()` (e.g. while its server signs in again) keeps its owner.
@@ -1059,15 +1056,6 @@ export function createPluginAttachment(apis: HostApis) {
 
     if (!conn) return
     const key = ServerConnection.key(conn)
-    const shown = findSessionTab(tabs.store, key, session.id)
-
-    // A tab that already routes the session, e.g. a subagent opened from its parent's tab, keeps its route.
-    if (shown?.type === "session" && shown.routeSessionId === session.id) {
-      if (options?.focus) tabs.select(shown)
-
-      return
-    }
-
     if (!options?.focus) return void tabs.addSessionTab({ server: key, sessionId: session.id })
     openNotificationSession(tabs, key, session.id)
   }

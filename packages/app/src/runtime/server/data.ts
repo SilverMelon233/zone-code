@@ -209,7 +209,7 @@ export function createSessionRecency() {
 
       // Settle from the whole batch first, so [stale, fresh] and [fresh, stale] compute the same values.
       for (const [index, info] of infos.entries()) {
-        if (listed && index < RECENCY_SESSION_LIMIT && !info.parentID) keep(listedRoots, info.id, true)
+        if (listed && index < RECENCY_SESSION_LIMIT) keep(listedRoots, info.id, true)
 
         if (!sends.has(info.id)) continue
 

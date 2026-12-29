@@ -27,7 +27,7 @@ export const CredentialInfo = Schema.Struct({
     Schema.Struct({
       identity: optional(Schema.String).annotate({
         description:
-          "Experimental: may change without compatibility guarantees. The identity this sign-in belongs to, shared by every provider and MCP server that uses it, so removing it signs all of them out.",
+          "Experimental: may change without compatibility guarantees. The identity this sign-in belongs to, shared by every provider that uses it, so removing it signs all of them out.",
       }),
     }),
   ),

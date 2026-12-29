@@ -73,7 +73,7 @@ export type SidebarSelectableHandlers = {
   readonly tab?: () => Tab | undefined
   /** Overrides the session's own archived state, for rows whose list treats them as archived. */
   readonly archived?: boolean
-  /** False when the row's list refuses to archive or restore it, such as a subagent. */
+  /** False when the row's list refuses to archive or restore it. */
   readonly canArchive?: boolean
   readonly onArchive?: () => Promise<void> | void
   readonly onUnarchive?: () => Promise<void> | void
@@ -406,7 +406,7 @@ function EnabledSidebarSelectionProvider(props: ParentProps<{ mode: string }>) {
 
     const archivable = archiveTargets.filter((target) => !target.archived)
     const unarchivable = archiveTargets.filter((target) => target.archived)
-    const regenerable = sessions.filter((target) => !target.session.parentID && !!global.serverCtx(target.server))
+    const regenerable = sessions.filter((target) => !!global.serverCtx(target.server))
 
     const regeneratingAll =
       regenerable.length > 0 &&
@@ -425,7 +425,6 @@ function EnabledSidebarSelectionProvider(props: ParentProps<{ mode: string }>) {
       const autoApprove = settings.permissions.autoApproves(projectSettingsKey(ctx.sdk.scope, target.session.zone.zone))
 
       const status = sessionStatus(ctx, target.session.id, {
-        root: !target.session.parentID,
         autoApprove,
         snapshot: target.session,
       })

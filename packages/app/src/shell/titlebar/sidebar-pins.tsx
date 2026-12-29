@@ -351,7 +351,6 @@ export function PinnedSessionRow(props: {
   const status = useSessionTabAvatarState(
     () => props.item.server,
     () => props.item.session.id,
-    () => true,
     () => props.item.session,
   )
 
@@ -412,7 +411,7 @@ export function PinnedSessionRow(props: {
         {language.t("common.rename")}
       </Menu.Item>
       <Menu.Item
-        disabled={!!props.item.session.parentID || titleRegenerator.regenerating(exportTarget())}
+        disabled={titleRegenerator.regenerating(exportTarget())}
         onSelect={() => titleRegenerator.regenerate({ ...exportTarget(), previousTitle: props.item.session.title })}
       >
         {language.t("common.regenerateTitle")}

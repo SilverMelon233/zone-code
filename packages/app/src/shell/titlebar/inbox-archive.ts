@@ -4,8 +4,8 @@ import { rawTime } from "@/runtime/server/data"
 type Cache = SessionInfo[] | undefined
 
 /**
- * Move a root session between the inbox's cached active and archived indexes so it changes section before either
- * query refetches. Leaves subagents untouched and preserves the raw server `time.updated` rather than a send bump.
+ * Move a session between the inbox's cached active and archived indexes so it changes section before either
+ * query refetches. Preserves the raw server `time.updated` rather than a send bump.
  */
 export function moveInboxSession(input: {
   active: Cache
@@ -20,8 +20,6 @@ export function moveInboxSession(input: {
     input.known
 
   if (!session) return { active: input.active, archived: input.archived, found: false }
-
-  if (session.parentID) return { active: input.active, archived: input.archived, found: true }
 
   const active = input.active?.filter((item) => item.id !== input.sessionID)
   const archived = input.archived?.filter((item) => item.id !== input.sessionID)

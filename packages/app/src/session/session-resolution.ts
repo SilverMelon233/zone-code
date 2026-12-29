@@ -8,7 +8,7 @@ import {
 
 type SessionStore<T> = {
   get: (id: string) => T | undefined
-  sync: (id: string, options?: { children?: boolean }) => Promise<void>
+  sync: (id: string) => Promise<void>
   message: {
     sync: (id: string) => Promise<void>
   }
@@ -27,12 +27,12 @@ type SessionStore<T> = {
 export function createSessionResolution<T, P = never>(
   sessionID: () => string | undefined,
   sessions: () => SessionStore<T>,
-  options?: { children?: boolean; connected?: () => boolean; pending?: (sessionID: string) => P | undefined },
+  options?: { connected?: () => boolean; pending: (sessionID: string) => P | undefined },
 ) {
   const [state, setState] = createSignal(createSessionResolutionState<T, SessionStore<T>, P>())
   const connected = createMemo(() => options?.connected?.() ?? true)
   // Without a live connection or child sessions to load, cached metadata is already complete.
-  const refresh = !!options?.children || !!options?.connected
+  const refresh = !!options?.connected
   let timer: ReturnType<typeof setTimeout> | undefined
 
   const run = (effect: SessionResolutionEffect<SessionStore<T>>) => {
@@ -64,7 +64,7 @@ export function createSessionResolution<T, P = never>(
     }
 
     store
-      .sync(id, options?.children ? { children: true } : undefined)
+      .sync(id)
       .then(() =>
         dispatch({
           type: "sync.settled",

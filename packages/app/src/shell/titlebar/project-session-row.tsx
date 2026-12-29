@@ -46,8 +46,6 @@ export function ProjectSessionRow(props: {
   active: boolean
   /** A faint trailing label, such as the server a session belongs to. */
   label?: string
-  /** Extra nesting steps of 14px, for subagent sessions and nested groups. */
-  depth?: number
   /** Shows the project avatar in the leading slot, where no project header names it. */
   project?: Zone
   /** Marks a session whose notifications are muted, in place of its unread dot. */
@@ -82,8 +80,6 @@ export function ProjectSessionRow(props: {
   const status = useSessionTabAvatarState(
     () => props.server,
     () => props.session.id,
-    // A subagent row spins only for its own work; only a root also counts its busy descendants.
-    () => !props.session.parentID,
     () => props.session,
   )
 
@@ -178,7 +174,6 @@ export function ProjectSessionRow(props: {
         }}
         aria-current={props.active ? "page" : undefined}
         title={sessionLabel(props.session)}
-        style={props.depth ? { "padding-inline-start": `calc(2rem + ${props.depth * 14}px)` } : undefined}
         onContextMenu={() => sidebarSelection?.prepareContextMenu(selectionKey())}
         onMouseDown={(event) => {
           if (event.button === 0 && sidebarSelection && isSidebarSelectionModifier(event)) event.preventDefault()
@@ -263,7 +258,7 @@ export function ProjectSessionRow(props: {
                   {language.t("common.rename")}
                 </Menu.Item>
                 <Menu.Item
-                  disabled={!ctx() || !!props.session.parentID || titleRegenerator.regenerating(exportTarget())}
+                  disabled={!ctx() || titleRegenerator.regenerating(exportTarget())}
                   onSelect={() => titleRegenerator.regenerate({ ...exportTarget(), previousTitle: props.session.title })}
                 >
                   {language.t("common.regenerateTitle")}

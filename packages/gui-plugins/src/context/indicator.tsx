@@ -70,7 +70,7 @@ export function SessionContextUsage(props: {
       .toLocaleLowerCase(i18n.locale()),
   )
 
-  // A root session's cost includes its subagent sessions, as in the TUI.
+  // A session's cost, as in the TUI.
   const spent = createMemo(() => (props.session.id ? props.session.server.data.session.cost(props.session.id) : 0))
 
   const cost = createMemo(() => usd().format(spent()))

@@ -5,7 +5,6 @@ import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
 const SessionResponse = Schema.Struct({ data: Schema.toEncoded(Session.Info) })
-const SessionsResponse = Schema.Struct({ data: Schema.Array(Schema.toEncoded(Session.Info)) })
 
 const setup = Effect.gen(function* () {
   const handler = yield* ServerFetch.make({
@@ -28,27 +27,24 @@ const setup = Effect.gen(function* () {
     })
 })
 
-it.live("preserves imported parentID through HTTP import, read, and parent filter", () =>
+it.live("imports a session through HTTP and reads it back", () =>
   Effect.gen(function* () {
     const request = yield* setup
     const parent = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", { title: "Parent", zone: "zone001" }))
     const id = Session.ID.create()
     const imported = Schema.decodeUnknownSync(SessionResponse)(
       yield* request("/api/experimental/session/import", {
-        info: { ...parent.data, id, parentID: parent.data.id, title: "Imported child" },
+        info: { ...parent.data, id, title: "Imported session" },
         messages: [],
         zone: "zone001",
       }),
     )
     const read = Schema.decodeUnknownSync(SessionResponse)(yield* request(`/api/session/${id}`))
-    const children = Schema.decodeUnknownSync(SessionsResponse)(
-      yield* request(`/api/session?parentID=${parent.data.id}`),
-    )
-    expect({
-      imported: imported.data.parentID,
-      read: read.data.parentID,
-      children: children.data.map((child) => child.id),
-    }).toEqual({ imported: parent.data.id, read: parent.data.id, children: [id] })
+    expect({ imported: imported.data.id, read: read.data.id, title: read.data.title }).toEqual({
+      imported: id,
+      read: id,
+      title: "Imported session",
+    })
   }).pipe(Effect.scoped),
 )
 
@@ -178,23 +174,3 @@ it.live("rejects an invalid imported message without creating the session", () =
     expect(yield* request(`/api/session/${id}`, undefined, 404)).toMatchObject({ _tag: "SessionNotFoundError" })
   }).pipe(Effect.scoped),
 )
-;["missing", "self"].forEach((parent) => {
-  it.live(`rejects a ${parent} parent without creating the imported session`, () =>
-    Effect.gen(function* () {
-      const request = yield* setup
-      const template = Schema.decodeUnknownSync(SessionResponse)(yield* request("/api/session", { zone: "zone001" }))
-      const id = Session.ID.create()
-      const parentID = parent === "self" ? id : Session.ID.create()
-      const error = yield* request(
-        "/api/experimental/session/import",
-        { info: { ...template.data, id, parentID }, messages: [], zone: "zone001" },
-        404,
-      )
-      expect(error).toMatchObject({ _tag: "SessionNotFoundError", sessionID: parentID })
-      expect(yield* request(`/api/session/${id}`, undefined, 404)).toMatchObject({
-        _tag: "SessionNotFoundError",
-        sessionID: id,
-      })
-    }).pipe(Effect.scoped),
-  )
-})

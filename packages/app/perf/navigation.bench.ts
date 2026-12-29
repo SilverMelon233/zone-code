@@ -1,5 +1,5 @@
 // Moving around the app at 1440×900: Home, new sessions, child sessions, restored tabs and the command palette, on the
-// stress fixture (a 12-turn and a 72-turn session with every tool and diffs up to 300 lines, and a subagent's child
+// stress fixture (a 12-turn and a 72-turn session with every tool and diffs up to 300 lines
 // session), paginated as the server does. Every case starts from a fresh document, so each run pays what the first
 // visit pays: lazy chunks, the first history page and the first render.
 import { bench, web, type Case } from "@hona/strobe"
@@ -228,7 +228,7 @@ export default bench({
       ...fresh,
     },
 
-    // From the subagent card in the source's last turn.
+    // From a tool card in the source's last turn.
     "open a child session": {
       primary: "main.work",
       metrics,

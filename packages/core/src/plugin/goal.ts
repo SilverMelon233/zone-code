@@ -229,8 +229,7 @@ export const Plugin = define({
       if (goal.rounds >= goal.maxRounds)
         return yield* settle(sessionID, goal, "paused", `Reached the limit of ${goal.maxRounds} rounds`)
 
-      // Only the Session's own shells wake it when they finish. A subagent's leftover shell wakes the subagent, so
-      // waiting on it would leave this Session idle until the wait limit pauses the goal.
+      // Only the Session's own shells wake it when they finish; another session's leftover shell wakes that session.
       const shells = background.flatMap((work) =>
         work.kind === "shell" && work.sessionID === sessionID ? [work.command] : [],
       )
@@ -320,7 +319,7 @@ export const Plugin = define({
     )
 
     // An active goal only sits idle while it waits on background work, whose notice wakes the Session. If nothing has
-    // run in the Session or below it for WAIT_LIMIT (a hung subagent, a shell that never exits, a missed wake), pause
+    // run in the Session for WAIT_LIMIT (a hung shell that never exits, a missed wake), pause
     // instead of staying active.
     const timers = yield* FiberMap.make<string>()
     const watch = (sessionID: Session.ID) =>
@@ -348,15 +347,9 @@ export const Plugin = define({
         ),
       )
 
-    // A subagent's executions carry its own Session ID, so a step anywhere below a waiting goal restarts its timer.
-    // Otherwise a healthy subagent working past WAIT_LIMIT would pause the goal it works for.
     const touch = Effect.fn("GoalPlugin.touch")(function* (sessionID: Session.ID) {
       if ((yield* FiberMap.size(timers)) === 0) return
-      let current = (yield* ctx.session.get({ sessionID })).parentID
-      while (current !== undefined) {
-        if (yield* FiberMap.has(timers, current)) return yield* watch(current)
-        current = (yield* ctx.session.get({ sessionID: current })).parentID
-      }
+      if (yield* FiberMap.has(timers, sessionID)) return yield* watch(sessionID)
     })
 
     yield* ctx.event

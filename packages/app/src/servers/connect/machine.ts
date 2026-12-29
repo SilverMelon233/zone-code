@@ -1,6 +1,6 @@
 import type { ServerConnection } from "@/runtime/server/registry"
 import { isMixedContent } from "./browser"
-import { serverAddress } from "./pairing"
+import { serverAddress } from "./address"
 
 /** A backstop for a transport that ignores its abort signal: two health checks of 30 s each. */
 export const SERVER_CONNECT_TIMEOUT_MS = 75_000

@@ -42,7 +42,7 @@ const ids = (sessions: SessionInfo[]) => sessions.map((item) => item.id)
 describe("Home session index", () => {
   test("loads one bounded page of the newest sessions", async () => {
     const all = history("/repo", HOME_SESSION_PAGE_LIMIT + 1)
-    const calls: Array<{ limit: number; order: "desc"; cursor?: string; parentID: null }> = []
+    const calls: Array<{ limit: number; order: "desc"; cursor?: string }> = []
 
     const result = await loadHomeSessionIndex(async (input) => {
       calls.push(input)
@@ -50,7 +50,7 @@ describe("Home session index", () => {
       return { data: all.slice(0, input.limit), cursor: { next: "next" } }
     })
 
-    expect(calls).toEqual([{ limit: HOME_SESSION_PAGE_LIMIT, order: "desc", parentID: null }])
+    expect(calls).toEqual([{ limit: HOME_SESSION_PAGE_LIMIT, order: "desc" }])
     // Newest rows in server order, plus the recent window beyond the limit.
     expect(ids(result)).toEqual(ids(all.slice(0, HOME_SESSION_INDEX_LIMIT + SESSION_RECENT_LIMIT)))
   })
@@ -87,11 +87,10 @@ describe("Home session index", () => {
     expect(ids(result)).toEqual(ids(live))
   })
 
-  test("keeps only visible roots", () => {
+  test("keeps only unarchived sessions", () => {
     expect(
       parseHomeSessionIndex([
         session("root"),
-        session("child", { parentID: "root" }),
         session("archived", { time: { created: 1, updated: 1, archived: 2 } }),
       ]).map((item) => item.id),
     ).toEqual(["root"])

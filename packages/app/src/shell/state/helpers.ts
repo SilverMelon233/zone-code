@@ -62,7 +62,7 @@ export function sessionKeyOpen(key: string, tabs: readonly Tab[], scope: (server
     tabs.some(
       (tab) =>
         tab.type === "session" &&
-        (tab.sessionId === session || tab.routeSessionId === session) &&
+        tab.sessionId === session &&
         scope(tab.server) === SessionStateKey.scope(key),
     )
   )

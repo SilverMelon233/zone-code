@@ -291,31 +291,29 @@ it.effect("normalizes Promise plugin API inputs through JSON", () =>
   }),
 )
 
-it.effect("creates child sessions from a plugin at the parent's location", () =>
+it.effect("creates sessions from a plugin in a requested zone", () =>
   Effect.gen(function* () {
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
-    const created = yield* Deferred.make<{ parentID: SessionSchema.ID; childID: SessionSchema.ID }>()
+    const created = yield* Deferred.make<{ sessionID: SessionSchema.ID }>()
     yield* plugins.activate([
       {
-        id: "child-session",
+        id: "plugin-session",
         revision: "1",
         effect: (ctx) =>
           Effect.gen(function* () {
-            const parent = yield* ctx.session
-              .create({ title: "Parent", metadata: { source: "parent" }, zone: "workspace" })
+            const createdSession = yield* ctx.session
+              .create({ title: "Plugin session", metadata: { source: "plugin" }, zone: "workspace" })
               .pipe(Effect.orDie)
-            const child = yield* ctx.session.create({ parentID: parent.id, title: "Child", zone: "workspace" }).pipe(Effect.orDie)
-            yield* Deferred.succeed(created, { parentID: parent.id, childID: child.id })
+            yield* Deferred.succeed(created, { sessionID: createdSession.id })
           }),
       },
     ])
     yield* plugins.awaitActivation
     const ids = yield* Deferred.await(created)
-    const parent = yield* sessions.get(ids.parentID)
-    const child = yield* sessions.get(ids.childID)
+    const session = yield* sessions.get(ids.sessionID)
 
-    expect(child).toMatchObject({ parentID: parent.id, zone: parent.zone, metadata: parent.metadata })
+    expect(session).toMatchObject({ zone: { zone: "workspace" }, metadata: { source: "plugin" } })
   }),
 )
 

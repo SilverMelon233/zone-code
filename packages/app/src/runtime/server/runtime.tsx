@@ -251,7 +251,7 @@ function createServerController(
       tabs.ready()
         ? tabs.store.flatMap((tab) =>
             tab.type === "session" && tab.server === connKey
-              ? [tab.sessionId, ...(tab.routeSessionId ? [tab.routeSessionId] : [])]
+              ? [tab.sessionId]
               : [],
           )
         : data.session.list().map((session) => session.id),

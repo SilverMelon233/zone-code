@@ -6,7 +6,6 @@ import type { InboxEntry } from "@/shell/titlebar/inbox-model"
 import {
   AUTO_ARCHIVE_INTERVAL,
   autoArchiveDays,
-  navigationKey,
   type ArchiveKeep,
   type ListView,
   type NavigationSettings,
@@ -20,8 +19,8 @@ import type { NavigationSource } from "./source"
 const DAY = 24 * 60 * 60 * 1000
 
 /**
- * Roots inactive for longer than the Auto-archive setting. A root and everything below it is one unit: it stays while
- * any of it needs you, runs, or is pinned, open or selected, and its latest activity anywhere counts as the root's.
+ * Sessions inactive for longer than the Auto-archive setting. A session stays while it needs you, runs, or is pinned,
+ * open or selected.
  */
 export function autoArchiveCandidates(
   sessions: NavSession[],
@@ -37,24 +36,17 @@ export function autoArchiveCandidates(
 
   const kept = new Set<RowKey>([...keep.pins, ...keep.open, ...(keep.selected ? [keep.selected] : [])])
 
-  const children = Map.groupBy(
-    sessions.filter((session) => session.parentID !== undefined),
-    (session) => navigationKey(session.server, session.parentID ?? ""),
-  )
+  return sessions.flatMap((session) => {
+    if (session.archived) return []
 
-  return sessions.flatMap((root) => {
-    if (root.parentID !== undefined || root.archived) return []
+    const idle =
+      session.activity < cutoff &&
+      session.status !== "approval" &&
+      session.status !== "question" &&
+      session.status !== "working" &&
+      !kept.has(session.key)
 
-    const idle = family(root, children).every(
-      (session) =>
-        session.activity < cutoff &&
-        session.status !== "approval" &&
-        session.status !== "question" &&
-        session.status !== "working" &&
-        !kept.has(session.key),
-    )
-
-    return idle ? [root.key] : []
+    return idle ? [session.key] : []
   })
 }
 
@@ -95,9 +87,9 @@ type ArchiveAnnouncement =
 
 /**
  * Archive, Restore and Hide until reply for New navigation over the Inbox's paths (`SessionInbox.archive` and
- * `unarchive`, the same request as `session.archive`, and the session preferences). Removing the selected session, or
- * one holding the selected subagent, selects the next row first, so the view never falls back to tab order. Restore
- * also shows a hidden session again. Each success is announced.
+ * `unarchive`, the same request as `session.archive`, and the session preferences). Removing the selected session
+ * selects the next row first, so the view never falls back to tab order. Restore also shows a hidden session again.
+ * Each success is announced.
  */
 export function createNavigationArchive(input: {
   source: NavigationSource
@@ -152,7 +144,7 @@ export function navigationArchive<Entry>(input: {
 
     const entry = input.entryOf(key)
 
-    if (!session || session.parentID !== undefined || !entry) return false
+    if (!session || !entry) return false
 
     const next = nextOf(key)
 
@@ -172,7 +164,7 @@ export function navigationArchive<Entry>(input: {
     if (session.archived) {
       const entry = input.entryOf(key)
 
-      if (session.parentID !== undefined || !entry) return false
+      if (!entry) return false
 
       if (!(await input.unarchive(entry))) return false
     }
@@ -286,45 +278,11 @@ export function createAutoArchive(input: {
   )
 }
 
-function family(root: NavSession, children: Map<NavigationKey, NavSession[]>) {
-  const seen = new Set<NavigationKey>()
-
-  const walk = (session: NavSession): NavSession[] => {
-    if (seen.has(session.key)) return []
-    seen.add(session.key)
-
-    return [session, ...(children.get(session.key) ?? []).flatMap(walk)]
-  }
-
-  return walk(root)
+function rowDepths(_view: ListView) {
+  return new Map<RowKey, number>()
 }
 
-function rowDepths(view: ListView) {
-  return new Map(
-    view.sections.flatMap((section) =>
-      section.rows.map((row): [RowKey, number] => [row.key, row.kind === "session" ? row.depth : 0]),
-    ),
-  )
-}
-
-// The selected row is the removed session or sits in its family, so the selection has to move.
-function holds(sessions: NavSession[], key: NavigationKey, selected: RowKey | undefined) {
-  if (!selected) return false
-
-  if (selected === key) return true
-
-  const byKey = new Map(sessions.map((session) => [session.key, session]))
-
-  const seen = new Set<NavigationKey>()
-
-  const climb = (current: NavSession | undefined): boolean => {
-    if (!current?.parentID || seen.has(current.key)) return false
-    seen.add(current.key)
-
-    const parent = navigationKey(current.server, current.parentID)
-
-    return parent === key || climb(byKey.get(parent))
-  }
-
-  return climb(byKey.get(selected))
+// The selected row is the removed session, so the selection has to move.
+function holds(_sessions: NavSession[], key: NavigationKey, selected: RowKey | undefined) {
+  return selected === key
 }

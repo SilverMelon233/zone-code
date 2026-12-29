@@ -116,7 +116,7 @@ export function createNewSessionComposerAdapter(props: {
             { message, selection, view: props.start.view },
           )
 
-          // Aborted when the attempt ends: MCP preparation stops between steps and a late Session create is undone.
+          // Aborted when the attempt ends: a late Session create is undone.
           const ended = new AbortController()
           let timer: ReturnType<typeof setTimeout> | undefined
 

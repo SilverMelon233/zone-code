@@ -35,7 +35,7 @@ export async function searchHomeSessions(
     scopes.flatMap((scope) =>
       pages.map((archived) =>
         list(
-          { ...scope, parentID: null, search: input.search, archived, limit: HOME_SESSION_SEARCH_LIMIT },
+          { ...scope, search: input.search, archived, limit: HOME_SESSION_SEARCH_LIMIT },
           { signal },
         ),
       ),
@@ -133,7 +133,6 @@ export function projectSessionsQuery(
                 ctx.sdk.api.session.list(
                   {
                     directory,
-                    parentID: null,
                     limit: HOME_SESSION_INDEX_LIMIT,
                     order: "desc",
                     search: search || undefined,

@@ -260,23 +260,6 @@
             "description": "Only sessions whose title contains this text, ignoring case. % and _ act as wildcards."
           },
           {
-            "name": "parentID",
-            "in": "query",
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/Session.ID"
-                },
-                {
-                  "type": "string",
-                  "enum": ["null"]
-                }
-              ]
-            },
-            "required": false,
-            "description": "Filter by parent session. Use null to return only root sessions."
-          },
-          {
             "name": "archived",
             "in": "query",
             "schema": {
@@ -402,7 +385,7 @@
             }
           }
         },
-        "description": "Create a session in the requested zone. A parentID creates a linked child session at its parent's location.",
+        "description": "Create a session in the requested zone.",
         "summary": "Create session",
         "requestBody": {
           "content": {
@@ -421,17 +404,6 @@
                     ],
                     "description": "If a session with this ID already exists, it is returned unchanged, so retries are safe."
                   },
-                  "parentID": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/components/schemas/Session.ID"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Creates a child session at the parent's location. Each time the child finishes running, it sends its last reply to the parent as a `<background-result kind=\"subagent\">` message and wakes the parent, unless the parent has a staged revert."
-                  },
                   "title": {
                     "anyOf": [
                       {
@@ -441,6 +413,17 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "locale": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Locale"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Interface and model-prompt locale. Defaults to en; children inherit their parent's locale."
                   },
                   "agent": {
                     "anyOf": [
@@ -650,7 +633,7 @@
             }
           }
         },
-        "description": "Import a projected session transcript into the requested zone. Accepts transcripts exported by earlier releases. If parentID is supplied, the parent session must already exist; import parents before children.",
+        "description": "Import a projected session transcript into the requested zone. Accepts transcripts exported by earlier releases.",
         "summary": "Import session",
         "requestBody": {
           "content": {
@@ -1226,6 +1209,77 @@
                   }
                 },
                 "required": ["agent"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/session/{sessionID}/locale": {
+      "post": {
+        "tags": ["session"],
+        "operationId": "session.switchLocale",
+        "parameters": [
+          {
+            "name": "sessionID",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/Session.ID"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SessionNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionNotFoundErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Set the session's interface and model-prompt locale. Takes effect from the next model request.",
+        "summary": "Switch locale",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "locale": {
+                    "$ref": "#/components/schemas/Locale"
+                  }
+                },
+                "required": ["locale"],
                 "additionalProperties": false
               }
             }
@@ -8797,6 +8851,7 @@
                     "agent.updated",
                     "session.created",
                     "session.agent.selected",
+                    "session.locale.selected",
                     "session.model.selected",
                     "session.moved",
                     "session.renamed",
@@ -8893,6 +8948,7 @@
                           "agent.updated",
                           "session.created",
                           "session.agent.selected",
+                          "session.locale.selected",
                           "session.model.selected",
                           "session.moved",
                           "session.renamed",
@@ -10453,20 +10509,6 @@
             },
             "required": false,
             "description": "Filter by job status (running, completed, error, or cancelled)."
-          },
-          {
-            "name": "descendants",
-            "in": "query",
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "enum": ["true", "false"]
-                }
-              ]
-            },
-            "required": false,
-            "description": "When sessionID is set, also include background jobs owned by child and nested subagent sessions."
           }
         ],
         "security": [],
@@ -10522,7 +10564,7 @@
             }
           }
         },
-        "description": "List active and unconsumed background jobs, optionally filtered by owning session, descendants, or kind. Experimental: may change without compatibility guarantees.",
+        "description": "List active and unconsumed background jobs, optionally filtered by owning session or kind. Experimental: may change without compatibility guarantees.",
         "summary": "List background jobs"
       }
     },
@@ -13303,7 +13345,7 @@
           },
           "mode": {
             "type": "string",
-            "enum": ["subagent", "primary", "all"]
+            "enum": ["primary", "all"]
           },
           "hidden": {
             "type": "boolean"
@@ -14047,7 +14089,7 @@
           },
           "mode": {
             "type": "string",
-            "enum": ["subagent", "primary", "all"]
+            "enum": ["primary", "all"]
           },
           "hidden": {
             "type": "boolean"
@@ -14107,13 +14149,6 @@
                 "additionalProperties": false
               }
             ]
-          },
-          "subagent": {
-            "type": "boolean"
-          },
-          "subtask": {
-            "type": "boolean",
-            "description": "Deprecated alias for subagent."
           }
         },
         "required": ["template"],
@@ -14576,9 +14611,6 @@
               "all_flags": {
                 "type": "boolean"
               },
-              "todo": {
-                "type": "boolean"
-              },
               "media_blob": {
                 "type": "boolean"
               },
@@ -14703,11 +14735,6 @@
                     "additionalProperties": false
                   }
                 ]
-              },
-              "subagent_depth": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991
               },
               "location_idle_timeout": {
                 "anyOf": [
@@ -18372,9 +18399,6 @@
             "$ref": "#/components/schemas/Job.Shell"
           },
           {
-            "$ref": "#/components/schemas/Job.Subagent"
-          },
-          {
             "$ref": "#/components/schemas/Job.Image"
           },
           {
@@ -18384,7 +18408,7 @@
       },
       "Job.Kind": {
         "type": "string",
-        "enum": ["shell", "subagent", "image", "video"]
+        "enum": ["shell", "image", "video"]
       },
       "Job.Progress": {
         "type": "object",
@@ -18395,7 +18419,7 @@
           },
           "total": {
             "type": "number",
-            "description": "Total units of work, matching MCP progress notifications when known"
+            "description": "Total units of work when known"
           },
           "message": {
             "type": "string",
@@ -18461,44 +18485,6 @@
         "type": "string",
         "enum": ["running", "completed", "error", "cancelled"]
       },
-      "Job.Subagent": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": ["subagent"]
-          },
-          "id": {
-            "type": "string"
-          },
-          "sessionID": {
-            "$ref": "#/components/schemas/Session.ID"
-          },
-          "status": {
-            "$ref": "#/components/schemas/Job.Status"
-          },
-          "title": {
-            "type": "string"
-          },
-          "time": {
-            "$ref": "#/components/schemas/Job.Time"
-          },
-          "progress": {
-            "$ref": "#/components/schemas/Job.Progress"
-          },
-          "childSessionID": {
-            "$ref": "#/components/schemas/Session.ID"
-          },
-          "agent": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          }
-        },
-        "required": ["kind", "id", "sessionID", "status", "time", "childSessionID", "agent", "description"],
-        "additionalProperties": false
-      },
       "Job.Time": {
         "type": "object",
         "properties": {
@@ -18544,6 +18530,10 @@
         },
         "required": ["kind", "id", "sessionID", "status", "time", "path"],
         "additionalProperties": false
+      },
+      "Locale": {
+        "type": "string",
+        "enum": ["en", "zh"]
       },
       "LocationNotFoundErrorEncoded": {
         "type": "object",
@@ -20369,6 +20359,9 @@
             "$ref": "#/components/schemas/session.agent.selected"
           },
           {
+            "$ref": "#/components/schemas/session.locale.selected"
+          },
+          {
             "$ref": "#/components/schemas/session.model.selected"
           },
           {
@@ -20831,9 +20824,6 @@
           "id": {
             "$ref": "#/components/schemas/Session.ID"
           },
-          "parentID": {
-            "$ref": "#/components/schemas/Session.ID"
-          },
           "fork": {
             "type": "object",
             "properties": {
@@ -20890,6 +20880,9 @@
           },
           "title": {
             "type": "string"
+          },
+          "locale": {
+            "$ref": "#/components/schemas/Locale"
           },
           "metadata": {
             "$ref": "#/components/schemas/Session.Metadata"
@@ -22047,7 +22040,6 @@
           "notices",
           "agents_global",
           "agents_local",
-          "mcp",
           "baseline",
           "reasoning",
           "chat"
@@ -22663,11 +22655,6 @@
             "minimum": 0,
             "maximum": 9007199254740991
           },
-          "subagents": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
           "prompts": {
             "type": "integer",
             "minimum": 0,
@@ -22713,7 +22700,6 @@
         "required": [
           "range",
           "sessions",
-          "subagents",
           "prompts",
           "steps",
           "tokens",
@@ -23579,6 +23565,9 @@
           },
           {
             "$ref": "#/components/schemas/session.agent.selected"
+          },
+          {
+            "$ref": "#/components/schemas/session.locale.selected"
           },
           {
             "$ref": "#/components/schemas/session.model.selected"
@@ -25545,14 +25534,14 @@
               "zone": {
                 "$ref": "#/components/schemas/Zone.Ref"
               },
-              "parentID": {
-                "$ref": "#/components/schemas/Session.ID"
-              },
               "slug": {
                 "type": "string"
               },
               "title": {
                 "type": "string"
+              },
+              "locale": {
+                "$ref": "#/components/schemas/Locale"
               },
               "agent": {
                 "$ref": "#/components/schemas/Agent.ID"
@@ -26206,6 +26195,61 @@
               }
             },
             "required": ["sessionID", "delta"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "created", "type", "durable", "data"],
+        "additionalProperties": false
+      },
+      "session.locale.selected": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Event.ID"
+          },
+          "created": {
+            "type": "number"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["session.locale.selected"]
+          },
+          "durable": {
+            "type": "object",
+            "properties": {
+              "aggregateID": {
+                "type": "string"
+              },
+              "seq": {
+                "$ref": "#/components/schemas/Event.Seq"
+              },
+              "version": {
+                "$ref": "#/components/schemas/Event.VersionEncoded_c77c5abcb68d"
+              }
+            },
+            "required": ["aggregateID", "seq", "version"],
+            "additionalProperties": false
+          },
+          "zone": {
+            "$ref": "#/components/schemas/Zone.Ref"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "sessionID": {
+                "$ref": "#/components/schemas/Session.ID"
+              },
+              "locale": {
+                "$ref": "#/components/schemas/Locale"
+              },
+              "previous": {
+                "$ref": "#/components/schemas/Locale"
+              }
+            },
+            "required": ["sessionID", "locale"],
             "additionalProperties": false
           }
         },

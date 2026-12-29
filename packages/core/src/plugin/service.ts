@@ -21,7 +21,7 @@ export type Generation = PluginDefinition & {
 export class Service extends Context.Service<Service, Interface>()("@zonecode/Plugin") {}
 
 /**
- * Session entry points wait here before reading plugin-provided state such as commands, skills, hooks,
+ * Session entry points wait here before reading plugin-provided state such as commands, hooks,
  * and the model catalog. A cold Location activates its plugins asynchronously, so without the wait an
  * early request observes an empty registry and admits or fails work the plugins would have shaped.
  */

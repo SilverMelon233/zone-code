@@ -28,7 +28,6 @@ export const Plugin = define({
         Effect.fn(function* (agent) {
           agent.update("reviewer", (item) => {
             item.description = "Reviews code for regressions"
-            item.mode = "subagent"
           })
         }),
       )
@@ -385,7 +384,6 @@ export const AnthropicAgentPlugin = define({
 
           agent.update("anthropic-reviewer", (item) => {
             item.description = "Reviews code using Anthropic"
-            item.mode = "subagent"
             item.model = {
               providerID: "anthropic",
               id: "claude-sonnet",

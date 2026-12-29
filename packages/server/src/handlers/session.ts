@@ -182,16 +182,10 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
                 model: ctx.payload.model,
                 metadata: ctx.payload.metadata,
                 permissions: ctx.payload.permissions,
-                ...(ctx.payload.parentID === undefined
-                  ? { zone: ctx.payload.zone }
-                  : { parentID: ctx.payload.parentID }),
+                zone: ctx.payload.zone,
               })
               .pipe(
                 Effect.catchTag("Session.NotFoundError", missingSession),
-                Effect.catchTag(
-                  "Session.FolderNotFoundError",
-                  (error) => new InvalidRequestError({ message: error.message }),
-                ),
                 Effect.catchTag(
                   "Session.InvalidLocationError",
                   (error) => new InvalidRequestError({ message: error.message }),

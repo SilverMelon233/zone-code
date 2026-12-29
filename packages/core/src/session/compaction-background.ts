@@ -14,8 +14,7 @@ export const MAX_COMMAND_CHARS = 200
 const decode = Schema.decodeUnknownOption(Schema.Array(OutstandingItem))
 
 /**
- * The session's own running background jobs for compaction metadata. Subagents are listed by
- * `SessionCompactionSubagents`, and work running in a subagent belongs to that subagent.
+ * The session's own running background jobs for compaction metadata.
  */
 export const collect = (jobs: Pick<Job.Interface, "runningBackground">, sessionID: SessionSchema.ID) =>
   jobs.runningBackground.pipe(

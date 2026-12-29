@@ -566,15 +566,13 @@ const it = testEffect(layer)
 const sessionID = Session.ID.make("ses_runner_test")
 const otherSessionID = Session.ID.make("ses_runner_other")
 
-const insertSession = (id: Session.ID, parentID?: Session.ID) =>
+const insertSession = (id: Session.ID) =>
   Effect.gen(function* () {
     const { db } = yield* Database.Service
     yield* db
       .insert(SessionTable)
       .values({
         id,
-        parent_id: parentID,
-        
         slug: id,
         directory: "/project",
         workspace_id: "zone:test" as any,
@@ -1446,11 +1444,11 @@ describe("SessionRunnerLLM", () => {
     expect(context[3]).toMatchObject({ type: "synthetic", text: "Reminder 2" })
     expect(s.requests[0]?.messages.map((message) => message.role)).toEqual(["user", "user"])
   })
-  scenario("passes background work of the session and its descendants to the idle hook", function* (s) {
+  scenario("passes background work of the session to the idle hook", function* (s) {
     const jobs = yield* Job.Service
     const hooks = yield* PluginHooks.Service
     const childID = Session.ID.make("ses_runner_child")
-    yield* insertSession(childID, sessionID)
+    yield* insertSession(childID)
     yield* insertSession(otherSessionID)
     const background = (recovery: Job.Recovery, id: string) =>
       jobs.start({ id, type: recovery.kind, recovery, run: Effect.never }).pipe(Effect.andThen(jobs.background(id)))
@@ -1474,10 +1472,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.runPrompt("Start")
 
     expect(events).toHaveLength(1)
-    expect(events[0]?.background).toEqual([
-      { kind: "shell", sessionID, shellID: "shell-own", command: "bun dev" },
-      { kind: "shell", sessionID: childID, shellID: "shell-child", command: "bun test" },
-    ])
+    expect(events[0]?.background).toEqual([{ kind: "shell", sessionID, shellID: "shell-own", command: "bun dev" }])
   })
 
   scenario("runs the idle hook again when a background notice wakes the session", function* (s) {
@@ -2559,7 +2554,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.resume
 
     expect(s.requests.at(-1)?.system.map((part) => part.text)).toEqual([
-      expect.stringContaining("# Delegation"),
+      expect.stringContaining("# Destructive actions"),
       gptIdentity,
       withProgress("Initial context"),
     ])
@@ -2584,7 +2579,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.resume
 
     expect(s.requests.at(-1)?.system.map((part) => part.text)).toEqual([
-      expect.stringContaining("# Delegation"),
+      expect.stringContaining("# Destructive actions"),
       gptIdentity,
       withProgress("Initial context"),
     ])
@@ -5958,26 +5953,24 @@ describe("SessionRunnerLLM", () => {
     })
   })
 
-  scenario("uses parent cache affinity for child model requests", function* (s) {
-    const parentID = Session.ID.make("ses_runner_parent")
+  scenario("uses the fork source's cache affinity for forked model requests", function* (s) {
+    const sourceID = Session.ID.make("ses_runner_source")
 
     yield* s.db
       .update(SessionTable)
-      .set({ parent_id: parentID })
+      .set({ fork_session_id: sourceID, fork_boundary: { type: "through", messageID: SessionMessage.ID.make("msg_source") } })
       .where(eq(SessionTable.id, sessionID))
       .run()
       .pipe(Effect.orDie)
-    yield* s.runPrompt("Run child request")
+    yield* s.runPrompt("Run forked request")
 
     expect(s.requests[0]?.http?.headers).toMatchObject({
       "x-zonecode-session-id": sessionID,
-      "x-zonecode-parent-session-id": parentID,
-      "x-session-affinity": parentID,
-      "X-Session-Id": parentID,
-      "x-parent-session-id": parentID,
-      "x-zonecode-session": parentID,
+      "x-session-affinity": sourceID,
+      "X-Session-Id": sourceID,
+      "x-zonecode-session": sourceID,
     })
-    expect(s.requests[0]?.affinity).toBe(parentID)
+    expect(s.requests[0]?.affinity).toBe(sourceID)
   })
 
   scenario("runs different sessions concurrently", function* (s) {

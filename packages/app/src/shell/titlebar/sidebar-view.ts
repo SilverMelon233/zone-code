@@ -4,7 +4,7 @@ export type SidebarOrdering = "manual" | "updated" | "created" | "attention"
 
 export type SidebarStatus = "input" | "failed" | "unread" | "running" | "idle"
 
-export type SidebarShow = { recent: boolean; subagents: boolean; serverLabels: boolean }
+export type SidebarShow = { recent: boolean; serverLabels: boolean }
 
 export type SidebarShowKey = keyof SidebarShow
 
@@ -25,11 +25,9 @@ export type SidebarRow = {
   key: string
   server: string
   zoneID: string | undefined
-  /** An open tab, as opposed to a recent or subagent session. */
+  /** An open tab, as opposed to a recent session. */
   open: boolean
   active: boolean
-  /** The row key of the parent session, for subagent rows. */
-  parentKey: string | undefined
   status: SidebarStatus
   updated: number
   created: number
@@ -47,7 +45,7 @@ export type SidebarGroup<R extends SidebarRow> = {
   collapsed: boolean
   /** Open top-level rows in the group, including nested groups. */
   open: number
-  /** Leaf groups: sorted rows, subagents right after their parent. Server → Zone parents: empty. */
+  /** Leaf groups: sorted rows. Server → Zone parents: empty. */
   rows: R[]
   /** A project group whose rows come from more than one server. */
   spansServers: boolean
@@ -64,27 +62,15 @@ export const SIDEBAR_GROUPINGS: readonly SidebarGrouping[] = ["none", "zone", "s
 
 export const SIDEBAR_ORDERINGS: readonly SidebarOrdering[] = ["manual", "updated", "created", "attention"]
 
-export const SIDEBAR_SHOW_KEYS: readonly SidebarShowKey[] = ["recent", "subagents", "serverLabels"]
+export const SIDEBAR_SHOW_KEYS: readonly SidebarShowKey[] = ["recent", "serverLabels"]
 
 export function sidebarView<R extends SidebarRow>(rows: readonly R[], state: SidebarViewState): SidebarView<R> {
   const kept = keptRows(rows, state)
-  const keys = new Set(kept.map((row) => row.key))
-
-  const children = Map.groupBy(
-    kept.filter((row) => row.parentKey !== undefined && keys.has(row.parentKey)),
-    (row) => row.parentKey,
-  )
-
   const compare = comparator(state.ordering)
 
-  const top = kept
-    .filter((row) => row.parentKey === undefined || !keys.has(row.parentKey))
-    .toSorted((a, b) => Number(b.open) - Number(a.open) || compare(a, b) || byKey(a, b))
+  const top = kept.toSorted((a, b) => Number(b.open) - Number(a.open) || compare(a, b) || byKey(a, b))
 
-  const withChildren = (row: R): R[] => [
-    row,
-    ...(children.get(row.key) ?? []).toSorted((a, b) => b.updated - a.updated || byKey(a, b)).flatMap(withChildren),
-  ]
+  const withChildren = (row: R): R[] => [row]
 
   return { groups: buildGroups(top, withChildren, state) }
 }
@@ -92,23 +78,11 @@ export function sidebarView<R extends SidebarRow>(rows: readonly R[], state: Sid
 const ATTENTION: Record<SidebarStatus, number> = { input: 0, failed: 1, unread: 2, running: 3, idle: 4 }
 
 function keptRows<R extends SidebarRow>(rows: readonly R[], state: SidebarViewState) {
-  const visible = rows.filter((row) => row.active || isVisible(row, state))
-  const byKey = new Map(visible.map((row) => [row.key, row]))
-
-  const attached = (row: R): boolean => {
-    if (row.active || row.parentKey === undefined) return true
-    const parent = byKey.get(row.parentKey)
-
-    return parent !== undefined && attached(parent)
-  }
-
-  return visible.filter(attached)
+  return rows.filter((row) => row.active || isVisible(row, state))
 }
 
 function isVisible(row: SidebarRow, state: SidebarViewState) {
-  if (row.parentKey !== undefined && !state.show.subagents) return false
-
-  if (!row.open && row.parentKey === undefined && !state.show.recent) return false
+  if (!row.open && !state.show.recent) return false
   const filters = state.filters
 
   if (filters.status.length > 0 && !filters.status.includes(row.status)) return false

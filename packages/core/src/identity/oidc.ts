@@ -22,7 +22,7 @@ import { OauthCallbackPage } from "../oauth/page.js"
 import { OauthRedirect } from "../oauth/redirect.js"
 
 // OpenID Connect sign-in for an identity: discovery from the issuer, authorization code with PKCE, the loopback
-// callback or a pasted redirect, and refresh. It shares the OAuth pieces MCP sign-in uses.
+// callback or a pasted redirect, and refresh.
 
 /** The identity provider refused the refresh token or the client: only a new sign-in helps. */
 export class RefreshRejected extends Data.TaggedError("IdentityOidc.RefreshRejected")<{ readonly message: string }> {}

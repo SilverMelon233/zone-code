@@ -9,7 +9,6 @@ import { type HttpClient, HttpClientResponse } from "effect/http"
 import { ConsoleAccess } from "../../console-access.js"
 import type { Credential } from "../../credential.js"
 import { IntegrationConnection } from "../../integration/connection.js"
-import { OpencodeWatches } from "./opencode-watches.js"
 
 /** The `GET /api/v2/config` response header Console sends while the caller may share artifacts. */
 export const header = "x-opencode-artifacts"
@@ -29,7 +28,7 @@ const Problem = Schema.Struct({ message: Schema.optional(Schema.String), owner: 
 
 /**
  * The `console` artifact provider for one Location, the default while `sync` is given the Console connection that may
- * share. While event watches run (`wakes`), publishing makes the session watch the artifact's comments: a subagent's
+ * share. While event watches run (`wakes`), publishing makes the session watch the artifact's comments: a session's
  * root session, the one a person talks to.
  */
 export const make = Effect.fnUntraced(function* (ctx: Context, http: HttpClient.HttpClient) {
@@ -60,7 +59,7 @@ export const make = Effect.fnUntraced(function* (ctx: Context, http: HttpClient.
         ...(replace ? { replace } : {}),
       }).pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(Prepared)))
       const sessionID =
-        wakes && input.sessionID ? yield* OpencodeWatches.rootSession(ctx, Session.ID.make(input.sessionID)) : undefined
+        wakes && input.sessionID ? Session.ID.make(input.sessionID) : undefined
       const missing = new Set(prepared.missing)
       // Files with the same bytes upload once.
       yield* Effect.forEach(

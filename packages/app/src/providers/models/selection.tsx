@@ -327,7 +327,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
 
     const list = createMemo(() =>
       normalizeAgentList(data.zone.agent.list(sdk().ref) ?? []).filter(
-        (item) => item.mode !== "subagent" && !item.hidden,
+        (item) => !item.hidden,
       ),
     )
 

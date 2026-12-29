@@ -116,16 +116,3 @@ export function visibleTimelineMessages(
     ...visible.filter((message) => inputs.has(message.id)),
   ]
 }
-
-export function timelineChildTitle(input: {
-  parentID?: string
-  taskDescription?: string
-  title?: string
-  fallback: string
-}) {
-  if (!input.parentID) return input.title ?? ""
-
-  if (input.taskDescription) return input.taskDescription
-
-  return input.title?.replace(/\s+\(@[^)]+ subagent\)$/, "") || input.fallback
-}

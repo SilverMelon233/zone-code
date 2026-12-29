@@ -104,7 +104,7 @@ takes a plain `async` `execute(input, context)`; a throw or rejection goes back 
 `context.signal` aborts when the loop or `ToolRuntime.dispatch` is interrupted, which ends the loop with the abort
 rather than an error result.
 `input` is an Effect Schema or a [Standard Schema](https://standardschema.dev) (Zod, Valibot, ArkType, ...) that
-validates and types the arguments, or a raw JSON Schema object, such as an MCP tool's, whose arguments arrive as
+validates and types the arguments, or a raw JSON Schema object whose arguments arrive as
 `unknown`. An optional `output` describes the result: an Effect Schema or Standard Schema next to a typed `input`,
 which also validates it, or a JSON Schema next to a raw one. A result that doesn't match `output` is a bug in the tool,
 not something the model can fix, so it fails the loop with an `AIError` instead of going back to the model. `tool` from `@zonecode/ai/effect` takes the same options
@@ -155,7 +155,7 @@ const rate = tool({
   input: toStandardJsonSchema(v.object({ from: v.string(), to: v.string() })),
   execute: async () => 0.9,
 })
-// A raw JSON Schema, such as an MCP tool's: arguments arrive as `unknown`.
+// A raw JSON Schema: arguments arrive as `unknown`.
 const holidays = tool({
   name: "holidays",
   description: "List public holidays for a country.",

@@ -130,7 +130,6 @@ export function NavigationLayoutDialog(props: { layout: RowLayout; onSave: (layo
       directory: "/zonecode",
       worktree: "worktree" in sample ? sample.worktree : undefined,
       branch: sample.branch,
-      parentID: undefined,
       created: now - sample.minutes * 60_000,
       activity: now - sample.minutes * 60_000,
       archived: false,
@@ -146,14 +145,12 @@ export function NavigationLayoutDialog(props: { layout: RowLayout; onSave: (layo
       session,
       status: sample.status,
       request: sample.status === "approval" ? { key: session.key, kind: "approval", since: now } : undefined,
-      depth: 0,
       pinned: !!sample.pinned,
       open: false,
       selected: false,
       group: undefined,
       surfaced: false,
       archived: false,
-      runningChildren: "running" in sample ? sample.running : 0,
     }
   })
 

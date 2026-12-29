@@ -168,10 +168,10 @@ test("a layout key is open while a shell tab shows or routes its session on the 
 
   const tabs = [
     { type: "session" as const, server: local, sessionId: "ses_shown" },
-    { type: "session" as const, server: local, sessionId: "ses_parent", routeSessionId: "ses_child" },
+    { type: "session" as const, server: local, sessionId: "ses_parent" },
     { type: "draft" as const, draftID: "draft", server: local, zone: "project", directory: "/project" },
   ]
 
-  expect(["ses_shown", "ses_parent", "ses_child", "ses_closed", undefined].map((session) => sessionKeyOpen(key(local, session), tabs, scope))).toEqual([true, true, true, false, false])
+  expect(["ses_shown", "ses_parent", "ses_child", "ses_closed", undefined].map((session) => sessionKeyOpen(key(local, session), tabs, scope))).toEqual([true, true, false, false, false])
   expect(sessionKeyOpen(key(remote, "ses_shown"), tabs, scope)).toBe(false)
 })

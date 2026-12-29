@@ -49,7 +49,7 @@ import {
   SessionCompactionMessage,
   SessionCompactionQueued,
 } from "../message/message-content"
-import { taskAgentName, ToolRegistry, type ContextGroupPart } from "../tools/tool-renderer"
+import { ToolRegistry, type ContextGroupPart } from "../tools/tool-renderer"
 import { GenericTool } from "../components/basic-tool"
 import { SessionRetry } from "../components/session-retry"
 import { SessionError } from "../components/session-error"
@@ -677,15 +677,8 @@ export function createSessionTimelineRowRenderer(input: {
       return { label: i18n.t("ui.sessionTimeline.notice.restart") }
     const source = message.metadata?.source
 
-    if (source === "subagent" || source === "shell") {
-      const agent = message.metadata?.agent
-
-      const actor =
-        source === "shell"
-          ? i18n.t("ui.tool.shell")
-          : ((Predicate.isString(agent) ? taskAgentName(agent, data.store.agent) : undefined) ??
-            i18n.t("ui.tool.agent.default"))
-
+    if (source === "shell") {
+      const actor = i18n.t("ui.tool.shell")
       const state = message.metadata?.state
       const outcome: Outcome = state === "error" || state === "cancelled" ? state : "completed"
 
@@ -794,21 +787,6 @@ export function createSessionTimelineRowRenderer(input: {
       return value ? notice(value) : undefined
     })
 
-    const childID = createMemo(() => {
-      const value = message()
-
-      if (value?.type !== "synthetic" || value.metadata?.source !== "subagent") return
-      const id = value.metadata.childID
-
-      if (Predicate.isString(id) && id) return id
-    })
-
-    const href = createMemo(() => {
-      const id = childID()
-
-      if (id) return data.sessionHref?.(id)
-    })
-
     // A finished background shell jumps to its call, as its activity pill does.
     const shellID = createMemo(() => {
       const value = message()
@@ -819,19 +797,16 @@ export function createSessionTimelineRowRenderer(input: {
       if (Predicate.isString(id) && id) return id
     })
 
-    const clickable = createMemo(() => !!shellID() || !!(childID() && (data.navigateToSession || href())))
+    const clickable = createMemo(() => !!shellID())
 
     const open = () => {
       const shell = shellID()
 
       if (shell) return void input.revealPart?.(shell)
-      const id = childID()
-
-      if (id) data.navigateToSession?.(id)
     }
 
     const navigate = (event: MouseEvent) => {
-      if (!shellID() && (!childID() || !data.navigateToSession)) return
+      if (!shellID()) return
 
       if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       event.preventDefault()
@@ -839,7 +814,7 @@ export function createSessionTimelineRowRenderer(input: {
     }
 
     const navigateKey = (event: KeyboardEvent) => {
-      if (!clickable() || href()) return
+      if (!clickable()) return
 
       if (event.key !== "Enter" && event.key !== " ") return
       event.preventDefault()
@@ -869,14 +844,13 @@ export function createSessionTimelineRowRenderer(input: {
                       when={content().items?.length}
                       fallback={
                         <Dynamic
-                          component={href() ? "a" : "div"}
+                          component="div"
                           data-slot="session-timeline-notice"
                           data-outcome={content().outcome}
                           class={`block w-full truncate ${props.grouped ? "py-1" : message()?.type === "synthetic" ? "pt-4" : "pt-3 pb-1"} text-13-regular leading-text-compact text-v2-text-text-faint ${inset()}`}
                           classList={{ "cursor-pointer hover:text-v2-text-text-base": clickable() }}
-                          href={href()}
-                          role={clickable() && !href() ? (shellID() ? "button" : "link") : undefined}
-                          tabIndex={clickable() && !href() ? 0 : undefined}
+                          role={clickable() ? "button" : undefined}
+                          tabIndex={clickable() ? 0 : undefined}
                           onClick={navigate}
                           onKeyDown={navigateKey}
                         >

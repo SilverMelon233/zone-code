@@ -126,110 +126,6 @@
   letter-spacing: -0.04px;
 }
 
-.mcp-dialog [data-slot="search-list-row"] {
-  gap: 16px;
-}
-
-.mcp-dialog-lead {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  align-items: center;
-  gap: 6px;
-}
-
-.mcp-dialog-status {
-  display: flex;
-  width: 16px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-}
-
-.mcp-dialog-name {
-  color: var(--v2-text-text-base);
-  font-size: 13px;
-  font-weight: 440;
-  line-height: var(--line-height-compact);
-  letter-spacing: -0.04px;
-}
-
-.mcp-dialog [data-status="disabled"] .mcp-dialog-name {
-  color: var(--v2-text-text-muted);
-}
-
-/* The session MCP list's status dot: filled while on, a ring when disabled. */
-.mcp-status-dot {
-  width: 6px;
-  height: 6px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: currentColor;
-  color: var(--v2-icon-icon-faint);
-}
-
-.mcp-status-dot[data-status="connected"] {
-  color: var(--icon-success-base);
-}
-
-.mcp-status-dot[data-status="failed"] {
-  color: var(--icon-critical-base);
-}
-
-.mcp-status-dot[data-status="needs_auth"] {
-  color: var(--icon-warning-base);
-}
-
-.mcp-status-dot[data-status="disabled"] {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px currentColor;
-}
-
-.mcp-status-dot[data-status="pending"] {
-  animation: mcp-dialog-pulse 1s ease-in-out infinite;
-}
-
-@keyframes mcp-dialog-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-
-.mcp-trailing {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  white-space: nowrap;
-}
-
-.mcp-error-heading {
-  display: grid;
-  min-width: 0;
-  flex: 1;
-  grid-template-columns: 20px minmax(0, 1fr);
-  gap: 4px 8px;
-}
-
-[data-component="dialog-v2"]
-  [data-slot="dialog-container"]
-  .mcp-dialog[data-slot="dialog-content"]
-  .mcp-error-heading
-  > [data-slot="dialog-title-group"] {
-  display: contents;
-}
-
-.mcp-error-heading [data-slot="dialog-title"] {
-  grid-column: 2;
-  grid-row: 1;
-}
-
-.mcp-error-heading [data-slot="dialog-description"] {
-  grid-column: 1 / -1;
-  grid-row: 2;
-}
-
 .fork-dialog [data-slot="search-list-search"] {
   [data-slot="text-input-v2-value"] {
     gap: 8px;
@@ -293,14 +189,6 @@
   font-size: 11px;
   letter-spacing: 0.05px;
   font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 639px), (hover: none) {
-  .mcp-dialog [data-slot="search-list-row"] {
-    height: auto;
-    min-height: 44px;
-    padding-block: 8px;
-  }
 }
 
 /* A list dialog with a compact header and a bare search, as in the integration and manage models dialogs. */

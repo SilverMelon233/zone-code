@@ -20,8 +20,6 @@ const day = 24 * 60 * 60 * 1000
 
 const LOCAL = ServerConnection.Key.make("local")
 
-const REMOTE = ServerConnection.Key.make("remote")
-
 const key = (id: string, server = LOCAL) => navigationKey(server, id)
 
 const session = (id: string, patch: Partial<NavSession> = {}): NavSession => ({
@@ -33,7 +31,6 @@ const session = (id: string, patch: Partial<NavSession> = {}): NavSession => ({
   zone: "app",
   directory: "/repo/app",
   worktree: undefined,
-  parentID: undefined,
   created: NOW - 60 * day,
   activity: NOW - 40 * day,
   archived: false,
@@ -63,8 +60,8 @@ describe("autoArchiveCandidates", () => {
     expect(autoArchiveCandidates([session("edge", { activity: NOW - 7 * day })], week, NOW, NONE)).toEqual([])
   })
 
-  test("skips archived sessions and never takes a subagent itself", () => {
-    const sessions = [session("archived", { archived: true }), session("child", { parentID: "archived" })]
+  test("skips archived sessions", () => {
+    const sessions = [session("archived", { archived: true })]
 
     expect(autoArchiveCandidates(sessions, week, NOW, NONE)).toEqual([])
   })
@@ -81,49 +78,16 @@ describe("autoArchiveCandidates", () => {
     expect(autoArchiveCandidates(sessions, week, NOW, NONE)).toEqual([key("failed"), key("unread")])
   })
 
-  test("keeps roots whose descendants need you, run or were active lately", () => {
-    const sessions = [
-      session("asks"),
-      session("asks-child", { parentID: "asks" }),
-      session("asks-grandchild", { parentID: "asks-child", status: "question" }),
-      session("runs"),
-      session("runs-child", { parentID: "runs", status: "working" }),
-      session("busy"),
-      session("busy-child", { parentID: "busy", activity: NOW - day }),
-      session("quiet"),
-      session("quiet-child", { parentID: "quiet" }),
-    ]
-
-    expect(autoArchiveCandidates(sessions, week, NOW, NONE)).toEqual([key("quiet")])
-  })
-
-  test("matches parents on the same server only", () => {
-    const sessions = [session("a"), session("child", { server: REMOTE, parentID: "a", status: "working" })]
-
-    expect(autoArchiveCandidates(sessions, week, NOW, NONE)).toEqual([key("a")])
-  })
-
-  test("keeps pinned, open and selected sessions and families", () => {
-    const sessions = [
-      session("pinned"),
-      session("open"),
-      session("selected"),
-      session("parent"),
-      session("child", { parentID: "parent" }),
-      session("free"),
-    ]
+  test("keeps pinned, open and selected sessions", () => {
+    const sessions = [session("pinned"), session("open"), session("selected"), session("free")]
 
     const keep: ArchiveKeep = {
       pins: [key("pinned")],
       open: [key("open"), draftKey("d")],
-      selected: key("child"),
+      selected: key("selected"),
     }
 
-    expect(autoArchiveCandidates(sessions, week, NOW, keep)).toEqual([key("selected"), key("free")])
-    expect(autoArchiveCandidates(sessions, week, NOW, { ...keep, selected: key("selected") })).toEqual([
-      key("parent"),
-      key("free"),
-    ])
+    expect(autoArchiveCandidates(sessions, week, NOW, keep)).toEqual([key("free")])
   })
 })
 
@@ -165,21 +129,6 @@ describe("nextAfterRemoval", () => {
     expect(nextAfterRemoval(view(sessions), key("missing"))).toBeUndefined()
   })
 
-  test("skips the subagents nested under the removed row", () => {
-    const nested = view(
-      [
-        ...sessions,
-        session("a-child", { parentID: "a", status: "working", activity: NOW - 1500 }),
-        session("a-grandchild", { parentID: "a-child", status: "working", activity: NOW - 1600 }),
-      ],
-      { subagents: true },
-    )
-
-    expect(nested.order).toEqual([key("a"), key("a-child"), key("a-grandchild"), key("b"), key("c")])
-    expect(nextAfterRemoval(nested, key("a"))).toBe(key("b"))
-    expect(nextAfterRemoval(nested, key("a-child"))).toBe(key("b"))
-    expect(nextAfterRemoval(nested, key("a-grandchild"))).toBe(key("b"))
-  })
 })
 
 describe("transitionAutoArchive", () => {
@@ -198,7 +147,6 @@ describe("navigationArchive", () => {
     session("a", { activity: NOW - 1000 }),
     session("b", { activity: NOW - 2000 }),
     session("c", { activity: NOW - 3000, archived: true }),
-    session("b-child", { parentID: "b", activity: NOW - 2500 }),
   ]
 
   const setup = (input: { selected?: RowKey; ok?: boolean } = {}) => {
@@ -258,13 +206,6 @@ describe("navigationArchive", () => {
     expect(run.announced).toEqual([])
   })
 
-  test("subagents do not archive", async () => {
-    const run = setup()
-
-    expect(await run.controller.archiveSession(key("b-child"))).toBe(false)
-    expect(run.log).toEqual([])
-  })
-
   test("restore unarchives an archived session and shows it again", async () => {
     const run = setup()
 
@@ -289,7 +230,7 @@ describe("navigationArchive", () => {
   })
 
   test("hiding the selected row hides it until reply and selects the next one", () => {
-    const run = setup({ selected: key("b-child") })
+    const run = setup({ selected: key("b") })
 
     expect(run.controller.hideSession(key("b"))).toBe(true)
     expect(run.log).toEqual(["hide local/b"])

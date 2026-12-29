@@ -14,11 +14,10 @@ it.live("Effect plugins list sessions with the same pages as Core", () =>
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
     const context = yield* PluginHost.make(plugins, "test")
-    const parent = yield* context.session.create({ zone: "workspace", title: "match parent" })
-    yield* sessions.create({ parentID: parent.id, title: "match child" })
+    yield* context.session.create({ zone: "workspace", title: "match parent" })
     yield* context.session.create({ zone: "workspace", title: "match root" })
     yield* context.session.create({ zone: "workspace", title: "different" })
-    const filter = { directory: context.location.directory, parentID: null, search: "match", limit: 1 }
+    const filter = { directory: context.location.directory, search: "match", limit: 1 }
 
     const first = yield* context.session.list(filter)
     expect(first).toEqual(yield* sessions.list(filter))
@@ -33,15 +32,14 @@ it.live("Promise plugins list sessions and follow cursors", () =>
     const plugins = yield* Plugin.Service
     const sessions = yield* Session.Service
     const context = yield* PluginHost.make(plugins, "test")
-    const parent = yield* context.session.create({ zone: "workspace", title: "match parent" })
-    yield* sessions.create({ parentID: parent.id, title: "match child" })
+    yield* context.session.create({ zone: "workspace", title: "match parent" })
     yield* context.session.create({ zone: "workspace", title: "match root" })
-    const roots = (yield* sessions.list({ parentID: null, search: "match" })).data.map((session) => session.id)
+    const roots = (yield* sessions.list({ search: "match" })).data.map((session) => session.id)
 
     yield* PluginPromise.fromPromise({
       id: "test.session-list",
       async setup(ctx) {
-        const first = await ctx.session.list({ parentID: null, search: "match", limit: 1 })
+        const first = await ctx.session.list({ search: "match", limit: 1 })
         expect(first.cursor.next).toBeDefined()
         const second = await ctx.session.list({ cursor: first.cursor.next ?? undefined, limit: 1 })
         expect([...first.data, ...second.data].map((session) => session.id)).toEqual(roots)

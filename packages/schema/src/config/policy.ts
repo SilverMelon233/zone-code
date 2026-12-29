@@ -16,7 +16,7 @@ export type Effect = typeof Effect.Type
  *   other machines and the remote access tunnel.
  * - `integration.connect`: resource is an integration ID; controls which integrations can be listed and connected.
  * - `integration.use`: resource is `<integration>#<account>`, or the bare integration ID when the providers, models,
- *   web search, MCP servers, or config an integration supplies come from no account (env keys, local config, the
+ *   web search, or config an integration supplies come from no account (env keys, local config, the
  *   signed-out free tier).
  * - `plugin.use`: resource is a plugin target.
  * - `websearch.use`: resource is a web search provider ID, such as `zonecode` or `exa`.
@@ -40,7 +40,7 @@ const Statement = Schema.Struct({
   effect: Effect,
 })
 
-// Before `mcp.use` and `plugin.use` existed, `integration.use` covered them with a resource prefix.
+// Before `plugin.use` existed, `integration.use` covered it with a resource prefix.
 // Every policy source decodes through this schema, so this is the only place that knows the legacy form. Only prefixed
 // resources convert: a bare `integration.use` `*` keeps its action and now covers providers and accounts.
 const legacy = new Map<string, Action>([

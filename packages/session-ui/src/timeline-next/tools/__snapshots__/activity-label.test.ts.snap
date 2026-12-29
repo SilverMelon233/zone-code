@@ -13,7 +13,7 @@ exports[`group labels the New timeline names a group by what it did 1`] = `
   "still running": "Ran 1 command · 1 read",
   "thoughts": "Used 1 Thought",
   "thoughts and tools": "Explored 1 file",
-  "v1 tool names": "Edited z.ts · 1 command",
+  "v1 tool names": "Edited z.ts · 1 command, task",
 }
 `;
 

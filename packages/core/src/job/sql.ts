@@ -10,7 +10,6 @@ export const JobTable = sqliteTable(
     notification_id: text().$type<SessionMessage.ID>().primaryKey(),
     id: text().notNull(),
     session_id: text().$type<SessionSchema.ID>().notNull(),
-    child_session_id: text().$type<SessionSchema.ID>(),
     kind: text().notNull(),
     title: text(),
     status: text().$type<Job.Status>().notNull(),
@@ -21,7 +20,6 @@ export const JobTable = sqliteTable(
   },
   (table) => [
     index("job_session_idx").on(table.session_id),
-    index("job_child_session_idx").on(table.child_session_id),
     index("job_id_idx").on(table.id),
   ],
 )

@@ -15,7 +15,7 @@ import { ErrorCard } from "./error-card"
 import { GlobTool, GrepTool, ListTool, WebFetchTool, WebSearchTool } from "./explore"
 import { PatchTool } from "./patch"
 import { ShellTool } from "./shell"
-import { splitToolNamespace, McpTool } from "./mcp-tools"
+
 
 /** The tools the New timeline draws its own way. Every other tool draws as it does in the current timeline. */
 const tools = new Map<string, Component<ToolProps>>([
@@ -39,7 +39,7 @@ export function ToolDisplay(
     stopped?: boolean
     /** Images the call returned. A group of calls shows its calls' images itself. */
     images?: readonly ToolImage[]
-    /** Drawn inside a group, which shows the call's MCP App itself. */
+    /** Drawn inside a group. */
     grouped?: boolean
   },
 ) {
@@ -58,7 +58,6 @@ export function ToolDisplay(
   const render = createMemo(
     () =>
       tools.get(toolProps.tool) ??
-      (splitToolNamespace(toolProps.tool) ? McpTool : undefined) ??
       ToolRegistry.render(toolProps.tool) ??
       GenericTool,
   )

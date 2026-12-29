@@ -396,7 +396,7 @@ const layer = Layer.effect(
         const recent = yield* db
           .select({ model: SessionTable.model })
           .from(SessionTable)
-          .where(and(isNull(SessionTable.parent_id), isNull(SessionTable.time_archived), isNotNull(SessionTable.model)))
+          .where(and(isNull(SessionTable.time_archived), isNotNull(SessionTable.model)))
           .orderBy(desc(SessionTable.time_updated))
           .limit(1)
           .get()

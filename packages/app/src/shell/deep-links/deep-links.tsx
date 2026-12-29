@@ -99,7 +99,7 @@ export function useDeepLinks() {
   }
 
   // The app's own server first, then the others, all asked at once; the first in that list that has the session
-  // opens it, and a subagent's session opens under its root session's tab. A lookup that finds nothing, or runs
+  // opens it. A lookup that finds nothing, or runs
   // out of time, says so.
   const openSession = async (own: ServerConnection.Key, sessionID: string, signal: AbortSignal) => {
     const others = untrack(() => servers.list)
@@ -138,13 +138,10 @@ export function useDeepLinks() {
       return
     }
 
-    const child = result.rootID !== sessionID
-    const route = child ? { routeSessionId: sessionID, routeParentId: result.session.parentID } : {}
-    const tab = tabs.addSessionTab({ server: result.server, sessionId: result.rootID, ...route })
+    const tab = tabs.addSessionTab({ server: result.server, sessionId: sessionID })
 
     if (tab.type !== "session") return
-    tabs.rememberSessionRoute(tab, sessionID, result.session.parentID)
-    tabs.select({ ...tab, ...route })
+    tabs.select(tab)
   }
 
   createEffect(() => {

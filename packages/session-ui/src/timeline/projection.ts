@@ -781,7 +781,7 @@ function shellFailed(message: SessionMessageShell) {
   )
 }
 
-// A row under a report (a synthetic notice, such as a subagent or a background script finishing) stands one step below
+// A row under a report (a synthetic notice, such as a background script finishing) stands one step below
 // it, as under another row of activity. Dividers and other notices keep their own room. This holds wherever the report
 // sits (inside a turn, or above the first turn of a page that starts mid-turn), so the row keeps its gap when older
 // history loads above the report.
@@ -1120,7 +1120,7 @@ function toolGroupType(
     !hasContextGroup &&
     (content.state.status !== "completed" ||
       ("metadata" in content.state && content.state.metadata?.status === "running")) &&
-    (content.name === "shell" || content.name === "subagent")
+    content.name === "shell"
   )
     return undefined
 

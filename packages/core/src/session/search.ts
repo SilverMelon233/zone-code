@@ -72,7 +72,6 @@ const SessionSummary = Schema.Struct({
   directory: Schema.String,
   created: Schema.String,
   updated: Schema.String,
-  parentID: Session.ID.pipe(optional),
 })
 type SessionSummary = typeof SessionSummary.Type
 
@@ -583,7 +582,6 @@ function toSummary(row: typeof SessionTable.$inferSelect): SessionSummary {
     directory: string
     created: string
     updated: string
-    parentID?: Session.ID
   } = {
     sessionID: row.id,
     title: row.title || "(untitled)",
@@ -591,7 +589,6 @@ function toSummary(row: typeof SessionTable.$inferSelect): SessionSummary {
     created: formatTime(row.time_created),
     updated: formatTime(row.time_updated),
   }
-  if (row.parent_id !== null) summary.parentID = row.parent_id
   return summary
 }
 

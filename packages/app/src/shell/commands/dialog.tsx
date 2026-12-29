@@ -232,7 +232,6 @@ function PaletteSessionRow(props: {
   const status = useSessionTabAvatarState(
     () => props.server,
     () => props.sessionID,
-    () => true,
   )
 
   return (

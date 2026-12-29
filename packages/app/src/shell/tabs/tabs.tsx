@@ -82,7 +82,7 @@ export type TabRegionSize = "sessionWidth" | "bottomHeight" | "splitRatio"
 export const draftHref = (draftID: string) => `/new-session?draftId=${encodeURIComponent(draftID)}`
 
 export const tabHref = (tab: Tab) =>
-  tab.type === "draft" ? draftHref(tab.draftID) : sessionHref(tab.server, tab.routeSessionId ?? tab.sessionId)
+  tab.type === "draft" ? draftHref(tab.draftID) : sessionHref(tab.server, tab.sessionId)
 
 export const tabKey = (tab: Tab) =>
   tab.type === "draft" ? `draft:${tab.draftID}` : `${tab.server}\n${sessionHref(tab.server, tab.sessionId)}`
@@ -96,7 +96,7 @@ export function findSessionTab(tabs: Tab[], server: ServerConnection.Key, sessio
     (tab) =>
       tab.type === "session" &&
       tab.server === server &&
-      (tab.sessionId === sessionID || tab.routeSessionId === sessionID),
+      tab.sessionId === sessionID,
   )
 }
 
@@ -447,7 +447,7 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
         !!current &&
         route.type === "session" &&
         current.server === route.server &&
-        (current.sessionId === route.sessionId || current.routeSessionId === route.sessionId)
+        current.sessionId === route.sessionId
       )
     }
 
@@ -793,7 +793,7 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
 
         if (
           current?.server === input.server &&
-          (current.sessionId === input.sessionId || current.routeSessionId === input.sessionId)
+          current.sessionId === input.sessionId
         )
           actions.closePreview()
         updateClosed((stack) => removeClosedTabs(stack, input.server, [input.sessionId]))
@@ -803,7 +803,7 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
           (tab) =>
             tab.type === "session" &&
             tab.server === input.server &&
-            (tab.sessionId === input.sessionId || tab.routeSessionId === input.sessionId),
+            tab.sessionId === input.sessionId,
         )
 
         if (index !== -1) {
@@ -937,24 +937,6 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
         const key = tabKey(tab)
 
         if (recentKey() !== key) setRecentKey(key)
-      },
-      rememberSessionRoute(tab: SessionTab, sessionId: string, parentId?: string) {
-        const index = store.findIndex((item) => tabKey(item) === tabKey(tab))
-
-        if (index === -1) {
-          if (preview.current() === tab) preview.setRoute(sessionId, parentId)
-
-          return
-        }
-
-        setStore(
-          index,
-          produce((item) => {
-            if (item.type !== "session") return
-            item.routeSessionId = sessionId === item.sessionId ? undefined : sessionId
-            item.routeParentId = sessionId === item.sessionId ? undefined : parentId
-          }),
-        )
       },
       toggleHome(input: { home: boolean; current?: Tab }) {
         if (input.home) {

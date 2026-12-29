@@ -292,7 +292,7 @@ function finishLoading(
  * reach the rows through the live store, so the order stays put until the next reconnect refresh.
  */
 export function recentReloadsOn(event: ZoneCodeEvent) {
-  return event.type === "session.created" && !event.data.parentID
+  return event.type === "session.created"
 }
 
 /** One server's page lifecycle. I/O lives in the driver; this only says what to fetch and what the rows become. */
@@ -398,7 +398,7 @@ export function mergeRecentSessions(
   }
 
   const sessions = apply(
-    [...rows.values()].filter((info) => !info.parentID && info.time.archived === undefined),
+    [...rows.values()].filter((info) => info.time.archived === undefined),
   ).filter((info) => info.time.archived === undefined)
 
   return sortRecentSessions(sessions.map((session) => ({ key: recentSessionKey(server, session.id), server, session })))

@@ -26,7 +26,7 @@ import type { FileAttachment, Prompt } from "@zonecode/schema/prompt"
 /** Escapes closing checkpoint tags, in any case or spacing, so stored text cannot end the checkpoint's wrappers early. */
 const escapeCheckpoint = (text: string) =>
   text.replace(
-    /<\/(conversation-checkpoint|summary|recent-context|subagents|background-work)(?=[\s/>])([^>]*)>/gi,
+    /<\/(conversation-checkpoint|summary|recent-context|background-work)(?=[\s/>])([^>]*)>/gi,
     "&lt;/$1$2&gt;",
   )
 

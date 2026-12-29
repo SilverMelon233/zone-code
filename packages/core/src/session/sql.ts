@@ -39,7 +39,6 @@ export const SessionTable = sqliteTable(
   {
     id: text().$type<SessionSchema.ID>().primaryKey(),
     workspace_id: text().$type<Workspace.ID>(),
-    parent_id: text().$type<SessionSchema.ID>(),
     fork_session_id: text().$type<SessionSchema.ID>(),
     fork_boundary: text({ mode: "json" }).$type<Session.ForkBoundary>(),
     /** Chain tip: messages reachable by following prev_id from here belong to this session. */
@@ -83,7 +82,6 @@ export const SessionTable = sqliteTable(
   },
   (table) => [
     index("session_v2_workspace_idx").on(table.workspace_id),
-    index("session_v2_parent_time_updated_idx").on(table.parent_id, table.time_updated),
     index("session_v2_time_suspended_idx")
       .on(table.time_suspended)
       .where(sql`${table.time_suspended} is not null`),

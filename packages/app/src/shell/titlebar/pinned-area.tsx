@@ -137,7 +137,6 @@ export const { use: usePins, provider: PinsProvider } = createSimpleContext({
       const info = session(ref)
 
       const value = sessionStatus(ctx, ref.sessionId, {
-        root: true,
         autoApprove: settings.permissions.autoApproves(projectSettingsKey(ctx.sdk.scope, info?.zone.zone)),
         snapshot: info,
       })
@@ -535,7 +534,6 @@ export function PinnedSession(props: { pin: PinRef; orientation: Orientation; gr
   const status = useSessionTabAvatarState(
     server,
     () => props.pin.sessionId,
-    () => true,
     session,
   )
 
@@ -564,7 +562,7 @@ export function PinnedSession(props: { pin: PinRef; orientation: Orientation; gr
         {language.t("common.rename")}
       </Menu.Item>
       <Menu.Item
-        disabled={!session() || !!session()?.parentID || titleRegenerator.regenerating(exportTarget())}
+        disabled={!session() || titleRegenerator.regenerating(exportTarget())}
         onSelect={() => titleRegenerator.regenerate({ ...exportTarget(), previousTitle: session()?.title })}
       >
         {language.t("common.regenerateTitle")}

@@ -48,23 +48,17 @@ describe("tab migration", () => {
     expect(decodeTabs(stored)).toEqual(expected)
   })
 
-  test("preserves the active child route and drops an invalid one", () => {
+  test("drops removed child-route fields", () => {
     expect(decodeTabs([{ ...sessionTab("root"), routeSessionId: "child", routeParentId: "parent" }])).toEqual([
-      { ...sessionTab("root"), routeSessionId: "child", routeParentId: "parent" },
+      sessionTab("root"),
     ])
     expect(decodeTabs([{ ...sessionTab("parent"), routeSessionId: 1 }])).toEqual([sessionTab("parent")])
-    expect(decodeTabs([{ ...sessionTab("parent"), routeSessionId: "child", routeParentId: 1 }])).toEqual([
-      { ...sessionTab("parent"), routeSessionId: "child" },
-    ])
   })
 
   test("encodes only canonical tabs and preserves drafts", () => {
     const draft: Tab = { type: "draft", server, draftID: "draft", zone: "project", directory: "/project", branch: "main" }
 
-    const tabs = decodeTabs([
-      { ...sessionTab("root"), routeSessionId: "root", routeParentId: "stale", legacy: true },
-      draft,
-    ])
+    const tabs = decodeTabs([{ ...sessionTab("root"), legacy: true }, draft])
 
     expect(tabs).toEqual([sessionTab("root"), draft])
     expect(Schema.encodeSync(TabStorage.Tabs)(tabs)).toEqual(tabs)
@@ -103,33 +97,29 @@ describe("tab migration", () => {
   })
 })
 
-test("session tab identity stays rooted while its href follows the child route", () => {
-  const parent = sessionTab("parent")
-  const child = { ...parent, routeSessionId: "child" }
+test("session tab identity and href follow its session", () => {
+  const tab = sessionTab("session")
 
-  expect(tabKey(child)).toBe(tabKey(parent))
-  expect(tabHref(child)).toContain("/session/child")
+  expect(tabKey(tab)).toBe(`${server}\n${tabHref(tab)}`)
+  expect(tabHref(tab)).toContain("/session/session")
 })
 
-test("finds open root and routed session tabs", () => {
-  const tab = { ...sessionTab("root"), routeSessionId: "child" }
+test("finds open session tabs", () => {
+  const tab = sessionTab("root")
   const tabs = [tab]
 
   expect(findSessionTab(tabs, server, "root")).toBe(tab)
-  expect(findSessionTab(tabs, server, "child")).toBe(tab)
   expect(findSessionTab(tabs, server, "closed")).toBeUndefined()
   expect(sessionIDHasOpenTab(tabs, server, "root")).toBe(true)
-  expect(sessionIDHasOpenTab(tabs, server, "child")).toBe(true)
   expect(sessionIDHasOpenTab(tabs, server, "closed")).toBe(false)
   expect(sessionIDHasOpenTab(tabs, ServerConnection.Key.make("other"), "root")).toBe(false)
 })
 
-test("a tab owns the route that shows it, including its child session, whichever tab was remembered", () => {
-  const tab = { ...sessionTab("root"), routeSessionId: "child" }
+test("a tab owns the route that shows it", () => {
+  const tab = sessionTab("root")
   const draft: Tab = { type: "draft", draftID: "draft", server, zone: "project", directory: "/project" }
 
   expect(tabMatchesRoute(tab, { type: "session", server, sessionId: "root" })).toBe(true)
-  expect(tabMatchesRoute(tab, { type: "session", server, sessionId: "child" })).toBe(true)
   expect(tabMatchesRoute(tab, { type: "session", server, sessionId: "other" })).toBe(false)
   expect(tabMatchesRoute(tab, { type: "session", server: ServerConnection.Key.make("other"), sessionId: "root" })).toBe(
     false,

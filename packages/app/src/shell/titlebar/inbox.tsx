@@ -933,7 +933,7 @@ export function InboxSessionMenuItems(props: {
         {language.t("common.rename")}
       </Menu.Item>
       <Menu.Item
-        disabled={!!props.session.parentID || titleRegenerator.regenerating(target())}
+        disabled={titleRegenerator.regenerating(target())}
         onSelect={() => titleRegenerator.regenerate({ ...target(), previousTitle: props.session.title })}
       >
         {language.t("common.regenerateTitle")}

@@ -19,5 +19,5 @@ export function mergeRootSessionIndex(indexed: readonly SessionInfo[], known: re
     rows.set(info.id, passive ? { ...info, time: { ...info.time, updated } } : info)
   }
 
-  return [...rows.values()].filter((info) => !info.parentID)
+  return [...rows.values()]
 }

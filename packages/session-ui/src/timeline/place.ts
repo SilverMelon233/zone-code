@@ -20,7 +20,7 @@ export type PlaceFactOf = (tool: Tool) => PlaceFact
 export type TimelineKind = "current" | "next"
 
 /** The group a fact folds into, or `part` where it stands on its own row. */
-export type PlaceGroup = "part" | "context" | "read" | "file" | "events" | "subagent"
+export type PlaceGroup = "part" | "context" | "read" | "file" | "events"
 
 export type Place = {
   category?: keyof TimelineDetail
@@ -43,8 +43,6 @@ export function categoryOf(fact: Fact | Placeable): keyof TimelineDetail | undef
   if (fact.name === "shell") return "shell"
 
   if (fact.mode === "edit") return "edit"
-
-  if (fact.name === "subagent") return "subagents"
 
   return "tools"
 }
@@ -158,9 +156,7 @@ function placeFact(fact: Placeable, detail: TimelineDetail, timeline: TimelineKi
     ((fact.name === "question" ? settled : setting !== "hidden"))
 
   const group: PlaceGroup =
-    category === "subagents"
-      ? "subagent"
-      : fact.background
+    fact.background
         ? setting === "grouped" && !fact.failed
           ? "context"
           : "events"
@@ -194,7 +190,7 @@ export function diffOpens(detail: TimelineDetail) {
 
 /** Whether the setting hides all of the agent's activity, as Messages only does. */
 export function hidesActivity(detail: TimelineDetail) {
-  return (["shell", "edit", "thinking", "subagents", "tools"] as const).every(
+  return (["shell", "edit", "thinking", "tools"] as const).every(
     (category) => detail[category].placement === "hidden",
   )
 }
@@ -213,15 +209,11 @@ export function placeNotice(
   const source = message.type === "synthetic" ? message.metadata?.source : undefined
 
   const placement =
-    source === "subagent"
-      ? detail.subagents.placement
-      : source === "shell" && timeline === "next"
-        ? detail.shell.placement
-        : detail.notices.placement
+    source === "shell" && timeline === "next" ? detail.shell.placement : detail.notices.placement
 
   if (placement === "hidden") return timelineNoticeRequired(message) ? "separate" : "hidden"
 
-  return source === "subagent" || source === "shell" ? "separate" : placement
+  return source === "shell" ? "separate" : placement
 }
 
 /** What the user did and what changed the session: a goal, a switch of agent, model or place, and a compaction. */

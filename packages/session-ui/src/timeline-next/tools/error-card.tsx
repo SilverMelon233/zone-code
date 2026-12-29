@@ -117,7 +117,7 @@ export function ErrorCard(props: ErrorCardProps) {
                       >
                         <a
                           data-slot="basic-tool-tool-subtitle"
-                          class="clickable subagent-link"
+                          class="clickable tool-link"
                           href={split.href!}
                           onClick={(event) => {
                             event.stopPropagation()

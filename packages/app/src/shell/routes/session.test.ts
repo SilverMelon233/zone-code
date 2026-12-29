@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { ServerConnection } from "@/runtime/server/registry"
-import { requireServerKey, rootSession, sessionHref } from "./session"
+import { requireServerKey, sessionHref } from "./session"
 
 describe("session routes", () => {
   test("builds and decodes a server-keyed session route", () => {
@@ -13,34 +13,5 @@ describe("session routes", () => {
 
   test("rejects malformed server keys", () => {
     expect(() => requireServerKey("not-base64")).toThrow("Invalid server route")
-  })
-
-  test("resolves the root session", async () => {
-    const sessions: Record<string, { id: string; parentID?: string }> = {
-      child: { id: "child", parentID: "parent" },
-      parent: { id: "parent", parentID: "root" },
-      root: { id: "root" },
-    }
-
-    expect(
-      await rootSession(sessions.child, async (id) => {
-        const session = sessions[id]
-
-        if (!session) throw new Error(`Missing session: ${id}`)
-
-        return session
-      }),
-    ).toBe(sessions.root)
-  })
-
-  test("rejects a parent cycle", async () => {
-    const sessions: Record<string, { id: string; parentID?: string }> = {
-      child: { id: "child", parentID: "parent" },
-      parent: { id: "parent", parentID: "child" },
-    }
-
-    await expect(rootSession(sessions.child, async (id) => sessions[id]!)).rejects.toThrow(
-      "Session parent cycle: child",
-    )
   })
 })

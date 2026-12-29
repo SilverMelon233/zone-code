@@ -5,7 +5,7 @@ const session = (title: string, directory = "/home/alex/code/zonecode") => ({ ti
 
 test("ranks a title that is the spoken name above titles that only mention it", () => {
   const search = new SessionSearch("hex")
-  const titles = ["Explore hex transcript storage (@explore subagent)", "HEX", "Review hex dictation PR"]
+  const titles = ["Explore hex transcript storage", "HEX", "Review hex dictation PR"]
 
   expect(titles.toSorted((a, b) => (search.score(session(b)) ?? 0) - (search.score(session(a)) ?? 0))[0]).toBe("HEX")
 })

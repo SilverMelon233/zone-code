@@ -411,7 +411,7 @@ function constructTurns(input: Input) {
     if (echoesUserShell(message, userShellIDs) || movedInPlace(message)) return
 
     if (isNotice(message)) {
-      // A notice still waiting for delivery, such as a subagent reporting back, already happened, so it joins the
+      // A notice still waiting for delivery, such as a background shell reporting back, already happened, so it joins the
       // working turn above the status line, even when input the user steered in meanwhile waits below it.
       const turn = input.pendingInputIDs?.has(message.id) ? (execution?.turn ?? current) : current
 
@@ -772,8 +772,7 @@ function isFailedIdle(message: SessionMessageInfo): message is FailedIdle {
 }
 
 /**
- * Grouped notices join the activity group, shell reports can share an events row, and each subagent report keeps
- * its own place in the timeline.
+ * Grouped notices join the activity group, and shell reports can share an events row.
  */
 function groupNotices(
   rows: TimelineRow.TimelineRow[],
@@ -883,7 +882,7 @@ function launches(
 }
 
 function noticeGroup(detail: TimelineDetail, message: SessionMessageInfo, event?: TimelineEvent) {
-  if (event) return event.kind === "subagent" ? ("subagent" as const) : ("events" as const)
+  if (event) return "events" as const
 
   return placeNotice(message, detail, "next") === "grouped" ? ("context" as const) : undefined
 }
@@ -1072,17 +1071,6 @@ function groupContent(
     const group = placed[index]!.group
     const type = group !== "part" ? group : item.content.type === "reasoning" ? "thought" : undefined
 
-    if (type === "subagent") {
-      flush()
-      groups.push({
-        type,
-        key: `subagent:${item.messageID}:${item.partID}`,
-        refs: [{ messageID: item.messageID, partID: item.partID }],
-      })
-
-      return
-    }
-
     if (type) {
       if (adjacent?.type !== type) flush()
       adjacent ??= { type, refs: [] }
@@ -1109,5 +1097,5 @@ function isNotice(message: SessionMessageInfo): message is Notice {
 
   if (message.type !== "synthetic") return true
 
-  return message.metadata?.source === "subagent" || !!message.description?.trim() || timelineNoticeRequired(message)
+  return !!message.description?.trim() || timelineNoticeRequired(message)
 }

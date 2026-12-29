@@ -92,8 +92,6 @@ ZoneCode bao gồm hai agent được tích hợp sẵn mà bạn có thể chuy
   - Hỏi quyền trước khi chạy các lệnh bash
   - Lý tưởng để khám phá các codebase lạ hoặc lên kế hoạch thay đổi
 
-Ngoài ra còn có một subagent **general** dùng cho các tìm kiếm phức tạp và tác vụ nhiều bước.
-Agent này được sử dụng nội bộ và có thể gọi bằng cách dùng `@general` trong tin nhắn.
 
 Tìm hiểu thêm về [agents](https://zonecode.ai/docs/agents).
 

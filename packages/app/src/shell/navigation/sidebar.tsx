@@ -40,7 +40,7 @@ export function createNavigationWindow() {
 
   const [announcement, setAnnouncement] = createSignal("")
 
-  // Index rows already are Inbox entries; subagents and older pins are built from the loaded session.
+  // Index rows already are Inbox entries; older pins are built from the loaded session.
   const entryOf = (key: NavigationKey): InboxEntry | undefined => {
     const indexed = source.inbox.byKey().get(key)
 
@@ -342,9 +342,8 @@ function away(row: SessionRow) {
   return row.session.archived || row.archived
 }
 
-// Only roots archive; a hidden subagent in Archived still restores.
-function canArchive(row: SessionRow) {
-  return row.session.parentID === undefined || (row.archived && !row.session.archived)
+function canArchive(_row: SessionRow) {
+  return true
 }
 
 /** Drops deleted sessions from the manual groups: on `session.deleted`, and for sessions a server reports missing. */

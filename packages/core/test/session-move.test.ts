@@ -601,7 +601,7 @@ describe("Session.move", () => {
   )
 
   for (const removed of [false, true]) {
-    it.effect(`moves children from the ${removed ? "removed" : "same"} source with their parent`, () =>
+    it.effect(`moves a session from the ${removed ? "removed" : "same"} source`, () =>
       tmpdirScoped().pipe(
         Effect.flatMap((tmp) =>
           Effect.gen(function* () {
@@ -610,37 +610,19 @@ describe("Session.move", () => {
             const session = yield* Session.Service
             const bus = yield* Bus.Service
             const source = AbsolutePath.make("/home/movetest/source")
-            const other = AbsolutePath.make("/home/movetest/other")
             const destination = AbsolutePath.make("/home/movetest/dest")
-            yield* Effect.promise(() => Promise.all([mkdir(source), mkdir(other), mkdir(destination)]))
+            yield* Effect.promise(() => Promise.all([mkdir(source), mkdir(destination)]))
             const parent = yield* session.create({ zone: "movetest" })
             yield* bus.publish(SessionEvent.Moved, {
               sessionID: parent.id,
               zone: Location.Ref.make({ zone: "movetest", directory: source }),
             })
-            const child = yield* session.create({ parentID: parent.id })
-            const grandchild = yield* session.create({ parentID: child.id })
-            const elsewhere = yield* session.create({ parentID: parent.id })
-            for (const id of [child.id, grandchild.id]) {
-              yield* bus.publish(SessionEvent.Moved, {
-                sessionID: id,
-                zone: Location.Ref.make({ zone: "movetest", directory: source }),
-              })
-            }
-            yield* bus.publish(SessionEvent.Moved, {
-              sessionID: elsewhere.id,
-              zone: Location.Ref.make({ zone: "movetest", directory: other }),
-            })
             if (removed) yield* Effect.promise(() => rm(source, { recursive: true }))
 
             yield* session.move({ sessionID: parent.id, directory: destination })
 
-            for (const id of [parent.id, child.id, grandchild.id]) {
-              expect((yield* session.get(id)).zone.directory).toBe(destination)
-              expect(yield* session.inbox(id)).toEqual([])
-            }
-            expect((yield* session.get(elsewhere.id)).zone.directory).toBe(other)
-            expect(yield* session.inbox(elsewhere.id)).toEqual([])
+            expect((yield* session.get(parent.id)).zone.directory).toBe(destination)
+            expect(yield* session.inbox(parent.id)).toEqual([])
           }),
         ),
       ),

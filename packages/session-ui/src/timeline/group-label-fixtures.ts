@@ -78,7 +78,6 @@ export const labelGroups = {
       "t1",
       "task",
       "completed",
-      { description: "look", subagent_type: "explore" },
       {
         metadata: { sessionID: "ses_1", status: "completed" },
       },

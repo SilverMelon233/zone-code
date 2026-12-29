@@ -111,10 +111,6 @@ export function SessionUIProvider(
     }
 
     if (effect.type === "child.navigate") {
-      // The tab remembers the child only when the screen goes there, so it never disagrees with the route.
-      const tab = effect.origin.sessionID ? tabs.sessionTab(effect.origin.server, effect.origin.sessionID) : undefined
-
-      if (tab?.type === "session") tabs.rememberSessionRoute(tab, effect.targetSessionID, effect.origin.sessionID)
       navigate(sessionHref(effect.origin.server, effect.targetSessionID))
 
       return

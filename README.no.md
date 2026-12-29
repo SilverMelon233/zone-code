@@ -92,8 +92,6 @@ ZoneCode har to innebygde agents du kan bytte mellom med `Tab`-tasten.
   - Spør om tillatelse før bash-kommandoer
   - Ideell for å utforske ukjente kodebaser eller planlegge endringer
 
-Det finnes også en **general**-subagent for komplekse søk og flertrinnsoppgaver.
-Den brukes internt og kan kalles via `@general` i meldinger.
 
 Les mer om [agents](https://zonecode.ai/docs/agents).
 

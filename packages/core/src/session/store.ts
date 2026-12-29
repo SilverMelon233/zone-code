@@ -23,7 +23,6 @@ const ListInputBase = {
   search: Schema.String.pipe(Schema.optional),
   limit: PositiveInt.pipe(Schema.optional),
   order: Schema.Literals(["asc", "desc"]).pipe(Schema.optional),
-  parentID: Schema.NullOr(Session.ID).pipe(Schema.optional),
   archived: Schema.Boolean.pipe(Schema.optional),
   anchor: Session.ListAnchor.pipe(Schema.optional),
 }
@@ -101,16 +100,13 @@ export interface Interface {
    */
   readonly release: (sessionID: Session.ID) => Effect.Effect<void>
   /**
-   * Abandons every Session nobody will drain again, with its whole subtree: children whose parent
-   * was deleted, and Code Mode workers (`agent()` and `agents.start()` children), idle or not,
-   * whose script died with the previous process (marked by `agentMarker`, the metadata key whose
-   * `childID` names the Session itself). Callers keep the workers they still hold open. Clears their claims and
-   * doorbells and deletes the still-running Job rows they own or are, so no Job resume revives
-   * them; settled reports stay for the caller to deliver without waking anyone. Sessions in `keep`
-   * and their subtrees are left alone. Returns the abandoned Session IDs that had state to clear or
-   * own Job rows.
+   * Abandons every Session nobody will drain again: Sessions whose metadata carries the Code Mode
+   * `marker` (the metadata key whose `childID` names the Session itself) and that are not in `keep`.
+   * Clears their claims and doorbells and deletes the still-running Job rows they own, so no Job
+   * resume revives them. Sessions in `keep` are left alone. Returns the abandoned Session IDs that
+   * had state to clear or own Job rows.
    */
-  readonly abandonSubtrees: (input: {
+  readonly abandonOrphans: (input: {
     readonly marker?: string
     readonly keep?: ReadonlySet<Session.ID>
   }) => Effect.Effect<ReadonlyArray<Session.ID>>
@@ -183,10 +179,6 @@ const layer = Layer.effect(
         if ("directory" in input) conditions.push(eq(SessionTable.directory, input.directory))
         if (input.workspaceID) conditions.push(eq(SessionTable.workspace_id, input.workspaceID))
         if (input.search) conditions.push(sql`${SessionTable.title} GLOB ${titlePattern(input.search)}`)
-        if (input.parentID !== undefined)
-          conditions.push(
-            input.parentID === null ? isNull(SessionTable.parent_id) : eq(SessionTable.parent_id, input.parentID),
-          )
         if (input.archived !== undefined)
           conditions.push(input.archived ? isNotNull(SessionTable.time_archived) : isNull(SessionTable.time_archived))
         if (input.anchor) {
@@ -335,58 +327,44 @@ const layer = Layer.effect(
           .run()
           .pipe(Effect.orDie)
       }),
-      abandonSubtrees: Effect.fn("SessionStore.abandonSubtrees")((input) =>
+      abandonOrphans: Effect.fn("SessionStore.abandonOrphans")((input) =>
         db
           .transaction(() =>
             Effect.gen(function* () {
               const markerPath = input.marker === undefined ? undefined : `$.${input.marker}.childID`
               const structuredPath = input.marker === undefined ? undefined : `$.${input.marker}.structured`
-              const markerRoot =
-                markerPath === undefined || structuredPath === undefined
-                  ? sql``
-                  : sql`
-                      OR (
-                        (CASE WHEN json_valid(s.metadata) THEN json_extract(s.metadata, ${markerPath}) END) = s.id
-                        AND (CASE WHEN json_valid(s.metadata) THEN json_type(s.metadata, ${structuredPath}) END) IN ('true', 'false')
-                      )`
               // One JSON parameter, so a large `keep` never meets SQLite's bind-variable limit.
               const keep = JSON.stringify([...(input.keep ?? [])])
-              // Every Code Mode worker (agent() or agents.start() child) not in `keep` is dead after a
-              // restart, idle or not: its script and handle died with the previous process, so nothing
-              // under it may revive it.
-              const tree = sql`
-                WITH RECURSIVE dead_tree(id) AS (
-                  SELECT s.id FROM ${SessionTable} AS s
-                  WHERE NOT EXISTS (SELECT 1 FROM json_each(${keep}) AS k WHERE k.value = s.id)
-                    AND ((s.parent_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ${SessionTable} AS p WHERE p.id = s.parent_id))
-                      ${markerRoot})
-                  UNION
-                  SELECT child.id FROM ${SessionTable} AS child JOIN dead_tree ON child.parent_id = dead_tree.id
-                  WHERE NOT EXISTS (SELECT 1 FROM json_each(${keep}) AS k WHERE k.value = child.id)
-                )
-              `
-              // Only Sessions with state to clear or reports owed to them count as abandoned: a
-              // long-finished agent() child is left untouched.
+              const dead =
+                markerPath === undefined || structuredPath === undefined
+                  ? sql`0`
+                  : sql`(
+                      (CASE WHEN json_valid(s.metadata) THEN json_extract(s.metadata, ${markerPath}) END) = s.id
+                      AND (CASE WHEN json_valid(s.metadata) THEN json_type(s.metadata, ${structuredPath}) END) IN ('true', 'false')
+                    )`
+              // Only Sessions with state to clear count as abandoned: a long-finished worker is left untouched.
               const rows = yield* db.all<{ id: Session.ID }>(sql`
-                ${tree}
                 SELECT s.id FROM ${SessionTable} AS s
-                WHERE s.id IN (SELECT id FROM dead_tree)
+                WHERE NOT EXISTS (SELECT 1 FROM json_each(${keep}) AS k WHERE k.value = s.id)
+                  AND ${dead}
                   AND (s.time_suspended IS NOT NULL OR s.resume_attempts <> 0 OR s.doorbell = 1
-                    OR s.id IN (SELECT session_id FROM ${JobTable})
-                    OR s.id IN (SELECT child_session_id FROM ${JobTable}))
+                    OR s.id IN (SELECT session_id FROM ${JobTable}))
               `)
               yield* db.run(sql`
-                ${tree}
-                UPDATE ${SessionTable}
+                UPDATE ${SessionTable} AS s
                 SET time_suspended = NULL, resume_attempts = 0, doorbell = 0, time_updated = time_updated
-                WHERE id IN (SELECT id FROM dead_tree)
+                WHERE NOT EXISTS (SELECT 1 FROM json_each(${keep}) AS k WHERE k.value = s.id)
+                  AND ${dead}
                   AND (time_suspended IS NOT NULL OR resume_attempts <> 0 OR doorbell = 1)
               `)
               yield* db.run(sql`
-                ${tree}
                 DELETE FROM ${JobTable}
                 WHERE status = 'running'
-                  AND (session_id IN (SELECT id FROM dead_tree) OR child_session_id IN (SELECT id FROM dead_tree))
+                  AND session_id IN (
+                    SELECT s.id FROM ${SessionTable} AS s
+                    WHERE NOT EXISTS (SELECT 1 FROM json_each(${keep}) AS k WHERE k.value = s.id)
+                      AND ${dead}
+                  )
               `)
               return rows.map((row) => row.id)
             }),

@@ -199,7 +199,7 @@ export function normalize(input: unknown): Result {
   const permissions = [...toolRules, ...permissionRules, ...nativePermissions]
   if (permissions.length || Array.isArray(input.permissions)) encoded.permissions = permissions
 
-  // External plugins and MCP are no longer supported.
+  // External plugins are no longer supported.
   normalizeCompaction(input, encoded, diagnostics)
   normalizePolicies(input, encoded, diagnostics)
   normalizeExperimental(input, encoded, diagnostics)

@@ -330,7 +330,7 @@ function ProviderPicker(props: {
     filter: "",
   })
 
-  // MCP servers are connected and managed from the MCP dialog, not here. OpenCode Go connects through OpenCode, so
+  // OpenCode Go connects through OpenCode, so
   // it's only listed for people who already saved a Go key.
   const listed = createMemo(() =>
     integrations

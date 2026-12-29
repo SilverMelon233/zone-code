@@ -598,8 +598,8 @@ export type ComposerDelivery = "send" | "steer" | "queue"
 export interface Composer {
   /**
    * The prompt's text, as plain text: a mention reads as its `@` text, and attachments and attached parts are left
-   * out. In shell mode, the shell command. Empty until the session's draft loads, and in a subagent's session, which
-   * has no composer. Reactive.
+   * out. In shell mode, the shell command. Empty until the session's draft loads, and in a session with no composer.
+   * Reactive.
    *
    * @example
    * const empty = () => screen.composer.text().trim() === ""
@@ -609,7 +609,7 @@ export interface Composer {
    * Inserts plain text into the prompt as typing would, at the cursor the user last left in it, else at the end, and
    * moves the cursor after it. Selected text is not replaced. The text is not parsed: `@path` stays text rather than a
    * mention, and line breaks stay line breaks. Focus stays where it is; call `focus` to move it. Before the session's
-   * draft loads, it waits and applies in call order. Does nothing in a subagent's session, which has no composer, or
+   * draft loads, it waits and applies in call order. Does nothing in a session with no composer, or
    * for empty text.
    *
    * @param text - The text to insert.
@@ -620,8 +620,8 @@ export interface Composer {
   insert(text: string): void
   /**
    * Replaces the prompt's text, mentions included, and moves the cursor to the end. Attachments and attached parts
-   * stay. Before the session's draft loads, it waits and applies in call order. Does nothing in a subagent's session,
-   * which has no composer.
+   * stay. Before the session's draft loads, it waits and applies in call order. Does nothing in a session with no
+   * composer.
    *
    * @param text - The new text. Empty clears the text.
    */
@@ -629,21 +629,21 @@ export interface Composer {
   /**
    * The model the next prompt is sent with: the user's choice for the routed session, else the session's agent
    * default, else the app's default. Undefined while the model catalog loads, when no connected provider offers the
-   * choice, and in a subagent's session, which has no composer. Reactive.
+   * choice, and in a session with no composer. Reactive.
    */
   model(): ComposerModel | undefined
   /**
    * Selects the model for the routed session's next prompts, as picking it in the model picker does: it becomes the
    * session's choice and the first recent model. Without `variant`, the model keeps the variant the picker would show
    * for it. Returns false, and changes nothing, while the model catalog loads, when no connected provider offers the
-   * model, when the model has no such variant, and in a subagent's session.
+   * model, when the model has no such variant, and in a session with no composer.
    *
    * @param model - The model, and optionally its variant.
    */
   setModel(model: ComposerModel): boolean
   /**
    * Selects a variant of the current model, as the composer's variant control does. Returns false, and changes
-   * nothing, when there is no current model, when the model has no such variant, and in a subagent's session.
+   * nothing, when there is no current model, when the model has no such variant, and in a session with no composer.
    *
    * @param variant - The variant. Undefined selects the model's default.
    */
@@ -656,7 +656,7 @@ export interface Composer {
    */
   attach(part: ComposerFile | ComposerNote | ComposerQuote): void
   /**
-   * Whether the composer takes quotes now. False in a subagent's session, which has no composer, and while the
+   * Whether the composer takes quotes now. False in a session with no composer, and while the
    * composer runs shell commands. Reactive.
    *
    * @example
@@ -697,7 +697,7 @@ export interface Composer {
   /**
    * How `send` delivers an attached part now: `send` while the session is idle, and while it works the user's
    * follow-up behavior setting (`steer` or `queue`), as Enter in the composer does. Show it as the label of your
-   * editor's send action. Undefined while nothing can be sent: in a subagent's session, which has no composer, while
+   * editor's send action. Undefined while nothing can be sent: in a session with no composer, while
    * the model catalog loads, and while another send is in flight. Reactive.
    *
    * @example
@@ -1593,7 +1593,7 @@ export interface Tabs {
   list(): readonly ShellTab[]
   /**
    * Opens a session as a tab at the end of the strip, or keeps its open tab where it is. A tab that shows the session
-   * already, such as a subagent opened from its parent's tab, is its tab. Does nothing when the app does not list the
+   * already, is its tab. Does nothing when the app does not list the
    * server. A session id the server does not know still opens a tab, which shows the app's "session not found" page.
    *
    * @param session - The session's server and id.

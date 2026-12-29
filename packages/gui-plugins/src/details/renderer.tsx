@@ -33,7 +33,7 @@ const setup: Plugin.Setup<typeof Details> = (ctx) => {
     ),
   })
 
-  // The narrow-screen details drawer, offered for sessions of a project, subagents included.
+  // The narrow-screen details drawer, offered for sessions of a project.
   const panel: Panel = {
     id: "main",
     region: "side",

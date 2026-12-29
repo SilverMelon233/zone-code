@@ -1,5 +1,4 @@
 import { describe, expect } from "bun:test"
-import { $ } from "bun"
 import fs from "fs/promises"
 import path from "path"
 import { DateTime, Effect, Layer, Stream } from "effect"
@@ -150,10 +149,8 @@ const completeStep = Effect.fn(function* (sessionID: Session.ID, agent: Agent.ID
 })
 
 const assertCreateInputTypes = (session: Session.Interface) => {
-  // @ts-expect-error location or parentID is required.
+  // @ts-expect-error a zone is required.
   session.create({})
-  // @ts-expect-error child sessions inherit their parent's zone.
-  session.create({ parentID: Session.ID.create(), zone: "test" })
 }
 void assertCreateInputTypes
 
@@ -202,54 +199,17 @@ describe("Session.create", () => {
   )
 
 
-  liveIt.live("inherits location from an existing parent, and refuses once its folder is gone", () =>
-    withZoneTmp("zone001", (directory) =>
-      Effect.gen(function* () {
-        const main = AbsolutePath.make(path.join(directory, "repo"))
-        const worktree = AbsolutePath.make(path.join(directory, "worktree"))
-        yield* Effect.promise(async () => {
-          await initGit(main)
-          await $`git commit --allow-empty -qm root`.cwd(main).quiet()
-          await $`git worktree add -q ${worktree}`.cwd(main).quiet()
-        })
-        const session = yield* Session.Service
-        const parent = yield* session.create({ zone: "test" })
-        const child = yield* session.create({ parentID: parent.id, title: "child" })
-
-        expect(child).toMatchObject({
-          parentID: parent.id,
-          zone: Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/home/test") }),
-        })
-
-        // Zone workspace availability is decided by the zone daemon; the generic test host reports an unknown
-        // workspace as cold, so folder-gone detection is exercised by the host-environment tests instead.
-        yield* Effect.promise(() => fs.rm(worktree, { recursive: true, force: true }))
-      }),
-    ),
-  )
-
-  it.effect("rejects child creation when the parent does not exist", () =>
-    Effect.gen(function* () {
-      const session = yield* Session.Service
-      const missing = Session.ID.create()
-
-      expect(yield* Effect.flip(session.create({ parentID: missing, title: "child" }))).toEqual(
-        new Session.NotFoundError({ sessionID: missing }),
-      )
-    }),
-  )
-
-  it.effect("filters root sessions before applying the page limit", () =>
+  it.effect("filters sessions by directory before applying the page limit", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
       const { db } = yield* Database.Service
-      const staleRoot = yield* session.create({ zone: "test", title: "stale root" })
       const root = yield* session.create({ zone: "test", title: "root" })
-      const children = yield* Effect.forEach(Array.from({ length: 60 }), (_, index) =>
-        session.create({ parentID: root.id, title: `child ${index}` }),
+      const stale = yield* session.create({ zone: "test", title: "stale" })
+      const others = yield* Effect.forEach(Array.from({ length: 60 }), (_, index) =>
+        session.create({ zone: "other", title: `other ${index}` }),
       )
 
-      yield* Effect.forEach(children, (item, index) =>
+      yield* Effect.forEach(others, (item, index) =>
         db
           .update(SessionTable)
           .set({ time_created: index + 100, time_updated: index + 20_000 })
@@ -259,7 +219,7 @@ describe("Session.create", () => {
       yield* db
         .update(SessionTable)
         .set({ time_created: 2, time_updated: 5_000 })
-        .where(eq(SessionTable.id, staleRoot.id))
+        .where(eq(SessionTable.id, stale.id))
         .run()
       yield* db
         .update(SessionTable)
@@ -269,7 +229,6 @@ describe("Session.create", () => {
 
       const page = yield* session.list({
         directory: AbsolutePath.make("/home/test"),
-        parentID: null,
         limit: 1,
         order: "desc",
       })
@@ -302,19 +261,6 @@ describe("Session.create", () => {
     }),
   )
 
-  it.effect("filters direct child sessions by parent ID", () =>
-    Effect.gen(function* () {
-      const session = yield* Session.Service
-      const parent = yield* session.create({ zone: "test", title: "parent" })
-      const child = yield* session.create({ parentID: parent.id, title: "child" })
-      yield* session.create({ zone: "test", title: "other root" })
-
-      const page = yield* session.list({ parentID: parent.id })
-
-      expect(page.data.map((item) => item.id)).toEqual([child.id])
-    }),
-  )
-
   it.effect("forks a session by replaying a durable fork event into copied projected rows", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
@@ -336,7 +282,6 @@ describe("Session.create", () => {
       const history = Array.from(yield* Stream.runCollect(logEvents(session, forked.id)))
 
       expect(forked).toMatchObject({ title: "Parent (fork #1)", fork: { sessionID: parent.id } })
-      expect(forked.parentID).toBeUndefined()
       expect(forkContext).toMatchObject([Expected.user("First"), { type: "synthetic", text: "parent note" }])
       // A fork shares its parent's chain, so the visible messages keep the same IDs.
       expect(forkContext.map((message) => message.id)).toEqual(parentContext.map((message) => message.id))

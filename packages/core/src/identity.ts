@@ -19,11 +19,11 @@ export const METHOD = Integration.MethodID.make("oidc")
 
 /**
  * The integration that holds an identity's credentials. It has a namespace of its own, so an identity named like a
- * provider or MCP integration (`openai`, `litellm`) never reads or replaces that integration's credentials.
+ * provider or integration (`openai`, `litellm`) never reads or replaces that integration's credentials.
  */
 export const integrationID = (id: string) => Integration.ID.make(`identity:${id}`)
 
-// Renew this close to expiry, like MCP OAuth, so short-lived tokens (Keycloak's default is 5 minutes) are not
+// Renew this close to expiry, so short-lived tokens (Keycloak's default is 5 minutes) are not
 // renewed on every request.
 const REFRESH_AHEAD = Duration.seconds(30)
 // How long a command's token without `expires_at` is used before the command runs again.
@@ -133,7 +133,7 @@ export const expiry = (jwt: string) => {
 }
 
 /**
- * The sign-in a provider or MCP server that uses an `oidc` identity offers, as "Sign in with <name>". However many
+ * The sign-in a provider that uses an `oidc` identity offers, as "Sign in with <name>". However many
  * integrations offer it, the credential is stored once for the identity, so they connect and sign out together.
  */
 export const signIn = (input: {

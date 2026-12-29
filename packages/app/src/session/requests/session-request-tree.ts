@@ -18,40 +18,12 @@ function sessionTreeRequest<T>(
   return list(id)?.find(include)
 }
 
-export function sessionTreeIDs(session: SessionInfo[], sessionID?: string) {
-  if (!sessionID) return []
-
-  const map = session.reduce((acc, item) => {
-    if (!item.parentID) return acc
-    const list = acc.get(item.parentID)
-
-    if (list) list.push(item.id)
-
-    if (!list) acc.set(item.parentID, [item.id])
-
-    return acc
-  }, new Map<string, string[]>())
-
-  const seen = new Set([sessionID])
-  const ids = [sessionID]
-
-  for (const id of ids) {
-    const list = map.get(id)
-
-    if (!list) continue
-
-    for (const child of list) {
-      if (seen.has(child)) continue
-      seen.add(child)
-      ids.push(child)
-    }
-  }
-
-  return ids
+export function sessionTreeIDs(_session: SessionInfo[], sessionID?: string) {
+  return sessionID ? [sessionID] : []
 }
 
 // Only a running Session can hold a pending permission or form, and events keep loaded requests current, so idle
-// subagents are never read. One that still has cached requests is read too, so a reconnect clears requests answered
+// sessions without a cached request are never read. One that still has cached requests is read too, so a reconnect clears requests answered
 // while the client was offline.
 export function sessionMayHoldRequests(data: Data, sessionID: string) {
   return (

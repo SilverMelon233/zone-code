@@ -103,7 +103,7 @@ export interface Field {
 export interface Data {
   readonly requestID?: string
   readonly formID?: string
-  /** The session that asked, which replies name; it may be a subagent's. */
+  /** The session that asked, which replies name. */
   readonly replySessionID?: string
   readonly action?: string
   readonly resources?: ReadonlyArray<string>

@@ -21,9 +21,6 @@ export const ListQuery = Schema.Struct({
   status: Schema.optional(Job.Status).annotate({
     description: "Filter by job status (running, completed, error, or cancelled).",
   }),
-  descendants: Schema.optional(BooleanFromString).annotate({
-    description: "When sessionID is set, also include background jobs owned by child and nested subagent sessions.",
-  }),
 }).annotate({ identifier: "Job.ListQuery" })
 export type ListQuery = typeof ListQuery.Type
 
@@ -45,7 +42,7 @@ export const JobEndpoints = [
       identifier: "experimental.job.list",
       summary: "List background jobs",
       description:
-        "List active and unconsumed background jobs, optionally filtered by owning session, descendants, or kind. Experimental: may change without compatibility guarantees.",
+        "List active and unconsumed background jobs, optionally filtered by owning session or kind. Experimental: may change without compatibility guarantees.",
       transform: (operation) => ({ ...operation, tags: ["experimental"] }),
     }),
   ),

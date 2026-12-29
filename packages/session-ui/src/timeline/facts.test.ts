@@ -13,7 +13,6 @@ describe("timeline facts", () => {
   test("names calls by their current tool and mode", () => {
     const facts = factsOf([
       labTool("b1", "bash", "completed", { command: "ls" }),
-      labTool("t1", "task", "running", { description: "look" }),
       labTool("p1", "apply_patch", "completed", {}, { metadata: { files: [{ file: "/repo/z.ts", additions: 2 }] } }),
       labTool("x1", "custom", "error", {}),
     ])
@@ -22,13 +21,12 @@ describe("timeline facts", () => {
       facts.map((fact) => (fact.kind === "call" ? [fact.name, fact.mode, fact.background, fact.failed] : fact.kind)),
     ).toEqual([
       ["shell", "run", false, false],
-      ["subagent", "tool", true, false],
       ["patch", "edit", false, false],
       "file",
       ["custom", "tool", false, true],
     ])
-    expect(facts.map(categoryOf)).toEqual(["shell", "subagents", "edit", "edit", "tools"])
-    expect(facts[3]).toMatchObject({ path: "/repo/z.ts", additions: 2, by: "p1", via: "direct" })
+    expect(facts.map(categoryOf)).toEqual(["shell", "edit", "edit", "tools"])
+    expect(facts[2]).toMatchObject({ path: "/repo/z.ts", additions: 2, by: "p1", via: "direct" })
   })
 
   test("counts each file and read once", () => {

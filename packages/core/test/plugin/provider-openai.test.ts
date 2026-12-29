@@ -212,10 +212,9 @@ describe("OpenAIPlugin", () => {
         expect(proxy.baseURL).toBe("https://proxy.example/v1?region=us")
         expect(proxy.headers).toMatchObject({ originator: "zonecode", "session-id": "ses_test" })
         const sessions = yield* Session.Service
-        const parent = yield* sessions.create({ zone: "test" })
-        const child = yield* sessions.create({ parentID: parent.id })
-        const childRequest = yield* request(Provider.ID.openai, "https://api.openai.com/v1", child.id)
-        expect(childRequest.headers).toMatchObject({ "session-id": parent.id })
+        const session = yield* sessions.create({ zone: "test" })
+        const sessionRequest = yield* request(Provider.ID.openai, "https://api.openai.com/v1", session.id)
+        expect(sessionRequest.headers).toMatchObject({ "session-id": session.id })
         const eligible = required(yield* models.get(Provider.ID.openai, Model.ID.make("gpt-5.6-sol")))
         expect(eligible.package).toBe("@zonecode/ai/providers/openai")
         expect(eligible.headers).toMatchObject({ originator: "zonecode", "chatgpt-account-id": "acct_123" })

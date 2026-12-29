@@ -71,7 +71,6 @@ const setup = Effect.gen(function* () {
     id: string
     title?: string | null
     directory?: string
-    parentID?: string
     created?: number
     updated?: number
   }) =>
@@ -80,7 +79,6 @@ const setup = Effect.gen(function* () {
       .values({
         id: ses(input.id),
         
-        parent_id: input.parentID ? ses(input.parentID) : null,
         slug: input.id,
         directory: input.directory ?? "/project",
         title: input.title === undefined ? null : input.title,
@@ -257,7 +255,7 @@ describe("SessionSearch", () => {
       }),
   )
 
-  it.effect("filters by directory prefix, sessionID and subagents, and pages listings", () =>
+  it.effect("filters by directory prefix and sessionID, and pages listings", () =>
     Effect.gen(function* () {
       const { search, addSession, addMessages, buildIndex } = yield* setup
       yield* addSession({
@@ -285,7 +283,6 @@ describe("SessionSearch", () => {
         id: "child",
         title: "Child narwhal",
         directory: "/work/app",
-        parentID: "sub",
         created: NOW - DAY,
         updated: NOW,
       })

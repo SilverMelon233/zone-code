@@ -15,7 +15,6 @@ export type SessionDeleteState =
 
 /** Read when the user confirms, before the delete hides the session from the list. */
 export type SessionDeleteTarget = {
-  readonly parentID?: string
   readonly nextID?: string
   readonly removedIDs: readonly string[]
 }

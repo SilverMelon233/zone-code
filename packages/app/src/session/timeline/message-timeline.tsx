@@ -26,16 +26,9 @@ import { createTimelineVirtualizer, type TimelineRouteReveal } from "./virtualiz
 import { parseCommentNote, readPromptPresentation } from "@/composer/comment-note"
 import { parseVoiceDelegation } from "./voice-delegation"
 import { useCommand } from "@/shell/commands/command"
-import {
-  SessionAncestorTrail,
-  SessionHeaderLayout,
-  SessionLocation,
-  SessionHeaderFade,
-  SessionTitleHeader,
-} from "../session-identity-header"
+import { SessionHeaderLayout, SessionLocation, SessionHeaderFade, SessionTitleHeader } from "../session-identity-header"
 import { SessionHeaderSpacer } from "@/session/header/session-header"
 import { SessionHeaderGap } from "@/session/header/drag-area"
-import { SessionWorkingIndicator } from "@/session/header/session-working-indicator"
 import type { BlockingTask } from "@/session/requests/background"
 
 type SessionBackground = {
@@ -147,11 +140,8 @@ function MessageTimelineView(
   const sdk = useZone()
   const sessionID = props.data.sessionID
   const sessionStatus = props.data.status
-  const parentID = props.data.parentID
 
   let titleButton: HTMLButtonElement | undefined
-  const parentTitle = props.data.parentTitle
-  const childTitle = props.data.childTitle
   const projection = props.data.projection
   const sessionDirectory = createMemo(() => props.session.data.info()?.zone.directory ?? sdk().directory)
 
@@ -271,7 +261,7 @@ function MessageTimelineView(
             category: language.t("command.category.session"),
             title: language.t("command.session.rename"),
             description: language.t("command.session.rename.description"),
-            disabled: !sessionID() || !!parentID() || title().editing || props.title.generating(),
+            disabled: !sessionID() || title().editing || props.title.generating(),
             onSelect: (source, input) => (source === "slash" ? props.title.set(input ?? "") : props.title.edit()),
           },
           {
@@ -279,14 +269,14 @@ function MessageTimelineView(
             category: language.t("command.category.session"),
             title: language.t("command.session.title.generate"),
             description: language.t("command.session.title.generate.description"),
-            disabled: !sessionID() || !!parentID() || title().editing || props.title.generating(),
+            disabled: !sessionID() || title().editing || props.title.generating(),
             onSelect: () => props.title.set(""),
           },
           {
             id: "session.delete",
             category: language.t("command.category.session"),
             title: language.t("command.session.delete"),
-            disabled: !sessionID() || !!parentID(),
+            disabled: !sessionID(),
             onSelect: () => {
               const id = sessionID()
 
@@ -439,7 +429,7 @@ function MessageTimelineView(
         if (content?.type !== "tool") return false
 
         if (content.state.status === "streaming" || content.state.status === "running") return true
-        const taskID = content.state.metadata?.[content.name === "subagent" ? "sessionID" : "shellID"]
+        const taskID = content.state.metadata?.shellID
 
         return Predicate.isString(taskID) && background.has(taskID)
       })
@@ -591,34 +581,21 @@ function MessageTimelineView(
         <Show when={!props.hideHeader}>
           <SessionTitleHeader separateFade>
             <SessionHeaderLayout
-              title={title().editing ? title().draft : childTitle()}
+              title={title().editing ? title().draft : props.data.titleLabel()}
               location={
-                <>
-                  <SessionLocation
-                    project={headerProject()}
-                    directory={sessionDirectory()}
-                    compact={!!parentID()}
-                    trailing={!!(parentID() || childTitle() || title().editing)}
-                    context={{
-                      get session() {
-                        return props.view
-                      },
-                      get screen() {
-                        return props.screen
-                      },
-                    }}
-                  />
-                  <Show when={parentID()}>
-                    {(id) => (
-                      <SessionAncestorTrail
-                        sessionID={sessionID() ?? ""}
-                        parentID={id()}
-                        parentTitle={parentTitle()}
-                        trailing={!!(childTitle() || title().editing)}
-                      />
-                    )}
-                  </Show>
-                </>
+                <SessionLocation
+                  project={headerProject()}
+                  directory={sessionDirectory()}
+                  trailing={!!(props.data.titleLabel() || title().editing)}
+                  context={{
+                    get session() {
+                      return props.view
+                    },
+                    get screen() {
+                      return props.screen
+                    },
+                  }}
+                />
               }
               actions={(fit) => (
                 <Show when={sessionID()} keyed>
@@ -649,21 +626,7 @@ function MessageTimelineView(
                 </Show>
               )}
             >
-              <Show when={parentID() && childTitle()}>
-                {(value) => (
-                  <>
-                    <SessionWorkingIndicator sessionID={sessionID()} />
-                    <h1
-                      data-slot="session-title-child"
-                      dir="auto"
-                      class="max-w-[45%] shrink-0 w-fit truncate rounded-[6px] px-1 py-1.5 text-[13px] font-[530] leading-4 tracking-[-0.04px] text-v2-text-text-base"
-                    >
-                      {value()}
-                    </h1>
-                  </>
-                )}
-              </Show>
-              <Show when={!parentID() && (childTitle() || title().editing)}>
+              <Show when={props.data.titleLabel() || title().editing}>
                 <Show
                   when={title().editing}
                   fallback={
@@ -679,8 +642,8 @@ function MessageTimelineView(
                           if (!props.title.generating()) props.title.edit()
                         }}
                       >
-                        <Show when={props.title.generating()} fallback={childTitle()}>
-                          <TextShimmer class="max-w-full overflow-hidden" text={childTitle() ?? ""} active />
+                        <Show when={props.title.generating()} fallback={props.data.titleLabel()}>
+                          <TextShimmer class="max-w-full overflow-hidden" text={props.data.titleLabel() ?? ""} active />
                         </Show>
                       </button>
                     </h1>
@@ -693,7 +656,6 @@ function MessageTimelineView(
                     value={title().draft}
                     disabled={title().saving}
                     class="block text-[13px] font-[530] leading-4 tracking-[-0.04px] text-v2-text-text-base field-sizing-content rounded-[6px] px-1 py-1.5"
-                    classList={{ "max-w-[45%] shrink-0": !!parentID() }}
                     style={{
                       "text-align": "start",
                     }}
@@ -720,7 +682,7 @@ function MessageTimelineView(
                   />
                 </Show>
               </Show>
-              <Show when={!parentID() && sessionID()} keyed>
+              <Show when={sessionID()} keyed>
                 {(id) => (
                   <Menu
                     gutter={6}

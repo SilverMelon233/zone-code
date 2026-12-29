@@ -61,54 +61,6 @@ test("uses the configured initial window and retains normal cursor page sizes", 
   }
 })
 
-test("counts every subagent page in a root session's cost", async () => {
-  const child = (index: number): SessionInfo => ({
-    ...session(0),
-    id: `ses_child_${index}`,
-    parentID: "ses_root",
-    cost: 1,
-  })
-  const requests: string[] = []
-  const api = ZoneCode.make({
-    baseUrl: "http://zonecode.local",
-    fetch: async (input, init) => {
-      const url = new URL((input instanceof Request ? input : new Request(input, init)).url)
-      requests.push(`${url.pathname}?${url.searchParams}`)
-
-      if (url.pathname === "/api/session/ses_root")
-        return Response.json({ data: { ...session(0), id: "ses_root", cost: 0.5 } })
-
-      if (url.searchParams.get("cursor") === "page_2")
-        return Response.json({
-          data: Array.from({ length: 50 }, (_, index) => child(200 + index)),
-          cursor: { next: "page_3" },
-        })
-
-      return Response.json({
-        data: Array.from({ length: 200 }, (_, index) => child(index)),
-        cursor: { next: "page_2" },
-      })
-    },
-  })
-  const setup = createRoot((dispose) => ({
-    data: createData({ api: () => api, directory: "/project", event: { on: () => () => {}, listen: () => () => {} } }),
-    dispose,
-  }))
-
-  try {
-    await setup.data.session.sync("ses_root", { children: true })
-    expect(setup.data.session.family("ses_root")).toHaveLength(251)
-    expect(setup.data.session.cost("ses_root")).toBe(250.5)
-    expect(requests.toSorted()).toEqual([
-      "/api/session/ses_root?",
-      "/api/session?limit=200&cursor=page_2",
-      "/api/session?limit=200&order=desc&parentID=ses_root",
-    ])
-  } finally {
-    setup.dispose()
-  }
-})
-
 test("keeps the previous model in a live variant notice until the projected message arrives", async () => {
   const projected = Promise.withResolvers<void>()
   const previous = { providerID: "provider", id: "model", variant: "high" }
@@ -687,8 +639,7 @@ test("revalidates after an event overtakes an active session read", async () => 
   }
 })
 
-test("preserves a live session rename across concurrent session and family reads", async () => {
-  const family = Promise.withResolvers<void>()
+test("preserves a live session rename across concurrent session reads", async () => {
   const renamed = Promise.withResolvers<void>()
   const listeners = new Set<Parameters<CreateDataInput["event"]["listen"]>[0]>()
   let requests = 0
@@ -699,7 +650,8 @@ test("preserves a live session rename across concurrent session and family reads
       const request = input instanceof Request ? input : new Request(input, init)
       if (!request.url.endsWith(`/api/session/${stale.id}`)) return Response.json({ data: [], cursor: {} })
       requests++
-      await (requests === 1 ? family.promise : renamed.promise)
+      if (requests === 1) return Response.json({ data: stale })
+      await renamed.promise
       return Response.json({ data: stale })
     },
   })
@@ -719,8 +671,10 @@ test("preserves a live session rename across concurrent session and family reads
   }))
 
   try {
-    const initial = setup.data.session.sync(stale.id, { children: true })
-    await wait(() => requests === 1)
+    await setup.data.session.sync(stale.id)
+    setup.data.session.invalidate(stale.id)
+    const pending = setup.data.session.sync(stale.id)
+    await wait(() => requests === 2)
     const event: ZoneCodeEvent = {
       id: "evt_renamed",
       created: 1,
@@ -729,16 +683,11 @@ test("preserves a live session rename across concurrent session and family reads
       data: { sessionID: stale.id, title: "Generated title" },
     }
     listeners.forEach((listener) => listener({ name: event.type, details: event }))
-    await wait(() => requests === 2)
     renamed.resolve()
-    await wait(() => setup.data.session.get(stale.id) !== undefined)
-    family.resolve()
-    await initial
+    await pending
     await turn()
-
     expect(setup.data.session.get(stale.id)?.title).toBe("Generated title")
   } finally {
-    family.resolve()
     renamed.resolve()
     setup.dispose()
   }
@@ -1749,16 +1698,13 @@ test("clears retry from a completed assistant when a user interrupt leaves the b
   }
 })
 
-test("adds running sessions created while disconnected to their family", async () => {
-  const root = { ...session(0), id: "ses_root" }
-  const child = { ...session(0), id: "ses_child", parentID: "ses_root" }
+test("adds running sessions created while disconnected", async () => {
+  const child = { ...session(0), id: "ses_child" }
   const setup = activityFixture(() => Response.json({ data: { ses_child: { type: "running" } } }), [child])
 
   try {
-    setup.data.session.remember(root)
     setup.emit({ type: "server.connected", data: {} })
-    await wait(() => setup.data.session.family("ses_root").includes("ses_child"))
-    expect(setup.data.session.status("ses_child")).toBe("running")
+    await wait(() => setup.data.session.status("ses_child") === "running")
   } finally {
     setup.dispose()
   }

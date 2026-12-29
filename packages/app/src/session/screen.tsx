@@ -295,7 +295,6 @@ function SessionScreenContent(props: {
 
       const actions = composer.actions.timeline({
         sessionID: source.identity.sessionID,
-        isChild: () => !!source.data.parentID(),
       })
 
       return (
@@ -394,7 +393,6 @@ function SessionScreenContent(props: {
           <SessionLocation
             project={location.project()}
             directory={location.directory()}
-            compact={!!session.data.info()?.parentID}
             context={{
               get session() {
                 return props.view()

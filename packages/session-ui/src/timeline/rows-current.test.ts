@@ -113,7 +113,7 @@ describe("current session timeline rows", () => {
         type: "synthetic",
         text: "result",
         description: "Search code",
-        metadata: { source: "subagent", agent: "explore", state: "completed" },
+        metadata: { source: "shell", shellID: "sh_bg", state: "completed" },
         time: { created: 5 },
       },
       {
@@ -192,39 +192,6 @@ describe("current session timeline rows", () => {
     expect(result.rows[1].userMessageID).toBe("msg_active")
   })
 
-  test("suppresses thinking while a subagent is delegating or running", () => {
-    const statuses = ["streaming", "running"] as const
-    statuses.forEach((status) => {
-      const source = [
-        { id: "msg_user", type: "user", text: "delegate", time: { created: 1 } },
-        {
-          id: "msg_assistant",
-          type: "assistant",
-          agent: "build",
-          model: { id: "model", providerID: "provider" },
-          content: [
-            {
-              type: "tool",
-              id: "tool_subagent",
-              name: "subagent",
-              state:
-                status === "streaming"
-                  ? { status, input: "" }
-                  : { status, input: { description: "Inspect code" }, metadata: {} },
-              time: { created: 2 },
-            },
-          ],
-          time: { created: 2 },
-        },
-      ] satisfies SessionMessageInfo[]
-
-      expect(Timeline.constructSessionMessageRows(source, true, { type: "busy" }).rows.map((row) => row._tag)).toEqual([
-        "UserMessage",
-        "AssistantPart",
-      ])
-    })
-  })
-
   test("renders retry state from the current assistant message", () => {
     const source = [
       { id: "msg_user", type: "user", text: "retry", time: { created: 1 } },
@@ -254,7 +221,7 @@ describe("current session timeline rows", () => {
       { content: [{ ...active, time: { created: 2, completed: 3 } }], thinking: false },
       { content: [active, { type: "text", text: "Answer" }], thinking: false },
       ...(["streaming", "running", "completed", "error"] as const).flatMap((status) =>
-        ["shell", "read", "subagent", "question"].map((name) => ({
+        ["shell", "read", "question"].map((name) => ({
           content: [active, labTool("tool", name, status, {})],
           thinking: false,
         })),
@@ -508,7 +475,7 @@ describe("current session timeline rows", () => {
     expect(result.rows.map((row) => row._tag)).toEqual(["UserMessage", "Thinking", "Notice"])
   })
 
-  test.each(["shell", "subagent"])("does not hide active %s behind a preceding thought", (name) => {
+  test.each(["shell"])("does not hide active %s behind a preceding thought", (name) => {
     const document = labDocument(
       [
         { type: "reasoning", text: "Finished thought", time: { created: 1, completed: 2 } },
@@ -557,10 +524,10 @@ describe("current session timeline rows", () => {
   })
 
   test.each([
-    ["everything", ["msg_agent", "msg_shell"]],
-    ["detailed", ["msg_agent", "msg_shell"]],
-    ["compact", ["msg_agent", "msg_shell"]],
-    ["quiet", ["msg_agent"]],
+    ["everything", ["msg_shell"]],
+    ["detailed", ["msg_shell"]],
+    ["compact", ["msg_shell"]],
+    ["quiet", []],
     ["text-only", []],
   ] as const)("shows background outcomes as their own rows where they finished: %s", (id, notices) => {
     const step = (messageID: string, created: number) =>
@@ -576,14 +543,6 @@ describe("current session timeline rows", () => {
     const source: SessionMessageInfo[] = [
       { id: "msg_user", type: "user", text: "work", time: { created: 1 } },
       step("msg_before", 2),
-      {
-        id: "msg_agent",
-        type: "synthetic",
-        text: "done",
-        description: "Map the inbox",
-        metadata: { source: "subagent", childID: "ses_child", agent: "explore", state: "completed" },
-        time: { created: 3 },
-      },
       {
         id: "msg_shell",
         type: "synthetic",
@@ -613,7 +572,6 @@ describe("current session timeline rows", () => {
       expect(keys).toEqual([
         "user-message:msg_user",
         "assistant-part:context:context:msg_before:msg_before_read",
-        "notice:msg_agent",
         "notice:msg_shell",
         "assistant-part:context:context:msg_after:msg_after_read",
       ])
@@ -1129,7 +1087,7 @@ describe("current session timeline rows", () => {
         agent: "build",
         model: { id: "model", providerID: "provider" },
         content: [
-          ...["shell", "subagent", "patch", "shell", "edit", "write", "grep"].map(
+          ...["shell", "patch", "shell", "edit", "write", "grep"].map(
             (name, index): SessionMessageAssistantTool => ({
               type: "tool" as const,
               id: `tool_${index}`,
@@ -1173,7 +1131,6 @@ describe("current session timeline rows", () => {
       "tool_3",
       "tool_4",
       "tool_5",
-      "tool_6",
     ])
     expect(groups[2]?.type === "context" ? groups[2].refs.map((ref) => ref.partID) : []).toEqual(["tool_after_text"])
   })
@@ -1214,53 +1171,6 @@ describe("current session timeline rows", () => {
     expect(rows.flatMap((row) => (Predicate.isTagged(row, "AssistantPart") ? [row.group.type] : []))).toEqual([
       ...types,
     ])
-  })
-
-  test.each([
-    {
-      name: "default",
-      grouped: false,
-      groups: [
-        ["context", "read", "grep"],
-        ["part", "agent_1"],
-        ["part", "agent_2"],
-        ["context", "glob", "read_2"],
-      ],
-    },
-    { name: "opted in", grouped: true, groups: [["context", "read", "grep", "agent_1", "agent_2", "glob", "read_2"]] },
-  ])("gives each subagent its own row unless subagent grouping is enabled ($name)", (input) => {
-    const compact = timelinePresets.find((preset) => preset.id === "compact")!.value
-
-    const rows = Timeline.constructSessionMessageRows(
-      labDocument([
-        labTool("read", "read", "completed", { path: "src/a.ts" }),
-        labTool("grep", "grep", "completed", { pattern: "agent" }),
-        labTool("agent_1", "subagent", "completed", { agent: "explore", description: "Map the code" }),
-        labTool("agent_2", "subagent", "completed", { agent: "general", description: "Check the tests" }),
-        labTool("glob", "glob", "completed", { pattern: "*.ts" }),
-        labTool("read_2", "read", "completed", { path: "src/b.ts" }),
-      ]).messages,
-      true,
-      { type: "idle" },
-      undefined,
-      false,
-      false,
-      undefined,
-      input.grouped ? { ...compact, subagents: { placement: "grouped" } } : compact,
-    ).rows
-
-    expect(
-      rows.flatMap((row) =>
-        !Predicate.isTagged(row, "AssistantPart")
-          ? []
-          : [
-              [
-                row.group.type,
-                ...(row.group.type === "part" ? [row.group.ref] : row.group.refs).map((ref) => ref.partID),
-              ],
-            ],
-      ),
-    ).toEqual(input.groups.map((group) => [...group]))
   })
 
   test("merges adjacent separate reads into one read row split by other parts", () => {
@@ -1309,7 +1219,7 @@ describe("current session timeline rows", () => {
     ])
   })
 
-  test.each(["shell", "subagent"])("keeps %s in an existing group throughout execution", (name) => {
+  test.each(["shell"])("keeps %s in an existing group throughout execution", (name) => {
     const initial = createTimelineProjection({
       sessionMessages: labDocument([labTool("earlier", "read", "completed", {})]).messages,
       status: { type: "busy" },
@@ -1358,7 +1268,6 @@ describe("current session timeline rows", () => {
 
   test.each([
     { name: "shell", expanded: true, types: ["context", "part"] },
-    { name: "subagent", expanded: true, types: ["context"] },
     { name: "shell", separator: "text", types: ["context", "part", "part"] },
     { name: "shell", separator: "reasoning", showReasoning: true, types: ["context"] },
     { name: "shell", separator: "reasoning", showReasoning: false, types: ["context"] },
@@ -1400,18 +1309,6 @@ describe("current session timeline rows", () => {
           },
           {
             type: "tool",
-            id: "tool_background_agent",
-            name: "subagent",
-            state: {
-              status: "completed",
-              input: {},
-              content: [{ type: "text", text: "running" }],
-              metadata: { status: "running" },
-            },
-            time: { created: 3, completed: 4 },
-          },
-          {
-            type: "tool",
             id: "tool_completed_shell",
             name: "shell",
             state: {
@@ -1431,7 +1328,7 @@ describe("current session timeline rows", () => {
       Timeline.constructSessionMessageRows(source, false, { type: "busy" }).rows.flatMap((row) =>
         Predicate.isTagged(row, "AssistantPart") ? [row.group.type] : [],
       ),
-    ).toEqual(["part", "part", "context"])
+    ).toEqual(["part", "context"])
   })
 
   test("keeps failed calls inside a collapsed mixed-tool stack", () => {

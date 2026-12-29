@@ -24,11 +24,7 @@ const it = testEffect(
     offlineModels, memoryWorkspaceNode, memoryWorkspaceProviderNode ]),
 )
 const sessionID = Session.ID.make("ses_goal_watchdog")
-// A child working for the goal Session, and the child's own child.
-const child = Session.ID.make("ses_goal_watchdog_child")
-const grandchild = Session.ID.make("ses_goal_watchdog_grandchild")
 const unrelated = Session.ID.make("ses_goal_watchdog_unrelated")
-const parents: Record<string, Session.ID | undefined> = { [child]: sessionID, [grandchild]: child }
 
 type Execution = SessionEvent.Execution.Started | SessionEvent.Execution.Succeeded
 type Watched = Execution | SessionEvent.Step.Started
@@ -53,10 +49,9 @@ const run = Effect.fnUntraced(function* (seed?: Goal.State) {
   const events = yield* Queue.unbounded<Watched>()
   const commands: CommandDefinition[] = []
   const info = (id: Session.ID) =>
-    // SAFETY: the plugin reads only the id, parent, title and creation time of a Session.
+    // SAFETY: the plugin reads only the id, title and creation time of a Session.
     ({
       id,
-      parentID: parents[id],
       title: "Release",
       time: { created: DateTime.makeUnsafe(0) },
     }) as unknown as Session.Info
@@ -180,17 +175,17 @@ describe("goal plugin waiting", () => {
     }),
   )
 
-  it.effect("keeps waiting while a descendant Session keeps running steps", () =>
+  it.effect("keeps waiting while the goal Session keeps running steps", () =>
     Effect.gen(function* () {
       const plugin = yield* run()
       yield* plugin.command("Ship the release")
       yield* plugin.emit("session.execution.succeeded")
 
-      // A descendant below the goal Session works past the limit; each of its steps restarts the wait.
+      // The goal Session works past the limit; each step restarts the wait.
       yield* TestClock.adjust(Duration.subtract(GoalPlugin.WAIT_LIMIT, Duration.minutes(1)))
-      yield* plugin.step(child)
+      yield* plugin.step(sessionID)
       yield* TestClock.adjust(Duration.subtract(GoalPlugin.WAIT_LIMIT, Duration.minutes(1)))
-      yield* plugin.step(grandchild)
+      yield* plugin.step(sessionID)
       yield* TestClock.adjust(Duration.subtract(GoalPlugin.WAIT_LIMIT, Duration.minutes(1)))
       expect(plugin.goal()).toMatchObject({ status: "active" })
 

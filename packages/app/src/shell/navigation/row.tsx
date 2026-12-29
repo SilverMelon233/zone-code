@@ -87,23 +87,12 @@ export const ROW_LINK = '[data-slot="navigation-row"] :is([data-titlebar-tab-lin
 /** Below this sidebar width the list is narrow. */
 export const NARROW_WIDTH = 200
 
-/**
- * Subagent rows show no icon but keep its empty slot, so one level of nesting already starts a child's title just past
- * its parent's icon; each deeper level adds one avatar slot. A guide line runs through the empty slot. Where parents
- * show no icon either, children indent by a fixed step and the line runs under the parent's title, or through the
- * project avatar when it leads one of the row's lines.
- */
-const INDENT = { compact: 22, layout: 24, iconless: 16, named: 22 }
-
-/** Where the guide line sits in the first empty slot: the centre of the parent's icon, or the start of its title. */
-const GUIDE = { compact: 15.5, layout: 15.5, iconless: 8, named: 15.5 }
-
 /** Statuses that take the time slot as a mark with no word. Unread keeps the age and a dot follows it. */
 const SLOT_STATUSES: Status[] = ["working", "approval", "question", "failed"]
 
 /**
  * One session. Compact is the one-line row (`TabNavItem`); Detailed draws `ctx.layout`, the Inbox
- * card's two lines by default. Status is a mark only. Subagent rows draw the same layout as their parents.
+ * card's two lines by default. Status is a mark only.
  */
 export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: SessionRow; section: Section }) {
   const language = useLanguage()
@@ -126,7 +115,6 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
 
     return {
       id: current.id,
-      parentID: current.parentID,
       zone: { zone: current.zone ?? "", directory: current.directory },
       title: current.title,
       outcome: current.status === "failed" ? "failed" : undefined,
@@ -144,49 +132,7 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
 
   const underProject = () => props.section.heading?.type === "zone"
 
-  const nesting = () => nestingOf(props.ctx, props.section)
-
-  const indent = () => indentAt(nesting(), props.row.depth)
-
-  const guideAt = (depth: number) => guideFor(nesting(), depth)
-
-  // The last child ends the line at the bottom of its title, by the row's padding: 6px in Compact rows, 8px in Detailed.
-  const guideEnd = () => {
-    const rows = props.section.rows
-
-    const next = rows[rows.findIndex((row) => row.key === key()) + 1]
-
-    if (next?.kind === "session" && next.depth >= props.row.depth) return 0
-
-    // A View all row below continues the line.
-    if (props.row.more?.some((more) => more.depth === props.row.depth)) return 0
-
-    return props.ctx.layout ? 8 : 6
-  }
-
-  // A parent carries the top of its children's line, from just below its icon (or title) down to its first child.
-  const stem = () => {
-    const rows = props.section.rows
-
-    const next = rows[rows.findIndex((row) => row.key === key()) + 1]
-
-    if (next?.kind !== "session" || next.depth <= props.row.depth) return
-
-    // Below the icon by the same gap as above the next row's icon: 6px in Compact rows, 8px in Detailed ones.
-    if (!props.ctx.layout) return 22 + 6
-
-    // Below the project's avatar: the row's padding, the lines above it with their gaps, the avatar, then the gap.
-    const line = props.ctx.layout ? avatarLine(props.ctx.layout) : undefined
-
-    if (nesting() === "named" && line !== undefined) return 8 + line * 22 + 16 + 8
-
-    if (props.row.depth > 0 || nesting() === "layout") return 24 + 8
-  }
-
-  const hideIcon = () => underProject() || props.row.depth > 0
-
-  // Detailed rows drop the icon and its indent, so titles line up with headings; subagent rows keep the slot.
-  const headed = () => props.row.depth === 0
+  const hideIcon = () => underProject()
 
   const confirmDelete = () =>
     void dialog.show(() => <DeleteSessionDialog title={session().title} onConfirm={() => props.ctx.remove(key())} />)
@@ -254,31 +200,10 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
       data-selected={props.row.selected ? "" : undefined}
       data-surfaced={props.row.surfaced ? "" : undefined}
       data-archived={props.row.archived ? "" : undefined}
-      data-subagent={props.row.depth > 0 ? "" : undefined}
       data-under-project={underProject() ? "" : undefined}
       data-details={props.ctx.layout ? "detailed" : "compact"}
       class="relative flex w-full shrink-0"
-      style={{ "padding-inline-start": indent() ? `${indent()}px` : undefined }}
     >
-      <Show when={props.row.depth > 0}>
-        <span
-          aria-hidden="true"
-          data-slot="navigation-subagent-guide"
-          class="pointer-events-none absolute top-0 z-[1] w-px bg-v2-border-border-strong"
-          style={{ "inset-inline-start": `${guideAt(props.row.depth)}px`, bottom: `${guideEnd()}px` }}
-        />
-      </Show>
-      <Show when={stem()}>
-        {(top) => (
-          <span
-            aria-hidden="true"
-            data-slot="navigation-subagent-stem"
-            data-nesting={nesting()}
-            class="pointer-events-none absolute bottom-0 z-[1] w-px bg-v2-border-border-strong"
-            style={{ top: `${top()}px`, "inset-inline-start": `${guideAt(props.row.depth + 1)}px` }}
-          />
-        )}
-      </Show>
       <Show
         when={props.ctx.layout}
         fallback={
@@ -311,7 +236,7 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
             row={props.row}
             info={info()}
             layout={layout()}
-            hideIcon={hideIcon() || headed()}
+            hideIcon={hideIcon()}
             flush
             underProject={underProject()}
             underServer={props.section.heading?.type === "server"}
@@ -320,82 +245,6 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
         )}
       </Show>
       <Show when={props.ctx.actions.rowActions}>{(actions) => actions()(props.row)}</Show>
-    </div>
-  )
-}
-
-type Nesting = keyof typeof INDENT
-
-/** How subagent rows indent in this section, from what their parents show. */
-function nestingOf(ctx: NavigationRowContext, section: Section): Nesting {
-  const layout = ctx.layout
-
-  const underProject = section.heading?.type === "zone"
-
-  // Rows here show no row icon: Detailed rows always, Compact rows under a project.
-  if (!!layout || underProject) {
-    // Outside a project header, Detailed rows can lead a line with the project's avatar; the guide runs through it.
-    return !!layout && !underProject && avatarLine(layout) !== undefined ? "named" : "iconless"
-  }
-
-  return "compact"
-}
-
-/** The line whose first item is the project's avatar, counting only lines the layout fills. */
-function avatarLine(layout: RowLayout) {
-  if (layout.forms.zoneName === "text") return undefined
-
-  const index = layoutLines(layout).findIndex((line) => line[0] === "zoneName")
-
-  return index === -1 ? undefined : index
-}
-
-function indentAt(nesting: Nesting, depth: number) {
-  if (depth === 0) return 0
-
-  if (nesting === "iconless" || nesting === "named") return depth * INDENT[nesting]
-
-  return (depth - 1) * INDENT[nesting]
-}
-
-function guideFor(nesting: Nesting, depth: number) {
-  return (depth - 1) * INDENT[nesting] + GUIDE[nesting]
-}
-
-/**
- * View all, below the subagents a parent shows when it has more than `SUBAGENT_LIMIT`: opens the parent, whose
- * session lists every one. Sits where one more subagent would, the line ending at its text.
- */
-export function NavigationSubagentMore(props: {
-  ctx: NavigationRowContext
-  section: Section
-  more: NonNullable<SessionRow["more"]>[number]
-}) {
-  const language = useLanguage()
-
-  const nesting = () => nestingOf(props.ctx, props.section)
-
-  // In line with the subagents' titles: past their empty icon slot where parents show an icon, else past the padding.
-  const start = () =>
-    indentAt(nesting(), props.more.depth) + (nesting() === "compact" || nesting() === "layout" ? 32 : 8)
-
-  return (
-    <div data-slot="navigation-subagent-more" class="relative flex w-full shrink-0">
-      <span
-        aria-hidden="true"
-        data-slot="navigation-subagent-guide"
-        class="pointer-events-none absolute top-0 bottom-1.5 z-[1] w-px bg-v2-border-border-strong"
-        style={{ "inset-inline-start": `${guideFor(nesting(), props.more.depth)}px` }}
-      />
-      <button
-        type="button"
-        data-action="navigation-subagent-view-all"
-        class="flex h-7 w-full items-center rounded-[6px] text-start text-[13px] leading-4 text-v2-text-text-faint hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-text-text-base focus-visible:-outline-offset-2"
-        style={{ "padding-inline-start": `${start()}px` }}
-        onClick={() => props.ctx.actions.onOpen(props.more.parent)}
-      >
-        {language.t("navigation.subagents.viewAll", { count: props.more.count })}
-      </button>
     </div>
   )
 }
@@ -567,8 +416,6 @@ function RowLines(props: {
 
   const servers = () => props.ctx.servers.length > 1 && !props.underServer
 
-  const running = () => props.row.runningChildren ?? 0
-
   const shows = (item: RowItem) => {
     if (item === "zoneName") return !props.underProject
 
@@ -577,8 +424,6 @@ function RowLines(props: {
     if (item === "worktree") return session().worktree !== undefined
 
     if (item === "server") return servers()
-
-    if (item === "subagents") return running() > 0
 
     return true
   }
@@ -597,7 +442,7 @@ function RowLines(props: {
   const form = (item: Exclude<FormItem, "zoneName">) => props.layout.forms[item]
 
   // Beside a project name, the project name truncates first, down to about 56px (80px with its avatar), and only then the branch name. Only a
-  // worktree may sit between them; items outside the run (status, time, subagents) keep their place.
+  // worktree may sit between them; items outside the run (status, time) keep their place.
   const fitsBranch = (line: RowItem[]) => {
     const start = line.indexOf("zoneName")
 
@@ -740,12 +585,6 @@ function RowLines(props: {
 
     if (item === "server") return <Meta icon="server" text={serverName()} form={form("server")} />
 
-    if (item === "subagents")
-      return (
-        <span data-slot="navigation-row-meta" data-form="name" class="max-w-[45%] min-w-0 shrink-0 truncate">
-          {language.plural("navigation.running", running())}
-        </span>
-      )
   }
 
   return (
@@ -912,8 +751,7 @@ function navigationSelection(ctx: NavigationRowContext, row: SessionRow): Sideba
   return {
     key: `nav:${key}`,
     archived: away,
-    // Only roots archive; a hidden subagent in Archived still restores.
-    canArchive: !!actions.onArchive && (row.session.parentID === undefined || (row.archived && !row.session.archived)),
+    canArchive: !!actions.onArchive && (row.archived ? !row.session.archived : true),
     onArchive: () => actions.onArchive?.(key, true),
     onUnarchive: () => actions.onArchive?.(key, false),
     onHide: actions.onHide && !away && !row.surfaced ? () => actions.onHide?.(key) : undefined,

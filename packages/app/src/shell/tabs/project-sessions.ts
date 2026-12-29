@@ -9,7 +9,7 @@ import { tabKey, useTabs, type Tab } from "./tabs"
 // A linked worktree can live outside the project's root directory.
 export function tabProjectDirectory(ctx: ServerCtx | undefined, tab: Tab, cached?: string, routedID?: string) {
   const session =
-    tab.type === "session" ? ctx?.data.session.get(routedID ?? tab.routeSessionId ?? tab.sessionId) : undefined
+    tab.type === "session" ? ctx?.data.session.get(routedID ?? tab.sessionId) : undefined
 
   const directory = tab.type === "draft" ? tab.directory : (session?.zone.directory ?? cached)
 

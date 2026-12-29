@@ -41,7 +41,6 @@ import {
   NARROW_WIDTH,
   NavigationDraftRow,
   NavigationSessionRow,
-  NavigationSubagentMore,
   ROW_LINK,
   type NavigationRowActions,
   type NavigationRowContext,
@@ -493,12 +492,7 @@ function SectionView(props: {
               <Switch>
                 <Match when={sessionRow(props.rows.get(key))}>
                   {(row) => (
-                    <>
-                      <NavigationSessionRow ctx={props.ctx} row={row()} section={props.section} />
-                      <For each={row().more?.toSorted((a, b) => b.depth - a.depth)}>
-                        {(more) => <NavigationSubagentMore ctx={props.ctx} section={props.section} more={more} />}
-                      </For>
-                    </>
+                    <NavigationSessionRow ctx={props.ctx} row={row()} section={props.section} />
                   )}
                 </Match>
                 <Match when={draftRow(props.rows.get(key))}>

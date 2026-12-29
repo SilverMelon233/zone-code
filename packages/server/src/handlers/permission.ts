@@ -71,7 +71,7 @@ export const PermissionHandler = HttpApiBuilder.group(Api, "server.permission", 
         Effect.fnUntraced(function* (ctx) {
           const session = yield* sessionInfo(sessions, ctx.params.sessionID)
           // Pending permissions live in memory, so a Session without live capabilities has none.
-          // Listing must not boot its Location: clients poll whole subagent trees, including
+          // Listing must not boot its Location: clients poll whole session trees, including
           // deleted worktrees.
           if (instances.live && !(yield* instances.live(session))) return { data: [] }
           const requests = yield* Permission.Service.use((permission) =>

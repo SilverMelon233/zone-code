@@ -7,7 +7,6 @@ import type {
 } from "@zonecode/client/promise"
 import { Predicate } from "effect"
 import { createStore } from "solid-js/store"
-import { subagentReport } from "../lab/current-session-fixtures"
 import { timelinePresets } from "./detail"
 import {
   createTimelineProjection,
@@ -277,14 +276,14 @@ describe("createTimelineProjection", () => {
 
     const prompt = { id: "user", type: "user", text: "Go", time: { created: 0 } } satisfies SessionMessageInfo
 
-    const report = (id: string, created: number) =>
-      subagentReport(id, created, {
-        childID: `child-${id}`,
-        agent: "general",
-        state: "completed",
-        description: "Trace the bug",
-        body: "Found it.",
-      })
+    const report = (id: string, created: number): SessionMessageInfo => ({
+      id,
+      type: "synthetic",
+      description: "Trace the bug",
+      text: "Found it.",
+      metadata: { source: "shell", shellID: `shell-${id}`, state: "completed" },
+      time: { created },
+    })
 
     const step = (id: string, created: number): SessionMessageAssistant => ({
       id,

@@ -185,7 +185,7 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
       enabled: item.ctx.sdk.connection.status() === "connected",
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         item.ctx.sdk.api.session
-          .list({ limit: INDEX_LIMIT, order: "desc", parentID: null, archived: false }, { signal })
+          .list({ limit: INDEX_LIMIT, order: "desc", archived: false }, { signal })
           .then((response) => parseHomeSessionIndex(response.data)),
       retry: false,
       staleTime: 30_000,
@@ -201,7 +201,7 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
       enabled: !!options.archived && item.ctx.sdk.connection.status() === "connected",
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         item.ctx.sdk.api.session
-          .list({ limit: ARCHIVED_LIMIT, order: "desc", parentID: null, archived: true }, { signal })
+          .list({ limit: ARCHIVED_LIMIT, order: "desc", archived: true }, { signal })
           .then((response) => response.data),
       retry: false,
       staleTime: 30_000,

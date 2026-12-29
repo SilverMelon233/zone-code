@@ -19,7 +19,7 @@ const client = (handler: (request: Request) => Promise<Response>) =>
     }),
   })
 
-it.live("lists background jobs by session, kind, and descendants until completion notice clears them", () =>
+it.live("lists background jobs by session and kind until completion notice clears them", () =>
   Effect.gen(function* () {
     const jobRoot = yield* tmpdirScoped("zonecode-job-api-")
     const dir = jobRoot.path
@@ -50,7 +50,7 @@ it.live("lists background jobs by session, kind, and descendants until completio
     const api = client(handler)
 
     const root = yield* Effect.promise(() => api.session.create({ zone: rootZone }))
-    const child = yield* Effect.promise(() => api.session.create({ parentID: root.id, zone: rootZone }))
+    const child = yield* Effect.promise(() => api.session.create({ zone: rootZone }))
     const other = yield* Effect.promise(() => api.session.create({ zone: rootZone }))
     const rootID = Session.ID.make(root.id)
     const childID = Session.ID.make(child.id)
@@ -114,15 +114,13 @@ it.live("lists background jobs by session, kind, and descendants until completio
     const rootShells = yield* Effect.promise(() => api.experimental.job.list({ sessionID: root.id, kind: "shell" }))
     expect(rootShells.map((item) => item.id)).toEqual(["sh_root"])
 
-    // Descendants includes child session jobs while excluding unrelated sessions.
-    const withDescendants = yield* Effect.promise(() =>
-      api.experimental.job.list({ sessionID: root.id, descendants: true }),
-    )
-    expect(withDescendants.map((item) => item.id)).toEqual(["sh_root", "sh_child"])
+    // Another session's query includes its own jobs while excluding unrelated sessions.
+    const childJobs = yield* Effect.promise(() => api.experimental.job.list({ sessionID: child.id }))
+    expect(childJobs.map((item) => item.id)).toEqual(["sh_child"])
 
     // Unfiltered list returns every unconsumed background job on the server.
     const all = yield* Effect.promise(() => api.experimental.job.list())
-    expect(all.map((item) => item.id)).toEqual(["sh_root", child.id, "sh_child", "img_other"])
+    expect(all.map((item) => item.id).toSorted()).toEqual(["img_other", "sh_child", "sh_root"].toSorted())
 
     // Settled background work stays visible as "completed" until completeBackground clears its notice.
     yield* Deferred.succeed(shellGate, "passed")

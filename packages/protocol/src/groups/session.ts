@@ -190,10 +190,6 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
           id: Session.ID.pipe(Schema.optional).annotate({
             description: "If a session with this ID already exists, it is returned unchanged, so retries are safe.",
           }),
-          parentID: Session.ID.pipe(Schema.optional).annotate({
-            description:
-              'Creates a child session at the parent\'s location. Each time the child finishes running, it sends its last reply to the parent as a `<background-result kind="subagent">` message and wakes the parent, unless the parent has a staged revert.',
-          }),
           title: Schema.String.pipe(Schema.optional),
           locale: Session.SessionLocale.pipe(Schema.optional).annotate({
             description: "Interface and model-prompt locale. Defaults to en; children inherit their parent's locale.",
@@ -219,7 +215,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
           identifier: "session.create",
           summary: "Create session",
           description:
-            "Create a session in the requested zone. A parentID creates a linked child session at its parent's location.",
+            "Create a session in the requested zone.",
         }),
       ),
     )
@@ -237,7 +233,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
           identifier: "experimental.session.import",
           summary: "Import session",
           description:
-            "Import a projected session transcript into the requested zone. Accepts transcripts exported by earlier releases. If parentID is supplied, the parent session must already exist; import parents before children.",
+            "Import a projected session transcript into the requested zone. Accepts transcripts exported by earlier releases.",
         }),
       ),
     )

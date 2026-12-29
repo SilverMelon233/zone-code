@@ -2,7 +2,6 @@ import {
   DATE_SECTIONS,
   effectiveGroupBy,
   navigationKey,
-  SUBAGENT_LIMIT,
   type DateSection,
   type DraftRow,
   type FamilyRequest,
@@ -22,17 +21,13 @@ import {
 
 /**
  * Where every session appears: drafts first, then Pinned, your groups, the grouped list, the Running shelf and
- * Archived, each newest activity first. With Subagents off, children never show and their root carries their
- * requests; with it on, they nest under it. Show limits the ungrouped list, or each headed
- * group when grouped; rows that need you, the selected row and the parents they nest under always show.
+ * Archived, each newest activity first. Show limits the ungrouped list, or each headed group when grouped; rows that
+ * need you, the selected row and running rows always show.
  */
 export function navigationView(input: ViewInput, settings: NavigationSettings): ListView {
   const sessions = new Map(input.sessions.map((session) => [session.key, session]))
 
-  const request = familyRequests(input.sessions, settings.subagents)
-
-  const parentOf = (session: NavSession) =>
-    session.parentID === undefined ? undefined : navigationKey(session.server, session.parentID)
+  const request = familyRequests(input.sessions)
 
   const needsYou = (session: NavSession) => request.has(session.key)
 
@@ -42,10 +37,8 @@ export function navigationView(input: ViewInput, settings: NavigationSettings): 
 
   const status = (session: NavSession): Status => request.get(session.key)?.kind ?? session.status
 
-  const listed = (session: NavSession) => settings.subagents || parentOf(session) === undefined
-
   const shown = input.sessions.filter(
-    (session) => listed(session) && (session.key === input.selected || active(session) || settings.archived),
+    (session) => session.key === input.selected || active(session) || settings.archived,
   )
 
   const pins = new Set(input.pins)
@@ -60,76 +53,28 @@ export function navigationView(input: ViewInput, settings: NavigationSettings): 
 
   const zones = new Map(shown.map((session) => [session.key, zoneOf(session)]))
 
-  const attached = (session: NavSession) => {
-    const parent = parentOf(session)
-
-    if (parent === undefined) return false
-
-    const parentZone = zones.get(parent)
-
-    const own = zones.get(session.key)
-
-    if (parentZone === undefined || own === "pinned") return false
-
-    return (parentZone === "archived") === (own === "archived")
-  }
-
-  const children = Map.groupBy(shown.filter(attached), (session) => parentOf(session))
-
   const compare = recent
 
   const open = new Set(input.open)
 
-  const running = runningDescendants(input.sessions)
-
-  const row = (session: NavSession, depth: number): SessionRow => ({
+  const row = (session: NavSession): SessionRow => ({
     kind: "session",
     key: session.key,
     session,
     status: status(session),
     request: request.get(session.key),
-    depth,
     pinned: pins.has(session.key),
     open: open.has(session.key),
     selected: input.selected === session.key,
     group: input.groups.groups.find((group) => group.id === input.groups.membership[session.key]),
     surfaced: needsYou(session) && (session.archived || hidden(session)),
     archived: zones.get(session.key) === "archived",
-    runningChildren: running.get(session.key),
   })
 
-  // A subagent must show while it, or one below it, needs you or is selected, so the way down to it stays.
-  const mustShow = (session: NavSession): boolean =>
-    needsYou(session) || session.key === input.selected || (children.get(session.key) ?? []).some(mustShow)
-
-  // Subagents list while they or one below them run, besides those that must show.
-  const listedBelow = (session: NavSession) =>
-    mustShow(session) || status(session) === "working" || running.has(session.key)
-
-  const flatten = (session: NavSession, depth: number): Entry[] => {
-    const own = { row: row(session, depth), parent: depth > 0 ? parentOf(session) : undefined }
-
-    const all = (children.get(session.key) ?? []).toSorted(compare)
-
-    const kept = capChildren(all.filter(listedBelow), mustShow)
-
-    const below = kept.flatMap((child) => flatten(child, depth + 1))
-
-    const last = below.at(-1)
-
-    if (kept.length === all.length || !last || last.row.kind !== "session") return [own, ...below]
-
-    const more = { parent: session.key, count: all.length, depth: depth + 1 }
-
-    return [own, ...below.slice(0, -1), { ...last, row: { ...last.row, more: [...(last.row.more ?? []), more] } }]
-  }
-
   const entries = (list: NavSession[], order = compare) =>
-    list.toSorted(order).flatMap((session) => flatten(session, 0))
+    list.toSorted(order).map((session) => ({ row: row(session), parent: undefined as NavigationKey | undefined }))
 
-  const tops = shown.filter((session) => !attached(session))
-
-  const placed = tops.filter((session) => zones.get(session.key) === "active")
+  const placed = shown.filter((session) => zones.get(session.key) === "active")
 
   const shelf = new Set(
     settings.runningAtBottom ? placed.filter((session) => status(session) === "working").map((item) => item.key) : [],
@@ -141,7 +86,7 @@ export function navigationView(input: ViewInput, settings: NavigationSettings): 
     return session !== undefined && zones.get(key) === "pinned" ? [session] : []
   })
 
-  const archived = tops.filter((session) => zones.get(session.key) === "archived").toSorted(recent)
+  const archived = shown.filter((session) => zones.get(session.key) === "archived").toSorted(recent)
 
   const drafts = input.drafts
     .toSorted((a, b) => b.updated - a.updated)
@@ -186,7 +131,7 @@ export function navigationView(input: ViewInput, settings: NavigationSettings): 
       "pinned",
       "pinned",
       { type: "pinned" },
-      pinned.flatMap((session) => flatten(session, 0)),
+      pinned.flatMap((session) => entries([session])),
     ),
     ...grouped,
     spec(
@@ -202,7 +147,7 @@ export function navigationView(input: ViewInput, settings: NavigationSettings): 
       "archived",
       "archived",
       { type: "archived" },
-      archived.flatMap((session) => flatten(session, 0)),
+      archived.flatMap((session) => entries([session])),
     ),
   ]
 
@@ -234,7 +179,7 @@ export function navigationView(input: ViewInput, settings: NavigationSettings): 
 
   const sections = kept.some((section) => headed(section) && section.rows.length > 0) ? kept : finished
 
-  const base = input.sessions.filter((session) => listed(session) && (active(session) || settings.archived))
+  const base = input.sessions.filter((session) => active(session) || settings.archived)
 
   return {
     sections,
@@ -243,72 +188,16 @@ export function navigationView(input: ViewInput, settings: NavigationSettings): 
   }
 }
 
-/** The newest `SUBAGENT_LIMIT` children, and any that must show, in their order. */
-function capChildren(children: NavSession[], must: (child: NavSession) => boolean) {
-  if (children.length <= SUBAGENT_LIMIT) return children
-
-  const forced = children.filter(must)
-
-  const rest = children.filter((child) => !must(child)).slice(0, Math.max(0, SUBAGENT_LIMIT - forced.length))
-
-  return children.filter((child) => forced.includes(child) || rest.includes(child))
-}
-
-/** Running sessions below each session, at any depth. Sessions with none are left out. */
-export function runningDescendants(sessions: NavSession[]) {
-  const byKey = new Map(sessions.map((session) => [session.key, session]))
-
-  const counts = new Map<NavigationKey, number>()
-
-  const climb = (session: NavSession, seen: Set<NavigationKey>) => {
-    if (session.parentID === undefined) return
-
-    const parent = navigationKey(session.server, session.parentID)
-
-    if (seen.has(parent)) return
-    seen.add(parent)
-    counts.set(parent, (counts.get(parent) ?? 0) + 1)
-
-    const next = byKey.get(parent)
-
-    if (next) climb(next, seen)
-  }
-
-  sessions
-    .filter((session) => session.status === "working" && session.parentID !== undefined)
-    .forEach((session) => climb(session, new Set([session.key])))
-
-  return counts
-}
-
-/**
- * The request each session's row shows. A session's own request always counts; with Subagents off, a root also takes
- * the oldest request waiting anywhere below it, as the Inbox puts a family's requests on its root.
- */
-export function familyRequests(sessions: NavSession[], subagents: boolean) {
+/** The request each session's row shows: its own. */
+export function familyRequests(sessions: NavSession[]) {
   const own = (session: NavSession): FamilyRequest[] =>
     (session.status === "approval" || session.status === "question") && session.requestSince !== undefined
       ? [{ key: session.key, kind: session.status, since: session.requestSince }]
       : []
 
-  const children = Map.groupBy(
-    sessions.filter((session) => session.parentID !== undefined),
-    (session) => navigationKey(session.server, session.parentID ?? ""),
-  )
-
-  const below = (session: NavSession, seen: Set<NavigationKey>): FamilyRequest[] =>
-    (children.get(session.key) ?? [])
-      .filter((child) => !seen.has(child.key))
-      .flatMap((child) => [...own(child), ...below(child, new Set([...seen, child.key]))])
-
   return new Map(
     sessions.flatMap((session) => {
-      const found = [
-        ...own(session),
-        ...(subagents || session.parentID !== undefined ? [] : below(session, new Set([session.key]))),
-      ]
-
-      const oldest = found.toSorted((a, b) => a.since - b.since)[0]
+      const oldest = own(session).toSorted((a, b) => a.since - b.since)[0]
 
       return oldest ? [[session.key, oldest] as const] : []
     }),
@@ -514,16 +403,8 @@ function limited(item: Spec, input: ViewInput, settings: NavigationSettings, fro
 
   const fresh = (row: Row) => row.kind === "draft" || row.session.activity >= since
 
-  const parents = new Map<string, NavigationKey | undefined>(item.entries.map((entry) => [entry.row.key, entry.parent]))
-
-  const lineage = (key: string): string[] => {
-    const parent = parents.get(key)
-
-    return parent === undefined || !parents.has(parent) ? [key] : [key, ...lineage(parent)]
-  }
-
   const keep = new Set(
-    item.entries.flatMap((entry, index) => (fresh(entry.row) || forced(entry.row) ? lineage(entry.row.key) : [])),
+    item.entries.flatMap((entry) => (fresh(entry.row) || forced(entry.row) ? [entry.row.key] : [])),
   )
 
   return item.entries.filter((entry) => keep.has(entry.row.key)).map((entry) => entry.row)

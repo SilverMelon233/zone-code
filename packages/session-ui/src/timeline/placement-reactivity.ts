@@ -22,7 +22,6 @@ const source = (): SessionMessageInfo[] => [
       labTool("edit", "edit", "streaming", {}, { raw: '{"path":"/repo/b.ts","oldString":"b' }),
       labTool("execute", "execute", "streaming", {}, { raw: '{"code":"1' }),
       labTool("shell", "shell", "running", { command: "make" }, { metadata: { output: "a" } }),
-      labTool("subagent", "subagent", "running", { description: "look" }, { metadata: { sessionID: "ses_c" } }),
       labTool("script", "execute", "running", { code: "await edit()" }, { metadata: { toolCalls: [] } }),
     ],
   },

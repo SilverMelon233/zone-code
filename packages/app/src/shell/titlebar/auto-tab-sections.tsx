@@ -112,7 +112,6 @@ export function createAutoTabSections(input: {
             ? useSessionTabAvatarState(
                 () => tab.server,
                 () => tab.sessionId,
-                () => true,
               )
             : undefined,
       ),

@@ -6,7 +6,6 @@ type PendingActions = NonNullable<SessionUserActions["pending"]>
 /** The timeline's own session, which a kept timeline holds while another session is routed. */
 export type TimelineActionsView = {
   sessionID: Accessor<string | undefined>
-  isChild: Accessor<boolean>
 }
 
 /** Pending input actions, for any session. */
@@ -14,7 +13,7 @@ export type TimelinePendingActions = Omit<PendingActions, "status"> & {
   status: (sessionID: string, messageID: string) => ReturnType<PendingActions["status"]>
 }
 
-/** A timeline's message actions. A child session's timeline only opens attachments. */
+/** A timeline's message actions. */
 export function createTimelineActions(
   view: TimelineActionsView,
   actions: Required<Pick<SessionUserActions, "revert" | "fork" | "chooseModel" | "openAttachment">> & {
@@ -33,16 +32,16 @@ export function createTimelineActions(
 
   return {
     get revert() {
-      return view.isChild() ? undefined : actions.revert
+      return actions.revert
     },
     get fork() {
-      return view.isChild() ? undefined : actions.fork
+      return actions.fork
     },
     get pending() {
-      return view.isChild() ? undefined : pending
+      return pending
     },
     get chooseModel() {
-      return view.isChild() ? undefined : actions.chooseModel
+      return actions.chooseModel
     },
     openAttachment: actions.openAttachment,
   }

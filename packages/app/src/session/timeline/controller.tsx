@@ -1,9 +1,8 @@
-import type { SessionMessageInfo } from "@zonecode/client/promise"
+import { useNavigate } from "@solidjs/router"
 import { DialogFooter, DialogHeader, DialogTitleGroup, Dialog } from "@zonecode/ui/dialog"
 import { Button } from "@zonecode/ui/button"
-import { useNavigate } from "@solidjs/router"
-import { createEffect, createMemo, createSignal, on, onCleanup, untrack, type Accessor } from "solid-js"
-import { Option, Predicate, Schema } from "effect"
+import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js"
+import { Option, Schema } from "effect"
 import { notifySessionTabsRemoved } from "@/shell/titlebar/session-events"
 import { useDialog } from "@zonecode/ui/context/dialog"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -16,7 +15,7 @@ import { useServerSDK } from "@/runtime/server/client"
 import { sessionHref } from "@/shell/routes/session"
 import { sessionTitle } from "@/session/title"
 import { showToast } from "@/shell/notifications/toast"
-import { applyTimelineMessageHandoff, timelineChildTitle, visibleTimelineMessages } from "./controller-projection"
+import { applyTimelineMessageHandoff, visibleTimelineMessages } from "./controller-projection"
 import {
   createSessionDeleteState,
   selectSessionDeleteView,
@@ -40,34 +39,11 @@ import { createNextTimelineProjection } from "@zonecode/session-ui/timeline-next
 import { useServer } from "@/runtime/server/current"
 import type { ReasoningMode } from "@zonecode/session-ui/timeline/projection"
 
-const emptyMessages: SessionMessageInfo[] = []
-
 const decodeErrorData = Schema.decodeUnknownOption(Schema.Struct({ data: Schema.Struct({ message: Schema.String }) }))
-
-const taskDescription = (message: SessionMessageInfo, sessionID: string): string | undefined => {
-  if (message.type !== "assistant") return
-
-  const tool = message.content.findLast((item) => {
-    if (item.type !== "tool" || (item.name !== "task" && item.name !== "subagent")) return false
-
-    const metadata =
-      item.state.status === "running" || item.state.status === "completed" ? item.state.metadata : undefined
-
-    return metadata?.sessionId === sessionID || metadata?.sessionID === sessionID
-  })
-
-  if (tool?.type !== "tool") return
-  const input = Predicate.isString(tool.state.input) ? undefined : tool.state.input
-  const value = input?.description
-
-  if (Predicate.isString(value) && value) return value
-
-  return undefined
-}
 
 export type TimelineSessionSource = {
   identity: Pick<SessionModel["identity"], "params" | "sessionID" | "sessionKey">
-  data: Pick<SessionModel["data"], "info" | "parent" | "parentID" | "status">
+  data: Pick<SessionModel["data"], "info" | "status">
   history: Pick<SessionModel["history"], "messages">
 }
 
@@ -153,35 +129,6 @@ export function createTimelineController(input: {
   const titleValue = createMemo(() => input.session.data.info()?.title)
   const titleLabel = createMemo(() => sessionTitle(titleValue()) ?? language.t("session.tab.session"))
 
-  const parentMessages = createMemo(() => {
-    const id = input.session.data.parentID()
-
-    return id ? data.session.message.list(id) : emptyMessages
-  })
-
-  const parentTitle = createMemo(
-    () => sessionTitle(input.session.data.parent()?.title) ?? language.t("session.tab.session"),
-  )
-
-  const childTaskDescription = createMemo(() => {
-    const id = input.session.identity.sessionID()
-
-    if (!id) return undefined
-
-    return parentMessages()
-      .map((message) => taskDescription(message, id))
-      .findLast((value): value is string => !!value)
-  })
-
-  const childTitle = createMemo(() => {
-    return timelineChildTitle({
-      parentID: input.session.data.parentID(),
-      taskDescription: childTaskDescription(),
-      title: titleLabel(),
-      fallback: language.t("session.tab.session"),
-    })
-  })
-
   const showHeader = createMemo(() => !!input.session.identity.sessionID())
 
   const timelineDetail = createMemo(() => {
@@ -191,7 +138,6 @@ export function createTimelineController(input: {
       shell: { ...detail.shell },
       edit: { ...detail.edit },
       thinking: { ...detail.thinking },
-      subagents: { ...detail.subagents },
       notices: { ...detail.notices },
       tools: { ...detail.tools },
       commentary: { ...detail.commentary },
@@ -232,7 +178,7 @@ export function createTimelineController(input: {
       onNone: () => (cause instanceof Error ? cause.message : language.t("common.requestFailed")),
     })
 
-  const editable = () => !!input.session.identity.sessionID() && !input.session.data.parentID() && input.active()
+  const editable = () => !!input.session.identity.sessionID() && input.active()
 
   const [titleState, setTitleState] = createSignal(
     createSessionHeaderTitleState(untrack(input.session.identity.sessionKey)),
@@ -303,10 +249,8 @@ export function createTimelineController(input: {
 
   const href = (id: string) => sessionHref(server.key, id)
 
-  const navigateAfterRemoval = (id: string, parent?: string, next?: string) => {
+  const navigateAfterRemoval = (id: string, next?: string) => {
     if (input.session.identity.params.id !== id) return
-
-    if (parent) return navigate(href(parent))
 
     if (next) return navigate(href(next))
 
@@ -318,11 +262,11 @@ export function createTimelineController(input: {
     const session = data.session.get(id)
 
     if (!session) return
-    const sessions = data.session.list().filter((item) => !item.parentID && !item.time?.archived)
+    const sessions = data.session.list().filter((item) => !item.time?.archived)
     const index = sessions.findIndex((item) => item.id === id)
     const next = index === -1 ? undefined : (sessions[index + 1] ?? sessions[index - 1])
 
-    return { parentID: session.parentID, nextID: next?.id, removedIDs: sessionTreeIDs(data.session.list(), id) }
+    return { nextID: next?.id, removedIDs: sessionTreeIDs(data.session.list(), id) }
   }
 
   function DeleteDialog(props: { sessionID: string }) {
@@ -353,7 +297,7 @@ export function createTimelineController(input: {
       if (effect.type === "dialog.close") return dialog.close()
 
       if (effect.type === "session.removed") {
-        void navigateAfterRemoval(effect.sessionID, effect.target.parentID, effect.target.nextID)
+        void navigateAfterRemoval(effect.sessionID, effect.target.nextID)
         notifySessionTabsRemoved({
           server: server.key,
           directory: sdk().directory,
@@ -406,17 +350,6 @@ export function createTimelineController(input: {
     )
   }
 
-  createEffect(
-    on(
-      () => [input.session.data.parentID(), childTaskDescription()] as const,
-      ([id, description]) => {
-        if (!id || description || data.session.message.list(id).length > 0) return
-        void Promise.all([data.session.sync(id), data.session.message.sync(id)])
-      },
-      { defer: true },
-    ),
-  )
-
   return {
     data: {
       sessionKey: input.session.identity.sessionKey,
@@ -424,9 +357,6 @@ export function createTimelineController(input: {
       status: input.session.data.status,
       titleValue,
       titleLabel,
-      parentID: input.session.data.parentID,
-      parentTitle,
-      childTitle,
       showHeader,
       projection,
       timelineDetail,
@@ -488,11 +418,6 @@ export function createTimelineController(input: {
       export: (id: string) => exporter.export({ server: server.key, sessionID: id }),
       exporting: (id: string) => exporter.exporting({ server: server.key, sessionID: id }),
       showDelete: (id: string) => dialog.show(() => <DeleteDialog sessionID={id} />),
-      navigateParent: () => {
-        const id = input.session.data.parentID()
-
-        if (id) navigate(href(id))
-      },
     },
   }
 }

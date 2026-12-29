@@ -92,8 +92,6 @@ ZoneCode uključuje dva ugrađena agenta između kojih možeš prebacivati taste
   - Traži dozvolu prije pokretanja bash komandi
   - Idealan za istraživanje nepoznatih codebase-ova ili planiranje izmjena
 
-Uključen je i **general** pod-agent za složene pretrage i višekoračne zadatke.
-Koristi se interno i može se pozvati pomoću `@general` u porukama.
 
 Saznaj više o [agentima](https://zonecode.ai/docs/agents).
 

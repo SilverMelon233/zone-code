@@ -26,7 +26,7 @@ describe("searchHomeSessions", () => {
     expect(await searchHomeSessions(api.list, { search: "auth", directories: undefined, archived: false })).toEqual([
       session("a"),
     ])
-    expect(api.calls).toEqual([{ parentID: null, search: "auth", archived: false, limit: HOME_SESSION_SEARCH_LIMIT }])
+    expect(api.calls).toEqual([{ search: "auth", archived: false, limit: HOME_SESSION_SEARCH_LIMIT }])
   })
 
   test("searches each of the selected project's directories", async () => {

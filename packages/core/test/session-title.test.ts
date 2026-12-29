@@ -519,7 +519,7 @@ it.effect("retries a legacy persisted fallback title", () =>
   }),
 )
 
-it.effect("generates a title for an explicitly requested child session", () =>
+it.effect("generates a title for an explicitly requested session", () =>
   Effect.gen(function* () {
     yield* enableTitleAgent
     const sessionID = Session.ID.make("ses_title_child")
@@ -528,8 +528,6 @@ it.effect("generates a title for an explicitly requested child session", () =>
       .insert(SessionTable)
       .values({
         id: sessionID,
-        
-        parent_id: Session.ID.make("ses_title_parent"),
         slug: sessionID,
         directory: "/project",
         version: "test",

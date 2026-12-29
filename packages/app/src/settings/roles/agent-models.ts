@@ -223,7 +223,7 @@ export function createAgentModelSelection(
       if (!key) return
       enqueue({ providerID: key.providerID, modelID: key.modelID })
     },
-    // Allow picking any connected model for title generation or subagents, even ones hidden from the primary picker.
+    // Allow picking any connected model for title generation or background tasks, even ones hidden from the primary picker.
     visible: () => true,
     setVisibility: models.setVisibility,
     variant: {

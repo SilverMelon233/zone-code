@@ -46,7 +46,6 @@ export const placementMessages: SessionMessageInfo[] = [
     labTool("glob_1", "glob", "completed", { pattern: "*.ts" }),
     labTool("fetch_1", "webfetch", "completed", { url: "https://a.dev" }),
     labTool("search_1", "websearch", "completed", { query: "q" }),
-    labTool("skill_1", "skill", "completed", { name: "review" }),
     text("Now editing."),
     labTool("edit_1", "edit", "completed", { path: "/repo/a.ts" }, { metadata: { files: [{ file: "/repo/a.ts" }] } }),
     labTool("write_1", "write", "completed", { path: "/repo/c.ts", content: "c" }),
@@ -74,15 +73,6 @@ export const placementMessages: SessionMessageInfo[] = [
         metadata: { shellID: "sh_1", status: "running" },
       },
     ),
-    labTool(
-      "sub_1",
-      "subagent",
-      "completed",
-      { description: "look around", agent: "explore" },
-      {
-        metadata: { sessionID: "ses_child", status: "running" },
-      },
-    ),
     labTool("question_1", "question", "completed", { questions: [] }),
     labTool("custom_1", "custom_tool", "completed", {}),
     labTool("custom_err", "custom_tool", "error", {}),
@@ -96,14 +86,6 @@ export const placementMessages: SessionMessageInfo[] = [
     time: { created: 12 },
   },
   {
-    id: "msg_n_sub",
-    type: "synthetic",
-    text: "result",
-    description: "look around",
-    metadata: { source: "subagent", agent: "explore", childID: "ses_child", state: "completed" },
-    time: { created: 13 },
-  },
-  {
     id: "msg_n_plain",
     type: "synthetic",
     text: "Instructions updated",
@@ -114,15 +96,6 @@ export const placementMessages: SessionMessageInfo[] = [
   { id: "msg_u3", type: "user", text: "v1 tools", time: { created: 20 } },
   assistant("msg_a4", 21, [
     labTool("bash_1", "bash", "completed", { command: "ls" }, { metadata: { exit: 1 } }),
-    labTool(
-      "task_1",
-      "task",
-      "completed",
-      { description: "old task", subagent_type: "general" },
-      {
-        metadata: { sessionID: "ses_old", status: "completed" },
-      },
-    ),
     labTool("apply_1", "apply_patch", "completed", {}, { metadata: { files: [{ file: "/repo/z.ts" }] } }),
     text("Old tools done."),
   ]),
@@ -224,7 +197,6 @@ export const placementMessages: SessionMessageInfo[] = [
       { command: "serve", background: true },
       { metadata: { shellID: "sh_v1", status: "running" } },
     ),
-    labTool("task_err", "task", "error", { description: "old failed", subagent_type: "general" }),
     labTool("apply_err", "apply_patch", "error", {}),
     text("Old failures."),
   ]),
@@ -241,8 +213,7 @@ export const placementMessages: SessionMessageInfo[] = [
       labTool("read_stream", "read", "streaming", {}, { raw: '{"path":"/repo/k.png"' }),
       labTool("shell_stream", "shell", "streaming", {}, { raw: '{"command":"ls","background":tr' }),
       labTool("shell_run", "shell", "running", { command: "make" }, { output: "building" }),
-      labTool("sub_run", "subagent", "running", { description: "dig", agent: "explore" }, { metadata: {} }),
-      labTool("question_run", "question", "running", { questions: [] }),
+        labTool("question_run", "question", "running", { questions: [] }),
       { type: "reasoning", text: "Still thinking", time: { created: 112 } },
     ],
   },
@@ -279,10 +250,9 @@ export const placementDetails = {
   "commentary grouped": { ...preset("detailed"), commentary: { placement: "grouped" } },
   "commentary hidden": { ...preset("compact"), commentary: { placement: "hidden" } },
   "thinking grouped and expanded": { ...preset("detailed"), thinking: { placement: "grouped", details: "expanded" } },
-  "notices and subagents hidden": {
+  "notices hidden": {
     ...preset("detailed"),
     notices: { placement: "hidden" },
-    subagents: { placement: "hidden" },
   },
   "shell and tools hidden": {
     ...preset("detailed"),

@@ -45,7 +45,6 @@ export function TargetSessionRouteContent() {
     () => params.id,
     () => data.session,
     {
-      children: true,
       connected: () => server.ctx.sdk.connection.status() === "connected",
       pending: (sessionID) => tabs.pendingSession(server.key, sessionID),
     },

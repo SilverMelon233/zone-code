@@ -306,7 +306,6 @@ function createSessionTabTracker(input: {
   const status = useSessionTabAvatarState(
     () => input.tab.server,
     () => input.tab.sessionId,
-    () => true,
   )
 
   createEffect(() => {
@@ -360,7 +359,7 @@ export function syncInactiveSession(ctx: ServerCtx, id: string) {
   )
 
   void Promise.allSettled([
-    ctx.data.session.sync(id, { children: true }),
+    ctx.data.session.sync(id),
     // The selected timeline loads the transcript; inactive tabs need metadata and the inbox,
     // whose waiting work keeps the tab busy. Reading a permission or form boots the session's
     // location on the server, so only sessions that may hold one are read.
@@ -507,7 +506,7 @@ export function TitlebarTabStrip(props: {
   sections?: TabStripSection[]
   customVerticalDrag?: CustomVerticalDragBinding
   tabContextMenu?: (tab: Tab) => JSX.Element | undefined
-  /** Vertical only: extra content rendered right after a tab row (e.g. its subagent sessions). */
+  /** Vertical only: extra content rendered right after a tab row (e.g. its child sessions). */
   tabFooter?: (tab: Tab) => JSX.Element | undefined
   /** Vertical only: a faint trailing label on a tab row (e.g. its server). */
   tabLabel?: (tab: Tab) => string | undefined

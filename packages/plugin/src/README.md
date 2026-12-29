@@ -57,7 +57,6 @@ const description = await loadReviewerDescription()
 await ctx.agent.transform((agent) => {
   agent.update("reviewer", (item) => {
     item.description = description
-    item.mode = "subagent"
   })
 })
 ```
@@ -68,13 +67,10 @@ Available transform hooks are namespaced by domain:
 ctx.agent.transform
 ctx.command.transform
 ctx.integration.transform
-ctx.mcp.transform
 ctx.model.transform
 ctx.provider.transform
 ctx.reference.transform
-ctx.skill.transform
 ctx.tool.transform
-ctx.vcs.transform
 ctx.websearch.transform
 ```
 
@@ -128,15 +124,13 @@ It is experimental: its name and shape may still change. It does not run after i
 work such as a manual compaction. Input the hook admits runs in the same execution instead of the Session going idle,
 so a plugin that always admits input must bound its own loop.
 
-`event.background` lists background shells and subagents still running for the Session or its descendants. When one of
-the Session's own shells or subagents finishes, its notice wakes the Session and the hook runs again, so a plugin that
-waits for that work can return. Work a descendant owns, such as a shell a subagent left running, wakes that
-descendant instead, so it is listed for information only. Notices admitted with `resume: false`, such as those
-recovered after a restart, wait for the next wake instead:
+`event.background` lists background shells still running for the Session. When one of the Session's own shells
+finishes, its notice wakes the Session and the hook runs again, so a plugin that waits for that work can return.
+Notices admitted with `resume: false`, such as those recovered after a restart, wait for the next wake instead:
 
 ```ts
 await ctx.session.hook("experimental.idle", async (event) => {
-  if (event.background.some((work) => work.kind === "subagent" && work.sessionID === event.sessionID)) return
+  if (event.background.some((work) => work.kind === "shell" && work.sessionID === event.sessionID)) return
   await ctx.session.synthetic({ sessionID: event.sessionID, text: "Run the tests and fix any failures." })
 })
 ```
@@ -188,12 +182,9 @@ Available reload operations are:
 ctx.agent.reload()
 ctx.command.reload()
 ctx.integration.reload()
-ctx.mcp.reload()
 ctx.model.reload()
 ctx.provider.reload()
 ctx.reference.reload()
-ctx.skill.reload()
 ctx.tool.reload()
-ctx.vcs.reload()
 ctx.websearch.reload()
 ```

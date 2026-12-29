@@ -133,7 +133,7 @@ export const DESKTOP_NATIVE_ENGLISH = {
 
   "desktop.backgroundNotice.message": "ZoneCode keeps running in the background",
   "desktop.backgroundNotice.detail":
-    "Your sessions, terminals and MCP servers keep going after you quit. You can change this anytime in Settings > General.",
+    "Your sessions and terminals keep going after you quit. You can change this anytime in Settings > General.",
   "desktop.backgroundNotice.quit": "Quit",
   "desktop.backgroundNotice.openSettings": "Open Settings",
   "desktop.localNetworkUsage":

@@ -2,8 +2,8 @@
 import type { Effect, Stream } from "effect"
 import type { Location } from "@zonecode/schema/location"
 import type { Agent } from "@zonecode/schema/agent"
-import type { Session } from "@zonecode/schema/session"
 import type { AbsolutePath } from "@zonecode/schema/schema"
+import type { Session } from "@zonecode/schema/session"
 import type { Model } from "@zonecode/schema/model"
 import type { Permission } from "@zonecode/schema/permission"
 import type { SessionMessage } from "@zonecode/schema/session-message"
@@ -71,7 +71,6 @@ export type SessionListInput = {
   readonly limit?: number | undefined
   readonly order?: "asc" | "desc" | undefined
   readonly search?: string | undefined
-  readonly parentID?: Session.ID | null | undefined
   readonly archived?: boolean | undefined
   readonly directory?: AbsolutePath | undefined
   readonly cursor?: Session.ListCursor | undefined
@@ -87,7 +86,6 @@ export type SessionListOperation<E = never> = (input?: SessionListInput) => Effe
 
 export type SessionCreateInput = {
   readonly id?: Session.ID | undefined
-  readonly parentID?: Session.ID | undefined
   readonly title?: string | undefined
   readonly locale?: Session.SessionLocale | undefined
   readonly agent?: Agent.ID | undefined
@@ -602,7 +600,6 @@ export type ExperimentalSessionLogOutput =
           readonly data: {
             readonly sessionID: Session.ID
             readonly zone: Location.PublicRef
-            readonly parentID?: Session.ID | undefined
             readonly slug: string
             readonly title?: string | undefined
             readonly locale?: Session.SessionLocale | undefined
@@ -2110,7 +2107,6 @@ export type ExperimentalJobListInput = {
   readonly sessionID?: Session.ID | undefined
   readonly kind?: Job.Kind | undefined
   readonly status?: Job.Status | undefined
-  readonly descendants?: boolean | undefined
 }
 export type ExperimentalJobListOutput = ReadonlyArray<Job.Info>
 export type ExperimentalJobListOperation<E = never> = (

@@ -1,7 +1,7 @@
 import type { UiI18n } from "@zonecode/ui/context/i18n"
 import { getFilename } from "@zonecode/util/path"
 import { factsOf, summarize, type FactMode, type FactPart } from "../../timeline/facts"
-import { splitToolNamespace } from "./mcp-tools"
+import { splitToolNamespace } from "./namespace"
 import { launchKeys, verbKeys, workKey } from "../events"
 import type { ActivityGroupPart } from "./context-group"
 
@@ -72,7 +72,7 @@ export function activityLabel(parts: readonly ActivityGroupPart[], i18n: UiI18n)
   // Commands are counted, never quoted: a command can be any length.
   const commands = summary.commands ? [i18n.plural("ui.timeline.activity.commands", summary.commands)] : []
 
-  // Flattened namespaced MCP/arbitrary tools render their raw namespace inside inline mono chips.
+  // Flattened namespaced tools render their raw namespace inside inline mono chips.
   const directNamespaces = [
     ...new Set(
       foregroundCalls.flatMap((call) => {
@@ -180,7 +180,6 @@ function toolTitle(name: string, i18n: UiI18n) {
     browser: "ui.tool.browser",
     webfetch: "ui.tool.fetch",
     websearch: "ui.tool.searchWeb",
-    subagent: "ui.tool.agent.default",
     shell: "ui.tool.shell",
     edit: "ui.messagePart.title.edit",
     write: "ui.messagePart.title.write",

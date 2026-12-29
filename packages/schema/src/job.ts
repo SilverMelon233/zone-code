@@ -30,7 +30,7 @@ export const Progress = Schema.Struct({
     description: "Completed units of work (0..1 fraction when total is omitted, or progress/total when total is set)",
   }),
   total: Schema.optionalKey(Schema.Finite).annotate({
-    description: "Total units of work, matching MCP progress notifications when known",
+    description: "Total units of work when known",
   }),
   message: Schema.optionalKey(Schema.String).annotate({
     description: "Human-readable status label for the current step",

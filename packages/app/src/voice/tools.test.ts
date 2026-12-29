@@ -74,12 +74,11 @@ function setup(
             return found
           },
           // Newest first, one page, like the server.
-          list: async (request: { search?: string; parentID?: null; limit?: number }) => ({
+          list: async (request: { search?: string; limit?: number }) => ({
             data: sessions
               .filter(
                 (item) =>
                   !item.time.archived &&
-                  (request.parentID !== null || !item.parentID) &&
                   (!request.search || item.title?.toLowerCase().includes(request.search.toLowerCase())),
               )
               .toSorted((a, b) => b.time.updated - a.time.updated)
@@ -157,11 +156,10 @@ describe("open_session", () => {
 })
 
 describe("search_sessions", () => {
-  test("ranks the spoken name first, then top-level sessions with an open tab", async () => {
+  test("ranks the spoken name first, then sessions with an open tab", async () => {
     const voice = setup({
       tabs: ["ses_hex_tab"],
       sessions: [
-        session("ses_hex_sub", "Hex notes", { parentID: "ses_here", time: { created: 1, updated: 9 } }),
         session("ses_hex_new", "Hex notes", { time: { created: 1, updated: 5 } }),
         session("ses_hex_tab", "Hex notes", { time: { created: 1, updated: 2 } }),
         session("ses_hex", "HEX"),
@@ -170,38 +168,16 @@ describe("search_sessions", () => {
 
     const found = await voice.run("search_sessions", { query: "the hex session" })
 
-    expect(found.map((row: { id: string }) => row.id)).toEqual(["ses_hex", "ses_hex_tab", "ses_hex_new", "ses_hex_sub"])
+    expect(found.map((row: { id: string }) => row.id)).toEqual(["ses_hex", "ses_hex_tab", "ses_hex_new"])
     expect(found[1].open_tab).toBe(true)
   })
 
-  test("finds an old root session behind a page of matching subagents", async () => {
+  test("retries with the longest word when only the phrase matches nothing", async () => {
     const voice = setup({
       sessions: [
         ...Array.from({ length: 100 }, (_, index) =>
           session(`ses_recent_${index}`, `Recent ${index}`, { time: { created: 1, updated: 200 + index } }),
         ),
-        ...Array.from({ length: 25 }, (_, index) =>
-          session(`ses_child_${index}`, `Hex probe ${index}`, {
-            parentID: "ses_here",
-            time: { created: 1, updated: 100 + index },
-          }),
-        ),
-        session("ses_hex", "HEX", { time: { created: 1, updated: 0 } }),
-      ],
-    })
-
-    const found = await voice.run("search_sessions", { query: "hex" })
-
-    expect(found[0].id).toBe("ses_hex")
-  })
-
-  test("retries with the longest word when only subagents match the phrase", async () => {
-    const voice = setup({
-      sessions: [
-        ...Array.from({ length: 100 }, (_, index) =>
-          session(`ses_recent_${index}`, `Recent ${index}`, { time: { created: 1, updated: 200 + index } }),
-        ),
-        session("ses_child", "Kindle import probe", { parentID: "ses_here", time: { created: 1, updated: 100 } }),
         session("ses_kindle", "Kindle agent", { time: { created: 1, updated: 0 } }),
       ],
     })

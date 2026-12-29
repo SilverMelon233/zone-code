@@ -23,7 +23,7 @@ function replay(events: SessionUINavigateEvent[]) {
   }, [])
 }
 
-test("clicking subagent A, then B, lands on B whenever A's sync settles", () => {
+test("clicking session A, then B, lands on B whenever A's sync settles", () => {
   const clicks: SessionUINavigateEvent[] = [
     { type: "child.requested", origin: parent, targetSessionID: "ses_a" },
     { type: "child.requested", origin: parent, targetSessionID: "ses_b" },

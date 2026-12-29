@@ -92,8 +92,6 @@ ZoneCode include due agenti integrati tra cui puoi passare usando il tasto `Tab`
   - Chiede il permesso prima di eseguire comandi bash
   - Ideale per esplorare codebase sconosciute o pianificare modifiche
 
-È inoltre incluso un sotto-agente **general** per ricerche complesse e attività multi-step.
-Viene utilizzato internamente e può essere invocato usando `@general` nei messaggi.
 
 Scopri di più sugli [agenti](https://zonecode.ai/docs/agents).
 

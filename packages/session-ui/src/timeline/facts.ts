@@ -23,8 +23,8 @@ export type FactMode = "explore" | "edit" | "run" | "tool"
 
 export type FactVerb = "started" | "ran" | "finished" | "stopped" | "updated"
 
-/** Work that reports back where it ends: a background shell or a subagent. */
-export type FactOutcome = { kind: "shell" | "subagent"; verb: FactVerb; failed: boolean; key?: string }
+/** Work that reports back where it ends: a background shell. */
+export type FactOutcome = { kind: "shell"; verb: FactVerb; failed: boolean; key?: string }
 
 /** What facts are read from: a message part, a user's shell command, or what background work reported. */
 export type FactPart =
@@ -89,7 +89,6 @@ export type Fact =
 
 const renamed = new Map([
   ["bash", "shell"],
-  ["task", "subagent"],
   ["apply_patch", "patch"],
 ])
 
@@ -209,7 +208,7 @@ function placeFact(tool: Tool, id: string, read: Reads): PlaceFact {
       !readImagePath(read.input()) &&
       !currentToolHasLoadedFiles(tool) &&
       !(Predicate.isNumber(repeat) && repeat > 1),
-    background: name === "subagent" || (name === "shell" && read.input().background === true),
+    background: name === "shell" && read.input().background === true,
   }
 }
 
@@ -269,37 +268,28 @@ function fileFact(
   return fact
 }
 
-// How a call that launches background work ended. Older sessions marked a foreground subagent's result as completed.
+// How a call that launches a background shell ended.
 function launch(tool: Tool, name: string, read: Reads): FactOutcome | undefined {
-  const kind = name === "shell" ? "shell" : "subagent"
+  if (name !== "shell") return undefined
   const state = tool.state
 
   if (state.status === "streaming") return undefined
   const input = read.input()
   const metadata = read.metadata()
-  const followUp = kind === "subagent" ? Option.getOrUndefined(decodeText(input.sessionID)) : undefined
+  const id = Option.getOrUndefined(decodeText(metadata.shellID))
+  const key = id ? `shell:${id}` : undefined
 
-  const id =
-    kind === "shell"
-      ? Option.getOrUndefined(decodeText(metadata.shellID))
-      : (Option.getOrUndefined(decodeText(metadata.sessionID)) ?? followUp)
+  if (state.status === "running") return { kind: "shell", key, verb: "started", failed: false }
 
-  const key = id ? `${kind}:${id}` : undefined
-
-  if (state.status === "running") return { kind, key, verb: followUp ? "updated" : "started", failed: false }
-
-  const background =
-    kind === "subagent" ? metadata.status !== "completed" : metadata.status === "running" || input.background === true
+  const background = metadata.status === "running" || input.background === true
 
   if (state.status === "error") {
-    if (state.error.type === "aborted") return { kind, key, verb: "stopped", failed: false }
+    if (state.error.type === "aborted") return { kind: "shell", key, verb: "stopped", failed: false }
 
-    return { kind, key, verb: background ? "started" : "ran", failed: true }
+    return { kind: "shell", key, verb: background ? "started" : "ran", failed: true }
   }
 
-  if (followUp) return { kind, key, verb: "updated", failed: false }
-
-  return { kind, key, verb: background ? "started" : "ran", failed: false }
+  return { kind: "shell", key, verb: background ? "started" : "ran", failed: false }
 }
 
 /**

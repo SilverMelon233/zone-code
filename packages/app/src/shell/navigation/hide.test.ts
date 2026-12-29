@@ -20,7 +20,6 @@ const session = (id: string, patch: Partial<NavSession> = {}): NavSession => ({
   zone: "app",
   directory: "/repo/app",
   worktree: undefined,
-  parentID: undefined,
   created: NOW - 60 * minute,
   activity: NOW - 10 * minute,
   archived: false,

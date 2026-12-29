@@ -54,10 +54,9 @@ const idleID = Session.ID.make("ses_push_idle")
 const running = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/tmp/push") })
 const idle = Location.Ref.make({ zone: "test", directory: AbsolutePath.make("/tmp/push-idle") })
 
-const session = (id: Session.ID, title: string, parent?: Session.ID, location = running) =>
+const session = (id: Session.ID, title: string, location = running) =>
   Session.Info.make({
     id,
-    parentID: parent,
     zone: { zone: "test", directory: location.directory },
     title,
     cost: Money.USD.zero,
@@ -67,9 +66,9 @@ const session = (id: Session.ID, title: string, parent?: Session.ID, location = 
 
 const sessions = new Map([
   [parentID, session(parentID, "Fix the login bug")],
-  [childID, session(childID, "Look for the cause", parentID, idle)],
-  [grandchildID, session(grandchildID, "Read the logs", childID)],
-  [idleID, session(idleID, "Tidy the docs", undefined, idle)],
+  [childID, session(childID, "Look for the cause", running)],
+  [grandchildID, session(grandchildID, "Read the logs", running)],
+  [idleID, session(idleID, "Tidy the docs", idle)],
 ])
 
 const nodes = LayerNode.group([
@@ -186,8 +185,6 @@ describe("PushWatcher", () => {
       const bus = yield* Bus.Service
       const key = yield* phone()
 
-      yield* step(childID)
-      yield* bus.publish(SessionEvent.Execution.Succeeded, { sessionID: childID })
       yield* bus.publish(SessionEvent.Execution.Succeeded, { sessionID: parentID })
       yield* step(parentID)
       yield* bus.publish(SessionEvent.Execution.Interrupted, { sessionID: parentID, reason: "user" })
@@ -259,7 +256,7 @@ describe("PushWatcher", () => {
     }),
   )
 
-  it.live("asks for questions and permissions, also from subagents, under the top-level session", () =>
+  it.live("asks for questions and permissions under their own session", () =>
     Effect.gen(function* () {
       const bus = yield* Bus.Service
       const key = yield* phone()
@@ -290,7 +287,7 @@ describe("PushWatcher", () => {
       yield* waitUntil(Effect.sync(() => boxes.length === 1))
       const asked = yield* bus.publish(Permission.Event.Asked, {
         id: Permission.ID.make("per_1"),
-        sessionID: childID,
+        sessionID: parentID,
         action: "bash",
         resources: ["git push"],
         save: ["git push *"],
@@ -305,10 +302,10 @@ describe("PushWatcher", () => {
           type: "form",
           id: "frm_1",
           time: created.created,
-          sessionID: parentID,
+          sessionID: grandchildID,
           directory: "/tmp/push",
           attention: true,
-          title: "Fix the login bug",
+          title: "Read the logs",
           body: "Which database?",
           data: {
             formID: "frm_1",
@@ -343,7 +340,7 @@ describe("PushWatcher", () => {
           body: "Needs permission: bash",
           data: {
             requestID: "per_1",
-            replySessionID: childID,
+            replySessionID: parentID,
             action: "bash",
             resources: ["git push"],
             save: ["git push *"],
@@ -428,21 +425,14 @@ describe("PushWatcher", () => {
       const prompted = yield* prompt("user")
       yield* waitUntil(Effect.sync(() => boxes.length === 8))
 
-      // Archiving or deleting the session removes whatever is still showing for it.
+      // Archiving or deleting a session removes whatever is still showing for it.
       for (const gone of [SessionEvent.Archived, SessionEvent.Deleted]) {
         const before = boxes.length
         yield* ask("per_3")
-        yield* step(parentID)
-        yield* bus.publish(SessionEvent.Execution.Succeeded, { sessionID: parentID })
+        yield* waitUntil(Effect.sync(() => boxes.length === before + 1))
+        yield* bus.publish(gone, { sessionID: childID })
         yield* waitUntil(Effect.sync(() => boxes.length === before + 2))
-        yield* bus.publish(gone, { sessionID: parentID })
-        yield* waitUntil(Effect.sync(() => boxes.length === before + 4))
-        expect(
-          cleared()
-            .slice(-2)
-            .map((item) => item.ids[0])
-            .sort(),
-        ).toEqual([parentID, "per_3"].sort())
+        expect(cleared().at(-1)?.ids).toEqual(["per_3"])
       }
 
       expect(silent.slice(0, 8)).toEqual([undefined, true, undefined, true, undefined, true, undefined, true])
@@ -571,17 +561,17 @@ describe("PushWatcher", () => {
       expect(seen.toSorted()).toEqual(["per_1", "per_skip", "per_slow", "per_throw", parentID])
       expect(asked.data.resources).toEqual(["git push"])
       expect(boxes.map((box) => open(key, box))).toMatchObject([
-        { id: "per_0", title: "Fix the login bug", body: "Needs permission: bash" },
+        { id: "per_0", title: "Look for the cause", body: "Needs permission: bash" },
         {
           id: "per_1",
-          sessionID: parentID,
+          sessionID: childID,
           time: asked.created,
-          title: "permission: Fix the login bug",
+          title: "permission: Look for the cause",
           body: "Edited",
           data: { requestID: "per_1", action: "deploy", resources: ["redacted"] },
         },
         { type: "turn", id: parentID, attention: true },
-        { id: "per_slow", title: "permission: Fix the login bug", body: "Edited" },
+        { id: "per_slow", title: "permission: Look for the cause", body: "Edited" },
       ])
     }),
   )
@@ -627,7 +617,12 @@ describe("PushWatcher", () => {
       yield* waitUntil(Effect.sync(() => boxes.length === 2))
       yield* Deferred.succeed(gates.get("per_slow")!, undefined)
       yield* waitUntil(Effect.sync(() => returned.includes("per_slow")))
-      yield* ask("per_2")
+      yield* bus.publish(Permission.Event.Asked, {
+        id: Permission.ID.make("per_2"),
+        sessionID: parentID,
+        action: "bash",
+        resources: ["git push"],
+      })
       yield* waitUntil(Effect.sync(() => boxes.length === 3))
 
       // A finished turn whose session is archived while its hook runs, cleared by session. The archive also clears per_2.

@@ -10,11 +10,9 @@ import {
   getProjectAvatarVariant,
   ProjectAvatar,
 } from "@zonecode/ui/project-avatar"
-import { useNavigate } from "@solidjs/router"
 import {
   createContext,
   createMemo,
-  For,
   Show,
   useContext,
   type ComponentProps,
@@ -37,12 +35,10 @@ import { useProjectNavigation } from "@/shell/project-navigation"
 import { tabKey, useTabs } from "@/shell/tabs/tabs"
 import { useSettingsSurface } from "@/settings/surface"
 import { pathKey } from "@/workspaces/path-key"
-import { sessionHref } from "@/shell/routes/session"
 import { showToast } from "@/shell/notifications/toast"
 import { sessionTitle } from "./title"
 import { SessionHeaderSeparator } from "./header/separator"
 import { createSessionHeaderFit } from "./header/fit"
-import { SessionWorkingIndicator } from "./header/session-working-indicator"
 import { CollapsedSidebarToggleSpace } from "@/shell/sidebar-toggle"
 import "./session-identity-header.css"
 
@@ -124,7 +120,6 @@ export function SessionLocation(props: {
   const settingsSurface = useSettingsSurface()
   const projectNavigation = useProjectNavigation()
   const browse = useProjectBrowser()
-  const navigate = useNavigate()
   const collapse = useContext(SessionHeaderCollapse)
   const [store, setStore] = createStore({ open: false })
 
@@ -187,7 +182,6 @@ export function SessionLocation(props: {
 
     server.ctx.projects.touch(current.worktree)
     layout.home.setSelection({ server: server.key, directory: current.worktree })
-    navigate("/")
   }
 
   const openProjectSettings = () => {
@@ -353,90 +347,6 @@ function lastSeparator(path: string) {
   return Math.max(0, path.lastIndexOf("/"), path.lastIndexOf("\\"))
 }
 
-export function SessionAncestorTrail(props: {
-  sessionID: string
-  parentID: string
-  parentTitle?: string
-  trailing: boolean
-}) {
-  const server = useServer()
-  const language = useLanguage()
-  const open = useOpenSessionRoute()
-
-  const ancestors = createMemo(() => {
-    const path: { id: string; title: string; direct: boolean }[] = []
-    const seen = new Set([props.sessionID])
-    let id: string | undefined = props.parentID
-
-    while (id && !seen.has(id)) {
-      seen.add(id)
-      const info = server.ctx.data.session.get(id)
-      path.unshift({
-        id,
-        title:
-          sessionTitle(info?.title ?? (id === props.parentID ? props.parentTitle : undefined)) ??
-          language.t("session.tab.session"),
-        direct: id === props.parentID,
-      })
-      id = info?.parentID
-    }
-
-    return path
-  })
-
-  return (
-    <div class="flex min-w-0 max-w-full items-center">
-      <div
-        data-slot="session-title-ancestors"
-        class="flex min-w-0 items-center overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        <For each={ancestors()}>
-          {(ancestor, index) => (
-            <>
-              <button
-                type="button"
-                data-slot={ancestor.direct ? "session-title-parent" : "session-title-ancestor"}
-                data-session-id={ancestor.id}
-                title={ancestor.title}
-                class="h-7 max-w-[min(200px,40vw)] shrink-0 truncate rounded-[6px] px-1.5 text-[13px] font-[530] leading-4 tracking-[-0.04px] text-v2-text-text-faint transition-[background-color,color] hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-text-text-muted"
-                onClick={() => open(props.sessionID, ancestor.id)}
-              >
-                <bdi dir="auto">{ancestor.title}</bdi>
-              </button>
-              <Show when={index() < ancestors().length - 1}>
-                <SessionHeaderSeparator gap={8} before={6} after={6} />
-              </Show>
-            </>
-          )}
-        </For>
-      </div>
-      <Show when={props.trailing}>
-        <SessionHeaderSeparator gap={8} before={6} after={4} />
-      </Show>
-    </div>
-  )
-}
-
-// Opens a related session in the tab showing `from`, and records its parent so the tab's route stays consistent.
-// `reveal` names a tool call or shell the opened timeline scrolls to and expands.
-export function useOpenSessionRoute() {
-  const server = useServer()
-  const tabs = useTabs()
-  const navigate = useNavigate()
-
-  return (from: string, id: string, reveal?: string) => {
-    const tab = tabs.store.find(
-      (item) =>
-        item.type === "session" &&
-        item.server === server.key &&
-        (item.sessionId === from || item.routeSessionId === from),
-    )
-
-    if (tab?.type === "session") tabs.rememberSessionRoute(tab, id, server.ctx.data.session.get(id)?.parentID)
-    navigate(sessionHref(server.key, id), reveal ? { state: { reveal } } : undefined)
-  }
-}
-
 export function SessionIdentityHeader(props: { sessionID: string; session?: SessionInfo }) {
   const server = useServer()
   const tabs = useTabs()
@@ -448,7 +358,7 @@ export function SessionIdentityHeader(props: { sessionID: string; session?: Sess
       (item) =>
         item.type === "session" &&
         item.server === server.key &&
-        (item.sessionId === props.sessionID || item.routeSessionId === props.sessionID),
+        item.sessionId === props.sessionID,
     ),
   )
 
@@ -456,30 +366,6 @@ export function SessionIdentityHeader(props: { sessionID: string; session?: Sess
     const current = tab()
 
     return current ? tabs.info[tabKey(current)] : undefined
-  })
-
-  const parentID = createMemo(() => {
-    if (props.session?.parentID) return props.session.parentID
-    const current = tab()
-
-    if (current?.type !== "session" || current.routeSessionId !== props.sessionID) return
-
-    return current.routeParentId ?? current.sessionId
-  })
-
-  const parent = createMemo(() => {
-    const id = parentID()
-
-    return id ? server.ctx.data.session.get(id) : undefined
-  })
-
-  const parentTitle = createMemo(() => {
-    const id = parentID()
-    const current = tab()
-
-    return sessionTitle(
-      parent()?.title ?? (current?.type === "session" && current.sessionId === id ? info()?.title : undefined),
-    )
   })
 
   const directory = createMemo(
@@ -491,9 +377,7 @@ export function SessionIdentityHeader(props: { sessionID: string; session?: Sess
   )
 
   const title = createMemo(() =>
-    pending()
-      ? language.t("session.tab.session")
-      : sessionTitle(props.session?.title ?? (parentID() ? undefined : info()?.title)),
+    pending() ? language.t("session.tab.session") : sessionTitle(props.session?.title ?? info()?.title),
   )
 
   const project = createMemo(() => {
@@ -515,40 +399,25 @@ export function SessionIdentityHeader(props: { sessionID: string; session?: Sess
   )
 
   return (
-    <Show when={title() || parentTitle()}>
+    <Show when={title()}>
       <SessionTitleHeader>
         <SessionHeaderLayout
           title={title()}
           location={
-            <>
-              <SessionLocation
-                project={project()}
-                zone={zone()}
-                directory={directory()}
-                compact={!!parentID()}
-                trailing={!!(title() || parentID())}
-              />
-              <Show when={parentID()}>
-                {(id) => (
-                  <SessionAncestorTrail
-                    sessionID={props.sessionID}
-                    parentID={id()}
-                    parentTitle={parentTitle()}
-                    trailing={!!title()}
-                  />
-                )}
-              </Show>
-            </>
+            <SessionLocation
+              project={project()}
+              zone={zone()}
+              directory={directory()}
+              trailing={!!title()}
+            />
           }
         >
-          <SessionWorkingIndicator sessionID={props.sessionID} />
           <Show when={title()}>
             {(value) => (
               <h1
-                data-slot={parentID() ? "session-title-child" : undefined}
+                data-slot="session-title-child"
                 dir="auto"
                 class="w-fit truncate rounded-[6px] px-1 py-1.5 text-[13px] font-[530] leading-4 tracking-[-0.04px] text-v2-text-text-base"
-                classList={{ "max-w-[45%] shrink-0": !!parentID() }}
               >
                 {value()}
               </h1>

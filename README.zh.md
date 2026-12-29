@@ -92,7 +92,6 @@ ZoneCode 内置两种 Agent，可用 `Tab` 键快速切换：
   - 运行 bash 命令前会询问
   - 便于探索未知代码库或规划改动
 
-另外还包含一个 **general** 子 Agent，用于复杂搜索和多步任务，内部使用，也可在消息中输入 `@general` 调用。
 
 了解更多 [Agents](https://zonecode.ai/docs/agents) 相关信息。
 

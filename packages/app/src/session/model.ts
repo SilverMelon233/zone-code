@@ -7,8 +7,6 @@ import { same } from "@/runtime/persistence/equality"
 import { containsDirectory } from "@zonecode/util/path"
 import { selectSessionUserMessages, selectVisibleSessionUserMessages } from "./session-domain"
 import { useSessionLayout } from "./session-layout"
-import { useTabs } from "@/shell/tabs/tabs"
-import { useServer } from "@/runtime/server/current"
 import type { ServerCtx } from "@/runtime/server/runtime"
 
 const emptyMessages: SessionMessageInfo[] = []
@@ -19,8 +17,6 @@ const idle = { type: "idle" as const }
 
 export function useSessionModel() {
   const data = useData()
-  const server = useServer()
-  const shellTabs = useTabs()
   const layout = useSessionLayout()
   const location = useZone()
   const isDesktop = createMediaQuery("(min-width: 768px)")
@@ -28,27 +24,6 @@ export function useSessionModel() {
 
   const info = createMemo(() => {
     const id = sessionID()
-
-    return id ? data.session.get(id) : undefined
-  })
-
-  const parentID = createMemo(() => {
-    const current = info()?.parentID
-
-    if (current) return current
-    const id = sessionID()
-
-    if (!id) return
-
-    const tab = shellTabs.store.find(
-      (item) => item.type === "session" && item.server === server.key && item.routeSessionId === id,
-    )
-
-    return tab?.type === "session" ? (tab.routeParentId ?? tab.sessionId) : undefined
-  })
-
-  const parent = createMemo(() => {
-    const id = parentID()
 
     return id ? data.session.get(id) : undefined
   })
@@ -82,7 +57,7 @@ export function useSessionModel() {
     isDesktop,
     workspace: {
       directory: createMemo(() => info()?.zone.directory ?? location().directory),
-      current: createMemo(() => sessionInWorkspace(server.ctx.sync.data.project, info(), location().directory)),
+      current: createMemo(() => false),
     },
     identity: {
       params: layout.params,
@@ -92,9 +67,6 @@ export function useSessionModel() {
     },
     data: {
       info,
-      parent,
-      parentID,
-      isChild: createMemo(() => !!parentID()),
       status,
       working: createMemo(() => {
         const id = sessionID()

@@ -9,8 +9,8 @@ import { Integration } from "../../integration.js"
 import { ConfigEntryObserver } from "./entry-observer.js"
 
 // A provider that uses an OpenID Connect identity offers only "Sign in with <identity>", under its own name (see
-// Integration's offered methods). The credential is the identity's, so one sign-in connects every provider and MCP
-// server that uses it. Command identities need no sign-in, so their providers offer no methods. The identity has no
+// Integration's offered methods). The credential is the identity's, so one sign-in connects every provider that
+// uses it. Command identities need no sign-in, so their providers offer no methods. The identity has no
 // entry of its own.
 export const Plugin = define({
   id: "zonecode.config.identity",

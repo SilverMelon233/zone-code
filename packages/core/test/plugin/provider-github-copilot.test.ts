@@ -53,8 +53,8 @@ const httpRequest = Effect.fn(function* (request: Request) {
 const sessions = Effect.fn(function* () {
   const service = yield* Session.Service
   const parent = yield* service.create({ zone: "test" })
-  const child = yield* service.create({ parentID: parent.id })
-  return { parent: parent.id, child: child.id }
+  const other = yield* service.create({ zone: "test" })
+  return { parent: parent.id, other: other.id }
 })
 
 const modelRequest = Effect.fn(function* (sessionID: Session.ID, kind: SessionRequestKind, agent = "build") {
@@ -359,19 +359,6 @@ describe("GithubCopilotPlugin", () => {
     }),
   )
 
-  it.effect("classifies child-session steps as subagent interactions", () =>
-    Effect.gen(function* () {
-      yield* addPlugin()
-      const ids = yield* sessions()
-      const event = yield* modelRequest(ids.child, "primary")
-      expect(event.headers).toEqual({
-        "X-Interaction-Type": "conversation-subagent",
-        "X-Interaction-Id": ids.parent,
-        "x-initiator": "agent",
-      })
-    }),
-  )
-
   it.effect("classifies title generation as a background interaction", () =>
     Effect.gen(function* () {
       yield* addPlugin()
@@ -388,10 +375,10 @@ describe("GithubCopilotPlugin", () => {
     Effect.gen(function* () {
       yield* addPlugin()
       const ids = yield* sessions()
-      const event = yield* modelRequest(ids.child, "compaction", "build")
+      const event = yield* modelRequest(ids.parent, "compaction", "build")
       expect(event.headers).toEqual({
         "X-Interaction-Type": "conversation-compaction",
-        "X-Interaction-Id": ids.parent,
+        "X-Interaction-Id": event.sessionID,
         "x-initiator": "agent",
       })
     }),
@@ -847,7 +834,7 @@ describe("GithubCopilotPlugin", () => {
       expect(state.auth).toBe("Bearer second")
 
       state.available = false
-      expect(yield* resolve("primary", ids.child)).toBe("fallback")
+      expect(yield* resolve("primary", ids.other)).toBe("fallback")
     }),
   )
 
@@ -977,9 +964,9 @@ describe("GithubCopilotPlugin", () => {
       expect((yield* resolve("intelligence")).model.id).toBe(Model.ID.make("routed"))
       yield* resolve("intelligence")
       expect(picks).toHaveLength(6)
-      const failed = yield* resolve("intelligence", ids.child).pipe(Effect.exit)
+      const failed = yield* resolve("intelligence", ids.other).pipe(Effect.exit)
       expect(String(failed)).toContain("could not select tier 'intelligence'")
-      const untieredFailure = yield* resolve(undefined, ids.child).pipe(Effect.exit)
+      const untieredFailure = yield* resolve(undefined, ids.other).pipe(Effect.exit)
       expect(String(untieredFailure)).toContain("Copilot Auto could not select a model")
       expect(picks).toHaveLength(8)
       // Until the account's tiers are known, the standard ones are offered and left to the router.
@@ -992,7 +979,7 @@ describe("GithubCopilotPlugin", () => {
       expect(
         required(yield* models.get(Provider.ID.githubCopilot, Model.ID.make("auto"))).variants.map((v) => v.id),
       ).toEqual(["efficiency", "balance", "intelligence"].map((tier) => Model.VariantID.make(tier)))
-      expect((yield* resolve("balance", ids.child)).model.id).toBe(Model.ID.make("routed"))
+      expect((yield* resolve("balance", ids.other)).model.id).toBe(Model.ID.make("routed"))
       expect(picks.at(-1)).toEqual({ prompt: "", tier: "balance" })
     }),
   )

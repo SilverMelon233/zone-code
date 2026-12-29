@@ -273,7 +273,7 @@ describe("New navigation settings", () => {
         line1: ["title"],
         line2: [],
         line3: [],
-        hidden: ["time", "zoneName", "branch", "worktree", "server", "subagents"],
+        hidden: ["time", "zoneName", "branch", "worktree", "server"],
         forms: { branch: "icon", worktree: "icon", server: "name", zoneName: "name" },
       },
     })
@@ -300,7 +300,7 @@ describe("New navigation settings", () => {
           line1: ["time", "time"],
           line2: ["branch"],
           line3: [],
-          hidden: ["title", "zoneName", "worktree", "server", "subagents"],
+          hidden: ["title", "zoneName", "worktree", "server"],
           forms: { branch: "icon", server: "name" },
         },
       }).rowLayout,
@@ -308,7 +308,7 @@ describe("New navigation settings", () => {
       line1: ["time", "title"],
       line2: ["branch"],
       line3: [],
-      hidden: ["zoneName", "worktree", "server", "subagents"],
+      hidden: ["zoneName", "worktree", "server"],
       forms: { branch: "icon", worktree: "icon", server: "name", zoneName: "name" },
     })
   })

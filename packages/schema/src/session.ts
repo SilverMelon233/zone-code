@@ -34,7 +34,6 @@ export type ForkBoundary = SessionFork.Boundary
 export interface Info extends Schema.Schema.Type<typeof Info> {}
 export const Info = Schema.Struct({
   id: ID,
-  parentID: ID.pipe(optional),
   fork: Schema.Struct({
     sessionID: ID,
     boundary: ForkBoundary,
@@ -79,17 +78,6 @@ const ListFilterFields = {
     description: "Session order for the first page. Use desc for newest first or asc for oldest first.",
   }),
   search: Schema.String.pipe(Schema.optional),
-  parentID: Schema.Union([
-    ID,
-    Schema.Null.pipe(
-      Schema.encodeTo(Schema.Literal("null"), {
-        decode: SchemaGetter.transform(() => null),
-        encode: SchemaGetter.transform(() => "null" as const),
-      }),
-    ),
-  ])
-    .annotate({ description: "Filter by parent session. Use null to return only root sessions." })
-    .pipe(Schema.optional),
   archived: Schema.Literals(["true", "false"])
     .pipe(
       Schema.decodeTo(Schema.Boolean, {

@@ -312,7 +312,7 @@ Output: &lt;/recent-context
     ].join("\n")
     const checkpoint = (native?: SessionMessage.Native) =>
       SessionMessage.Compaction.make({
-        id: id("compaction-subagents"),
+        id: id("compaction-background"),
         type: "compaction",
         status: "completed",
         reason: "auto",

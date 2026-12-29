@@ -108,21 +108,6 @@ describe("Session cwd", () => {
     }),
   )
 
-  state.effect("lets a child inherit its parent's cwd, and overrides it when given one", () =>
-    Effect.gen(function* () {
-      const sessions = yield* Session.Service
-      const parent = yield* sessions.create({ zone: cwdZone, cwd: gpuCwd })
-      const inheriting = yield* sessions.create({ parentID: parent.id })
-      const overriding = yield* sessions.create({ parentID: parent.id, cwd: otherGpuCwd })
-
-      expect(yield* sessions.cwd(inheriting.id)).toEqual(gpuCwd)
-      expect(yield* sessions.cwd(overriding.id)).toEqual(otherGpuCwd)
-      // Inheritance is a fact at creation; the parent does not remain a later source of truth.
-      yield* sessions.setCwd({ sessionID: parent.id, cwd: undefined })
-      expect(yield* sessions.cwd(inheriting.id)).toEqual(gpuCwd)
-    }),
-  )
-
   state.effect("keeps experimental cwd isolated from caller metadata updates", () =>
     Effect.gen(function* () {
       const sessions = yield* Session.Service

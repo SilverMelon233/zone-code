@@ -23,7 +23,6 @@ type SessionStatusCtx = SessionRequestCtx & {
 export function useSessionTabAvatarState(
   server: Accessor<ServerConnection.Key | undefined>,
   sessionId: Accessor<string>,
-  root?: Accessor<boolean>,
   snapshot?: Accessor<SessionInfo | undefined>,
 ) {
   const global = useGlobal()
@@ -56,23 +55,17 @@ export function useSessionTabAvatarState(
 
     if (needsAttention()) return false
 
-    return running(data, sessionId(), !!root?.())
+    return running(data, sessionId())
   })
 
   return { unread, loading, attention: needsAttention }
 }
 
-// The pending permission and form request that waits on the user anywhere in the session or its descendants.
+// The pending permission and form request that waits on the user for the session.
 // A permission counts by the same rule as the dock, so one auto-approve gave up on still marks the session.
 export function sessionRequests(ctx: SessionRequestCtx, sessionId: string, autoApprove: boolean) {
   const data = ctx.data
-
-  // Every descendant of sessionId lives in its family, so reading the family avoids scanning unrelated sessions.
-  const sessions = [...new Set([sessionId, ...data.session.family(sessionId)])].flatMap((id) => {
-    const info = data.session.get(id)
-
-    return info ? [info] : []
-  })
+  const sessions = [data.session.get(sessionId)].flatMap((info) => (info ? [info] : []))
 
   return {
     permission: sessionPermissionRequest(sessions, data.session.permission.list, sessionId, (item) =>
@@ -88,11 +81,11 @@ export type SessionSidebarStatus = "input" | "failed" | "unread" | "running" | "
 export function sessionStatus(
   ctx: SessionStatusCtx,
   sessionId: string,
-  input: { root: boolean; autoApprove: boolean; snapshot?: SessionInfo },
+  input: { autoApprove: boolean; snapshot?: SessionInfo },
 ): SessionSidebarStatus {
   if (attention(ctx, sessionId, input.autoApprove)) return "input"
 
-  if (running(ctx.data, sessionId, input.root)) return "running"
+  if (running(ctx.data, sessionId)) return "running"
 
   if (ctx.notification.session.unread(sessionId, input.snapshot)) return "unread"
 
@@ -107,13 +100,8 @@ function attention(ctx: SessionRequestCtx, sessionId: string, autoApprove: boole
   return !!requests.permission || !!requests.form
 }
 
-// A root runs while any session in its family is busy.
-function running(data: ServerData, sessionId: string, root: boolean) {
-  if (!root) return sessionBusy(data, sessionId)
-
-  if (sessionBusy(data, sessionId)) return true
-
-  return data.session.family(sessionId).some((id) => id !== sessionId && sessionBusy(data, id))
+function running(data: ServerData, sessionId: string) {
+  return sessionBusy(data, sessionId)
 }
 
 export type SessionRequests = ReturnType<typeof sessionRequests>
@@ -149,7 +137,7 @@ export function useWindowTabActivity(): Accessor<WindowTabActivity> {
             )
 
             const isWaiting = !muted && attention(ctx, tab.sessionId, autoApprove)
-            const isBusy = running(ctx.data, tab.sessionId, true)
+            const isBusy = running(ctx.data, tab.sessionId)
             const isUnread = !muted && !isWaiting && !isBusy && ctx.notification.session.unread(tab.sessionId)
             const isFailed = isUnread && session?.outcome === "failed"
 

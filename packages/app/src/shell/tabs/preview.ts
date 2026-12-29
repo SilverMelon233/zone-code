@@ -95,8 +95,5 @@ export function createSessionPreview(options: {
 
       return find(target) ?? options.onKeep(target)
     },
-    setRoute(sessionId: string, parentId?: string) {
-      dispatch({ type: "route", sessionId, parentId })
-    },
   }
 }

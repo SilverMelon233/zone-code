@@ -25,7 +25,6 @@ function snapshot(sessionID: string, input: Partial<RouteTabSnapshot> = {}): Rou
     recentKey: undefined,
     pending: false,
     session: undefined,
-    rootID: undefined,
     serverReady: false,
     addsTabs: true,
     ...input,
@@ -54,11 +53,11 @@ const child = { server, sessionID: "ses_child" }
 describe("route tab sync", () => {
   test("a tab that closes under its route without navigating is not added again until the route changes", () => {
     const result = replay([
-      sync(snapshot("ses_root", { ...remembered, rootID: "ses_root" })),
-      sync(snapshot("ses_root", { rootID: "ses_root" })),
-      sync(snapshot("ses_root", { rootID: "ses_root" })),
-      sync(snapshot("ses_other", { rootID: "ses_other" })),
-      sync(snapshot("ses_root", { rootID: "ses_root" })),
+      sync(snapshot("ses_root", { ...remembered })),
+      sync(snapshot("ses_root")),
+      sync(snapshot("ses_root")),
+      sync(snapshot("ses_other")),
+      sync(snapshot("ses_root")),
     ])
 
     expect(result.effects).toEqual([
@@ -82,7 +81,6 @@ describe("route tab sync", () => {
         type: "resolve.succeeded",
         attempt: 1,
         target: { server, sessionID: "ses_root" },
-        rootID: "ses_root",
       }).effects,
     ).toEqual([])
     expect(transitionRouteTab(closed.state, sync(snapshot("ses_root", remembered))).state).toMatchObject({
@@ -90,40 +88,37 @@ describe("route tab sync", () => {
     })
   })
 
-  test("a child whose root cannot be fetched gets no tab of its own", () => {
-    const session = { id: "ses_child", parentID: "ses_parent" }
-
+  test("a failed lookup still opens its tab once", () => {
     const result = replay([
-      sync(snapshot("ses_child", { session, serverReady: true })),
+      sync(snapshot("ses_child", { serverReady: true })),
       { type: "resolve.failed", attempt: 1, target: child },
-      sync(snapshot("ses_child", { session, serverReady: true })),
+      sync(snapshot("ses_child", { serverReady: true })),
     ])
 
-    expect(result.effects).toEqual([[{ type: "session.resolve", attempt: 1, target: child }], [], []])
-    expect(result.state).toMatchObject({ tab: "missing", lookup: "failed" })
+    expect(result.effects).toEqual([[{ type: "session.resolve", attempt: 1, target: child }, { type: "tab.add", server, sessionID: "ses_child" }], [], []])
+    expect(result.state).toMatchObject({ tab: "adding", lookup: "failed" })
   })
 
-  test("a resolved child opens its root's tab", () => {
+  test("a resolved session keeps its added tab", () => {
     const result = replay([
-      sync(snapshot("ses_child", { session: { id: "ses_child", parentID: "ses_root" }, serverReady: true })),
-      { type: "resolve.succeeded", attempt: 1, target: child, rootID: "ses_root" },
+      sync(snapshot("ses_child", { serverReady: true })),
+      { type: "resolve.succeeded", attempt: 1, target: child },
     ])
 
-    expect(result.effects.at(-1)).toEqual([{ type: "tab.add", server, sessionID: "ses_root" }])
+    expect(result.effects.at(-1)).toEqual([])
     expect(result.state).toMatchObject({ tab: "adding", lookup: "resolved" })
   })
 
   test("the Inbox layout routes to a session without opening its tab", () => {
     const result = replay([
-      sync(snapshot("ses_root", { rootID: "ses_root", addsTabs: false })),
+      sync(snapshot("ses_root", { addsTabs: false })),
       sync(
         snapshot("ses_child", {
-          session: { id: "ses_child", parentID: "ses_root" },
           serverReady: true,
           addsTabs: false,
         }),
       ),
-      { type: "resolve.succeeded", attempt: 1, target: child, rootID: "ses_root" },
+      { type: "resolve.succeeded", attempt: 1, target: child },
     ])
 
     expect(result.effects).toEqual([[], [{ type: "session.resolve", attempt: 1, target: child }], []])
@@ -131,9 +126,9 @@ describe("route tab sync", () => {
   })
 
   test("leaving the Inbox layout opens the routed session's tab", () => {
-    const inbox = replay([sync(snapshot("ses_root", { rootID: "ses_root", addsTabs: false }))])
+    const inbox = replay([sync(snapshot("ses_root", { addsTabs: false }))])
 
-    expect(transitionRouteTab(inbox.state, sync(snapshot("ses_root", { rootID: "ses_root" }))).effects).toEqual([
+    expect(transitionRouteTab(inbox.state, sync(snapshot("ses_root"))).effects).toEqual([
       { type: "tab.add", server, sessionID: "ses_root" },
     ])
   })
@@ -142,7 +137,7 @@ describe("route tab sync", () => {
     const result = replay([
       sync(snapshot("ses_child", { ...remembered, serverReady: true })),
       sync(snapshot("ses_child", { ...remembered, serverReady: true })),
-      { type: "resolve.succeeded", attempt: 1, target: child, rootID: "ses_root" },
+      { type: "resolve.succeeded", attempt: 1, target: child },
       sync(snapshot("ses_child", { ...remembered, serverReady: true })),
     ])
 
@@ -153,14 +148,18 @@ describe("route tab sync", () => {
     const result = replay([
       sync(snapshot("ses_first", { serverReady: true })),
       sync(snapshot("ses_second", { serverReady: true })),
-      { type: "resolve.succeeded", attempt: 1, target: { server, sessionID: "ses_first" }, rootID: "ses_first" },
+      { type: "resolve.succeeded", attempt: 1, target: { server, sessionID: "ses_first" } },
     ])
 
     expect(result.effects).toEqual([
-      [{ type: "session.resolve", attempt: 1, target: { server, sessionID: "ses_first" } }],
+      [
+        { type: "session.resolve", attempt: 1, target: { server, sessionID: "ses_first" } },
+        { type: "tab.add", server, sessionID: "ses_first" },
+      ],
       [
         { type: "attempt.abort", attempt: 1 },
         { type: "session.resolve", attempt: 2, target: { server, sessionID: "ses_second" } },
+        { type: "tab.add", server, sessionID: "ses_second" },
       ],
       [],
     ])
@@ -174,13 +173,18 @@ describe("route tab sync", () => {
       sync(snapshot("ses_child", { serverReady: true })),
     ])
 
-    expect(result.effects).toEqual([[], [], [{ type: "session.resolve", attempt: 1, target: child }], []])
+    expect(result.effects).toEqual([
+      [{ type: "tab.add", server, sessionID: "ses_child" }],
+      [],
+      [{ type: "session.resolve", attempt: 1, target: child }],
+      [],
+    ])
   })
 
   test("a pending session adds its own tab once and is looked up only after its promotion settles", () => {
     const result = replay([
-      sync(snapshot("ses_pending", { pending: true, rootID: "ses_pending", serverReady: true })),
-      sync(snapshot("ses_pending", { pending: true, rootID: "ses_pending", serverReady: true })),
+      sync(snapshot("ses_pending", { pending: true, serverReady: true })),
+      sync(snapshot("ses_pending", { pending: true, serverReady: true })),
       sync(snapshot("ses_pending", { tab: { ...rootTab, sessionId: "ses_pending" }, serverReady: true })),
     ])
 
@@ -192,29 +196,6 @@ describe("route tab sync", () => {
         { type: "tab.remember", tab: { ...rootTab, sessionId: "ses_pending" } },
       ],
     ])
-  })
-
-  test("a child route is recorded on its root tab only once the child's parent is known", () => {
-    const session: RouteSession = { id: "ses_child", parentID: "ses_parent" }
-    const routed = { ...rootTab, routeSessionId: "ses_child", routeParentId: "ses_parent" }
-
-    const result = replay([
-      sync(snapshot("ses_child", remembered)),
-      sync(snapshot("ses_child", { ...remembered, session })),
-    ])
-
-    expect(result.effects).toEqual([
-      [],
-      [{ type: "tab.route", tab: rootTab, sessionID: "ses_child", parentID: "ses_parent" }],
-    ])
-
-    const settled = transitionRouteTab(
-      result.state,
-      sync(snapshot("ses_child", { tab: routed, recentKey: tabKey(rootTab), session })),
-    )
-
-    expect(settled.state).toBe(result.state)
-    expect(settled.effects).toEqual([])
   })
 
   test("a preview is never remembered, and remembering a pinned tab ends an open preview", () => {
@@ -252,8 +233,8 @@ describe("route tab sync", () => {
     const result = replay([
       sync(snapshot("ses_child", { serverReady: true })),
       { type: "dispose" },
-      { type: "resolve.succeeded", attempt: 1, target: child, rootID: "ses_root" },
-      sync(snapshot("ses_root", { rootID: "ses_root" })),
+      { type: "resolve.succeeded", attempt: 1, target: child },
+      sync(snapshot("ses_root")),
     ])
 
     expect(result.effects.slice(1)).toEqual([[{ type: "attempt.abort", attempt: 1 }], [], []])
@@ -262,22 +243,11 @@ describe("route tab sync", () => {
 })
 
 describe("cached root", () => {
-  const sessions = new Map<string, RouteSession>(
-    [
-      { id: "ses_root" },
-      { id: "ses_child", parentID: "ses_root" },
-      { id: "ses_grandchild", parentID: "ses_child" },
-      { id: "ses_orphan", parentID: "ses_missing" },
-      { id: "ses_a", parentID: "ses_b" },
-      { id: "ses_b", parentID: "ses_a" },
-    ].map((session) => [session.id, session]),
-  )
+  const sessions = new Map<string, RouteSession>([{ id: "ses_root" }, { id: "ses_child" }].map((s) => [s.id, s]))
 
   test.each([
-    { sessionID: "ses_grandchild", root: "ses_root" },
+    { sessionID: "ses_child", root: "ses_child" },
     { sessionID: "ses_root", root: "ses_root" },
-    { sessionID: "ses_orphan", root: undefined },
-    { sessionID: "ses_a", root: undefined },
     { sessionID: "ses_unknown", root: undefined },
   ])("$sessionID resolves to $root", ({ sessionID, root }) => {
     expect(cachedRootID(sessionID, (id) => sessions.get(id))).toBe(root)

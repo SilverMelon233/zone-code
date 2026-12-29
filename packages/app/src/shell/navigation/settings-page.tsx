@@ -174,7 +174,7 @@ function NavigationModeRow() {
   )
 }
 
-const TOGGLES = ["subagents", "archived", "runningAtBottom"] as const
+const TOGGLES = ["archived", "runningAtBottom"] as const
 
 /** Sessions to show, Row actions, the list toggles and Auto-archive (Sessions only). */
 function SessionListRows() {

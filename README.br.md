@@ -92,8 +92,6 @@ O ZoneCode inclui dois agents integrados, que você pode alternar com a tecla `T
   - Pede permissão antes de executar comandos bash
   - Ideal para explorar codebases desconhecidas ou planejar mudanças
 
-Também há um subagent **general** para buscas complexas e tarefas em várias etapas.
-Ele é usado internamente e pode ser invocado com `@general` nas mensagens.
 
 Saiba mais sobre [agents](https://zonecode.ai/docs/agents).
 

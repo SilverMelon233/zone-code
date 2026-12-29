@@ -16,7 +16,6 @@ export function fromRow(row: typeof SessionTable.$inferSelect): SessionSchema.In
   return SessionSchema.Info.make({
     id: row.id,
     title: row.title ?? undefined,
-    parentID: row.parent_id ?? undefined,
     fork:
       row.fork_session_id && row.fork_boundary
         ? {

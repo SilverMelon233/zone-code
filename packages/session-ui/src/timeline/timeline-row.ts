@@ -19,8 +19,8 @@ export type PartGroup =
     }
   | {
       key: string
-      /** A subagent row holds one call or report; events count background shells; thought holds thoughts one after another. */
-      type: "file" | "read" | "events" | "subagent" | "thought"
+      /** Events count background shells; thought holds thoughts one after another. */
+      type: "file" | "read" | "events" | "thought"
       refs: PartRef[]
     }
 

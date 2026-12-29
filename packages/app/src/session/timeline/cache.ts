@@ -53,7 +53,7 @@ export function createTimelineCache(
         }
 
         // Reopening an evicted session renders a new view. It goes in the same flush, before its effects run, so none of
-        // them reloads what was just evicted, such as a subagent's parent. Selection, not visibility, keeps it: a view
+        // them reloads what was just evicted. Selection, not visibility, keeps it: a view
         // hidden behind another narrow-screen view is still the one on screen once the conversation returns.
         const selected = createMemo(() => session.identity.sessionKey() === key)
         const hasTranscript = createMemo(() => !!id && transcript(id).length > 0)
@@ -95,8 +95,6 @@ export function createTimelineCache(
               },
               data: {
                 info: select(session.data.info),
-                parent: select(session.data.parent),
-                parentID: select(session.data.parentID),
                 status: select(session.data.status),
               },
               history: { messages: select(session.history.messages) },

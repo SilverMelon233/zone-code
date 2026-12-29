@@ -25,7 +25,7 @@ it.live("lists no pending permissions for a Session whose Location is not live, 
         return { status: response.status, body: await response.json() }
       })
 
-    // A subagent whose worktree was deleted must not boot or 404.
+    // A session whose directory was deleted must not boot or 404.
     const deleted = yield* tmpdirScoped()
     const created = yield* request("/api/session", { zone: deleted.zone })
     const orphan = (created.body as { data: { id: string } }).data.id

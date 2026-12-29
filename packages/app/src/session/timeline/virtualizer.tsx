@@ -673,7 +673,7 @@ export function createTimelineVirtualizer(input: Input) {
       // its real viewport before restoring the offset and admitting rows.
       reportRect?.({ width: root.offsetWidth, height: root.offsetHeight })
 
-      // A route can open this timeline on a tool call, e.g. a shell picked from inside a subagent, instead of its end.
+      // A route can open this timeline on a tool call, e.g. a shell picked from inside an activity group, instead of its end.
       // It is attempted once per history entry: a call that is not in the list is not looked for again on reattach.
       const reveal = input.reveal?.pending()
       const revealed = !!reveal && revealPart(reveal.target)

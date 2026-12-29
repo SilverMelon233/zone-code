@@ -41,7 +41,6 @@ export const Created = Event.durable({
   schema: {
     ...Base,
     zone: Location.Ref,
-    parentID: SessionID.pipe(optional),
     slug: Schema.String,
     title: Schema.String.pipe(optional),
     /** Interface and model-prompt locale. Absent means the default (`en`). */

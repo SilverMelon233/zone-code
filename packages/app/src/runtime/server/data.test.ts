@@ -384,7 +384,7 @@ test.each(["loaded", "listed"] as const)("an execution end refreshes a %s root e
   }
 })
 
-test.each(["child", "unknown", "self-reloading"] as const)(
+test.each(["unknown", "self-reloading"] as const)(
   "an execution end skips an unloaded %s session",
   async (source) => {
     let gets = 0
@@ -396,8 +396,6 @@ test.each(["child", "unknown", "self-reloading"] as const)(
     })
 
     try {
-      if (source === "child") setup.data.session.apply([{ ...session, parentID: "ses_parent" }])
-
       // Recent reloads its snapshot at run end, so its roots need no separate refresh.
       if (source === "self-reloading") setup.data.session.apply([session], { reloads: true })
 

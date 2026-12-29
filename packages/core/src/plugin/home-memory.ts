@@ -157,7 +157,6 @@ export function runMaintenance(deps: {
 
   const collect = Effect.fnUntraced(function* (since: number, exclude: SessionID | undefined) {
     const page = yield* deps.session.list({
-      parentID: null,
       order: "desc",
       limit: 100,
     })

@@ -78,18 +78,6 @@ test("closing a preview leaves kept tabs unchanged", () => {
   expect(state.discarded).toEqual([second])
 })
 
-test.each([false, true])("a preview retains its child-session route when promoted (captured: %s)", (captured) => {
-  const state = fixture()
-
-  const opened = state.preview.open(first)
-
-  state.preview.setRoute("ses_child", first.sessionId)
-
-  state.preview.keep(captured ? opened : undefined)
-
-  expect(state.tabs).toEqual([{ ...first, routeSessionId: "ses_child", routeParentId: first.sessionId }])
-})
-
 test("a delayed submission keeps its own session without promoting the replacement preview", () => {
   const state = fixture()
 
@@ -123,21 +111,18 @@ test("releasing a preview returns it without disposing its state", () => {
   expect(state.tabs).toEqual([])
 })
 
-test("reopening or activating the same session retains its preview and child route", () => {
+test("reopening or activating the same session retains its preview", () => {
   const state = fixture()
 
-  state.preview.open(first)
-  state.preview.setRoute("ses_child", first.sessionId)
+  const opened = state.preview.open(first)
 
-  const routed = state.preview.current()
+  if (!opened) throw new Error("Expected a preview")
 
-  if (!routed) throw new Error("Expected a routed preview")
-
-  expect(state.preview.open(first)).toBe(routed)
+  expect(state.preview.open(first)).toBe(opened)
   state.preview.activate(first)
-  expect(state.preview.current()).toBe(routed)
+  expect(state.preview.current()).toBe(opened)
   expect(state.discarded).toEqual([])
-  expect(state.navigations.at(-1)).toEqual({ tab: routed, preview: true })
+  expect(state.navigations.at(-1)).toEqual({ tab: opened, preview: true })
 })
 
 test("keeping an already-kept target is idempotent and leaves an unrelated preview active", () => {

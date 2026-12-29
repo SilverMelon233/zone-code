@@ -43,7 +43,6 @@ const ViewState = Persistence.struct({
   ordering: Schema.Literals(SIDEBAR_ORDERINGS),
   show: Persistence.struct({
     recent: Schema.Boolean,
-    subagents: Schema.Boolean,
     serverLabels: Schema.Boolean,
   }),
   collapsed: Persistence.record(Schema.Boolean),
@@ -52,15 +51,8 @@ const ViewState = Persistence.struct({
 const DEFAULT_VIEW: typeof ViewState.Type = {
   grouping: "zone",
   ordering: "manual",
-  show: { recent: true, subagents: false, serverLabels: true },
+  show: { recent: true, serverLabels: true },
   collapsed: {},
-}
-
-/** Customize's saved Show subagents choice, for New navigation's first-enable seeding. */
-export function createCustomizedSubagents() {
-  const [view] = persisted(Persist.global("sidebar.view"), ViewState, DEFAULT_VIEW)
-
-  return () => view.show.subagents
 }
 
 const RECENT_STEP = 5
@@ -188,7 +180,6 @@ export function SidebarCustomized(props: {
     if (!ctx || !session || !needsStatus()) return "idle"
 
     return sessionStatus(ctx, session.id, {
-      root: !session.parentID,
       autoApprove: settings.permissions.autoApproves(projectSettingsKey(ctx.sdk.scope, session.zone.zone)),
       snapshot: session,
     })
@@ -213,7 +204,6 @@ export function SidebarCustomized(props: {
           project: ctx?.projects.forDirectory(tab.directory),
           open: true,
           active: current === tab,
-          parentKey: undefined,
           status: "idle",
           updated: 0,
           created: 0,
@@ -241,7 +231,6 @@ export function SidebarCustomized(props: {
         project,
         open: true,
         active: isActive(tab.server, tab.sessionId),
-        parentKey: undefined,
         status: status(ctx, session),
         updated: session?.time.updated ?? 0,
         created: session?.time.created ?? 0,
@@ -270,11 +259,7 @@ export function SidebarCustomized(props: {
         .apply(mergeSidebarSessions(recent, ctx.data.session.known()))
         .filter((session) => session.time.archived === undefined)
 
-      const children = view.show.subagents
-        ? ctx.data.session.list().filter((session) => !!session.parentID && session.time.archived === undefined)
-        : []
-
-      return [...indexed, ...children].flatMap((session): Row[] => {
+      return indexed.flatMap((session): Row[] => {
         const key = sessionRowKey(server, session.id)
 
         if (openKeys.has(key)) return []
@@ -290,7 +275,6 @@ export function SidebarCustomized(props: {
             project,
             open: false,
             active: isActive(server, session.id),
-            parentKey: session.parentID ? sessionRowKey(server, session.parentID) : undefined,
             status: status(ctx, session),
             updated: session.time.updated,
             created: session.time.created,
@@ -351,19 +335,6 @@ export function SidebarCustomized(props: {
 
   const groupOf = (key: string) => groupByRow().get(key)
 
-  // Every row whose top-level ancestor is an open tab renders under that tab; the rest render in the group's footer.
-  const anchorOf = (row: Row, byKey: Map<string, Row>): Row => {
-    const parent = row.parentKey ? byKey.get(row.parentKey) : undefined
-
-    return parent ? anchorOf(parent, byKey) : row
-  }
-
-  const depthOf = (row: Row, byKey: Map<string, Row>): number => {
-    const parent = row.parentKey ? byKey.get(row.parentKey) : undefined
-
-    return parent ? depthOf(parent, byKey) + 1 : 0
-  }
-
   const openSession = (row: Row) => {
     if (!row.conn || !row.session) return
     actions.openProjectSession(row.conn, row.project?.worktree ?? row.session.zone.directory, row.session, {
@@ -371,9 +342,9 @@ export function SidebarCustomized(props: {
     })
   }
 
-  // Rows outside a project group carry their project's avatar, as open tabs always do; subagents follow their parent.
+  // Rows outside a project group carry their project's avatar, as open tabs always do.
   const avatarOf = (row: Row, group: SidebarGroup<Row> | undefined) => {
-    if (group?.kind === "zone" || row.parentKey || !row.session) return
+    if (group?.kind === "zone" || !row.session) return
 
     return projectLabels().get(row.session.zone.zone) ?? row.project
   }
@@ -399,7 +370,6 @@ export function SidebarCustomized(props: {
             openTab={false}
             active={value().row.active}
             label={showLabel(value().row, group())}
-            depth={rowProps.flat ? 0 : depthOf(value().row, rowByKey())}
             project={avatarOf(value().row, group())}
             selectionKey={`row:${value().row.key}`}
             onOpen={() => openSession(value().row)}
@@ -423,19 +393,17 @@ export function SidebarCustomized(props: {
 
         if (!group) return { keys: [], more: false, limit: 0, step: 0 }
 
-        const footerRows = group.rows.filter((row) => !anchorOf(row, rowByKey()).open)
-
-        const topLevel = footerRows.filter((row) => anchorOf(row, rowByKey()) === row)
+        const footerRows = group.rows.filter((row) => !row.open)
 
         const step = group.kind === "all" ? RECENT_STEP_UNGROUPED : RECENT_STEP
 
         const limit = local.limits[group.key] ?? step
 
-        const shown = new Set(topLevel.slice(0, limit))
+        const shown = footerRows.slice(0, limit)
 
         return {
-          keys: footerRows.filter((row) => shown.has(anchorOf(row, rowByKey()))).map((row) => row.key),
-          more: topLevel.length > limit,
+          keys: shown.map((row) => row.key),
+          more: footerRows.length > limit,
           limit,
           step,
         }
@@ -516,29 +484,7 @@ export function SidebarCustomized(props: {
     ),
   )
 
-  // Row keys of the sessions that render under each open tab (its subagents).
-  const tabChildren = createMemo(
-    () => {
-      const out = new Map<string, string[]>()
-
-      result().groups.forEach((parent) => {
-        if (parent.collapsed) return
-        ;(parent.children ?? [parent]).forEach((group) => {
-          if (group.collapsed) return
-
-          group.rows.forEach((row) => {
-            const anchor = anchorOf(row, rowByKey())
-
-            if (anchor !== row && anchor.open) out.set(anchor.key, [...(out.get(anchor.key) ?? []), row.key])
-          })
-        })
-      })
-
-      return out
-    },
-    undefined,
-    { equals: (a, b) => a.size === b.size && [...a].every(([key, keys]) => sameList(keys, b.get(key))) },
-  )
+  const tabChildren = createMemo(() => new Map<string, string[]>())
 
   const tabFooter = (tab: Tab) => {
     if (tab.type !== "session") return

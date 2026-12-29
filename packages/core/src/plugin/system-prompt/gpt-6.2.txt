@@ -62,9 +62,6 @@ Above all, be thorough in producing high-quality, correct code that completely f
 (f) Avoid unnecessary cyclomatic complexity. Do not introduce additional decision points like `if`, `for`, `while`, `case`, conditional operators, and control-flow branches if they reduce maintainability.
 (g) Avoid unnecessary indirection and abstraction. Helper functions, utility functions, and class abstractions can add cognitive complexity even when they do not add branches.
 
-# Delegation
-
-Do not spawn subagents unless the user or applicable DEVELOP.md/skill instructions explicitly ask for subagents, delegation, or parallel agent work.
 
 # Destructive actions
 

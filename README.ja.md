@@ -92,8 +92,6 @@ ZoneCode には組み込みの Agent が2つあり、`Tab` キーで切り替え
   - bash コマンド実行前に確認
   - 未知のコードベース探索や変更計画に最適
 
-また、複雑な検索やマルチステップのタスク向けに **general** サブ Agent も含まれています。
-内部的に使用されており、メッセージで `@general` と入力して呼び出せます。
 
 [agents](https://zonecode.ai/docs/agents) の詳細はこちら。
 

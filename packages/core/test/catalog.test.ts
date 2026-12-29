@@ -772,13 +772,11 @@ describe("Provider and Model", () => {
           }),
         )
       })
-      const session = (id: string, time: number, model: string, parent?: string) =>
+      const session = (id: string, time: number, model: string) =>
         db
           .insert(SessionTable)
           .values({
             id: Session.ID.make(id),
-            
-            parent_id: parent === undefined ? undefined : Session.ID.make(parent),
             slug: id,
             directory: "/default-model",
             version: "test",
@@ -790,8 +788,6 @@ describe("Provider and Model", () => {
           .pipe(Effect.orDie)
 
       yield* session("ses_root", 10, "test/middle")
-      // A child session is newer but never picks the default.
-      yield* session("ses_child", 20, "test/old", "ses_root")
       expect((yield* models.default())?.id).toBe(Model.ID.make("middle"))
 
       yield* session("ses_unavailable", 30, "removed/model")

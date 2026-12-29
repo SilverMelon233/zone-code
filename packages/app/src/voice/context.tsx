@@ -88,10 +88,9 @@ export const { provider: VoiceProvider, use: useVoice } = createSimpleContext({
             open: async (next, signal) => {
               const href = sessionHref(effect.server, next.id)
 
-              // Subagent sessions open inside their root session's tab, which the titlebar finds from the route.
               const tab =
                 findSessionTab(tabs.store, effect.server, next.id) ??
-                (next.parentID ? undefined : tabs.addSessionTab({ server: effect.server, sessionId: next.id }))
+                tabs.addSessionTab({ server: effect.server, sessionId: next.id })
 
               if (tab) tabs.remember(tab)
               navigate(href)

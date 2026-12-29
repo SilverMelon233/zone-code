@@ -371,7 +371,7 @@ export const GithubCopilotPlugin = define({
           const session = yield* ctx.session
             .get({ sessionID: evt.sessionID })
             .pipe(Effect.orElseSucceed(() => undefined))
-          const interaction = interactionType(evt.kind, session?.parentID !== undefined)
+          const interaction = interactionType(evt.kind)
           evt.headers["X-Interaction-Type"] = interaction
           evt.headers["X-Interaction-Id"] = session ? SessionAffinity.get(session) : evt.sessionID
           if (interaction !== "conversation-agent") evt.headers["x-initiator"] = "agent"
@@ -676,10 +676,9 @@ function applyHeaders(headers: Headers, token: string | undefined, app: App.Info
 
 // Mirrors the Copilot client's X-Interaction-Type vocabulary: the agent loop is the default,
 // title/compaction are the two utility overrides.
-function interactionType(kind: SessionRequestKind, child: boolean) {
+function interactionType(kind: SessionRequestKind) {
   if (kind === "title") return "conversation-background"
   if (kind === "compaction") return "conversation-compaction"
-  if (child) return "conversation-subagent"
   return "conversation-agent"
 }
 

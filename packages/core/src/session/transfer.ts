@@ -103,7 +103,6 @@ const layer = Layer.effect(
             .pipe(Effect.orDie)
           if (taken) return yield* new MessageConflictError({ sessionID })
         }
-        if (input.data.info.parentID) yield* sessions.get(input.data.info.parentID)
         const importedAt = yield* Clock.currentTimeMillis
         const messages = settled.map((message, index) => {
           const encoded = encodeMessage(message)
@@ -133,7 +132,6 @@ const layer = Layer.effect(
             SessionEvent.Created,
             {
               sessionID,
-              parentID: input.data.info.parentID,
               slug: Slug.create(),
               version: app.version,
               zone: input.zone,

@@ -914,9 +914,7 @@ function HomeSessionRow(
               {props.language.t("common.rename")}
             </Menu.Item>
             <Menu.Item
-              disabled={
-                !!props.record.session.parentID || props.isRegeneratingSessionTitle(props.server, props.record.session)
-              }
+              disabled={props.isRegeneratingSessionTitle(props.server, props.record.session)}
               onSelect={() => props.onRegenerateSessionTitle(props.server, props.record.session)}
             >
               {props.language.t("common.regenerateTitle")}

@@ -589,7 +589,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
             const currentStatus = useSessionTabAvatarState(
               () => currentTab()?.server,
               () => session()?.id ?? "",
-              () => true,
             )
 
             const currentProject = createMemo(() => {

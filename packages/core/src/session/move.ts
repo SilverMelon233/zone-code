@@ -171,24 +171,6 @@ const layer = Layer.effect(
         // An admitted move rang the doorbell; a direct move rings nothing, so the Session only drains
         // work that already rang it (an idle move must not promote a parked notice into a new turn).
         yield* execution.poke(input.sessionID)
-        const children = yield* store.list({ directory: session.zone.directory, parentID: session.id })
-        yield* Effect.forEach(
-          children.filter((child) => child.zone.zone === session.zone.zone),
-          (child) =>
-            service
-              .move({
-                sessionID: child.id,
-                directory: destination.zone.directory,
-                zone: session.zone.zone,
-                delivery: input.delivery,
-              })
-              .pipe(
-                Effect.catch((error) =>
-                  Effect.logWarning("session move did not reach child", { sessionID: child.id, error }),
-                ),
-              ),
-          { discard: true },
-        )
       }),
     })
     return service

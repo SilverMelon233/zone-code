@@ -35,7 +35,7 @@ const ISOLATION_ENV = {
   CLAUDE_CODE_SIMPLE: undefined,
   // A shell-level effort override would take precedence over ZoneCode's live effort settings.
   CLAUDE_CODE_EFFORT_LEVEL: undefined,
-  // Caps every ZoneCode tool call, which would fail subagents and permission prompts that run longer
+  // Caps every ZoneCode tool call, which would fail permission prompts that run longer
   MCP_TOOL_TIMEOUT: undefined,
 }
 

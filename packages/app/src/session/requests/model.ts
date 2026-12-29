@@ -61,7 +61,7 @@ export function createSessionRequestModel() {
   })
 
   // Permissions and forms are per Session, so each one in the tree that may hold a request is read. Comparing by value
-  // keeps every session update in a large subagent tree from re-requesting them.
+  // keeps every session update in a large session tree from re-requesting them.
   const requestSessions = createMemo(
     () =>
       sessionTreeIDs(data.session.list(), params.id).filter(
@@ -143,11 +143,7 @@ export function createSessionRequestModel() {
     )
   })
 
-  const primary = () => {
-    const id = params.id
-
-    return !!id && !data.session.get(id)?.parentID
-  }
+  const primary = () => !!params.id
 
   // Running jobs in the session's tree: listed once when the session opens or the connection returns, then kept by
   // job.updated events.
@@ -182,7 +178,7 @@ export function createSessionRequestModel() {
     const updates = new Map<string, JobInfo>()
     jobUpdates = updates
     void serverSDK.api.experimental.job
-      .list({ sessionID, descendants: true, status: "running" })
+      .list({ sessionID, status: "running" })
       .then((list) => {
         if (jobUpdates === updates && params.id === sessionID) setJobs(mergeJobList(list, updates))
       })

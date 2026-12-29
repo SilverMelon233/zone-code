@@ -400,7 +400,7 @@ export function registry() {
         temporary.delete(entry)
         return
       }
-      // A turn waiting for tool results is still busy. Subagents, permission prompts and questions can take longer
+      // A turn waiting for tool results is still busy. Permission prompts and questions can take longer
       // than IDLE_MS, so idle() starts the timer once ZoneCode stops running the session.
       if (entry.process?.waiting) return
       yield* armIdle(request.sessionID, entry)

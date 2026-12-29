@@ -7,7 +7,6 @@ function row(overrides: Partial<SidebarRow> & { key: string }): SidebarRow {
     zoneID: "p1",
     open: true,
     active: false,
-    parentKey: undefined,
     status: "idle",
     updated: 0,
     created: 0,
@@ -20,7 +19,7 @@ function state(overrides: Partial<SidebarViewState> = {}): SidebarViewState {
   return {
     grouping: "none",
     ordering: "manual",
-    show: { recent: true, subagents: true, serverLabels: false },
+    show: { recent: true, serverLabels: false },
     filters: { status: [], server: [], zone: [] },
     collapsed: {},
     ...overrides,
@@ -94,36 +93,13 @@ describe("sidebarView", () => {
     ])
   })
 
-  test("places subagents after their parent in the parent's group and drops orphans", () => {
-    const rows = [
-      row({ key: "parent", order: 1, zoneID: "p1" }),
-      row({ key: "other", order: 0, zoneID: "p2" }),
-      row({ key: "sub-old", open: false, parentKey: "parent", zoneID: "p2", updated: 1 }),
-      row({ key: "sub-new", open: false, parentKey: "parent", zoneID: undefined, updated: 5 }),
-      row({ key: "grandchild", open: false, parentKey: "sub-old", updated: 0 }),
-      row({ key: "orphan", open: false, parentKey: "missing" }),
-      row({ key: "orphan-child", open: false, parentKey: "orphan" }),
-    ]
-
-    const groups = sidebarView(rows, state({ grouping: "zone" })).groups
-    expect(groups.map((group) => [group.key, group.open, group.rows.map((item) => item.key)])).toEqual([
-      ["zone:p2", 1, ["other"]],
-      ["zone:p1", 1, ["parent", "sub-new", "sub-old", "grandchild"]],
-    ])
-  })
-
-  test("keeps an active orphan subagent as a top-level row", () => {
-    const rows = [row({ key: "open", order: 0 }), row({ key: "sub", open: false, parentKey: "gone", active: true })]
-    expect(keys(rows, state())).toEqual(["open", "sub"])
-  })
-
   const matched = ["match", "active", "recent"]
 
   test.each<[string, Partial<SidebarViewState>, string[]]>([
     ["status filter", { filters: { status: ["running"], server: [], zone: [] } }, matched],
     ["server filter", { filters: { status: [], server: ["b"], zone: [] } }, matched],
     ["project filter", { filters: { status: [], server: [], zone: ["none"] } }, matched],
-    ["hidden recent", { show: { recent: false, subagents: true, serverLabels: false } }, ["match", "miss", "active"]],
+    ["hidden recent", { show: { recent: false, serverLabels: false } }, ["match", "miss", "active"]],
   ])("%s drops non-matching rows but keeps the active row", (_, overrides, expected) => {
     const rows = [
       row({ key: "active", open: false, active: true }),
@@ -138,14 +114,6 @@ describe("sidebarView", () => {
   test("project filter keeps rows of the named project", () => {
     const rows = [row({ key: "p1" }), row({ key: "p2", zoneID: "p2" })]
     expect(keys(rows, state({ filters: { status: [], server: [], zone: ["p2"] } }))).toEqual(["p2"])
-  })
-
-  test("hides subagent rows unless shown", () => {
-    const rows = [row({ key: "parent" }), row({ key: "sub", open: false, parentKey: "parent" })]
-
-    const hidden = { recent: true, subagents: false, serverLabels: false }
-    expect(keys(rows, state({ show: hidden }))).toEqual(["parent"])
-    expect(keys(rows, state({ show: { ...hidden, subagents: true } }))).toEqual(["parent", "sub"])
   })
 
   test("collapsed groups hide their open keys but keep the active row", () => {

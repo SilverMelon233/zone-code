@@ -135,7 +135,6 @@ export const Plugin = define({
     const hook = (tracked: boolean) => (event: SessionHooks["context"]) =>
       Effect.gen(function* () {
         const session = yield* ctx.session.get({ sessionID: event.sessionID }).pipe(Effect.orDie)
-        if (session.parentID) return
         if (session.time.archived) {
           outlived.delete(event.sessionID)
           return yield* FiberMap.remove(loops, event.sessionID)

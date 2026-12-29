@@ -1191,7 +1191,7 @@ export function ToolDisplay(
     error?: string
     /** Images the call returned. A group of calls shows its calls' images itself. */
     images?: readonly ToolImage[]
-    /** Drawn inside a group, which shows the call's MCP App itself. */
+    /** Drawn inside a group. */
     grouped?: boolean
   },
 ) {

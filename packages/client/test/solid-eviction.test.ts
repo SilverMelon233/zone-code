@@ -3,36 +3,33 @@ import { createRoot } from "solid-js"
 import { createData, type CreateDataInput } from "../src/solid"
 import { ZoneCode, type FormInfo, type ZoneCodeEvent, type SessionInfo } from "../src/promise"
 
-test("evicts a whole family while preserving metadata and attention", async () => {
+test("evicts a session while preserving metadata and attention", async () => {
   const setup = fixture()
   try {
-    for (const id of ["ses_parent", "ses_child", "ses_grandchild", "ses_other"]) {
+    for (const id of ["ses_parent", "ses_child"]) {
       await setup.data.session.message.sync(id)
       await setup.data.session.pending.sync(id)
     }
-    setup.data.session.setStatus("ses_child", "running")
+    setup.data.session.setStatus("ses_parent", "running")
     setup.emit({
       id: "evt_permission",
       created: 1,
       type: "permission.asked",
-      data: { id: "per_test", sessionID: "ses_child", action: "bash", resources: ["bun test"] },
+      data: { id: "per_test", sessionID: "ses_parent", action: "bash", resources: ["bun test"] },
     })
 
     setup.data.session.evict("ses_parent")
 
-    for (const id of ["ses_parent", "ses_child", "ses_grandchild"]) {
-      expect(setup.data.session.message.list(id)).toEqual([])
-      expect(setup.data.session.message.get(id, "msg_page")).toBeUndefined()
-      expect(setup.data.session.message.more(id)).toBe(false)
-      expect(setup.data.session.message.loading(id)).toBe(false)
-      expect(setup.data.session.pending.list(id)).toEqual([])
-      expect(setup.data.session.input.list(id)).toEqual([])
-      expect(setup.data.session.get(id)?.id).toBe(id)
-    }
-    expect(setup.data.session.family("ses_parent")).toEqual(["ses_parent", "ses_child", "ses_grandchild"])
-    expect(setup.data.session.status("ses_child")).toBe("running")
-    expect(setup.data.session.permission.list("ses_child")?.[0]?.id).toBe("per_test")
-    expect(setup.data.session.message.list("ses_other")).toHaveLength(2)
+    expect(setup.data.session.message.list("ses_parent")).toEqual([])
+    expect(setup.data.session.message.get("ses_parent", "msg_page")).toBeUndefined()
+    expect(setup.data.session.message.more("ses_parent")).toBe(false)
+    expect(setup.data.session.message.loading("ses_parent")).toBe(false)
+    expect(setup.data.session.pending.list("ses_parent")).toEqual([])
+    expect(setup.data.session.input.list("ses_parent")).toEqual([])
+    expect(setup.data.session.get("ses_parent")?.id).toBe("ses_parent")
+    expect(setup.data.session.status("ses_parent")).toBe("running")
+    expect(setup.data.session.permission.list("ses_parent")?.[0]?.id).toBe("per_test")
+    expect(setup.data.session.message.list("ses_child")).toHaveLength(2)
 
     setup.emit({
       id: "evt_agent",
@@ -44,10 +41,6 @@ test("evicts a whole family while preserving metadata and attention", async () =
     expect(setup.data.session.message.list("ses_parent")).toMatchObject([{ type: "agent-switched" }])
     await setup.data.session.message.sync("ses_parent")
     expect(setup.data.session.message.list("ses_parent").map((item) => item.id)).toEqual(["msg_page"])
-    await setup.data.session.message.sync("ses_grandchild")
-    await setup.data.session.pending.sync("ses_grandchild")
-    expect(setup.data.session.message.list("ses_grandchild")).toHaveLength(2)
-    expect(setup.data.session.message.list("ses_child")).toEqual([])
   } finally {
     setup.dispose()
   }
@@ -67,7 +60,7 @@ test("evicting a session retires both the active transcript read and its queued 
     await requested.promise
     setup.data.session.message.invalidate("ses_child")
     const queued = setup.data.session.message.sync("ses_child")
-    setup.data.session.evict("ses_parent")
+    setup.data.session.evict("ses_child")
     release.resolve()
     await Promise.all([initial, queued])
     expect(requests).toBe(1)
@@ -200,23 +193,21 @@ test.each(["evict", "delete"])("a late page cannot publish or clear its replacem
   }
 })
 
-test.each(["direct", "family"])("a move replaces the whole zone and survives an older %s read", async (kind) => {
+test("a move replaces the whole zone and survives an older session read", async () => {
   const id = "ses_child"
-  const child = { ...info(id, "ses_parent"), zone: { zone: "old", directory: "/home/old" }, subpath: "old" }
+  const child = { ...info(id), zone: { zone: "old", directory: "/home/old" } }
   const requested = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
-  const setup = fixture(async (url) => {
-    if (url.pathname.endsWith("/ses_parent")) return Response.json({ data: info("ses_parent") })
-    const list = url.pathname === "/api/session"
+  const setup = fixture(async () => {
     requested.resolve()
     await release.promise
-    return Response.json(list ? { data: [child], cursor: {} } : { data: child })
+    return Response.json({ data: child })
   })
   const session = setup.data.session
   try {
     session.remember(structuredClone(child))
     session.invalidate(id)
-    const reading = kind === "direct" ? session.sync(id) : session.sync("ses_parent", { children: true })
+    const reading = session.sync(id)
     await requested.promise
     setup.emit({
       id: "evt_move",
@@ -238,50 +229,9 @@ test.each(["direct", "family"])("a move replaces the whole zone and survives an 
   }
 })
 
-test("form hydration merges creations and cancellations that overtake the list", async () => {
-  const sessionID = "ses_child"
-  const requested = Promise.withResolvers<void>()
-  const release = Promise.withResolvers<void>()
-  const form = (id: string): FormInfo => ({
-    id,
-    sessionID,
-    title: "Question",
-    fields: [{ type: "string", key: "answer" }],
-  })
-  const setup = fixture(async () => {
-    requested.resolve()
-    await release.promise
-    return Response.json({ data: [form("frm_keep"), form("frm_cancelled")] })
-  })
-  const forms = setup.data.session.form
-  try {
-    const reading = forms.sync(sessionID)
-    await requested.promise
-    setup.emit({
-      id: "evt_create",
-      created: 1,
-      zone: { zone: "project", directory: "/home/project" },
-      type: "form.created",
-      data: { form: form("frm_live") },
-    })
-    setup.emit({ id: "evt_cancel", created: 2, type: "form.cancelled", data: { sessionID, id: "frm_cancelled" } })
-    expect(forms.list(sessionID)).toEqual([form("frm_live")])
-    release.resolve()
-    await reading
-    expect(forms.list(sessionID)).toEqual([form("frm_keep"), form("frm_live")])
-    forms.invalidate(sessionID)
-    await forms.sync(sessionID)
-    expect(forms.list(sessionID)).toEqual([form("frm_keep"), form("frm_cancelled")])
-  } finally {
-    release.resolve()
-    setup.dispose()
-  }
-})
-
-function info(id: string, parentID?: string): SessionInfo {
+function info(id: string): SessionInfo {
   return {
     id,
-    parentID,
     projectID: "project",
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },

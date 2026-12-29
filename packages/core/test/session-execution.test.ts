@@ -96,7 +96,7 @@ describe("SessionExecution lifecycle", () => {
       const child = Session.ID.make("ses_recover_child")
       const idle = Session.ID.make("ses_recover_idle")
       yield* seedSessions(database, [parent])
-      yield* seedSessions(database, [child, idle], { parent_id: parent })
+      yield* seedSessions(database, [child, idle])
       const scope = yield* Scope.fork(yield* Effect.scope)
       const running = yield* Deferred.make<void>()
       const before = yield* buildExecution(scope, () =>
@@ -125,15 +125,15 @@ describe("SessionExecution lifecycle", () => {
     }),
   )
 
-  it.effect("leaves a child parked when its parent is gone or its restart budget is exhausted", () =>
+  it.effect("leaves a session parked when its restart budget is exhausted", () =>
     Effect.gen(function* () {
       const database = yield* Database.Service
       const parent = Session.ID.make("ses_child_budget_parent")
       const exhausted = Session.ID.make("ses_child_budget_exhausted")
       const orphan = Session.ID.make("ses_child_budget_orphan")
       yield* seedSessions(database, [parent])
-      yield* seedSessions(database, [exhausted], { parent_id: parent, time_suspended: Date.now(), resume_attempts: 2 })
-      yield* seedSessions(database, [orphan], { parent_id: Session.ID.make("ses_deleted"), time_suspended: Date.now() })
+      yield* seedSessions(database, [exhausted], { time_suspended: Date.now(), resume_attempts: 2 })
+      yield* seedSessions(database, [orphan], { time_suspended: Date.now() })
       const drained: Session.ID[] = []
       const context = yield* buildExecution(
         yield* Scope.fork(yield* Effect.scope),
@@ -142,7 +142,7 @@ describe("SessionExecution lifecycle", () => {
       )
       yield* Context.get(context, SessionRestart.Service).resumeSuspendedSessions
       yield* Effect.forEach([exhausted, orphan], Context.get(context, SessionExecution.Service).awaitIdle)
-      expect(drained).toEqual([])
+      expect(drained).toEqual([orphan])
       expect(yield* claims(database)).toEqual({ [parent]: false, [exhausted]: false, [orphan]: false })
       expect(yield* attempts(database, exhausted)).toBe(0)
     }),
@@ -470,16 +470,13 @@ describe("SessionRestart background recovery", () => {
       const jobs = yield* Job.Service
       const bus = yield* Bus.Service
       const parent = Session.ID.make("ses_background_recovery_parent")
-      const child = Session.ID.make("ses_background_recovery_child")
       yield* seedSessions(database, [parent])
-      yield* seedSessions(database, [child], { parent_id: parent })
       yield* seedBackground(jobs, parent, [
         { id: "sh_background_orphan", shellID: "sh_background_orphan", command: "sleep 60" },
       ])
-      yield* seedBackground(jobs, child, [{ id: "call-child-shell", shellID: "sh_child_orphan", command: "sleep 30" }])
 
       expect(yield* store.listSuspended()).toEqual([])
-      expect(yield* jobs.pendingBackground).toHaveLength(2)
+      expect(yield* jobs.pendingBackground).toHaveLength(1)
 
       const drained: Session.ID[] = []
       const scope = yield* Scope.make()
@@ -498,23 +495,19 @@ describe("SessionRestart background recovery", () => {
       const restart = Context.get(context, SessionRestart.Service)
       const execution = Context.get(context, SessionExecution.Service)
       yield* restart.resumeSuspendedSessions
-      yield* Effect.forEach([parent, child], execution.awaitIdle, { discard: true })
+      yield* execution.awaitIdle(parent)
 
       expect(drained).toEqual([])
       expect(yield* SessionInbox.list(database.db, parent)).toHaveLength(1)
-      expect(yield* SessionInbox.list(database.db, child)).toHaveLength(1)
       expect(yield* restarted.pendingBackground).toEqual([])
       yield* restart.resumeSuspendedSessions
       expect(drained).toEqual([])
       expect(yield* SessionInbox.list(database.db, parent)).toHaveLength(1)
-      expect(yield* SessionInbox.list(database.db, child)).toHaveLength(1)
 
       yield* seedInbox(database, parent, ["steer"])
-      yield* seedInbox(database, child, ["steer"])
       yield* execution.wake(parent)
-      yield* execution.wake(child)
-      yield* Effect.forEach([parent, child], execution.awaitIdle, { discard: true })
-      expect(drained.toSorted()).toEqual([parent, child].toSorted())
+      yield* execution.awaitIdle(parent)
+      expect(drained).toEqual([parent])
       expect((yield* store.context(parent)).filter((message) => message.type === "synthetic")).toMatchObject([
         {
           type: "synthetic",
@@ -528,26 +521,13 @@ describe("SessionRestart background recovery", () => {
           },
         },
       ])
-      expect((yield* store.context(child)).filter((message) => message.type === "synthetic")).toMatchObject([
-        {
-          type: "synthetic",
-          metadata: {
-            source: "shell",
-            jobID: "call-child-shell",
-            shellID: "sh_child_orphan",
-            state: "cancelled",
-          },
-        },
-      ])
       expect(yield* SessionInbox.list(database.db, parent)).toEqual([])
-      expect(yield* SessionInbox.list(database.db, child)).toEqual([])
-      expect(yield* claims(database)).toEqual({ [parent]: false, [child]: false })
+      expect(yield* claims(database)).toEqual({ [parent]: false })
       expect(yield* restarted.pendingBackground).toEqual([])
 
       yield* restart.resumeSuspendedSessions
-      expect(drained).toHaveLength(2)
+      expect(drained).toHaveLength(1)
       expect((yield* store.context(parent)).filter((message) => message.type === "synthetic")).toHaveLength(1)
-      expect((yield* store.context(child)).filter((message) => message.type === "synthetic")).toHaveLength(1)
     }),
   )
 
@@ -1342,7 +1322,7 @@ function seedSessions(
   values: Partial<
     Pick<
       typeof SessionTable.$inferInsert,
-      "time_suspended" | "resume_attempts" | "parent_id" | "permission" | "doorbell" | "revert" | "metadata"
+      "time_suspended" | "resume_attempts" | "permission" | "doorbell" | "revert" | "metadata"
     >
   > = {},
 ) {

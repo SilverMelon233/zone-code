@@ -273,35 +273,24 @@ test("event-driven session reads evict missing sessions without reporting an err
   }
 })
 
-test("delayed metadata and family reads do not resurrect sessions deleted while in flight", async () => {
+test("delayed metadata reads do not resurrect sessions deleted while in flight", async () => {
   const listeners = new Set<Parameters<CreateDataInput["event"]["listen"]>[0]>()
-  const makeSession = (id: string, parentID?: string): SessionInfo => ({
+  const makeSession = (id: string): SessionInfo => ({
     id,
-    projectID: "project",
-    ...(parentID ? { parentID } : {}),
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 0, updated: 0 },
     zone: { zone: "project", directory: "/home/project" },
   })
-  const root = makeSession("ses_root")
-  const child = makeSession("ses_child", root.id)
+  const child = makeSession("ses_child")
   const ownStarted = Promise.withResolvers<void>()
   const ownRelease = Promise.withResolvers<void>()
-  const familyStarted = Promise.withResolvers<void>()
-  const familyRelease = Promise.withResolvers<void>()
   const requests: string[] = []
   const api = ZoneCode.make({
     baseUrl: "http://zonecode.local",
     fetch: async (input, init) => {
       const url = new URL((input instanceof Request ? input : new Request(input, init)).url)
       requests.push(`${url.pathname}${url.search}`)
-      if (url.pathname === `/api/session/${root.id}`) return Response.json({ data: root })
-      if (url.pathname === "/api/session" && url.searchParams.get("parentID") === root.id) {
-        familyStarted.resolve()
-        await familyRelease.promise
-        return Response.json({ data: [child], cursor: {} })
-      }
       if (
         url.pathname === `/api/session/${child.id}` &&
         requests.filter((item) => item === `/api/session/${child.id}`).length === 1
@@ -341,7 +330,6 @@ test("delayed metadata and family reads do not resurrect sessions deleted while 
     listeners.forEach((listener) => listener({ name: event.type, details: event }))
   }
   try {
-    // Own metadata read started before deletion must not republish.
     setup.data.session.remember(child)
     setup.data.session.invalidate(child.id)
     const ownSync = setup.data.session.sync(child.id)
@@ -351,25 +339,12 @@ test("delayed metadata and family reads do not resurrect sessions deleted while 
     ownRelease.resolve()
     await ownSync
     expect(setup.data.session.get(child.id)).toBeUndefined()
-
-    // Parent family read started before child deletion must not republish or mark child synced.
-    setup.data.session.remember(root)
-    setup.data.session.remember(child)
-    const familySync = setup.data.session.sync(root.id, { children: true })
-    await familyStarted.promise
-    emitDeleted(child.id, 2)
-    expect(setup.data.session.get(child.id)).toBeUndefined()
-    familyRelease.resolve()
-    await familySync
-    expect(setup.data.session.get(child.id)).toBeUndefined()
-    expect(setup.data.session.family(root.id)).toEqual([root.id])
     await expect(setup.data.session.sync(child.id)).rejects.toMatchObject({
       _tag: "SessionNotFoundError",
       sessionID: child.id,
     })
   } finally {
     ownRelease.resolve()
-    familyRelease.resolve()
     setup.dispose()
   }
 })

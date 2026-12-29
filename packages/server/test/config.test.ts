@@ -224,9 +224,9 @@ it.live("overrides legacy small_model with an empty native title entry when clea
   }),
 )
 
-it.live("updates and clears subagent models independently while preserving sibling fields and legacy overrides", () =>
+it.live("updates and clears agent models independently while preserving sibling fields and legacy overrides", () =>
   Effect.gen(function* () {
-    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-config-subagent-model-")))
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-config-agent-model-")))
     const global = path.join(tmp.path, "global")
     const config = path.join(global, "zonecode.jsonc")
     yield* Effect.promise(() => fs.mkdir(global, { recursive: true }))
@@ -398,9 +398,9 @@ it.live("preserves V1 agent and mode sibling fields when setting or clearing the
   }),
 )
 
-it.live("prunes agents block back to pristine file when a newly set subagent model is cleared", () =>
+it.live("prunes agents block back to pristine file when a newly set agent model is cleared", () =>
   Effect.gen(function* () {
-    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-config-subagent-prune-")))
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("zonecode-config-agent-prune-")))
     const global = path.join(tmp.path, "global")
     const config = path.join(global, "zonecode.jsonc")
     yield* Effect.promise(() => fs.mkdir(global, { recursive: true }))

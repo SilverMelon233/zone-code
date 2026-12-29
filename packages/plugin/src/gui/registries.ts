@@ -650,7 +650,7 @@ export interface ComposerPillView {
 /**
  * A pill in the row above a session's composer, beside the app's background work and todo pills. Pills float over the
  * timeline, so showing or hiding one never resizes the composer, and the row follows the user's background activity
- * alignment. The host does not show pills in a subagent's session.
+ * alignment. The host does not show pills in a session with no composer.
  */
 export interface ComposerPill {
   /** The pill's id, unique within the plugin. */

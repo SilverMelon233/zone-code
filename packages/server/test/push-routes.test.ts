@@ -144,14 +144,8 @@ it.live("updates phones and sets session bells", () =>
     expect(pastUntil.status).toBe(400)
 
     const parent = yield* request("/api/session", { method: "POST", body: JSON.stringify({ title: "Parent", zone: "zone001" }) })
-    const child = yield* request("/api/session", {
-      method: "POST",
-      body: JSON.stringify({ parentID: parent.body.data.id, title: "Child", zone: "zone001" }),
-    })
-    const subagent = { method: "PUT", body: JSON.stringify({ level: "none" }) }
-    expect((yield* request(`${device}/session/${child.body.data.id}`, subagent)).status).toBe(400)
-    expect((yield* request(`/api/experimental/push/session/${child.body.data.id}`, subagent)).status).toBe(400)
-    expect((yield* request(`/api/experimental/push/session/${parent.body.data.id}`, subagent)).status).toBe(200)
+    const quiet = { method: "PUT", body: JSON.stringify({ level: "none" }) }
+    expect((yield* request(`/api/experimental/push/session/${parent.body.data.id}`, quiet)).status).toBe(200)
     expect((yield* request(`/api/experimental/push/session/${parent.body.data.id}`, { method: "DELETE" })).status).toBe(
       204,
     )

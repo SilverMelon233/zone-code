@@ -35,7 +35,6 @@ import { mediaExperiment } from "../media/experiment"
 import { sameTurnMedia, turnGalleryMedia } from "../media/turn-media"
 import { createTurnShownMediaCache, TurnShownMediaProvider } from "../media/turn-shown"
 import { SessionReadToolGroup, SessionUserMessage } from "../message/current-message"
-import { taskAgentName } from "../tools/tool-renderer"
 import { SessionRetry } from "../components/session-retry"
 import { SessionError } from "../components/session-error"
 import type { TimelineDetail } from "../timeline/detail"
@@ -53,7 +52,7 @@ import { Badge } from "@zonecode/ui/badge"
 import { attached } from "../components/message-file"
 import { CompactionMessage, CompactionQueued } from "./compaction"
 import { unwrapErrorMessage } from "./errors"
-import { TimelineEventItem, TimelineEventRow } from "./event-row"
+import { TimelineEventRow } from "./event-row"
 import { noticeEvent, toolEvent } from "./events"
 import { trackNestedRails } from "./nested-rail"
 import { contentEntries, createNextTimelineProjection, resolveContent, workedDuration } from "./projection"
@@ -464,11 +463,11 @@ export function createNextTimelineRowRenderer(input: {
       )
     }
 
-    if (row().group.type === "events" || row().group.type === "subagent") {
+    if (row().group.type === "events") {
       const events = createMemo(() => {
         const group = row().group
 
-        if (group.type !== "events" && group.type !== "subagent") return []
+        if (group.type !== "events") return []
         const contents = indexGroupContents(group.refs)
 
         // A call starts the work; a notice under its message's own ID reports it back.
@@ -486,18 +485,6 @@ export function createNextTimelineRowRenderer(input: {
           return event ? [event] : []
         })
       })
-
-      if (row().group.type === "subagent") {
-        return (
-          <Show when={events()[0]}>
-            {(event) => (
-              <div data-component="timeline-subagent">
-                <TimelineEventItem event={event()} />
-              </div>
-            )}
-          </Show>
-        )
-      }
 
       return (
         <TimelineEventRow
@@ -706,15 +693,8 @@ export function createNextTimelineRowRenderer(input: {
       return { label: i18n.t("ui.sessionTimeline.notice.restart") }
     const source = message.metadata?.source
 
-    if (source === "subagent" || source === "shell") {
-      const agent = message.metadata?.agent
-
-      const actor =
-        source === "shell"
-          ? i18n.t("ui.tool.shell")
-          : ((Predicate.isString(agent) ? taskAgentName(agent, data.store.agent) : undefined) ??
-            i18n.t("ui.tool.agent.default"))
-
+    if (source === "shell") {
+      const actor = i18n.t("ui.tool.shell")
       const state = message.metadata?.state
       const outcome: Outcome = state === "error" || state === "cancelled" ? state : "completed"
 
@@ -866,21 +846,6 @@ export function createNextTimelineRowRenderer(input: {
       return value && !goal() ? notice(value) : undefined
     })
 
-    const childID = createMemo(() => {
-      const value = message()
-
-      if (value?.type !== "synthetic" || value.metadata?.source !== "subagent") return
-      const id = value.metadata.childID
-
-      if (Predicate.isString(id) && id) return id
-    })
-
-    const href = createMemo(() => {
-      const id = childID()
-
-      if (id) return data.sessionHref?.(id)
-    })
-
     // A finished background shell jumps to its call, as its activity pill does.
     const shellID = createMemo(() => {
       const value = message()
@@ -891,19 +856,16 @@ export function createNextTimelineRowRenderer(input: {
       if (Predicate.isString(id) && id) return id
     })
 
-    const clickable = createMemo(() => !!shellID() || !!(childID() && (data.navigateToSession || href())))
+    const clickable = createMemo(() => !!shellID())
 
     const open = () => {
       const shell = shellID()
 
       if (shell) return void input.revealPart?.(shell)
-      const id = childID()
-
-      if (id) data.navigateToSession?.(id)
     }
 
     const navigate = (event: MouseEvent) => {
-      if (!shellID() && (!childID() || !data.navigateToSession)) return
+      if (!shellID()) return
 
       if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       event.preventDefault()
@@ -911,7 +873,7 @@ export function createNextTimelineRowRenderer(input: {
     }
 
     const navigateKey = (event: KeyboardEvent) => {
-      if (!clickable() || href()) return
+      if (!clickable()) return
 
       if (event.key !== "Enter" && event.key !== " ") return
       event.preventDefault()
@@ -957,14 +919,13 @@ export function createNextTimelineRowRenderer(input: {
                       when={content().items?.length}
                       fallback={
                         <Dynamic
-                          component={href() ? "a" : "div"}
+                          component="div"
                           data-slot="session-timeline-notice"
                           data-outcome={content().outcome}
                           class={`block w-full truncate text-13-regular leading-text-compact text-v2-text-text-faint ${inset()}`}
                           classList={{ "cursor-pointer hover:text-v2-text-text-base": clickable() }}
-                          href={href()}
-                          role={clickable() && !href() ? (shellID() ? "button" : "link") : undefined}
-                          tabIndex={clickable() && !href() ? 0 : undefined}
+                          role={clickable() ? "button" : undefined}
+                          tabIndex={clickable() ? 0 : undefined}
                           onClick={navigate}
                           onKeyDown={navigateKey}
                         >

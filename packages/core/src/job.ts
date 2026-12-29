@@ -1,6 +1,6 @@
 export * as Job from "./job.js"
 
-import { asc, eq, or } from "drizzle-orm"
+import { asc, eq } from "drizzle-orm"
 import {
   Array,
   Cause,
@@ -316,7 +316,7 @@ export const make = Effect.gen(function* () {
       return next
     })
 
-  // Pure SQL: `recordSubagentReport` runs it inside Bus.publish's commit callback. Every column is required so the
+  // Pure SQL upsert used when persisting background markers. Every column is required so the
   // conflict update never silently skips one.
   const upsertBackground = (values: typeof JobTable.$inferSelect) =>
     db
@@ -342,7 +342,6 @@ export const make = Effect.gen(function* () {
       notification_id: job.info.notificationID,
       id: job.info.id,
       session_id: ownerSessionID(job.recovery),
-      child_session_id: null,
       kind: job.recovery.kind,
       title: recoveryTitle(job, job.recovery),
       status: job.info.status,
@@ -742,7 +741,7 @@ export const make = Effect.gen(function* () {
     const cancelled = yield* Effect.forEach(ids, (id) => cancelInternal(id, options?.quiet ? "quiet" : "teardown"))
     yield* db
       .delete(JobTable)
-      .where(or(eq(JobTable.session_id, sessionID), eq(JobTable.child_session_id, sessionID)))
+      .where(eq(JobTable.session_id, sessionID))
       .run()
       .pipe(Effect.orDie)
     yield* SynchronizedRef.update(state.jobs, (jobs) => {

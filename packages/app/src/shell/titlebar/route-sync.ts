@@ -4,10 +4,8 @@ import { useGlobal } from "@/runtime/server/runtime"
 import { tabKey, useTabs } from "@/shell/tabs/tabs"
 import { useProjectNavigation } from "@/shell/project-navigation"
 import { tabProjectDirectory } from "@/shell/tabs/project-sessions"
-import { rootSession } from "@/shell/routes/session"
 import { useSettings } from "@/settings/model"
 import {
-  cachedRootID,
   INITIAL_ROUTE_TAB_STATE,
   transitionRouteTab,
   type RouteTabEffect,
@@ -51,13 +49,7 @@ export function createRouteTabSync() {
     if (route.type !== "session") return
     const direct = tabs.sessionTab(route.server, route.sessionId)
 
-    if (direct) return direct
-    const parentID = session()?.parentID
-
-    if (!parentID) return
-    const ancestor = global.serverCtx(route.server)?.data.session.root(route.sessionId)
-
-    return (ancestor ? tabs.sessionTab(route.server, ancestor) : undefined) ?? tabs.sessionTab(route.server, parentID)
+    return direct
   })
 
   // Home's project selection is shared across windows; this window's last project can differ.
@@ -111,12 +103,6 @@ export function createRouteTabSync() {
       return
     }
 
-    if (effect.type === "tab.route") {
-      tabs.rememberSessionRoute(effect.tab, effect.sessionID, effect.parentID)
-
-      return
-    }
-
     tabs.remember(effect.tab)
   }
 
@@ -137,22 +123,17 @@ export function createRouteTabSync() {
         return info
       }
 
-      // The routed session is always refreshed; its ancestors come from the cache when they are there.
       const info = await fetch(target.sessionID).catch(() => ctx.data.session.get(target.sessionID))
 
       if (!info) throw new Error("Session not found")
 
-      return rootSession(info, (sessionID) => {
-        const cached = ctx.data.session.get(sessionID)
-
-        return cached ? Promise.resolve(cached) : fetch(sessionID)
-      })
+      return info
     }
 
     // A stale or aborted attempt's result is rejected by the machine.
     void lookup()
       .then(
-        (root) => ({ type: "resolve.succeeded", attempt, target, rootID: root.id }) as const,
+        () => ({ type: "resolve.succeeded", attempt, target }) as const,
         () => ({ type: "resolve.failed", attempt, target }) as const,
       )
       .then((event) => {
@@ -176,12 +157,6 @@ export function createRouteTabSync() {
         recentKey: tabs.recentKey(),
         pending: preparing(),
         session: session(),
-        rootID:
-          route.type !== "session"
-            ? undefined
-            : preparing()
-              ? route.sessionId
-              : ctx && cachedRootID(route.sessionId, (id) => ctx.data.session.get(id)),
         serverReady: !!ctx,
         addsTabs: settings.appearance.tabLayout() !== "inbox",
       },

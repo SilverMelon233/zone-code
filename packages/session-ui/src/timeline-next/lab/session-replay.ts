@@ -6,12 +6,7 @@ import type {
 } from "@zonecode/client/promise"
 import { createTwoFilesPatch, diffLines } from "diff"
 import type { SessionDocument } from "../../document"
-import {
-  CURRENT_SESSION_ID,
-  LAB_MODEL,
-  subagentReport,
-  type SubagentReport,
-} from "../../lab/current-session-fixtures"
+import { CURRENT_SESSION_ID, LAB_MODEL } from "../../lab/current-session-fixtures"
 
 /**
  * A scripted session is a list of beats. Each beat takes one or more steps of the playhead: a tool call starts and then
@@ -22,8 +17,7 @@ export type Beat =
   | { kind: "user"; text: string }
   | { kind: "shell"; command: string; output: string; exit: number }
   | { kind: "goal"; objective: string }
-  /** A background subagent or shell reporting back, as the server delivers it. */
-  | ({ kind: "report"; source: "subagent" } & SubagentReport)
+  /** A background shell reporting back, as the server delivers it. */
   | {
       kind: "report"
       source: "shell"
@@ -464,22 +458,6 @@ const featureWork: Beat[] = [
       ],
     },
   },
-  {
-    kind: "tool",
-    name: "subagent",
-    input: { agent: "review", description: "Review the dark mode change", prompt: "Review the diff." },
-    output: "The subagent is working in the background.",
-    metadata: { sessionID: "session_child_review", status: "running" },
-  },
-  {
-    kind: "report",
-    source: "subagent",
-    state: "completed",
-    description: "Review the dark mode change",
-    agent: "review",
-    childID: "session_child_review",
-    body: "Looks good. One nit: name the store setter `setScheme`.",
-  },
   { kind: "tool", name: "shell", input: { command: "bun run build", description: "Build the app" }, hold: true },
   { kind: "interrupt" },
   { kind: "model", id: "fast-nano", agent: "build" },
@@ -625,56 +603,15 @@ const everyTool: Beat[] = [
     metadata: { exit: 1 },
   },
   {
-    kind: "tool",
-    name: "subagent",
-    input: { agent: "review", description: "Review the scheme fix", prompt: "Review the diff." },
-    output: "The subagent is working in the background.",
-    metadata: { sessionID: "session_child_review_failed", status: "running" },
-  },
-  {
-    kind: "report",
-    source: "subagent",
-    state: "error",
-    description: "Review the scheme fix",
-    agent: "review",
-    childID: "session_child_review_failed",
-    body: "The model is overloaded.",
-  },
-  {
     kind: "say",
     text: "Filed **DES-418** and fixed the flash: the scheme now applies before the first paint. Tests pass; lint flags one stray `console` call.",
   },
   { kind: "idle" },
 ]
 
-// Subagents and shells the agent starts in the background, and how they report back.
+// Shells the agent starts in the background, and how they report back.
 const backgroundWork: Beat[] = [
-  { kind: "user", text: "Review the theme code and check the docs while you keep the dev server running." },
-  {
-    kind: "tool",
-    name: "subagent",
-    input: { agent: "review", description: "Review the theme store", prompt: "Review it." },
-    output: "The subagent is working in the background.",
-    metadata: { sessionID: "session_child_store", status: "running" },
-  },
-  {
-    kind: "tool",
-    name: "subagent",
-    input: { agent: "explore", description: "Check the theme docs", prompt: "Check them." },
-    output: "The subagent is working in the background.",
-    metadata: { sessionID: "session_child_docs", status: "running" },
-  },
-  {
-    kind: "tool",
-    name: "subagent",
-    input: {
-      sessionID: "session_child_docs",
-      agent: "explore",
-      description: "Check the migration guide",
-      prompt: "Include the migration guide in your review.",
-    },
-    metadata: { sessionID: "session_child_docs", status: "running" },
-  },
+  { kind: "user", text: "Keep the dev server running while you check the theme code and docs." },
   {
     kind: "tool",
     name: "shell",
@@ -684,70 +621,19 @@ const backgroundWork: Beat[] = [
   },
   { kind: "tool", name: "read", input: { path: "/workspace/src/theme/scheme.ts" }, output: schemeBefore },
   { kind: "step" },
-  {
-    kind: "say",
-    text: "Two reviews are running in the background, and the dev server is up. I'll pick up their findings when they report back.",
-  },
+  { kind: "say", text: "The dev server is up. I'll check the theme code while it runs." },
   { kind: "idle" },
-  {
-    kind: "report",
-    source: "subagent",
-    state: "completed",
-    description: "Review the theme store",
-    agent: "review",
-    childID: "session_child_store",
-    body: "Nothing to change in the theme store.",
-  },
-  {
-    kind: "report",
-    source: "subagent",
-    state: "error",
-    description: "Check the theme docs",
-    agent: "explore",
-    childID: "session_child_docs",
-    body: "The docs check failed.",
-  },
-  {
-    kind: "say",
-    text: "The store review found nothing to change. I'll retry the docs check and ask for a review of the toggle.",
-  },
-  {
-    kind: "tool",
-    name: "subagent",
-    input: { agent: "explore", description: "Check the theme docs", prompt: "Check them." },
-    output: "The subagent is working in the background.",
-    metadata: { sessionID: "session_child_docs_again", status: "running" },
-  },
-  {
-    kind: "tool",
-    name: "subagent",
-    input: { agent: "review", description: "Review the toggle", prompt: "Review it." },
-    output: "The subagent is working in the background.",
-    metadata: { sessionID: "session_child_toggle", status: "running" },
-  },
+  { kind: "report", source: "shell", state: "completed", description: "bun run dev", shellID: "shell_dev" },
   { kind: "idle" },
-  {
-    kind: "report",
-    source: "subagent",
-    state: "completed",
-    description: "Check the theme docs",
-    agent: "explore",
-    childID: "session_child_docs_again",
-    body: "The docs describe the scheme setting correctly.",
-  },
-  {
-    kind: "report",
-    source: "subagent",
-    state: "cancelled",
-    description: "Review the toggle",
-    agent: "review",
-    childID: "session_child_toggle",
-    body: "The review was stopped.",
-  },
-  { kind: "say", text: "The docs are accurate. The toggle review was stopped before it finished." },
-  { kind: "idle" },
-  { kind: "report", source: "shell", state: "cancelled", description: "bun run dev", shellID: "shell_dev" },
 ]
+
+const execute = (code: string, output: string): Beat => ({
+  kind: "tool",
+  name: "execute",
+  input: { code },
+  output,
+  metadata: { toolCalls: [{ tool: "shell", status: "completed", input: { command: code } }] },
+})
 
 const thinkingOnly: Beat[] = [
   { kind: "user", text: "Why does the timeline jump when a turn finishes?" },
@@ -845,80 +731,24 @@ const codeModeScreenshots: Beat[] = [
   { kind: "idle" },
 ]
 
-const subagentBetweenTools: Beat[] = [
-  { kind: "user", text: "Check the theme store, ask for a review, then run its tests." },
-  { kind: "tool", name: "read", input: { path: "/workspace/src/theme/scheme.ts" }, output: schemeBefore },
-  {
-    kind: "tool",
-    name: "subagent",
-    input: { agent: "review", description: "Review the theme store", prompt: "Review it." },
-    metadata: { sessionID: "session_child_store", status: "running" },
-  },
+// Background shell reports landing between the agent's own calls.
+const reportsBetweenTools: Beat[] = [
+  { kind: "user", text: "Run the checks and review the diff." },
   {
     kind: "tool",
     name: "shell",
-    input: { command: "bun test src/theme", description: "Run the theme tests" },
-    output: "4 pass, 0 fail",
-  },
-  { kind: "say", text: "The theme tests pass. The store review is running." },
-  { kind: "idle" },
-]
-
-const execute = (code: string, output: string): Beat => ({
-  kind: "tool",
-  name: "execute",
-  input: { code },
-  output,
-  metadata: { toolCalls: [{ tool: "shell", status: "completed", input: { command: code } }] },
-})
-
-const report = (description: string, childID: string): Beat => ({
-  kind: "report",
-  source: "subagent",
-  state: "completed",
-  description,
-  agent: "general",
-  childID,
-  body: "Done.",
-})
-
-// Background reports landing between the agent's own calls.
-const reportsBetweenTools: Beat[] = [
-  { kind: "user", text: "Fix the CI trigger and split the PR reviewer into two workflows." },
-  {
-    kind: "tool",
-    name: "subagent",
-    input: { agent: "general", description: "Security fix: CI trigger", prompt: "Fix it.", background: true },
-    output: "The subagent is working in the background.",
-    metadata: { sessionID: "session_child_ci", status: "running" },
-  },
-  {
-    kind: "tool",
-    name: "subagent",
-    input: { agent: "general", description: "PR reviewer: two-workflow split", prompt: "Split it.", background: true },
-    output: "The subagent is working in the background.",
-    metadata: { sessionID: "session_child_reviewer", status: "running" },
+    input: { command: "gh pr checks", description: "Check the PR", background: true },
+    output: "Command moved to the background (shell ID: shell_checks).",
+    metadata: { shellID: "shell_checks", status: "running" },
   },
   { kind: "step" },
-  { kind: "say", text: "Both are with subagents now; I'll check each as it lands." },
+  { kind: "say", text: "The checks are running in the background." },
   { kind: "idle" },
-  report("Security fix: CI trigger", "session_child_ci"),
+  { kind: "report", source: "shell", state: "completed", description: "gh pr checks", shellID: "shell_checks" },
   execute("git diff --stat", "1 file changed"),
-  execute("gh pr checks", "all checks passed"),
   execute("gh pr view --json state", "OPEN"),
-  { kind: "idle" },
-  report("PR reviewer: two-workflow split", "session_child_reviewer"),
-  report("Security fix: CI trigger", "session_child_ci_again"),
-  execute("git log -1", "a1b2c3d"),
-  execute("gh run list", "2 runs"),
-  execute("gh pr checks", "all checks passed"),
-  { kind: "idle" },
-  report("PR reviewer: two-workflow split", "session_child_reviewer_again"),
-  execute("gh run view", "succeeded"),
-  execute("gh pr view --comments", "1 comment"),
-  execute("gh pr merge --auto", "queued"),
   { kind: "step" },
-  { kind: "say", text: "Both fixes are live, and the new reviewer works end to end." },
+  { kind: "say", text: "All checks passed and the PR is open." },
   { kind: "idle" },
 ]
 
@@ -926,7 +756,6 @@ export const scenarios = {
   "Feature work": featureWork,
   "Every tool": everyTool,
   "Background work": backgroundWork,
-  "Subagent between tools": subagentBetweenTools,
   "Reports between tools": reportsBetweenTools,
   "Thinking only": thinkingOnly,
   "Thinking after tools": thinkingAfterTools,
@@ -1012,12 +841,6 @@ export function replayScript(script: Beat[], limit: number, start: number) {
         metadata: { source: "goal" },
         time: { created: at() },
       })
-      state.busy = true
-    }
-
-    if (beat.kind === "report" && beat.source === "subagent") {
-      closeStep()
-      messages.push(subagentReport(id("msg_report"), at(), beat))
       state.busy = true
     }
 

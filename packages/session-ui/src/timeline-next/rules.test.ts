@@ -1,11 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import type { SessionMessageAssistantTool, SessionMessageInfo } from "@zonecode/client/promise"
 import { timelinePresets, type TimelineDetail } from "../timeline/detail"
-import { toolEvent } from "./events"
 import { placeContent, placeNotice } from "../timeline/place"
 import { factsOf, toolStopped } from "../timeline/facts"
 import { echoesUserShell, thoughtOpens } from "./rules"
-import { timelineStatus } from "./status"
 
 const preset = (id: string) => timelinePresets.find((item) => item.id === id)!.value
 
@@ -52,7 +50,7 @@ const errored = (
 
 const backgroundShell = tool("shell", { command: "swift build", background: true })
 
-const report = (source: "shell" | "subagent", state = "completed") =>
+const report = (source: "shell", state = "completed") =>
   ({
     id: `${source}-report`,
     type: "synthetic",
@@ -63,33 +61,9 @@ const report = (source: "shell" | "subagent", state = "completed") =>
   }) satisfies SessionMessageInfo
 
 describe("starting work that runs on follows its own setting", () => {
-  test("a subagent launch leaves the parent working unless approval is pending", () => {
-    const content = [{ ...tool("subagent"), state: { status: "running" as const, input: {}, metadata: {} } }]
-
-    expect(timelineStatus({ content })).toBe("working")
-    expect(timelineStatus({ content, blocked: "approval" })).toBe("waitingApproval")
-  })
-
-  test("a failed subagent launch says Started; a stored foreground result says Ran", () => {
-    expect(
-      toolEvent(errored("subagent", { type: "ToolExecutionError", message: "Failed to prompt subagent" })),
-    ).toMatchObject({ verb: "started", failed: true })
-    expect(toolEvent(tool("subagent", { background: true }))).toMatchObject({ verb: "started" })
-    expect(toolEvent(tool("subagent", {}, { status: "completed" }))).toMatchObject({ verb: "ran", failed: false })
-  })
-
   test("a background shell joins the activity group where shells are grouped, and stands alone where separate", () => {
     expect(contentGroup(preset("compact"), backgroundShell, new Set())).toBe("context")
     expect(contentGroup(preset("everything"), backgroundShell, new Set())).toBe("events")
-  })
-
-  test("prompting an existing child produces an update linked to that session", () => {
-    expect(toolEvent(tool("subagent", { sessionID: "child", agent: "explore" }))).toMatchObject({
-      verb: "updated",
-      agent: "explore",
-      sessionID: "child",
-      title: undefined,
-    })
   })
 
   test("a launch that failed keeps its own row, whatever the setting", () => {
@@ -100,11 +74,6 @@ describe("starting work that runs on follows its own setting", () => {
     )
 
     expect(contentGroup(preset("compact"), failed, new Set())).toBe("events")
-  })
-
-  test.each(["subagent", "task"])("%s has its own row in both visible placements", (name) => {
-    expect(contentGroup(preset("compact"), tool(name), new Set())).toBe("subagent")
-    expect(contentGroup(custom({ subagents: { placement: "grouped" } }), tool(name), new Set())).toBe("subagent")
   })
 
   test("a background shell's report follows the shell setting", () => {

@@ -6,21 +6,19 @@ const first = ServerKey.make("first")
 
 const second = ServerKey.make("second")
 
-/** The sessions the fake servers know; a subagent's session has its root as its parent. */
+/** The sessions the fake servers know. */
 function session(id: string) {
-  if (id === "ses_child") return { id, parentID: "ses_parent" }
-
-  if (id === "ses_parent" || id === "ses_root") return { id }
+  if (id === "ses_root") return { id }
 
   return undefined
 }
 
 describe("session deep links", () => {
-  test("finds the first server that has the session, under its root session", async () => {
+  test("finds the first server that has the session", async () => {
     const checked: string[] = []
 
     const result = await findSession({
-      sessionID: "ses_child",
+      sessionID: "ses_root",
       servers: [first, second],
       cached: () => undefined,
       fetch: (server, id) => {
@@ -30,12 +28,11 @@ describe("session deep links", () => {
       },
     })
 
-    expect(checked).toEqual([`${first}:ses_child`, `${second}:ses_child`, `${second}:ses_parent`])
+    expect(checked).toEqual([`${first}:ses_root`, `${second}:ses_root`])
     expect(result).toEqual({
       status: "found",
       server: second,
-      session: { id: "ses_child", parentID: "ses_parent" },
-      rootID: "ses_parent",
+      session: { id: "ses_root" },
     })
   })
 
@@ -54,7 +51,7 @@ describe("session deep links", () => {
     })
 
     expect(fetched).toEqual([])
-    expect(result).toMatchObject({ status: "found", server: first, rootID: "ses_root" })
+    expect(result).toMatchObject({ status: "found", server: first })
   })
 
   test("reports not-found when no server has the session", async () => {
@@ -97,7 +94,7 @@ describe("session deep links", () => {
       10,
     )
 
-    expect(result).toMatchObject({ status: "found", server: second, rootID: "ses_root" })
+    expect(result).toMatchObject({ status: "found", server: second, session: { id: "ses_root" } })
     // The server that never answered is cancelled once the winner is known.
     expect(signals[0]?.aborted).toBe(true)
   })

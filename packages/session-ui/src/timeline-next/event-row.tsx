@@ -2,8 +2,6 @@ import { Badge } from "@zonecode/ui/badge"
 import { useI18n } from "@zonecode/ui/context/i18n"
 import { For, Show, createMemo } from "solid-js"
 import { BasicTool } from "../components/basic-tool"
-import { useData } from "../context/data"
-import { taskAgentName } from "../tools/tool-renderer"
 import { factsOf, summarize } from "../timeline/facts"
 import { verbKeys, type TimelineEvent } from "./events"
 
@@ -83,84 +81,45 @@ export function TimelineEventRow(props: {
   )
 }
 
-type SubagentState = "started" | "updated" | "completed" | "failed" | "stopped"
-
-const statusKeys = {
-  started: verbKeys.started,
-  updated: "ui.timeline.subagent.updated",
-  completed: "ui.timeline.subagent.completed",
-  failed: "ui.toolErrorCard.failed",
-  stopped: verbKeys.stopped,
-} as const
-
-/** One subagent or shell an events row or an opened activity group lists: who did it and what it was. */
+/** One shell an events row or an opened activity group lists: what it was. */
 export function TimelineEventItem(props: { event: TimelineEvent; onRevealShell?: (shellID: string) => void }) {
   const i18n = useI18n()
-  const data = useData()
 
-  const name = () => {
-    if (props.event.kind === "shell") return i18n.t("ui.tool.shell")
-    const agent = taskAgentName(props.event.agent, data.store.agent)
+  const name = () => i18n.t("ui.tool.shell")
 
-    return agent ? i18n.t("ui.timeline.subagent.name", { name: agent }) : i18n.t("ui.tool.agent.default")
-  }
-
-  const href = () => (props.event.sessionID ? data.sessionHref?.(props.event.sessionID) : undefined)
+  const clickable = () => !!props.event.shellID
 
   const open = () => {
-    const session = props.event.sessionID
-
-    if (session && data.navigateToSession) return data.navigateToSession(session)
-
     if (props.event.shellID) props.onRevealShell?.(props.event.shellID)
-  }
-
-  const clickable = () => !!((props.event.sessionID && (data.navigateToSession || href())) || props.event.shellID)
-
-  const state = (): SubagentState => {
-    if (props.event.failed) return "failed"
-
-    if (props.event.verb === "ran" || props.event.verb === "finished") return "completed"
-
-    return props.event.verb
   }
 
   return (
     <a
       data-slot="timeline-event-item"
       data-kind={props.event.kind}
-      href={href()}
-      role={clickable() && !href() ? (props.event.kind === "subagent" ? "link" : "button") : undefined}
+      role={clickable() ? "button" : undefined}
       tabIndex={clickable() ? 0 : undefined}
       aria-disabled={clickable() ? undefined : "true"}
       onClick={(event) => {
         if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-
-        if (href() && !data.navigateToSession) return
 
         if (!clickable()) return
         event.preventDefault()
         open()
       }}
       onKeyDown={(event) => {
-        if (!clickable() || href() || (event.key !== "Enter" && event.key !== " ")) return
+        if (!clickable() || (event.key !== "Enter" && event.key !== " ")) return
         event.preventDefault()
         open()
       }}
     >
-      {/* A subagent leads with its status. */}
-      <Show when={props.event.kind === "subagent"}>
-        <span data-slot="timeline-event-item-status" data-state={state()}>
-          {i18n.t(statusKeys[state()])}
-        </span>
-      </Show>
       <span data-slot="timeline-event-item-name">{name()}</span>
       <Show when={props.event.title}>
         <bdi dir="auto" data-slot="timeline-event-item-title">
           {props.event.title}
         </bdi>
       </Show>
-      <Show when={props.event.failed && props.event.kind === "shell"}>
+      <Show when={props.event.failed}>
         <Badge variant="danger">{i18n.t("ui.toolErrorCard.failed")}</Badge>
       </Show>
     </a>

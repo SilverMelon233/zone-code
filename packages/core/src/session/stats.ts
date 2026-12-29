@@ -26,7 +26,6 @@ type Tokens = Types.DeepMutable<TokenUsage.Info>
 
 type MessageRow = {
   sessionID: string
-  parentID: string | null
   type: "user" | "assistant"
   timeCreated: number
   providerID: string | null
@@ -119,7 +118,6 @@ export const get = Effect.fn("SessionStats.get")(function* (input: Input = {}) {
           sql`
           SELECT
             message.session_id AS sessionID,
-            session.parent_id AS parentID,
             message.type AS type,
             message.time_created AS timeCreated,
             json_extract(message.data, '$.model.providerID') AS providerID,
@@ -146,7 +144,7 @@ export const get = Effect.fn("SessionStats.get")(function* (input: Input = {}) {
               rows.forEach((row) => {
                 sessions.add(row.sessionID)
                 if (row.type === "user") {
-                  if (row.parentID === null) totals.prompts++
+                  totals.prompts++
                   return
                 }
 

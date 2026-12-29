@@ -107,11 +107,6 @@ const layer = Layer.effectDiscard(
       )
     })
 
-    const topLevel = Effect.fn("PushWatcher.topLevel")(function* (sessionID: Session.ID) {
-      let session = yield* sessions.get(sessionID)
-      while (session.parentID) session = yield* sessions.get(session.parentID)
-      return session
-    })
 
     const finished = Effect.fn("PushWatcher.finished")(function* (
       sessionID: Session.ID,
@@ -123,15 +118,8 @@ const layer = Layer.effectDiscard(
     ) {
       if (!(yield* list.hasDevices())) return
       const session = yield* sessions.get(sessionID)
-      if (session.parentID) return
-      // A running subagent's report starts another turn, so this one isn't the last. Running shells don't hold the
-      // push, or a session with a dev server running would never send one.
-      const running = yield* SessionBackground.outstanding(
-        jobs,
-        { get: (id) => sessions.get(id).pipe(Effect.option, Effect.map(Option.getOrUndefined)) },
-        sessionID,
-        yield* sessions.active,
-      )
+      // Running shells don't hold the push, or a session with a dev server running would never send one.
+      const running = yield* SessionBackground.outstanding(jobs, sessionID)
       const background: Record<string, number> = {}
       for (const job of running) {
         background[job.kind] = (background[job.kind] ?? 0) + 1
@@ -176,7 +164,7 @@ const layer = Layer.effectDiscard(
       const sessionID = Schema.decodeUnknownOption(Session.ID)(form.sessionID)
       if (Option.isNone(sessionID)) return
       if (!(yield* list.hasDevices())) return
-      const session = yield* topLevel(sessionID.value)
+      const session = yield* sessions.get(sessionID.value)
       const field = form.fields[0]
       const choices = field.type === "string" || field.type === "multiselect" ? field : undefined
       const options = choices?.options ?? []
@@ -217,14 +205,14 @@ const layer = Layer.effectDiscard(
 
     const permission = Effect.fn("PushWatcher.permission")(function* (request: Permission.Request, time: number) {
       if (!(yield* list.hasDevices())) return
-      const session = yield* topLevel(request.sessionID)
+      const session = yield* sessions.get(request.sessionID)
       asking.set(request.sessionID, (asking.get(request.sessionID) ?? new Set()).add(request.id))
       yield* sendThroughHooks(session, {
         id: request.id,
         type: "permission",
         time,
         body: `Needs permission: ${request.action}`,
-        // A reply has to name the session that asked, which may be a subagent's.
+        // A reply has to name the session that asked.
         data: {
           requestID: request.id,
           replySessionID: request.sessionID,

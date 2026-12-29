@@ -21,21 +21,20 @@ export async function loadHomeSessionIndex(
     input: {
       limit: number
       order: "desc"
-      parentID: null
       cursor?: string
     },
     options: { signal?: AbortSignal },
   ) => Promise<SessionsResponse>,
   signal?: AbortSignal,
 ) {
-  const response = await list({ limit: HOME_SESSION_PAGE_LIMIT, order: "desc", parentID: null }, { signal })
+  const response = await list({ limit: HOME_SESSION_PAGE_LIMIT, order: "desc" }, { signal })
 
   return retainHomeSessions(parseHomeSessionIndex(response.data), HOME_SESSION_INDEX_LIMIT, Date.now())
 }
 
 // Keep this filter for locally known sessions merged into the fetched index.
 export function parseHomeSessionIndex(sessions: SessionInfo[]) {
-  return sessions.filter((session) => !session.parentID && session.time.archived === undefined)
+  return sessions.filter((session) => session.time.archived === undefined)
 }
 
 export function mergeHomeSessionIndex(fetched: readonly SessionInfo[], known: readonly SessionInfo[]) {

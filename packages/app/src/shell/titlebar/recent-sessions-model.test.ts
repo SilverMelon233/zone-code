@@ -107,14 +107,13 @@ test("reordering rejects a different visible set", () => {
   expect(reorderPins(["a", "b"], ["a", "b"], ["a", "a"])).toEqual(["a", "b"])
 })
 
-test("merging prefers the live store and keeps root, unarchived sessions", () => {
-  const child = session("ses_child", 40, { parentID: "ses_parent" })
+test("merging prefers the live store and keeps unarchived sessions", () => {
   const archived = session("ses_archived", 30, { time: { created: 1, updated: 30, archived: 30 } })
 
   expect(
     mergeRecentSessions(
       "server",
-      [session("ses_a", 10), child, archived],
+      [session("ses_a", 10), archived],
       [session("ses_a", 20, { title: "loaded" }), session("ses_live", 5)],
     ),
   ).toEqual([
@@ -610,22 +609,21 @@ test("a reload supersedes Show more's page and keeps the older rows already load
   })
 })
 
-test("only a new root session reloads Recent", () => {
+test("only a new session reloads Recent", () => {
   const envelope = (sessionID: string) => ({
     id: `evt_${sessionID}`,
     created: 1,
     durable: { aggregateID: sessionID, seq: 1, version: 1 as const },
   })
 
-  const created = (sessionID: string, parentID?: string) => ({
+  const created = (sessionID: string) => ({
     ...envelope(sessionID),
     type: "session.created" as const,
-    data: { sessionID, zoneID: "project", zone: { zone: "test", directory: "/project" }, slug: sessionID, version: "1", parentID },
+    data: { sessionID, zoneID: "project", zone: { zone: "test", directory: "/project" }, slug: sessionID, version: "1" },
   })
 
   const cases: [ZoneCodeEvent, boolean][] = [
     [created("ses_new"), true],
-    [created("ses_sub", "ses_root"), false],
     [{ ...envelope("ses_root"), type: "session.execution.succeeded", data: { sessionID: "ses_root" } }, false],
     [
       {

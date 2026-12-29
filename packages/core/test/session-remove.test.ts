@@ -51,14 +51,12 @@ const it = testEffect(
 )
 
 describe("Session.remove", () => {
-  it.effect("removes a session and its children", () =>
+  it.effect("removes a session", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service
       const parent = yield* session.create({ zone: "test" })
       const location = parent.zone
-      const child = yield* session.create({ parentID: parent.id })
       yield* session.environment({ sessionID: parent.id, variables: { SESSION_ENV: "parent" } })
-      yield* session.environment({ sessionID: child.id, variables: { SESSION_ENV: "child" } })
       const locations = yield* LocationServiceMap.Service
       yield* Effect.acquireRelease(locations.contextEffect(location), () => locations.invalidate(location))
       closed.length = 0
@@ -66,29 +64,26 @@ describe("Session.remove", () => {
       yield* session.remove(parent.id)
 
       expect((yield* session.list()).data).toEqual([])
-      expect(closed).toEqual([parent.id, child.id])
+      expect(closed).toEqual([parent.id])
       const environments = yield* SessionEnvironment.Service
       expect(yield* environments.get(parent.id)).toBeUndefined()
-      expect(yield* environments.get(child.id)).toBeUndefined()
       expect(yield* Effect.result(session.get(parent.id))).toMatchObject({ _tag: "Failure" })
-      expect(yield* Effect.result(session.get(child.id))).toMatchObject({ _tag: "Failure" })
     }),
   )
 
-  it.live("removes unloaded sessions and children without initializing an instance", () =>
+  it.live("removes unloaded sessions without initializing an instance", () =>
     Effect.gen(function* () {
       const sessions = yield* Session.Service
       const locations = yield* LocationServiceMap.Service
       const parent = yield* sessions.create({
         zone: "test",
       })
-      const child = yield* sessions.create({ parentID: parent.id })
       closed.length = 0
       expect(yield* locations.keys).toEqual([])
 
       yield* sessions.remove(parent.id)
 
-      expect(closed).toEqual([parent.id, child.id])
+      expect(closed).toEqual([parent.id])
       expect(transportScopes.size).toBe(1)
       expect(yield* locations.keys).toEqual([])
       expect((yield* sessions.list()).data).toEqual([])

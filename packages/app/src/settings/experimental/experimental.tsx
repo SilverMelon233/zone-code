@@ -16,7 +16,6 @@ import { firstEnable } from "./first-enable"
 import { EMPTY_PINS, PinsStateSchema } from "@/shell/tabs/pins"
 import { useTabs } from "@/shell/tabs/tabs"
 import { DEFAULT_TAB_GROUPS_STATE, TabGroupsStateSchema } from "@/shell/titlebar/tab-groups"
-import { createCustomizedSubagents } from "@/shell/titlebar/sidebar-customized"
 import "@/settings/settings.css"
 
 export const experimentalSettingsAvailable = true
@@ -71,8 +70,6 @@ export const SettingsExperimental: Component = () => {
   const language = useLanguage()
   const settings = useSettings()
 
-  const customizedSubagents = createCustomizedSubagents()
-
   const migration = createNavigationMigration()
 
   // The first enable migrates, then seeds from the current layout, read before the switch hides it. Once seeded it
@@ -86,7 +83,6 @@ export const SettingsExperimental: Component = () => {
       tabGroups: settings.general.tabGroups(),
       prototypeNavigation: settings.appearance.navigation(),
       prototypeGrouping: settings.appearance.tabGrouping(),
-      customizeSubagents: customizedSubagents(),
     } satisfies Omit<SeedInput, "current">
 
     void firstEnable({

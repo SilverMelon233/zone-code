@@ -2,35 +2,18 @@ import { describe, expect } from "bun:test"
 import { Effect } from "effect"
 import type { Job } from "@zonecode/core/job"
 import { SessionBackground } from "@zonecode/core/session/background"
-import { SessionMessage } from "@zonecode/core/session/message"
 import { SessionSchema } from "@zonecode/core/session/schema"
 import { it } from "./lib/effect"
 
 const root = SessionSchema.ID.make("ses_root")
-const child = SessionSchema.ID.make("ses_child")
-const grandchild = SessionSchema.ID.make("ses_grandchild")
 const other = SessionSchema.ID.make("ses_other")
 
-const sessions = new Map<
-  SessionSchema.ID,
-  { readonly parentID?: SessionSchema.ID; readonly agent?: string; readonly title?: string }
->([
-  [root, { agent: "build", title: "Root" }],
-  [child, { parentID: root, agent: "explore", title: "Child work" }],
-  [grandchild, { parentID: child }],
-  [other, { agent: "build", title: "Unrelated" }],
-])
-
-const store: SessionBackground.Lookup = {
-  get: (sessionID) => Effect.succeed(sessions.get(sessionID)),
-}
-
 describe("SessionBackground.outstanding", () => {
-  it.effect("includes background jobs owned by the session or its descendants", () =>
+  it.effect("includes background jobs owned by the session", () =>
     Effect.gen(function* () {
       const persistent = {
         kind: "shell" as const,
-        sessionID: child,
+        sessionID: root,
         shellID: "sh_persistent",
         command: "serve",
         persistent: true,
@@ -39,27 +22,18 @@ describe("SessionBackground.outstanding", () => {
         {
           runningBackground: Effect.succeed([
             persistent,
-            { kind: "shell" as const, sessionID: child, shellID: "sh_owned", command: "bun test" },
+            { kind: "shell" as const, sessionID: root, shellID: "sh_owned", command: "bun test" },
             { kind: "image" as const, sessionID: other, path: "/tmp/x.png", model: "test/painter" },
           ]),
         },
-        store,
         root,
       )
       expect(items).toEqual([
-        { kind: "shell", sessionID: child, shellID: "sh_persistent", command: "serve" },
-        { kind: "shell", sessionID: child, shellID: "sh_owned", command: "bun test" },
+        { kind: "shell", sessionID: root, shellID: "sh_persistent", command: "serve" },
+        { kind: "shell", sessionID: root, shellID: "sh_owned", command: "bun test" },
       ])
     }),
   )
-})
-
-const info = (id: SessionSchema.ID, status: Job.Status, notificationID?: SessionMessage.ID): Job.Info => ({
-  id,
-  type: "shell",
-  status,
-  started_at: 0,
-  ...(notificationID ? { notificationID } : {}),
 })
 
 describe("SessionBackground.blocking", () => {
@@ -76,116 +50,55 @@ describe("SessionBackground.blocking", () => {
     path,
     model: "test/painter",
   })
-  const jobsFor = (
-    unacknowledgedBackground: ReadonlyArray<Job.Recovery>,
-    statuses: ReadonlyArray<[SessionSchema.ID, Job.Status]> = [],
-  ) => ({
+  const jobsFor = (unacknowledgedBackground: ReadonlyArray<Job.Recovery>) => ({
     unacknowledgedBackground: Effect.succeed(
       unacknowledgedBackground.map((recovery, index) => ({
         id: recovery.kind === "shell" ? recovery.shellID : `job_${index}`,
         recovery,
       })),
     ),
-    get: (id: string) =>
-      Effect.succeed(
-        statuses.find(([sessionID]) => sessionID === id)
-          ? info(SessionSchema.ID.make(id), statuses.find(([sessionID]) => sessionID === id)![1])
-          : undefined,
-      ),
   })
 
-  it.effect("orders unacknowledged jobs, pending inbox prompts, then active descendants and skips persistent shells", () =>
+  it.effect("returns unacknowledged jobs of the session and skips persistent shells", () =>
     Effect.gen(function* () {
       const items = yield* SessionBackground.blocking(root, {
-        jobs: jobsFor([
-          shell(child, "sh_persistent", true),
-          shell(grandchild, "sh_owned"),
-          image(grandchild, "/tmp/out.png"),
-        ]),
-        store,
-        active: new Set([grandchild, other]),
-        pending: () => Effect.succeed([{ sessionID: grandchild, type: "synthetic" as const, delivery: "steer" as const }]),
-      })
-
-      expect(items.map((item) => item.kind)).toEqual(["job", "job", "inbox", "active"])
-      expect(items[0]).toEqual({ kind: "job", id: "sh_owned", recovery: shell(grandchild, "sh_owned") })
-      expect(items[1]).toEqual({ kind: "job", id: "job_2", recovery: image(grandchild, "/tmp/out.png") })
-      expect(items[2]).toEqual({
-        kind: "inbox",
-        sessionID: grandchild,
-        itemType: "synthetic",
-        delivery: "steer",
-      })
-      expect(items[3]).toEqual({ kind: "active", sessionID: grandchild })
-    }),
-  )
-
-  it.effect("evaluates a lazy active set after pending inbox rows", () =>
-    Effect.gen(function* () {
-      const order: string[] = []
-      const items = yield* SessionBackground.blocking(root, {
-        jobs: jobsFor([]),
-        store,
-        pending: () =>
-          Effect.sync(() => {
-            order.push("pending")
-            return []
-          }),
-        active: Effect.sync(() => {
-          order.push("active")
-          return new Set([grandchild])
-        }),
-      })
-      expect(order).toEqual(["pending", "active"])
-      expect(items).toEqual([{ kind: "active", sessionID: grandchild }])
-    }),
-  )
-
-  it.effect("sees a settled-but-unacknowledged job (settle-to-inbox gap) and ignores persistent-only work", () =>
-    Effect.gen(function* () {
-      // A terminal job whose notification has not been consumed still blocks.
-      const items = yield* SessionBackground.blocking(root, {
-        jobs: jobsFor([shell(grandchild, "sh_settled")]),
-        store,
+        jobs: jobsFor([shell(root, "sh_persistent", true), shell(root, "sh_owned"), image(root, "/tmp/out.png")]),
       })
       expect(items).toEqual([
-        { kind: "job", id: "sh_settled", recovery: shell(grandchild, "sh_settled") },
+        { kind: "job", id: "sh_owned", recovery: shell(root, "sh_owned") },
+        { kind: "job", id: "job_2", recovery: image(root, "/tmp/out.png") },
       ])
-
-      // Persistent shells at any nesting level never block.
-      expect(
-        yield* SessionBackground.blocking(root, {
-          jobs: jobsFor([shell(child, "sh_p", true), shell(grandchild, "sh_p2", true)]),
-          store,
-        }),
-      ).toEqual([])
     }),
   )
 
-  it.effect("does not block on unrelated work or the session itself and skips stopping/cancelled descendants", () =>
+  it.effect("ignores work owned by another session", () =>
     Effect.gen(function* () {
-      const unrelated = yield* SessionBackground.blocking(root, {
-        jobs: jobsFor([shell(other, "sh_other"), image(other, "/tmp/other.png")]),
-        store,
-        active: new Set([other]),
-      })
-      expect(unrelated).toEqual([])
-
       const items = yield* SessionBackground.blocking(root, {
-        jobs: jobsFor([shell(child, "sh_cancelled")]),
-        store,
-        active: new Set([root, child]),
+        jobs: jobsFor([shell(other, "sh_other"), image(other, "/tmp/other.png")]),
       })
-      // The unacknowledged job is still reported even if its tracked entry is cancelled (job order wins).
-      expect(items[0]).toEqual({ kind: "job", id: "sh_cancelled", recovery: shell(child, "sh_cancelled") })
-      expect(items[1]).toEqual({ kind: "active", sessionID: child })
+      expect(items).toEqual([])
+    }),
+  )
+})
 
-      const cancelled = yield* SessionBackground.blocking(root, {
-        jobs: jobsFor([], [[child, "cancelled"]]),
-        store,
-        active: new Set([child]),
-      })
-      expect(cancelled).toEqual([])
+describe("SessionBackground.list", () => {
+  const item = (id: string, sessionID: SessionSchema.ID, kind: "shell" | "image", status: Job.Status = "running") =>
+    kind === "shell"
+      ? { id, kind: "shell" as const, sessionID, status, time: { started: 0 }, shellID: id, command: "bun test" }
+      : { id, kind: "image" as const, sessionID, status, time: { started: 0 }, path: "/tmp/a.png", model: "test/painter" }
+
+  it.effect("filters by session, kind and status", () =>
+    Effect.gen(function* () {
+      const items = [item("sh_1", root, "shell"), item("sh_2", root, "shell", "completed"), item("img_1", other, "image")]
+      const jobs = { backgroundJobs: Effect.succeed(items) }
+      expect((yield* SessionBackground.list(jobs, { sessionID: root })).map((entry) => entry.id)).toEqual([
+        "sh_1",
+        "sh_2",
+      ])
+      expect(
+        (yield* SessionBackground.list(jobs, { sessionID: root, status: "running" })).map((entry) => entry.id),
+      ).toEqual(["sh_1"])
+      expect((yield* SessionBackground.list(jobs, { kind: "image" })).map((entry) => entry.id)).toEqual(["img_1"])
     }),
   )
 })

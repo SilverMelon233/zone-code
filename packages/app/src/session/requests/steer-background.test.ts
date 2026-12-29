@@ -33,7 +33,7 @@ describe("createSteerBackground", () => {
     expect(moves).toEqual(["ses_alpha"])
   })
 
-  // The server moves only work that already blocks the run: a call that starts its shell or subagent just after the
+  // The server moves only work that already blocks the run: a call that starts its shell just after the
   // move still blocks, and the next steer must move it.
   test("work still blocking after a move is moved by the next steer", async () => {
     const { steer, moves } = setup()

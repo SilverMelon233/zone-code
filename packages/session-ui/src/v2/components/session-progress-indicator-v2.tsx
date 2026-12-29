@@ -2,7 +2,7 @@ import { type ComponentProps } from "solid-js"
 import { Spinner } from "@zonecode/ui/spinner"
 import "./session-progress-indicator-v2.css"
 
-// The app's one activity spinner, shared by the activity chip, subagent rows, task cards and loading tabs.
+// The app's one activity spinner, shared by the activity chip, tool cards and loading tabs.
 export function SessionProgressIndicatorV2(props: ComponentProps<typeof Spinner>) {
   return (
     <Spinner

@@ -13,12 +13,11 @@ const current: NavigationSettings = {
     line1: ["title"],
     line2: [],
     line3: [],
-    hidden: ["time", "zoneName", "branch", "worktree", "server", "subagents"],
+    hidden: ["time", "zoneName", "branch", "worktree", "server"],
     forms: { branch: "icon", worktree: "icon", server: "icon", zoneName: "name" },
   },
   show: "all",
   rowActions: ["pin", "markRead"],
-  subagents: false,
   archived: false,
   runningAtBottom: false,
   autoArchive: "30",
@@ -31,7 +30,6 @@ function input(overrides: Partial<SeedInput>): SeedInput {
     tabGroups: false,
     prototypeNavigation: "tabs",
     prototypeGrouping: "none",
-    customizeSubagents: false,
     current,
     ...overrides,
   }
@@ -71,21 +69,11 @@ describe("seedNavigation", () => {
     ],
     ["recent", { sidebarOrganize: "recent" }, { mode: "sessions", groupBy: "none", show: "week", rowActions: [] }],
     [
-      "customize without subagents",
+      "customize",
       { sidebarOrganize: "customize" },
       {
         mode: "sessions",
         groupBy: "zone",
-        subagents: false,
-      },
-    ],
-    [
-      "customize with subagents",
-      { sidebarOrganize: "customize", customizeSubagents: true },
-      {
-        mode: "sessions",
-        groupBy: "zone",
-        subagents: true,
       },
     ],
     [

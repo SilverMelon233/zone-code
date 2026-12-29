@@ -310,7 +310,7 @@ export function RecentSessions(
       .list(
         effect.cursor
           ? { cursor: effect.cursor, limit: RECENT_PAGE_LIMIT }
-          : { parentID: null, archived: false, order: "desc", limit: RECENT_PAGE_LIMIT },
+          : { archived: false, order: "desc", limit: RECENT_PAGE_LIMIT },
         { signal: controller.signal },
       )
       .then(
@@ -611,7 +611,6 @@ export function RecentSessions(
     const zone = projectSettingsKey(ctx.sdk.scope, item.session.zone.zone)
 
     const value = sessionStatus(ctx, item.session.id, {
-      root: true,
       autoApprove: settings.permissions.autoApproves(zone),
       snapshot: item.session,
     })
@@ -1299,7 +1298,6 @@ export function RecentSessionTab(props: RecentSessionTabProps & { dragging?: boo
   const status = useSessionTabAvatarState(
     server,
     () => item().session.id,
-    () => true,
     () => item().session,
   )
 
@@ -1336,7 +1334,7 @@ export function RecentSessionTab(props: RecentSessionTabProps & { dragging?: boo
       </Menu.Item>
       <Menu.Item
         disabled={
-          !!item().session.parentID || titleRegenerator.regenerating({ server: server(), sessionID: item().session.id })
+          titleRegenerator.regenerating({ server: server(), sessionID: item().session.id })
         }
         onSelect={() =>
           titleRegenerator.regenerate({

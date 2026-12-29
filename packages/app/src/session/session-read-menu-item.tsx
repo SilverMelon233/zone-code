@@ -20,7 +20,6 @@ export function SessionReadMenuItem(props: { server: ServerConnection.Key; sessi
   const status = useSessionTabAvatarState(
     () => props.server,
     () => session()?.id ?? "",
-    () => true,
     session,
   )
 

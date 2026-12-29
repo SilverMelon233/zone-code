@@ -27,7 +27,6 @@ import { toolEvent, workKey, type TimelineEvent } from "../events"
 import { toolRule } from "../rules"
 import { toolStopped } from "../../timeline/facts"
 import { activityLabel, activityText, usedLabel } from "./activity-label"
-import { NamespaceChip } from "./mcp-tools"
 import { FileGroup } from "./file-group"
 import { ToolResultImages } from "../../tools/tool-result-images"
 import { ThoughtRow } from "./thought"
@@ -36,7 +35,7 @@ import { ToolDisplay } from "./tool-display"
 /** A part of an activity group: a call, a thought, a notice, or background work reporting back. */
 export type ActivityGroupPart = ContextGroupPart | { type: "event"; id: string; event: TimelineEvent }
 
-// Subagents and background work listed one after another in an opened group, as one nested events row.
+// Background work listed one after another in an opened group, as one nested events row.
 type WorkRun = { type: "work"; id: string; events: TimelineEvent[] }
 
 type ThoughtPart = Extract<ActivityGroupPart, { type: "reasoning" }>
@@ -210,7 +209,7 @@ export function ContextGroup(props: {
                   {(value) => (
                     <span data-slot="context-tool-group-title" data-activity="">
                       <span data-slot="context-tool-group-verb">{value().verb}</span>
-                      <For each={value().chips ?? []}>{(ns) => <NamespaceChip name={ns} />}</For>
+                      <For each={value().chips ?? []}>{(ns) => <code data-slot="mcp-namespace-chip">{ns}</code>}</For>
                       <Show when={value().main}>
                         <span data-slot="context-tool-group-detail">{value().main}</span>
                       </Show>
@@ -226,7 +225,7 @@ export function ContextGroup(props: {
                         </Show>
                         <Show when={(value().otherChips?.length ?? 0) > 0}>
                           <span data-slot="context-tool-group-detail">{i18n.t("ui.timeline.activity.usedOther")}</span>
-                          <For each={value().otherChips ?? []}>{(ns) => <NamespaceChip name={ns} />}</For>
+                          <For each={value().otherChips ?? []}>{(ns) => <code data-slot="mcp-namespace-chip">{ns}</code>}</For>
                         </Show>
                       </Show>
                     </span>
@@ -345,7 +344,7 @@ export function ContextGroup(props: {
   )
 }
 
-// One item in an opened group: files read together, a search, skills loaded together, files changed together, or a call.
+// One item in an opened group: files read together, a search, files changed together, or a call.
 function GroupItem(props: {
   tools: SessionMessageAssistantTool[]
   patchKey?: string
@@ -545,7 +544,7 @@ function searchTrigger(tool: SessionMessageAssistantTool, i18n: UiI18n) {
   }
 }
 
-// Calls that read files, load skills or change files one after another read as one item.
+// Calls that read files or change files one after another read as one item.
 function joins(previous: SessionMessageAssistantTool, tool: SessionMessageAssistantTool) {
   return (
     (changesFiles(previous) && changesFiles(tool)) ||

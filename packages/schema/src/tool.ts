@@ -46,7 +46,7 @@ export interface Context {
    * has; a tool that does not is interrupted.
    */
   readonly cancel?: Effect.Effect<void>
-  /** True when the current session/agent is read-only (e.g. Plan or a read-only subagent). */
+  /** True when the current session/agent is read-only (e.g. Plan). */
   readonly readOnly?: boolean
   /** Calls other tools from inside this one. */
   readonly tool: Calls

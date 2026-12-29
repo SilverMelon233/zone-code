@@ -2,7 +2,7 @@ import type { SessionMessageAssistant } from "@zonecode/client/promise"
 
 type Content = SessionMessageAssistant["content"][number]
 
-// A user message starts a new turn, but wake-ups from watches, subagents and jobs add idle-bounded runs to the same turn.
+// A user message starts a new turn, but wake-ups from watches and jobs add idle-bounded runs to the same turn.
 export function turnCommentary(
   steps: readonly { message: SessionMessageAssistant; run: number }[],
   openRun: number,

@@ -27,7 +27,7 @@ import {
   type ViewReportState,
 } from "@/shell/notifications/machine"
 
-type NotificationTabs = Pick<ReturnType<typeof useTabs>, "addSessionTab" | "rememberSessionRoute" | "select">
+type NotificationTabs = Pick<ReturnType<typeof useTabs>, "addSessionTab" | "select">
 
 const requestTitles = {
   permission: "notification.permission.title",
@@ -39,21 +39,7 @@ export function openNotificationSession(tabs: NotificationTabs, server: ServerCo
   const tab = tabs.addSessionTab({ server, sessionId: sessionID })
 
   if (tab.type !== "session") return
-  tabs.rememberSessionRoute(tab, sessionID)
   tabs.select(tab)
-}
-
-// Only direct children: a grandchild reports to its own parent, so waiting on it could mean no sound at all. Running
-// shells don't count, or a session with a dev server running would never play one.
-function hasRunningChild(data: Data, sessionID: string) {
-  return data.session
-    .family(sessionID)
-    .some(
-      (child) =>
-        child !== sessionID &&
-        data.session.get(child)?.parentID === sessionID &&
-        data.session.status(child) === "running",
-    )
 }
 
 // What a request asks, for the notification's second line: the permission's action and what it acts on, or the
@@ -213,7 +199,6 @@ export function createServerNotificationState(input: {
       const page = await input.sdk.api.session.list({
         limit: LEGACY_MIGRATION_PAGE,
         order: "desc",
-        parentID: null,
         cursor,
       })
 
@@ -292,7 +277,7 @@ export function createServerNotificationState(input: {
       .list()
       .filter(
         (session) =>
-          !session.parentID && session.time.archived === undefined && session.zone.directory === directory,
+          session.time.archived === undefined && session.zone.directory === directory,
       )
 
   const view = (sessionID: string) => {
@@ -344,16 +329,10 @@ export function createServerNotificationState(input: {
   const handleSessionIdle = (sessionID: string, eventID: string) => {
     if (serverHidden()) return
 
-    // A running subagent's report wakes the session again, so it isn't done yet.
-    if (hasRunningChild(input.data, sessionID)) return
-
     void lookup(sessionID).then((session) => {
       if (disposed.value || serverHidden() || input.muted(sessionID)) return
 
       if (!session) return
-
-      if (session.parentID) return
-
       const hasOpenTab = sessionIDHasOpenTab(tabs.store, input.key, sessionID)
 
       if (hasOpenTab && settings.sounds.agentEnabled()) {
@@ -378,9 +357,6 @@ export function createServerNotificationState(input: {
 
     void lookup(sessionID).then((session) => {
       if (disposed.value || serverHidden() || input.muted(sessionID)) return
-
-      if (session?.parentID) return
-
       const hasOpenTab = sessionIDHasOpenTab(tabs.store, input.key, sessionID)
 
       if (hasOpenTab && settings.sounds.errorsEnabled()) {

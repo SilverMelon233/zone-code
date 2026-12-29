@@ -11,7 +11,7 @@ import {
   type Section,
   type ViewInput,
 } from "./model"
-import { familyRequests, localeWeekStart, navigationView, runningDescendants } from "./view"
+import { familyRequests, localeWeekStart, navigationView } from "./view"
 
 const NOW = 1_800_000_000_000
 
@@ -36,7 +36,6 @@ const session = (id: string, patch: Partial<NavSession> = {}): NavSession => ({
   zone: "app",
   directory: "/repo/app",
   worktree: undefined,
-  parentID: undefined,
   created: NOW - day,
   activity: NOW - hour,
   archived: false,
@@ -303,91 +302,6 @@ describe("navigationView", () => {
     expect(keys(section(result.sections, "main"))).not.toContain(key("app-3"))
   })
 
-  test("with Subagents off, children are hidden and the root carries the oldest request below it", () => {
-    const sessions = [
-      ...SESSIONS,
-      session("child", { parentID: "app-0", status: "approval", requestSince: NOW - 5 * minute }),
-      session("grandchild", { parentID: "child", status: "question", requestSince: NOW - 9 * minute }),
-    ]
-
-    const result = view({ sessions }, { subagents: false, show: "all" })
-
-    const root = section(result.sections, "main")?.rows.find((row) => row.key === key("app-0"))
-
-    expect(result.order).not.toContain(key("child"))
-    expect(result.order).not.toContain(key("grandchild"))
-    expect(root).toMatchObject({ status: "question", request: { key: key("grandchild"), kind: "question" } })
-  })
-
-  test("with Subagents on, children nest under their parent with their own requests", () => {
-    const sessions = [
-      ...SESSIONS,
-      session("child", { parentID: "app-0", status: "approval", requestSince: NOW - 5 * minute, activity: NOW }),
-      session("grandchild", { parentID: "child", status: "working", activity: NOW - 20 * day }),
-    ]
-
-    const result = view({ sessions }, { subagents: true, show: "week" })
-
-    const main = section(result.sections, "main")
-
-    expect(keys(main)?.slice(0, 3)).toEqual([key("app-0"), key("child"), key("grandchild")])
-    expect(main?.rows.slice(0, 3).map((row) => (row.kind === "session" ? row.depth : -1))).toEqual([0, 1, 2])
-    expect(main?.rows[0]).toMatchObject({ status: "idle", request: undefined })
-    expect(main?.rows[1]).toMatchObject({ status: "approval" })
-  })
-
-  test("a parent shows its three newest running subagents and any that need you, then View all", () => {
-    const sessions = [
-      ...SESSIONS,
-      ...[1, 2, 3, 4, 5].map((index) =>
-        session(`sub-${index}`, { parentID: "app-0", status: "working", activity: NOW - index * minute }),
-      ),
-      session("done", { parentID: "app-0", activity: NOW }),
-      session("waiting", { parentID: "app-0", status: "approval", requestSince: NOW - day, activity: NOW - day }),
-    ]
-
-    const main = section(view({ sessions }, { subagents: true, show: "week" }).sections, "main")
-
-    expect(keys(main)?.slice(0, 5)).toEqual([key("app-0"), key("sub-1"), key("sub-2"), key("waiting"), key("app-1")])
-    expect(main?.rows[3]).toMatchObject({ more: [{ parent: key("app-0"), count: 7, depth: 1 }] })
-    expect(main?.rows[2]).not.toHaveProperty("more")
-  })
-
-  test("an idle subagent stays while a subagent below it waits on you or is selected", () => {
-    const sessions = [
-      ...SESSIONS,
-      session("idle-child", { parentID: "app-0", activity: NOW }),
-      session("waiting", { parentID: "idle-child", status: "approval", requestSince: NOW - minute, activity: NOW }),
-      session("idle-other", { parentID: "app-1", activity: NOW }),
-      session("picked", { parentID: "idle-other", activity: NOW }),
-    ]
-
-    const result = view({ sessions, selected: key("picked") }, { subagents: true, show: "week" })
-
-    const shown = keys(section(result.sections, "main"))
-
-    expect(shown).toContain(key("waiting"))
-    expect(shown?.slice(0, 3)).toEqual([key("app-0"), key("idle-child"), key("waiting")])
-    expect(shown).toContain(key("picked"))
-    expect(result.order).toContain(key("picked"))
-  })
-
-  test("a child that needs you keeps its parents past the window", () => {
-    const sessions = [
-      ...replace(session("app-19", { activity: NOW - 20 * day })),
-      session("deep", {
-        parentID: "app-19",
-        status: "question",
-        requestSince: NOW - minute,
-        activity: NOW - 30 * minute,
-      }),
-    ]
-
-    const result = view({ sessions }, { subagents: true, show: "day" })
-
-    expect(keys(section(result.sections, "main"))?.slice(-2)).toEqual([key("app-19"), key("deep")])
-  })
-
   test("a section lists every session it holds by read state, shown or not, for its header's Mark all", () => {
     const sessions = [
       session("new", { status: "unread", activity: NOW - hour }),
@@ -504,15 +418,11 @@ describe("navigationView", () => {
     expect(["", "C", "C.UTF-8", "en_US"].map(localeWeekStart)).toEqual([1, 1, 1, 1])
   })
 
-  test("familyRequests only gives roots their family's requests with Subagents off", () => {
-    const sessions = [
-      session("root"),
-      session("child", { parentID: "root", status: "question", requestSince: NOW - minute }),
-    ]
+  test("familyRequests gives each session its own request", () => {
+    const sessions = [session("root"), session("child", { status: "question", requestSince: NOW - minute })]
 
-    expect(familyRequests(sessions, false).get(key("root"))?.key).toBe(key("child"))
-    expect(familyRequests(sessions, true).get(key("root"))).toBeUndefined()
-    expect(familyRequests(sessions, true).get(key("child"))?.kind).toBe("question")
+    expect(familyRequests(sessions).get(key("root"))).toBeUndefined()
+    expect(familyRequests(sessions).get(key("child"))?.kind).toBe("question")
   })
 
   test("Archived lists archived and hidden sessions last; one that needs you surfaces in place", () => {
@@ -568,57 +478,5 @@ describe("navigationView", () => {
 
     expect(section(result.sections, "pinned")?.rows[0]).toMatchObject({ pinned: true, selected: true, open: false })
     expect(section(result.sections, "main")?.rows[1]).toMatchObject({ key: key("app-1"), open: true, pinned: false })
-  })
-})
-
-describe("runningDescendants", () => {
-  test("counts running sessions below each ancestor, at any depth", () => {
-    const sessions = [
-      session("root"),
-      session("child", { parentID: "root", status: "working" }),
-      session("grandchild", { parentID: "child", status: "working" }),
-      session("idle-child", { parentID: "root" }),
-      session("other", { status: "working" }),
-      session("remote-child", { server: REMOTE, parentID: "root", status: "working" }),
-    ]
-
-    const counts = runningDescendants(sessions)
-
-    expect(counts.get(key("root"))).toBe(2)
-    expect(counts.get(key("child"))).toBe(1)
-    expect(counts.has(key("other"))).toBe(false)
-    expect(counts.get(key("root", REMOTE))).toBe(1)
-  })
-
-  test("survives a parent cycle", () => {
-    const counts = runningDescendants([
-      session("a", { parentID: "b", status: "working" }),
-      session("b", { parentID: "a", status: "working" }),
-    ])
-
-    expect(counts.get(key("a"))).toBe(1)
-    expect(counts.get(key("b"))).toBe(1)
-  })
-
-  test("rows carry their running subagents", () => {
-    const list = navigationView(
-      {
-        sessions: [session("root"), session("child", { parentID: "root", status: "working" })],
-        drafts: [],
-        pins: [],
-        groups: EMPTY_NAVIGATION_GROUPS,
-        selected: undefined,
-        open: [],
-        now: NOW,
-        servers: [{ key: LOCAL, name: "Local" }],
-        projects: [],
-        view: { collapsed: {}, expanded: {} },
-      },
-      DEFAULT_NAVIGATION,
-    )
-
-    const row = list.sections.flatMap((section) => section.rows).find((item) => item.key === key("root"))
-
-    expect(row?.kind === "session" ? row.runningChildren : undefined).toBe(1)
   })
 })

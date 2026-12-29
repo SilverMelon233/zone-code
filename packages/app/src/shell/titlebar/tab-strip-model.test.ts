@@ -158,7 +158,7 @@ describe("createTabStripModel", () => {
     state.activeRuns.fill(0)
     state.blockedRuns.fill(0)
 
-    // Update session 0's info, persisted title, status, and add a subagent child.
+    // Update session 0's info, persisted title and status.
     state.server.data.session.remember(
       sessionInfo("ses_0", "Renamed title", {
         cost: 1.5,
@@ -171,7 +171,6 @@ describe("createTabStripModel", () => {
       prompted: true,
     })
     state.server.data.session.setStatus("ses_0", "running")
-    state.server.data.session.remember(sessionInfo("ses_0_child", "Child", { parentID: "ses_0" }))
     state.server.data.session.setStatus("ses_0_child", "running")
     state.server.data.session.setStatus("ses_0", "idle")
 

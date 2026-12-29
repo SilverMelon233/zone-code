@@ -17,7 +17,6 @@ export const BucketID = Schema.Literals([
   "notices",
   "agents_global",
   "agents_local",
-  "mcp",
   "baseline",
   "reasoning",
   "chat",

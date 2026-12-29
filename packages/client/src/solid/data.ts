@@ -25,7 +25,6 @@ import type {
   SessionMessageAssistant,
   SessionMessageAssistantTool,
   SessionInfo,
-  SessionListInput,
   SessionInboxInfo,
   SessionInboxCompaction,
   ShellInfo,
@@ -117,10 +116,6 @@ type Store = {
   session: {
     info: Record<string, SessionInfo>
     missing: Record<string, true | undefined>
-    // Family index keyed by a family's root (or furthest-known-ancestor when the
-    // true root is not yet loaded). The value is a flat deduplicated list of every
-    // session ID in that family, including the key itself once its info arrives.
-    family: Record<string, string[]>
     active: Record<string, DataSessionStatus>
     message: Record<string, SessionMessageInfo[]>
     messageCursor: Record<string, string | undefined>
@@ -134,11 +129,9 @@ type Store = {
   zone: Record<string, ZoneData>
   zones: Record<string, ZoneSummary>
   catalog: GlobalCatalog
-  // Running background jobs keyed by job id, for the session trees that synced them. Settled jobs are removed.
+  // Running background jobs keyed by job id, for the sessions that synced them. Settled jobs are removed.
   job: Record<string, JobInfo>
-  // Job ids the server listed for each synced tree root (it filters descendants itself), plus ids that events added
-  // for owners known to be in the tree. Loaded session info only reaches direct children, so walking parents alone
-  // would drop a grandchild's jobs.
+  // Job ids the server listed for each synced session, plus ids that events added.
   jobTree: Record<string, Record<string, true>>
 }
 
@@ -356,7 +349,6 @@ function createSync() {
   }
 }
 
-const CHILD_PAGE = 200
 // TODO: `sequence` and SEQUENCE_HANDOFF_MS patch a rare ordering race: a
 // `!shell` or `/command` sent behind a prompt that waits on a gate (the
 // desktop browser's attachment) must not reach the server before it. That is
@@ -421,7 +413,6 @@ export function createData(config: CreateDataInput) {
     session: {
       info: {},
       missing: {},
-      family: {},
       active: {},
       message: {},
       messageCursor: {},
@@ -468,7 +459,7 @@ export function createData(config: CreateDataInput) {
     missed?: boolean
   }
   const messageReads = new Map<string, MessageRead>()
-  // A move may race any number of family reads before we know which children they include.
+  // A move may race a session read before we know which session it belongs to.
   type Move = Pick<SessionInfo, "zone">
   const sessionReads = new Set<Map<string, Move>>()
 
@@ -754,60 +745,6 @@ export function createData(config: CreateDataInput) {
     return created
   }
 
-  // Every direct subagent, not only the server's default first page, so a root's family cost
-  // counts all of them. Pages stay newest first, the order the family index has always used.
-  async function listChildren(input: SessionListInput): Promise<SessionInfo[]> {
-    const page = await api().session.list(input)
-
-    if (page.data.length < CHILD_PAGE || !page.cursor.next) return page.data
-
-    return [...page.data, ...(await listChildren({ cursor: page.cursor.next, limit: CHILD_PAGE }))]
-  }
-
-  // Walk parentID upward through loaded session info to the family root. When a
-  // parent's info is missing, that missing ID is the furthest-known ancestor and
-  // is returned so orphan subtrees group under it until the parent arrives. A
-  // seen set guards against parent cycles, stopping at the last non-repeating
-  // ancestor.
-  function resolveRoot(sessionID: string) {
-    let current = sessionID
-    let parentID = store.session.info[sessionID]?.parentID
-    const seen = new Set([sessionID])
-    while (parentID) {
-      if (seen.has(parentID)) break
-      seen.add(parentID)
-      current = parentID
-      parentID = store.session.info[parentID]?.parentID
-    }
-    return current
-  }
-
-  // Register one session into the family index. Idempotent: syncing an
-  // existing session never duplicates its ID. When a tentative family keyed by
-  // sessionID exists (descendants arrived while sessionID's own info was
-  // absent) but sessionID turns out to have a parent, fold the orphan subtree
-  // into the resolved root's family and drop the tentative entry.
-  function registerSession(sessionID: string) {
-    const info = store.session.info[sessionID]
-    if (!info) return
-    const rootID = resolveRoot(sessionID)
-    setStore(
-      "session",
-      "family",
-      produce((draft) => {
-        if (sessionID !== rootID && draft[sessionID]) {
-          const members = (draft[rootID] ??= [])
-          for (const id of draft[sessionID]) {
-            if (!members.includes(id)) members.push(id)
-          }
-          delete draft[sessionID]
-        }
-        const family = (draft[rootID] ??= [])
-        if (!family.includes(sessionID)) family.push(sessionID)
-      }),
-    )
-  }
-
   function syncMessages(sessionID: string, read: (live: MessageRead) => Promise<void>) {
     return sync.run(`session.message:${sessionID}`, async () => {
       const live: MessageRead = { rows: new Map(), parts: new Map() }
@@ -889,7 +826,6 @@ export function createData(config: CreateDataInput) {
     clearTranscript(sessionID)
     formUpdates.delete(sessionID)
     sync.invalidate(`session:${sessionID}`)
-    sync.invalidate(`session.family:${sessionID}`)
     sync.invalidate(`session.pending:${sessionID}`)
     sync.invalidate(`session.permission:${sessionID}`)
     sync.invalidate(`session.form:${sessionID}:`)
@@ -904,11 +840,6 @@ export function createData(config: CreateDataInput) {
         delete draft.pending[sessionID]
         delete draft.permission[sessionID]
         delete draft.form[sessionID]
-        for (const [rootID, family] of Object.entries(draft.family)) {
-          const next = family.filter((id) => id !== sessionID)
-          if (next.length === 0) delete draft.family[rootID]
-          else draft.family[rootID] = next
-        }
       }),
     )
   }
@@ -944,7 +875,7 @@ export function createData(config: CreateDataInput) {
               activeUpdates = undefined
               setStore("session", "active", reconcile(Object.fromEntries(snapshot)))
               // Sessions created before this connection (while disconnected, or before the client started)
-              // never delivered `session.created`; without their info a running child never joins its root's family.
+              // never delivered `session.created`, so load their info.
               snapshot.forEach((status, id) => {
                 if (status === "running" && !store.session.info[id]) refresh(() => result.session.sync(id))
               })
@@ -977,7 +908,7 @@ export function createData(config: CreateDataInput) {
           produce((draft) => {
             draft.job[info.id] = info
             Object.entries(draft.jobTree).forEach(([rootID, members]) => {
-              if (jobWithin(info, rootID)) members[info.id] = true
+              if (info.sessionID === rootID) members[info.id] = true
             })
           }),
         )
@@ -1047,15 +978,12 @@ export function createData(config: CreateDataInput) {
       }
       case "session.renamed": {
         // Preserve the live title when it races the session's initial read.
-        refresh(() => {
-          const family = sync.pending(`session.family:${event.data.sessionID}`)
-            ? result.session.sync(event.data.sessionID, { children: true })
-            : Promise.resolve()
-          return Promise.all([result.session.sync(event.data.sessionID), family]).then(() => {
+        refresh(() =>
+          result.session.sync(event.data.sessionID).then(() => {
             if (store.session.info[event.data.sessionID])
               setStore("session", "info", event.data.sessionID, "title", event.data.title)
-          })
-        })
+          }),
+        )
         return
       }
       case "session.permissions":
@@ -1792,22 +1720,6 @@ export function createData(config: CreateDataInput) {
     }
   })
 
-  // Whether a session is the ancestor or one of its descendants, by the parents in loaded session info.
-  function withinTree(sessionID: string, ancestorID: string) {
-    const seen = new Set<string>()
-    let current: string | undefined = sessionID
-    while (current && !seen.has(current)) {
-      if (current === ancestorID) return true
-      seen.add(current)
-      current = store.session.info[current]?.parentID
-    }
-    return false
-  }
-
-  function jobWithin(job: JobInfo, ancestorID: string) {
-    return withinTree(job.sessionID, ancestorID)
-  }
-
   function removeJobTree(rootID: string) {
     jobUpdates.delete(rootID)
     sync.invalidate(`job:${rootID}`)
@@ -1845,33 +1757,23 @@ export function createData(config: CreateDataInput) {
           clearDeleted(info.id)
           setStore("session", "info", info.id, reconcile(info))
           sync.complete(`session:${info.id}`)
-          registerSession(info.id)
         })
       },
       setStatus(sessionID: string, status: DataSessionStatus) {
         setSessionActive(sessionID, status)
       },
       root(sessionID: string) {
-        return resolveRoot(sessionID)
+        return sessionID
       },
       family(sessionID: string) {
-        return store.session.family[resolveRoot(sessionID)] ?? []
+        return [sessionID]
       },
-      /** Clear heavy cached data for the root and all known descendants. */
+      /** Clear heavy cached data for the session. */
       evict(sessionID: string) {
-        const root = resolveRoot(sessionID)
-        batch(() => {
-          for (const id of new Set([root, sessionID, ...(store.session.family[root] ?? [])])) evictSession(id)
-        })
+        evictSession(sessionID)
       },
       cost(sessionID: string) {
-        const session = store.session.info[sessionID]
-        if (!session) return 0
-        if (session.parentID) return session.cost
-        return (store.session.family[sessionID] ?? [sessionID]).reduce(
-          (total, id) => total + (store.session.info[id]?.cost ?? 0),
-          0,
-        )
+        return store.session.info[sessionID]?.cost ?? 0
       },
       status(sessionID: string) {
         return store.session.active[sessionID] ?? "idle"
@@ -2000,7 +1902,6 @@ export function createData(config: CreateDataInput) {
           })
           // A mounted optimistic session must not fetch its empty collections
           // before creation settles. The session.created echo re-syncs info.
-          sync.complete(`session.family:${id}`)
           sync.complete(`session.pending:${id}`)
           sync.complete(`session.message:${id}`)
           anchored.add(id)
@@ -2142,17 +2043,14 @@ export function createData(config: CreateDataInput) {
           throw error
         })
       },
-      sync(sessionID: string, options?: { children?: boolean }) {
-        return sync.run(options?.children ? `session.family:${sessionID}` : `session:${sessionID}`, async () => {
+      sync(sessionID: string) {
+        return sync.run(`session:${sessionID}`, async () => {
           const started = deletionEpoch
           const moves = new Map<string, Move>()
           sessionReads.add(moves)
           try {
-            const [info, children] = await Promise.all([
-              api().session.get({ sessionID }).catch(evictMissing),
-              options?.children ? listChildren({ parentID: sessionID, order: "desc", limit: CHILD_PAGE }) : [],
-            ])
-            const sessions = [info, ...children].filter((session) => (deletedAt.get(session.id) ?? 0) <= started)
+            const info = await api().session.get({ sessionID }).catch(evictMissing)
+            const sessions = [info].filter((session) => (deletedAt.get(session.id) ?? 0) <= started)
             batch(() => {
               setStore(
                 "session",
@@ -2167,7 +2065,6 @@ export function createData(config: CreateDataInput) {
               for (const session of sessions) {
                 clearDeleted(session.id)
                 sync.complete(`session:${session.id}`)
-                registerSession(session.id)
               }
             })
           } finally {
@@ -2547,18 +2444,17 @@ export function createData(config: CreateDataInput) {
       invalidate: shells.invalidate,
     },
     job: {
-      // Running jobs owned by the session or any session below it: a synced tree's listed members, plus jobs whose
-      // owner loaded session info places below it.
+      // Running jobs owned by the session: a synced session's listed members, plus jobs whose events named it.
       list(sessionID: string) {
         const members = store.jobTree[sessionID]
-        return Object.values(store.job).filter((job) => members?.[job.id] || jobWithin(job, sessionID))
+        return Object.values(store.job).filter((job) => members?.[job.id] || job.sessionID === sessionID)
       },
       sync(sessionID: string) {
         return sync.run(`job:${sessionID}`, async () => {
           const updates = new Map<string, JobInfo | undefined>()
           jobUpdates.set(sessionID, updates)
           const list = await api()
-            .experimental.job.list({ sessionID, descendants: true, status: "running" })
+            .experimental.job.list({ sessionID, status: "running" })
             .catch((error: unknown) => {
               if (jobUpdates.get(sessionID) === updates) jobUpdates.delete(sessionID)
               return evictMissing(error)
@@ -2569,14 +2465,14 @@ export function createData(config: CreateDataInput) {
           const next = new Map(listed)
           updates.forEach((info, id) => {
             if (!info) return next.delete(id)
-            if (listed.has(id) || jobWithin(info, sessionID)) next.set(id, info)
+            if (listed.has(id) || info.sessionID === sessionID) next.set(id, info)
           })
           const previous = store.jobTree[sessionID] ?? {}
           setStore(
             produce((draft) => {
               Object.values(draft.job).forEach((job) => {
                 if (next.has(job.id)) return
-                if (previous[job.id] || jobWithin(job, sessionID)) delete draft.job[job.id]
+                if (previous[job.id] || job.sessionID === sessionID) delete draft.job[job.id]
               })
               next.forEach((job, id) => (draft.job[id] = job))
               draft.jobTree[sessionID] = Object.fromEntries([...next.keys()].map((id) => [id, true as const]))

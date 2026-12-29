@@ -157,7 +157,6 @@ export type SessionContextUsageBucketID =
   | "notices"
   | "agents_global"
   | "agents_local"
-  | "mcp"
   | "baseline"
   | "reasoning"
   | "chat"
@@ -2403,7 +2402,6 @@ export type ModelInfo = {
 
 export type SessionInfo = {
   id: SessionID
-  parentID?: SessionID
   fork?: { sessionID: SessionID; boundary: SessionForkBoundary }
   agent?: AgentID
   model?: ModelRef
@@ -2429,7 +2427,6 @@ export type SessionCreated = {
   data: {
     sessionID: SessionID
     zone: ZoneRef
-    parentID?: SessionID
     slug: string
     title?: string
     locale?: Locale
@@ -3361,7 +3358,6 @@ export type SessionListInput = {
   readonly limit?: number | undefined
   readonly order?: "asc" | "desc" | undefined
   readonly search?: string | undefined
-  readonly parentID?: string | null | undefined
   readonly archived?: boolean | undefined
   readonly directory?: string | undefined
   readonly cursor?: string | undefined
@@ -3371,7 +3367,6 @@ export type SessionListOutput = SessionsResponse
 
 export type SessionCreateInput = {
   readonly id?: string | null | undefined
-  readonly parentID?: string | null | undefined
   readonly title?: string | null | undefined
   readonly locale?: ("en" | "zh") | null | undefined
   readonly agent?: string | null | undefined
@@ -3852,7 +3847,6 @@ export type ExperimentalSessionStatsOutput = { data: SessionStatsInfo }["data"]
 export type ExperimentalSessionImportInput = {
   readonly info: {
     readonly id: string
-    readonly parentID?: string
     readonly fork?: {
       readonly sessionID: string
       readonly boundary:
@@ -4523,7 +4517,6 @@ export type ExperimentalJobListInput = {
   readonly sessionID?: string | undefined
   readonly kind?: ("shell" | "image" | "video") | undefined
   readonly status?: ("running" | "completed" | "error" | "cancelled") | undefined
-  readonly descendants?: boolean | undefined
 }
 
 export type ExperimentalJobListOutput = { data: Array<JobInfo> }["data"]

@@ -3,11 +3,10 @@ import type { SessionInfo } from "@zonecode/client/promise"
 import { createSessionRecency } from "@/runtime/server/data"
 import { moveInboxSession } from "./inbox-archive"
 
-const session = (id: string, opts: { archived?: number; parentID?: string; updated?: number } = {}) =>
-  // SAFETY: moveInboxSession only reads id, parentID, and time; other SessionInfo fields are spread through untouched.
+const session = (id: string, opts: { archived?: number; updated?: number } = {}) =>
+  // SAFETY: moveInboxSession only reads id and time; other SessionInfo fields are spread through untouched.
   ({
     id,
-    parentID: opts.parentID,
     time: { created: 1, updated: opts.updated ?? 2, archived: opts.archived },
   }) as SessionInfo
 
@@ -62,23 +61,6 @@ test("moves a session found only in known into the loaded target index", () => {
   expect(result.found).toBe(true)
   expect(result.active?.map((item) => item.id)).toEqual(["a"])
   expect(result.archived?.map((item) => [item.id, item.time.archived])).toEqual([["b", 50]])
-})
-
-test("ignores subagent sessions", () => {
-  const active = [session("a")]
-  const archived: SessionInfo[] = []
-
-  const result = moveInboxSession({
-    active,
-    archived,
-    sessionID: "sub",
-    archivedAt: undefined,
-    known: session("sub", { parentID: "a" }),
-  })
-
-  expect(result.found).toBe(true)
-  expect(result.active).toBe(active)
-  expect(result.archived).toBe(archived)
 })
 
 test("reports a session neither index nor known holds", () => {

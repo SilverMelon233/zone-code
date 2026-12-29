@@ -124,10 +124,6 @@ export type Fields = typeof Fields.Type
 
 const InfoBase = {
   id: ID,
-  // This should be typed as SessionID. It is a plain string only because MCP elicitation
-  // temporarily needs the `"global"` sentinel owner, which is not a real session. Once
-  // elicitations can be attributed to real sessions, revert this to SessionID. Do not rely
-  // on non-session owners anywhere else.
   sessionID: Schema.String,
   title: Schema.String,
   metadata: Metadata.pipe(optional),

@@ -202,7 +202,7 @@ const unsupportedMedia = (
   provider: string | undefined,
   api: string | undefined,
 ): MediaUpdate => {
-  // Stored media can carry any case or parameters (MCP servers report them as-is), so classify the bare type.
+  // Stored media can carry any case or parameters, so classify the bare type.
   const declared = Mime.essence(media.mime)
   const modality = mimeToModality(declared)
   if (!modality) return
@@ -556,10 +556,8 @@ export const layer = Layer.effect(
         http: {
           headers: {
             "x-zonecode-session-id": session.id,
-            ...(session.parentID ? { "x-zonecode-parent-session-id": session.parentID } : {}),
             "x-session-affinity": affinity,
             "X-Session-Id": affinity,
-            ...(session.parentID ? { "x-parent-session-id": session.parentID } : {}),
             "x-zonecode-session": affinity,
           },
           fetch: model.fetch,

@@ -729,7 +729,7 @@ export function TabNavItem(
                 {language.t("common.rename")}
               </Menu.Item>
               <Menu.Item
-                disabled={!props.session || !!props.session.parentID || editing() || regeneratingTitle()}
+                disabled={!props.session || editing() || regeneratingTitle()}
                 onSelect={() => {
                   const session = props.session
 

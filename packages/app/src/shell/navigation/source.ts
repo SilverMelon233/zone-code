@@ -40,10 +40,9 @@ type SessionState = {
 }
 
 /**
- * The real data behind the New navigation view: every root session the Inbox index lists (archived ones too while
- * Archived is on), the subagents and pinned sessions this window has loaded, the window's drafts and tabs, pins,
- * servers and projects. Statuses are each session's own, except that a root runs while anything in its family runs;
- * the view gives roots their family's requests. Activity is the latest of the last reply (`time.idle`, else
+ * The real data behind the New navigation view: every session the Inbox index lists (archived ones too while
+ * Archived is on), the pinned sessions this window has loaded, the window's drafts and tabs, pins, servers and
+ * projects. Statuses are each session's own. Activity is the latest of the last reply (`time.idle`, else
  * `time.updated`), the current run's start and the pending request, so reading a session never moves it.
  * Runs under the Pins provider. Reads no resources, so nothing here suspends.
  */
@@ -101,7 +100,7 @@ export function createNavigationSource() {
       const route = layout.route()
 
       const current =
-        route.type === "session" && route.server === item.server ? data.session.root(route.sessionId) : undefined
+        route.type === "session" && route.server === item.server ? route.sessionId : undefined
 
       // A closed project's sessions stay out of the list until it is used again, except the one on screen.
       const indexed = (roots.get(item.server) ?? []).flatMap((entry) =>
@@ -110,11 +109,8 @@ export function createNavigationSource() {
           : [entry.session],
       )
 
-      const ids = new Set(indexed.map((session) => session.id))
-
-      // Subagents of listed roots, and pinned sessions older than the index, as far as this window has loaded them.
+      // Pinned sessions older than the index, as far as this window has loaded them.
       const extra = [
-        ...data.session.list().filter((session) => !!session.parentID && ids.has(data.session.root(session.id))),
         ...(pinned.get(item.server) ?? []).flatMap((ref) => {
           const session = data.session.get(ref.sessionId)
 
@@ -122,12 +118,7 @@ export function createNavigationSource() {
         }),
       ]
 
-      // A root runs while any session in its family is busy.
-      const busy = new Set(
-        [...data.session.list().map((session) => session.id), ...data.session.active()].flatMap((id) =>
-          sessionBusy(data, id) ? [id, data.session.root(id)] : [],
-        ),
-      )
+      const busy = new Set([...data.session.list().map((session) => session.id), ...data.session.active()].filter((id) => sessionBusy(data, id)))
 
       return [...new Map([...indexed, ...extra].map((session) => [session.id, session])).values()].map((session) =>
         navSession(item.ctx, item.server, session, {
@@ -170,7 +161,6 @@ export function createNavigationSource() {
     ),
   )
 
-  // With Subagents off a subagent has no row, so its root is the selected one.
   const selected = createMemo((): RowKey | undefined => {
     const route = layout.route()
 
@@ -178,12 +168,7 @@ export function createNavigationSource() {
 
     if (route.type !== "session") return undefined
 
-    if (settings.navigation.get().subagents) return navigationKey(route.server, route.sessionId)
-
-    return navigationKey(
-      route.server,
-      global.serverCtx(route.server)?.data.session.root(route.sessionId) ?? route.sessionId,
-    )
+    return navigationKey(route.server, route.sessionId)
   })
 
   const hiddenUntilReply = createHideUntilReply(sessions, selected)
@@ -254,7 +239,6 @@ function navSession(
       project && pathKey(project.worktree) !== pathKey(session.zone.directory)
         ? session.zone.directory
         : undefined,
-    parentID: session.parentID ?? undefined,
     created: session.time.created,
     activity: Math.max(session.time.idle ?? session.time.updated, run ?? 0, requestSince ?? 0),
     archived: session.time.archived !== undefined,

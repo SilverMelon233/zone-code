@@ -27,7 +27,7 @@ export function settingsSearchIndex(input: {
   mobile: boolean
   /** The New question UI is switched off, so the classic dock's settings apply. */
   classicQuestions: boolean
-  /** The Model roles experiment is switched on, moving title generation and adding subagent models on Roles. */
+  /** The Model roles experiment is switched on, moving title generation and background task models on Roles. */
   modelRoles?: boolean
   translate: ReturnType<typeof useLanguage>["t"]
   plugins?: readonly SettingsSearchPlugin[]

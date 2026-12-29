@@ -51,8 +51,6 @@ describe("SessionStats", () => {
           { id: sessionID,  slug: "root", directory: "/stats", version: "test" },
           {
             id: childID,
-            
-            parent_id: sessionID,
             slug: "child",
             directory: "/stats",
             version: "test",

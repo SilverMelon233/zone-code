@@ -134,7 +134,6 @@ const generalSchema = Persistence.struct({
     shell: activitySchema,
     edit: activitySchema,
     thinking: activitySchema,
-    subagents: placementOnlySchema,
     notices: placementOnlySchema,
     tools: placementOnlySchema,
     commentary: placementOnlySchema,
@@ -153,7 +152,6 @@ const generalSchema = Persistence.struct({
   modelPresets: Persistence.optional(Schema.Literals(MODEL_PRESET_STYLES)),
   // The redesigned session timeline, off until it ships.
   newTimeline: Persistence.optional(Schema.Boolean),
-  // Dedicated Settings → Roles page for assigning models to subagents and background tasks.
   modelRoles: Persistence.optional(Schema.Boolean),
   // Browser-style session tab grouping across vertical and horizontal tabs.
   tabGroups: Persistence.optional(Schema.Boolean),
@@ -225,7 +223,6 @@ const navigationSchema = Persistence.struct({
   show: Persistence.optional(Schema.Literals([...SHOW_WINDOWS, "5", "10", "30"])),
   showDays: Persistence.optional(Schema.Number),
   rowActions: Persistence.optional(Persistence.array(Schema.Literals(ROW_ACTIONS))),
-  subagents: Persistence.optional(Schema.Boolean),
   archived: Persistence.optional(Schema.Boolean),
   runningAtBottom: Persistence.optional(Schema.Boolean),
   autoArchive: Persistence.optional(Schema.Literals(AUTO_ARCHIVES)),
@@ -280,8 +277,6 @@ function storedTimelineCategory(category: TimelineCategory) {
             placement:
               value === "hidden"
                 ? "hidden"
-                : category === "subagents"
-                  ? "separate"
                   : category === "tools"
                     ? "grouped"
                     : value === "expanded"
@@ -320,7 +315,6 @@ export const settingsPersistence = Persistence.migrate(
               shell: storedTimelineCategory("shell"),
               edit: storedTimelineCategory("edit"),
               thinking: storedTimelineCategory("thinking"),
-              subagents: storedTimelineCategory("subagents"),
               notices: storedTimelineCategory("notices"),
               tools: storedTimelineCategory("tools"),
             }),
@@ -427,7 +421,6 @@ export function resolveNavigation(stored: Settings["navigation"]): NavigationSet
     show: SHOW_WINDOWS.find((value) => value === stored?.show) ?? DEFAULT_NAVIGATION.show,
     showDays: clampDays(stored?.showDays),
     rowActions: ROW_ACTIONS.filter((action) => rowActions.includes(action)),
-    subagents: stored?.subagents ?? DEFAULT_NAVIGATION.subagents,
     archived: stored?.archived ?? DEFAULT_NAVIGATION.archived,
     runningAtBottom: stored?.runningAtBottom ?? DEFAULT_NAVIGATION.runningAtBottom,
     autoArchive: stored?.autoArchive ?? DEFAULT_NAVIGATION.autoArchive,

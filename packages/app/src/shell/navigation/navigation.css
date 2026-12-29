@@ -169,12 +169,6 @@
   gap: 0;
 }
 
-/* With a server line under the project's name, the line would cross the server icon, so it starts at the first child. */
-[data-slot="navigation-row"]:has([data-slot="navigation-row-lines"][data-lines="3"])
-  > [data-slot="navigation-subagent-stem"][data-nesting="named"] {
-  display: none;
-}
-
 /* A group you made: its colour square alone, at the start edge where project avatars sit, as far before the group's
    name as an avatar is before a title. */
 [data-slot="navigation-section-leading"]:has(> [data-slot="navigation-group-mark"]) {
@@ -186,8 +180,8 @@
   display: flex;
 }
 
-/* A group's sessions sit under its marker, with a line from the marker down to the last title, as subagents sit under
-   their parent. They indent to the group's name, so the line runs through the marker's centre. */
+/* A group's sessions sit under its marker, with a line from the marker down to the last title. They indent to the
+   group's name, so the line runs through the marker's centre. */
 [data-titlebar-tab-list][data-group-rail] {
   position: relative;
   padding-inline-start: 18px;

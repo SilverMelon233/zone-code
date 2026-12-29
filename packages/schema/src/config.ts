@@ -102,7 +102,7 @@ export class Info extends Schema.Class<Info>("Config.Info")({
   providers: Schema.Record(Schema.String, ConfigProvider.Info).pipe(optional),
   identities: Schema.Record(Schema.String, ConfigIdentity.Info).pipe(optional).annotate({
     description:
-      "Named ways to get a token from a company identity provider, which providers and remote MCP servers name in `identity`.",
+      "Named ways to get a token from a company identity provider, which providers name in `identity`.",
   }),
   experimental: ConfigExperimental.Info.pipe(optional),
   zone_daemon: ConfigZoneDaemon.Info.pipe(optional),

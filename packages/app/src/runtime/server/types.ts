@@ -33,7 +33,7 @@ export type LspStatus = { id: string; name: string; root: string; status: "conne
 export type Agent = {
   name: string
   description?: string
-  mode: "subagent" | "primary" | "all"
+  mode: "primary" | "all"
   native?: boolean
   hidden?: boolean
   topP?: number

@@ -24,29 +24,11 @@ test("replacing a preview then keeping the submitted session leaves the replacem
   expect(transitionPreview(replaced, { type: "keep", tab: second })).toBe(INITIAL_PREVIEW_STATE)
 })
 
-test("route changes are immutable, retain child routes on reopen, and clear when returning to the root", () => {
+test("activation matches both server and session", () => {
   const opened = transitionPreview(INITIAL_PREVIEW_STATE, { type: "open", tab: first })
 
-  const routed = transitionPreview(opened, { type: "route", sessionId: "ses_child", parentId: first.sessionId })
-
-  expect(currentPreview(opened)).toEqual(first)
-  expect(currentPreview(routed)).toEqual({ ...first, routeSessionId: "ses_child", routeParentId: first.sessionId })
-  expect(transitionPreview(routed, { type: "open", tab: first })).toBe(routed)
-  expect(transitionPreview(routed, { type: "route", sessionId: "ses_child", parentId: first.sessionId })).toBe(routed)
-
-  const root = transitionPreview(routed, { type: "route", sessionId: first.sessionId })
-
-  expect(currentPreview(root)).toEqual({ ...first, routeSessionId: undefined, routeParentId: undefined })
-  expect(transitionPreview(root, { type: "route", sessionId: first.sessionId })).toBe(root)
-})
-
-test("activation matches both server and session and ignores the child route", () => {
-  const opened = transitionPreview(INITIAL_PREVIEW_STATE, { type: "open", tab: first })
-
-  const routed = transitionPreview(opened, { type: "route", sessionId: "ses_child", parentId: first.sessionId })
-
-  expect(matchesPreview(routed, first)).toBe(true)
-  expect(transitionPreview(routed, { type: "activate", tab: first })).toBe(routed)
+  expect(matchesPreview(opened, first)).toBe(true)
+  expect(transitionPreview(opened, { type: "activate", tab: first })).toBe(opened)
 
   const unrelated: SessionTab[] = [
     second,
@@ -55,13 +37,13 @@ test("activation matches both server and session and ignores the child route", (
   ]
 
   for (const tab of unrelated) {
-    expect(matchesPreview(routed, tab)).toBe(false)
-    expect(transitionPreview(routed, { type: "activate", tab })).toBe(INITIAL_PREVIEW_STATE)
-    expect(transitionPreview(routed, { type: "keep", tab })).toBe(routed)
+    expect(matchesPreview(opened, tab)).toBe(false)
+    expect(transitionPreview(opened, { type: "activate", tab })).toBe(INITIAL_PREVIEW_STATE)
+    expect(transitionPreview(opened, { type: "keep", tab })).toBe(opened)
   }
 
   expect(
-    transitionPreview(routed, {
+    transitionPreview(opened, {
       type: "activate",
       tab: { type: "draft", server: first.server, draftID: "draft", zone: "project", directory: "/project" },
     }),
@@ -77,7 +59,6 @@ test("release returns to the reusable idle state and inapplicable events preserv
     { type: "release" },
     { type: "activate", tab: first },
     { type: "keep", tab: first },
-    { type: "route", sessionId: "ses_child" },
   ]
 
   expect(idle).toBe(INITIAL_PREVIEW_STATE)

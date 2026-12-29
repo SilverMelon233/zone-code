@@ -21,7 +21,6 @@ const session = (id: string): NavSession => ({
   zone: "app",
   directory: "/repo/app",
   worktree: undefined,
-  parentID: undefined,
   created: NOW - 60 * day,
   activity: NOW - 40 * day,
   archived: false,

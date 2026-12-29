@@ -246,8 +246,8 @@
   }
 }
 
-/* An event row opens to the subagents and shells it counts, each read like a nested row and leading to its session or
-   to the call that ran it. An opened activity group lists the ones it started or heard back from the same way. */
+/* An event row opens to the shells it counts, each read like a nested row and leading to the call that ran it.
+   An opened activity group lists the ones it started or heard back from the same way. */
 [data-timeline="next"] [data-component="timeline-event-list"] {
   display: flex;
   flex-direction: column;
@@ -258,8 +258,7 @@
 [data-timeline="next"]
   :is(
     [data-component="timeline-event-list"],
-    [data-slot="context-tool-group-item"],
-    [data-component="timeline-subagent"]
+    [data-slot="context-tool-group-item"]
   ) {
   [data-slot="timeline-event-item"] {
     display: flex;
@@ -286,7 +285,6 @@
     }
   }
 
-  /* Agents are named as configured, often in lowercase; the subagent card capitalizes them the same way. */
   [data-slot="timeline-event-item-name"] {
     flex-shrink: 0;
     color: var(--v2-text-text-muted);
@@ -306,7 +304,7 @@
     flex-shrink: 0;
   }
 
-  /* A subagent's status: a bar and word, in the state's color, say what happened, so no status word follows the
+  /* A shell's status: a bar and word, in the state's color, say what happened, so no status word follows the
      title. Updated is info blue softened toward muted; the others use their state colors as they are. */
   [data-slot="timeline-event-item-status"] {
     display: inline-flex;
@@ -512,7 +510,7 @@
   vertical-align: top;
 }
 
-/* Inline mono chip for raw MCP / arbitrary tool namespaces (e.g. [figma], [agent-canvas]). */
+/* Inline mono chip for raw tool namespaces (e.g. [figma], [agent-canvas]). */
 
 /* Keep the shell output container slightly tighter in the New timeline. */
 [data-timeline="next"] [data-component="bash-output"][data-variant="shell"] [data-slot="bash-pre"] {
@@ -526,12 +524,12 @@
 
 /* Give the Script row's </> code button 4px more breathing room from the row text. *
 
-/* Zero-click inline call-argument preview right beside MCP tool chips. *
+/* Zero-click inline call-argument preview right beside namespace chips. *
 
 
 
 
-/* Inline mono chip for raw MCP / arbitrary tool namespaces (e.g. [figma], [agent-canvas]). */
+/* Inline mono chip for raw tool namespaces (e.g. [figma], [agent-canvas]). */
 [data-timeline="next"] [data-slot="mcp-namespace-chip"] {
   display: inline-flex;
   align-items: center;
@@ -550,7 +548,7 @@
 
 
 
-/* Zero-click inline call-argument preview right beside MCP tool chips. */
+/* Zero-click inline call-argument preview right beside namespace chips. */
 [data-timeline="next"] [data-slot="mcp-inline-args"] {
   display: inline-block;
   min-width: 0;
@@ -581,7 +579,7 @@
   color: var(--v2-text-text-base);
 }
 
-/* Structured parameter card shown only when MCP tool args overflow or contain nested values. */
+/* Structured parameter card shown only when tool args overflow or contain nested values. */
 [data-timeline="next"] [data-component="mcp-params-card"] {
   position: relative;
   width: 100%;

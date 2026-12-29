@@ -828,12 +828,11 @@ describe("ChatGPTPlugin", () => {
       })
       expect(direct.hasHttpHooks).toBe(false)
       const sessions = yield* Session.Service
-      const parent = yield* sessions.create({ zone: "test" })
-      const child = yield* sessions.create({ parentID: parent.id })
-      expect((yield* request(Provider.ID.openai, "https://api.openai.com/v1", child.id)).headers).toEqual({
-        "session-id": parent.id,
-        "thread-id": child.id,
-        "x-client-request-id": child.id,
+      const session = yield* sessions.create({ zone: "test" })
+      expect((yield* request(Provider.ID.openai, "https://api.openai.com/v1", session.id)).headers).toEqual({
+        "session-id": session.id,
+        "thread-id": session.id,
+        "x-client-request-id": session.id,
       })
       const eligible = required(yield* models.get(Provider.ID.openai, Model.ID.make("gpt-6.2-sol")))
       expect(eligible.package).toBe("@zonecode/ai/providers/openai")

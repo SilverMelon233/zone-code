@@ -14,9 +14,6 @@ test("opens notification sessions through the tab router", () => {
 
       return tab
     },
-    rememberSessionRoute: (_tab: typeof tab, sessionID: string) => {
-      calls.push(`route:${sessionID}`)
-    },
     select: (input: Tab) => {
       calls.push(`select:${input.type === "session" ? input.sessionId : input.draftID}`)
     },
@@ -24,5 +21,5 @@ test("opens notification sessions through the tab router", () => {
 
   openNotificationSession(tabs, server, "session-1")
 
-  expect(calls).toEqual(["add:session-1", "route:session-1", "select:session-1"])
+  expect(calls).toEqual(["add:session-1", "select:session-1"])
 })

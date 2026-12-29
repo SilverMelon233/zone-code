@@ -77,7 +77,7 @@ const rooted = (named: Parsed) =>
 
 /**
  * Splits `local:/a`, `gpu:/work/a`, `gpu:~/a`, `win:C:\a`, or `wrk_...:/workspace` into an environment and the rest.
- * A bare Windows drive (`C:\a`) or any URL (`skill://`, `https://`) is not an environment path.
+ * A bare Windows drive (`C:\a`) or any URL (`https://`) is not an environment path.
  */
 export const parse = (text: string): Parsed | undefined => {
   const parts = splitColon(text)

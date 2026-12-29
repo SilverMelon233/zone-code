@@ -344,7 +344,6 @@ const EndpointSessionList = (raw: RawClient["server.session"]) => (input?: Sessi
         limit: input?.["limit"],
         order: input?.["order"],
         search: input?.["search"],
-        parentID: input?.["parentID"],
         archived: input?.["archived"],
         directory: input?.["directory"],
         cursor: input?.["cursor"],
@@ -357,7 +356,6 @@ const EndpointSessionCreate = (raw: RawClient["server.session"]) => (input: Sess
     raw["session.create"]({
       payload: {
         id: input["id"],
-        parentID: input["parentID"],
         title: input["title"],
         locale: input["locale"],
         agent: input["agent"],
@@ -1491,12 +1489,7 @@ const EndpointExperimentalArtifactsDelete =
 const EndpointExperimentalJobList = (raw: RawClient["server.experimental"]) => (input?: ExperimentalJobListInput) =>
   preserveEffect<ExperimentalJobListOutput>()(
     raw["job.list"]({
-      query: {
-        sessionID: input?.["sessionID"],
-        kind: input?.["kind"],
-        status: input?.["status"],
-        descendants: input?.["descendants"],
-      },
+      query: { sessionID: input?.["sessionID"], kind: input?.["kind"], status: input?.["status"] },
     }).pipe(
       Effect.mapError(mapClientError),
       Effect.map((value) => value.data),

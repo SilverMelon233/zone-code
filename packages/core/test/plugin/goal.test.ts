@@ -245,19 +245,19 @@ describe("goal plugin", () => {
     }),
   )
 
-  it.live("does not wait on work a descendant owns, since only the descendant is woken", () =>
+  it.live("does not wait on another session's shells, since only that session is woken", () =>
     Effect.gen(function* () {
       const session = yield* project()
       const sessions = yield* Session.Service
       const jobs = yield* Job.Service
-      const child = yield* sessions.create({ parentID: session.id, title: "Explore", agent: Agent.ID.make("build") })
+      const other = yield* sessions.create({ zone: "test", title: "Other", agent: Agent.ID.make("build") })
       yield* jobs.start({
-        id: "child-shell",
+        id: "other-shell",
         type: "shell",
-        recovery: { kind: "shell", sessionID: child.id, shellID: "child-shell", command: "bun run build" },
+        recovery: { kind: "shell", sessionID: other.id, shellID: "other-shell", command: "bun run build" },
         run: Effect.never,
       })
-      yield* jobs.background("child-shell")
+      yield* jobs.background("other-shell")
       const prompts: string[] = []
       const verdicts = reviewer(
         '{"verdict":"wait","reason":"bun run build is still running."}',
@@ -814,30 +814,6 @@ describe("goal plugin", () => {
         status: "paused",
         reason: "The server restarted while the goal was active",
       })
-    }),
-  )
-
-  it.live("does not give a child session its parent's goal", () =>
-    Effect.gen(function* () {
-      const session = yield* project()
-      const sessions = yield* Session.Service
-      const llm = yield* TestLLM.Test
-      const verdicts = reviewer('{"verdict":"blocked","reason":"Waiting on the user."}')
-      yield* serve(verdicts.respond)
-      const gate = yield* llm.gate()
-      yield* sessions.command({ sessionID: session.id, command: "goal", text: "Tidy the docs" })
-      yield* gate.started
-      // Created while the parent's goal is active.
-      const child = yield* sessions.create({ parentID: session.id, title: "Helper", agent: Agent.ID.make("build") })
-      yield* gate.release
-      yield* sessions.wait(session.id)
-      expect(verdicts.asked()).toBe(1)
-
-      expect(yield* goal(child.id)).toBeUndefined()
-      yield* sessions.prompt({ sessionID: child.id, text: "Help out" })
-      yield* sessions.wait(child.id)
-
-      expect(verdicts.asked()).toBe(1)
     }),
   )
 

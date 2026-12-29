@@ -50,7 +50,7 @@ export const AUTO_ARCHIVES = ["never", "7", "30"] as const
 export type AutoArchive = (typeof AUTO_ARCHIVES)[number]
 
 /** What a Detailed or Custom row can show. Title is required; status is always a mark in the time slot, not an item. */
-export const ROW_ITEMS = ["title", "time", "zoneName", "branch", "worktree", "server", "subagents"] as const
+export const ROW_ITEMS = ["title", "time", "zoneName", "branch", "worktree", "server"] as const
 
 export type RowItem = (typeof ROW_ITEMS)[number]
 
@@ -87,7 +87,7 @@ export const DEFAULT_ROW_LAYOUT: RowLayout = {
   line1: ["title", "time"],
   line2: ["zoneName", "worktree", "branch"],
   line3: ["server"],
-  hidden: ["subagents"],
+  hidden: [],
   forms: { branch: "name", worktree: "icon", server: "name", zoneName: "name" },
 }
 
@@ -114,8 +114,6 @@ export type NavigationSettings = {
   showDays: number
   /** In `ROW_ACTIONS` order. The settings accessor normalizes stored values. */
   rowActions: RowAction[]
-  /** On: children nest under their parent. Off: children are hidden and the root carries their requests. */
-  subagents: boolean
   /** List archived and hidden sessions at the end. */
   archived: boolean
   /** Running sessions in a bottom shelf instead of in place. */
@@ -134,7 +132,6 @@ export const DEFAULT_NAVIGATION: NavigationSettings = {
   show: "week",
   showDays: SHOW_DAYS.default,
   rowActions: ["archive"],
-  subagents: false,
   archived: false,
   runningAtBottom: false,
   autoArchive: "never",
@@ -153,8 +150,7 @@ export const navigationKey = (server: ServerConnection.Key | string, id: string)
 export const draftKey = (draftID: string): DraftKey => `draft:${draftID}`
 
 /**
- * A session's own status: a request outranks a run, a run outranks unread, and mute silences unread. With Subagents
- * off, the view gives a root the oldest request waiting anywhere below it (`SessionRow.request`).
+ * A session's own status: a request outranks a run, a run outranks unread, and mute silences unread.
  */
 export const STATUSES = ["approval", "question", "working", "failed", "unread", "idle"] as const
 
@@ -177,8 +173,6 @@ export type NavSession = {
   branch?: string
   /** A git checkout with no branch, at a commit (detached HEAD). */
   detached?: boolean
-  /** The session that started this one (a subagent), by id on the same server. */
-  parentID: string | undefined
   created: number
   /** The last agent activity: a reply, a request or a new run. Reading does not move it. Lists sort by it. */
   activity: number
@@ -252,18 +246,16 @@ export type ViewInput = {
   hiddenUntilReply?: HiddenUntilReply
 }
 
-/** The request a row shows: its own, or with Subagents off, the oldest one waiting anywhere below it. */
+/** The request a row shows: its own. */
 export type FamilyRequest = { key: NavigationKey; kind: RequestKind; since: number }
 
 export type SessionRow = {
   kind: "session"
   key: NavigationKey
   session: NavSession
-  /** Family-level: the row's request kind when `request` is set, else the session's own status. */
+  /** The row's request kind when `request` is set, else the session's own status. */
   status: Status
   request: FamilyRequest | undefined
-  /** Indent level: 0 for roots, one more per parent when subagents are nested. */
-  depth: number
   pinned: boolean
   open: boolean
   selected: boolean
@@ -272,13 +264,6 @@ export type SessionRow = {
   surfaced: boolean
   /** Dimmed rows in the Archived section. */
   archived: boolean
-  /** Running sessions among its descendants, for the "Running subagents" row item; undefined reads as 0. */
-  runningChildren?: number
-  /**
-   * On the last row shown below a parent with more than `SUBAGENT_LIMIT` subagents: a View all row for it, at the
-   * subagents' depth, follows this one. Several when parents above end on the same row.
-   */
-  more?: { parent: NavigationKey; count: number; depth: number }[]
 }
 
 export type DraftRow = { kind: "draft"; key: DraftKey; draft: NavDraft; open: boolean; selected: boolean }
@@ -352,8 +337,6 @@ export type SeedInput = {
   prototypeNavigation: "tabs" | "list"
   /** Its tab grouping (`settings.appearance.tabGrouping()`). */
   prototypeGrouping: "none" | "zone" | "server"
-  /** Customize's show-subagents choice, when that organization is active. */
-  customizeSubagents: boolean
   current: NavigationSettings
 }
 
@@ -376,12 +359,6 @@ export type ArchiveKeep = {
  * server times. Stored under `session.preferences` → `hiddenUntilReply`.
  */
 export type HiddenUntilReply = Record<NavigationKey, number>
-
-/**
- * The most subagents a parent shows in the list. Only ones running, waiting on you or selected list; View all opens
- * the parent for every one. Ones that need you show past the limit.
- */
-export const SUBAGENT_LIMIT = 3
 
 /** Selects the next row that needs you, wrapping. Unlike `session.next.unseen`, it skips unread rows. */
 export const NEXT_ATTENTION_COMMAND = { id: "session.next.attention" }

@@ -624,7 +624,6 @@ export function HomeSessionStatusController(props: {
   const avatar = useSessionTabAvatarState(
     () => props.server,
     () => props.record.session.id,
-    () => true,
     // Home rows can come from the fetched index before the session is loaded.
     () => props.record.session,
   )

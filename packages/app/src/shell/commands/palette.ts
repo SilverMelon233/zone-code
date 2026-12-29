@@ -448,12 +448,12 @@ export function createAllServerSessionEntries(props?: { includeArchived?: boolea
       load: (search, signal) =>
         includeArchived
           ? Promise.all([
-              ctx.sdk.api.session.list({ parentID: null, search, archived: false, limit: 50 }, { signal }),
+              ctx.sdk.api.session.list({ search, archived: false, limit: 50 }, { signal }),
               ctx.sdk.api.session
-                .list({ parentID: null, search, archived: true, limit: 50 }, { signal })
+                .list({ search, archived: true, limit: 50 }, { signal })
                 .catch(() => ({ data: [] })),
             ]).then(([active, archived]) => ({ data: [...active.data, ...archived.data] }))
-          : ctx.sdk.api.session.list({ parentID: null, search, archived: false, limit: 50 }, { signal }),
+          : ctx.sdk.api.session.list({ search, archived: false, limit: 50 }, { signal }),
       get: (sessionID, signal) => ctx.sdk.api.session.get({ sessionID }, { signal }),
       untitled: () => language.t("command.session.new"),
       category: () => language.t("command.category.session"),
@@ -503,6 +503,6 @@ export function createKnownServerSessions(context: Accessor<ServerCtx | undefine
     if (!server) return []
 
     // Raw records: `apply` adds the send bump after the merge, so a projected time never reaches it as a server time.
-    return server.data.session.known().filter((session) => !session.parentID && !session.time.archived)
+    return server.data.session.known().filter((session) => !session.time.archived)
   }
 }

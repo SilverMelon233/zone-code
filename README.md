@@ -94,8 +94,6 @@ ZoneCode includes two built-in agents you can switch between with the `Tab` key.
   - Asks permission before running bash commands
   - Ideal for exploring unfamiliar codebases or planning changes
 
-Also included is a **general** subagent for complex searches and multistep tasks.
-This is used internally and can be invoked using `@general` in messages.
 
 Learn more about [agents](https://zonecode.ai/docs/agents).
 

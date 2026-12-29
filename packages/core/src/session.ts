@@ -32,7 +32,6 @@ import {
   AttachmentError,
   BusyError,
   CompactionConflictError,
-  FolderNotFoundError,
   ForkEmptyError,
   InboxConflictError,
   InvalidListCursorError,
@@ -98,11 +97,10 @@ type CreateBaseInput = {
   model?: Model.Ref
   metadata?: SessionSchema.Metadata
   permissions?: Permission.Ruleset
-  /** Experimental: a working directory for bare paths and commands; a child inherits its parent's when omitted. */
+  /** Experimental: a working directory for bare paths and commands. */
   cwd?: Environment.Place
 }
-type CreateInput = CreateBaseInput &
-  ({ zone: string; parentID?: never } | { parentID: SessionSchema.ID; zone?: never })
+type CreateInput = CreateBaseInput & { zone: string }
 
 type CompactInput = Parameters<Session.Handle["compact"]>[0] & { sessionID: SessionSchema.ID }
 
@@ -117,7 +115,6 @@ export {
   AttachmentError,
   BusyError,
   CompactionConflictError,
-  FolderNotFoundError,
   ForkEmptyError,
   InboxConflictError,
   InvalidListCursorError,
@@ -144,7 +141,7 @@ export interface Interface {
   >
   readonly create: (
     input: CreateInput,
-  ) => Effect.Effect<SessionSchema.Info, NotFoundError | FolderNotFoundError | InvalidLocationError>
+  ) => Effect.Effect<SessionSchema.Info, NotFoundError | InvalidLocationError>
   readonly fork: (
     input: ForkInput,
   ) => Effect.Effect<SessionSchema.Info, NotFoundError | MessageNotFoundError | ForkEmptyError | InvalidLocationError>
@@ -304,17 +301,8 @@ const layer = Layer.effect(
     const jobs = yield* Job.Service
     const environments = yield* SessionEnvironment.Service
     const locations = yield* LocationServiceMap.Service
-    const environmentLookup = yield* Environments.Service
     const sessions = yield* Session.make()
     const mediaBlob = (session: SessionSchema.Info) => SessionBlob.enabledFor(instances, session)
-    // An unreachable environment, such as an offline machine or a cold sandbox, doesn't count as missing.
-    const folderMissing = (location: Location.Ref) =>
-      Effect.gen(function* () {
-        const id = Environment.ID.make(location.zone ?? Environment.localID)
-        if ((yield* environmentLookup.availability(id))._tag !== "Ready") return false
-        const environment = yield* environmentLookup.get(id)
-        return !(yield* Environment.exists(environment.files, location.directory))
-      }).pipe(Effect.orElseSucceed(() => false))
     const isDurableSessionEvent = (item: Bus.LogItem): item is SessionEvent.DurableEvent =>
       Object.hasOwn(SessionEvent.Durable.cases, item.type)
 
@@ -323,21 +311,12 @@ const layer = Layer.effect(
         const sessionID = input.id ?? SessionSchema.ID.create()
         const recorded = yield* store.get(sessionID)
         if (recorded) return recorded
-        const parent = input.parentID ? yield* store.get(input.parentID) : undefined
-        if (input.parentID && parent === undefined) return yield* new NotFoundError({ sessionID: input.parentID })
-        if (parent && (yield* folderMissing(parent.zone)))
-          return yield* new FolderNotFoundError({ directory: parent.zone.directory })
-        const zone = input.parentID === undefined ? input.zone : undefined
-        const zoneLocation =
-          zone !== undefined
-            ? Location.Ref.make({
-                directory: AbsolutePath.make(`/home/${zone}`),
-                zone,
-              })
-            : undefined
-        const location = parent?.zone ?? (zoneLocation && LocationServiceMap.canonical(zoneLocation))
-        if (location === undefined)
-          return yield* Effect.die(new Error("Session.create requires either location or an existing parentID"))
+        const zone = input.zone
+        const zoneLocation = Location.Ref.make({
+          directory: AbsolutePath.make(`/home/${zone}`),
+          zone,
+        })
+        const location = LocationServiceMap.canonical(zoneLocation)
         // Every session runs in a workspace: location.zone must name a workspace and
         // the directory must stay inside that workspace's root (its provider home). Host
         // sessions are not supported.
@@ -347,20 +326,18 @@ const layer = Layer.effect(
             message: `Session location must be a workspace (wrk_...), got host`,
           })
         const workspaceID = Workspace.ID.make(`zone:${zoneName}`)
-        if (zone !== undefined) {
-          yield* workspaces.create({ id: workspaceID, provider: "zone" }).pipe(
-            Effect.catchTag("Workspace.CreateConflict", () =>
-              Effect.fail(
-                new InvalidLocationError({
-                  message: `Workspace ${workspaceID} exists with a different provider`,
-                }),
-              ),
+        yield* workspaces.create({ id: workspaceID, provider: "zone" }).pipe(
+          Effect.catchTag("Workspace.CreateConflict", () =>
+            Effect.fail(
+              new InvalidLocationError({
+                message: `Workspace ${workspaceID} exists with a different provider`,
+              }),
             ),
-            Effect.catchTag("WorkspaceDriver.ProviderNotFound", () =>
-              Effect.fail(new InvalidLocationError({ message: "The zone workspace provider is not available" })),
-            ),
-          )
-        }
+          ),
+          Effect.catchTag("WorkspaceDriver.ProviderNotFound", () =>
+            Effect.fail(new InvalidLocationError({ message: "The zone workspace provider is not available" })),
+          ),
+        )
         const root = yield* workspaces.root(workspaceID).pipe(Effect.catchCause(() => Effect.undefined))
         if (root !== undefined && location.directory !== root && !location.directory.startsWith(`${root}/`))
           return yield* new InvalidLocationError({
@@ -373,15 +350,12 @@ const layer = Layer.effect(
               sessionID,
               slug: Slug.create(),
               version: app.version,
-              parentID: input.parentID,
               zone: location,
               title: input.title,
-              locale: input.locale ?? parent?.locale,
+              locale: input.locale,
               agent: input.agent,
-              // Children inherit metadata and permissions the way they inherit
-              // location, so host policies that read them treat the family uniformly.
-              metadata: input.metadata ?? parent?.metadata,
-              permissions: input.permissions ?? parent?.permissions,
+              metadata: input.metadata,
+              permissions: input.permissions,
               model: input.model,
             },
             { zone: location },
@@ -403,10 +377,7 @@ const layer = Layer.effect(
             }),
           )
         if (projected.type === "existing") return projected.session
-        const inherited =
-          input.cwd === undefined && input.parentID ? yield* SessionCwd.read(db, input.parentID) : undefined
-        const cwd = input.cwd ?? inherited
-        if (cwd) yield* SessionCwd.write(db, sessionID, cwd)
+        if (input.cwd) yield* SessionCwd.write(db, sessionID, input.cwd)
         // TODO: Restore recorded sessions onto replacement synchronized workspaces in a future API slice.
         return yield* result.get(sessionID).pipe(Effect.orDie)
       }),
@@ -515,14 +486,9 @@ const layer = Layer.effect(
         yield* execution.awaitIdle(sessionID)
         yield* jobs.cancelSession(sessionID)
         yield* transport.close(sessionID)
-        const children = yield* store.list({ parentID: sessionID })
-        // Delete the parent before its children: an interrupted child settles through the report
-        // path, and a report admitted just before the parent's deletion wakes an execution whose
-        // lifecycle write then fails on the deleted row.
         yield* environments.clear(sessionID)
         yield* bus.publish(SessionEvent.Deleted, { sessionID })
         yield* bus.remove(sessionID)
-        yield* Effect.forEach(children, (child) => result.remove(child.id), { concurrency: 1, discard: true })
       }),
       list: Effect.fn("Session.list")(function* (input = {}) {
         const filter =

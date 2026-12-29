@@ -189,7 +189,7 @@ describe("Agent", () => {
     }),
   )
 
-  it.effect("does not register subagent or explore agents", () =>
+  it.effect("does not register explore agents", () =>
     Effect.gen(function* () {
       const agent = yield* Agent.Service
       yield* AgentPlugin.Plugin.effect(

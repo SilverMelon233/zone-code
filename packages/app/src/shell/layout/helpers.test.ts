@@ -11,7 +11,6 @@ const session = (input: Partial<SessionInfo> & Pick<SessionInfo, "id"> & { direc
     title: "",
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-    parentID: undefined,
     time: { created: 0, updated: 0, archived: undefined },
     ...input,
     zone: { zone: input.zoneName ?? "test", directory: input.directory },

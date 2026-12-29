@@ -363,7 +363,7 @@ export const layer = (options?: Options) =>
           let pending: Job.Background[] = [...(yield* jobs.pendingBackground)]
           const deadPending: Job.Background[] = []
           const keep = new Set([...active])
-          const abandoned = new Set<SessionSchema.ID>(yield* store.abandonSubtrees({ keep }))
+          const abandoned = new Set<SessionSchema.ID>(yield* store.abandonOrphans({ keep }))
           if (abandoned.size > 0) {
             const remaining = new Set((yield* jobs.pendingBackground).map((background) => background.notificationID))
             const removed = pending.filter(

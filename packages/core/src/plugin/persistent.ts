@@ -110,9 +110,7 @@ export const PersistentPlugin = define({
         const remind = (texts: ReadonlyArray<string>, state: typeof PersistentReminder.Type) =>
           texts.forEach((text) => event.messages.push({ text, metadata: { [PERSISTENT_REMINDER]: state } }))
         const entries = yield* ctx.session.instructions.entry.list({ sessionID: event.sessionID })
-        const active =
-          entries.some((entry) => entry.key === PERSISTENT_KEY) &&
-          !(yield* ctx.session.get({ sessionID: event.sessionID })).parentID
+        const active = entries.some((entry) => entry.key === PERSISTENT_KEY)
         if (!active) {
           // Persistent steps each leave a reminder, so a live budget is among the newest synthetic messages.
           const last = yield* lastReminder(event.sessionID, 1)

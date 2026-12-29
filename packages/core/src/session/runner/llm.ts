@@ -211,7 +211,7 @@ const layer = Layer.effect(
                 if (pending._tag === "Parked" || at._tag !== "BetweenTurns") return DrainResult.Complete()
                 // The Session would go idle; a plugin may admit input to keep this execution working.
                 yield* restore(
-                  SessionBackground.outstanding(jobs, store, sessionID).pipe(
+                  SessionBackground.outstanding(jobs, sessionID).pipe(
                     Effect.flatMap((background) =>
                       hooks.trigger("session", "experimental.idle", { sessionID, background }),
                     ),
@@ -238,7 +238,7 @@ const layer = Layer.effect(
                   if (promoted === undefined) return undefined
                   // Resolves the primary model first, so an unavailable model fails before any title request.
                   const loaded = yield* loadContext(selected)
-                  if (promoted > 0 && !selected.session.parentID && SessionTitle.isUntitled(selected.session))
+                  if (promoted > 0 && SessionTitle.isUntitled(selected.session))
                     yield* FiberMap.run(titles, sessionID, title.generate(sessionID), {
                       onlyIfMissing: true,
                     })

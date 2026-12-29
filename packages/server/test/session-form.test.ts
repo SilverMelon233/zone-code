@@ -29,7 +29,7 @@ it.live("lists no forms for a Session whose Location is not live, and pending fo
         Effect.map((response) => (response.body as { data: { id: string } }).data.id),
       )
 
-    // A subagent whose worktree was deleted must not boot or 404.
+    // A session whose directory was deleted must not boot or 404.
     const deleted = yield* tmpdirScoped()
     const orphan = yield* create(deleted.zone)
     yield* Effect.promise(() => fs.rm(deleted.path, { recursive: true, force: true }))

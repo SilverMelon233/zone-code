@@ -2351,8 +2351,7 @@ describe("ShellTool persistent shells", () => {
         Effect.gen(function* () {
           const sessions = yield* Session.Service
           const jobs = yield* Job.Service
-          const parent = yield* sessions.get(sessionID)
-          const child = yield* sessions.create({ parentID: parent.id, title: "child" })
+          const child = yield* sessions.create({ zone: "test", title: "child" })
 
           const completed = yield* executePersistentShell(registry, child.id, "call-child")
           const shellID = String(completed.metadata?.shellID)

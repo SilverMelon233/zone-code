@@ -249,17 +249,17 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     }
   }
 
-  // Root sessions only, as in the sidebar. Removing the session's tab moves the view to the next open session.
+  // Removing the session's tab moves the view to the next open session.
   const archivable = () => {
     const info = actions.session.data.info()
 
-    return !!info && !info.parentID && info.time.archived === undefined
+    return !!info && info.time.archived === undefined
   }
 
   const unarchivable = () => {
     const info = actions.session.data.info()
 
-    return !!info && !info.parentID && info.time.archived !== undefined
+    return !!info && info.time.archived !== undefined
   }
 
   const invalidateSessionLists = () => {

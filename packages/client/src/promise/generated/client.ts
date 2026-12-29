@@ -484,7 +484,6 @@ export function make(options: ClientOptions) {
               limit: input?.["limit"],
               order: input?.["order"],
               search: input?.["search"],
-              parentID: input?.["parentID"],
               archived: input?.["archived"],
               directory: input?.["directory"],
               cursor: input?.["cursor"],
@@ -502,7 +501,6 @@ export function make(options: ClientOptions) {
             path: `/api/session`,
             body: {
               id: input["id"],
-              parentID: input["parentID"],
               title: input["title"],
               locale: input["locale"],
               agent: input["agent"],
@@ -1492,12 +1490,7 @@ export function make(options: ClientOptions) {
             {
               method: "GET",
               path: `/api/experimental/job`,
-              query: {
-                sessionID: input?.["sessionID"],
-                kind: input?.["kind"],
-                status: input?.["status"],
-                descendants: input?.["descendants"],
-              },
+              query: { sessionID: input?.["sessionID"], kind: input?.["kind"], status: input?.["status"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
               empty: false,

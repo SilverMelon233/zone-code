@@ -8,7 +8,7 @@ export type SessionNavigateOrigin = {
 }
 
 /**
- * Opening a session from the timeline: a subagent card syncs the child before it navigates, so the parent stays on
+ * Opening a session from the timeline: the target session syncs before navigating, so the previous view stays on
  * screen meanwhile; a session ID in Markdown is looked up on this server before it opens a tab. One at a time: the
  * latest click wins, and leaving the screen drops it.
  */

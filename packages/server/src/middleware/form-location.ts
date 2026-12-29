@@ -24,7 +24,7 @@ export const formLocationLayer = Layer.effect(
         const route = yield* HttpRouter.RouteContext
         const session = yield* sessionInfo(sessions, route.params.sessionID)
         // Forms live in memory, so a Session without live capabilities has none pending. Listing must
-        // not boot its Location: clients poll whole subagent trees, including deleted worktrees.
+        // not boot its Location: clients poll whole session trees, including deleted worktrees.
         if (options.endpoint.identifier === "session.form.list" && instances.live && !(yield* instances.live(session)))
           return HttpServerResponse.jsonUnsafe({ data: [] })
         return yield* effect.pipe(instances.provide(session), locationErrors)

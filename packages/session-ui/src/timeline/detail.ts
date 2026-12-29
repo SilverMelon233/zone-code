@@ -1,7 +1,7 @@
 import type { SessionMessageInfo } from "@zonecode/client/promise"
 import { shellResultFailed } from "../message/current-tool-state"
 
-export const timelineCategories = ["shell", "edit", "thinking", "subagents", "notices", "tools", "commentary"] as const
+export const timelineCategories = ["shell", "edit", "thinking", "notices", "tools", "commentary"] as const
 
 export type TimelineCategory = (typeof timelineCategories)[number]
 
@@ -13,7 +13,6 @@ export type TimelineDetail = {
   shell: { placement: TimelinePlacement; details: TimelineExpansion }
   edit: { placement: TimelinePlacement; details: TimelineExpansion }
   thinking: { placement: TimelinePlacement; details: TimelineExpansion }
-  subagents: { placement: TimelinePlacement }
   notices: { placement: TimelinePlacement }
   tools: { placement: TimelinePlacement }
   commentary: { placement: TimelinePlacement }
@@ -26,7 +25,6 @@ export const timelinePresets = [
       shell: { placement: "separate", details: "expanded" },
       edit: { placement: "separate", details: "expanded" },
       thinking: { placement: "separate", details: "expanded" },
-      subagents: { placement: "separate" },
       notices: { placement: "separate" },
       tools: { placement: "separate" },
       commentary: { placement: "separate" },
@@ -38,7 +36,6 @@ export const timelinePresets = [
       shell: { placement: "separate", details: "expanded" },
       edit: { placement: "separate", details: "expanded" },
       thinking: { placement: "grouped", details: "collapsed" },
-      subagents: { placement: "separate" },
       notices: { placement: "grouped" },
       tools: { placement: "grouped" },
       commentary: { placement: "separate" },
@@ -50,7 +47,6 @@ export const timelinePresets = [
       shell: { placement: "grouped", details: "collapsed" },
       edit: { placement: "grouped", details: "collapsed" },
       thinking: { placement: "grouped", details: "collapsed" },
-      subagents: { placement: "separate" },
       notices: { placement: "grouped" },
       tools: { placement: "grouped" },
       commentary: { placement: "separate" },
@@ -62,7 +58,6 @@ export const timelinePresets = [
       shell: { placement: "hidden", details: "collapsed" },
       edit: { placement: "grouped", details: "collapsed" },
       thinking: { placement: "hidden", details: "collapsed" },
-      subagents: { placement: "separate" },
       notices: { placement: "hidden" },
       tools: { placement: "hidden" },
       commentary: { placement: "separate" },
@@ -74,7 +69,6 @@ export const timelinePresets = [
       shell: { placement: "hidden", details: "collapsed" },
       edit: { placement: "hidden", details: "collapsed" },
       thinking: { placement: "hidden", details: "collapsed" },
-      subagents: { placement: "hidden" },
       notices: { placement: "hidden" },
       tools: { placement: "hidden" },
       commentary: { placement: "separate" },

@@ -898,7 +898,7 @@ test("session methods use the public HTTP contract", async () => {
     },
   })
 
-  const page = await client.session.list({ limit: 10, order: "desc", parentID: null })
+  const page = await client.session.list({ limit: 10, order: "desc" })
   const active = await client.session.active()
   const created = await client.session.create({ zone: "zone001" })
   await client.session.view({ sessionID: "ses_test", idle: session.data.time.idle })
@@ -940,7 +940,7 @@ test("session methods use the public HTTP contract", async () => {
   expect(log).toEqual([modelSwitchedEvent, synced])
   expect(message).toEqual(modelSwitchedMessage)
   expect(requests.map((request) => [request.init?.method, request.url])).toEqual([
-    ["GET", "http://localhost:3000/api/session?limit=10&order=desc&parentID=null"],
+    ["GET", "http://localhost:3000/api/session?limit=10&order=desc"],
     ["GET", "http://localhost:3000/api/session/active"],
     ["POST", "http://localhost:3000/api/session"],
     ["POST", "http://localhost:3000/api/session/ses_test/view"],

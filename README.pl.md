@@ -92,8 +92,6 @@ ZoneCode zawiera dwóch wbudowanych agentów, między którymi możesz przełąc
   - Pyta o zgodę przed uruchomieniem komend bash
   - Idealny do poznawania nieznanych baz kodu lub planowania zmian
 
-Dodatkowo jest subagent **general** do złożonych wyszukiwań i wieloetapowych zadań.
-Jest używany wewnętrznie i można go wywołać w wiadomościach przez `@general`.
 
 Dowiedz się więcej o [agents](https://zonecode.ai/docs/agents).
 

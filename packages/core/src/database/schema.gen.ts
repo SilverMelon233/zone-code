@@ -107,7 +107,6 @@ const schema: DatabaseSchema.Base = {
           \`notification_id\` text PRIMARY KEY,
           \`id\` text NOT NULL,
           \`session_id\` text NOT NULL,
-          \`child_session_id\` text,
           \`kind\` text NOT NULL,
           \`title\` text,
           \`status\` text NOT NULL,
@@ -273,7 +272,6 @@ const schema: DatabaseSchema.Base = {
         CREATE TABLE \`session_v2\` (
           \`id\` text PRIMARY KEY,
           \`workspace_id\` text,
-          \`parent_id\` text,
           \`fork_session_id\` text,
           \`fork_boundary\` text,
           \`tip_id\` text,
@@ -338,7 +336,6 @@ const schema: DatabaseSchema.Base = {
       yield* tx.run(`CREATE UNIQUE INDEX \`event_aggregate_seq_idx\` ON \`event\` (\`aggregate_id\`,\`seq\`);`)
       yield* tx.run(`CREATE INDEX \`event_aggregate_type_seq_idx\` ON \`event\` (\`aggregate_id\`,\`type\`,\`seq\`);`)
       yield* tx.run(`CREATE INDEX \`job_session_idx\` ON \`job\` (\`session_id\`);`)
-      yield* tx.run(`CREATE INDEX \`job_child_session_idx\` ON \`job\` (\`child_session_id\`);`)
       yield* tx.run(`CREATE INDEX \`job_id_idx\` ON \`job\` (\`id\`);`)
       yield* tx.run(`CREATE UNIQUE INDEX \`machine_key_idx\` ON \`machine\` (\`key\`);`)
       yield* tx.run(
@@ -371,9 +368,6 @@ const schema: DatabaseSchema.Base = {
         `CREATE INDEX \`session_part_session_message_idx\` ON \`session_part\` (\`session_id\`,\`message_id\`,\`ordinal\`);`,
       )
       yield* tx.run(`CREATE INDEX \`session_v2_workspace_idx\` ON \`session_v2\` (\`workspace_id\`);`)
-      yield* tx.run(
-        `CREATE INDEX \`session_v2_parent_time_updated_idx\` ON \`session_v2\` (\`parent_id\`,\`time_updated\`);`,
-      )
       yield* tx.run(
         `CREATE INDEX \`session_v2_time_suspended_idx\` ON \`session_v2\` (\`time_suspended\`) WHERE "session_v2"."time_suspended" is not null;`,
       )

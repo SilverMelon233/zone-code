@@ -2,7 +2,7 @@ import type { ServerConnection } from "@/runtime/server/registry"
 import type { LayoutRoute } from "@/shell/state/layout"
 import { tabKey, type SessionTab, type Tab } from "@/shell/tabs/tabs"
 
-export type RouteSession = { readonly id: string; readonly parentID?: string }
+export type RouteSession = { readonly id: string }
 
 export type RouteTarget = { readonly server: ServerConnection.Key; readonly sessionID: string }
 
@@ -17,8 +17,6 @@ export type RouteTabSnapshot = {
   readonly pending: boolean
   /** The routed session's cached info, absent while it is pending. */
   readonly session: RouteSession | undefined
-  /** The root to open a tab for: the routed session while it is pending, or a root confirmed by the cache. */
-  readonly rootID: string | undefined
   readonly serverReady: boolean
   /** Whether a route without a tab opens one. The Inbox layout lists sessions in place of tabs, so it opens none. */
   readonly addsTabs: boolean
@@ -50,7 +48,6 @@ export type RouteTabEvent =
       readonly type: "resolve.succeeded"
       readonly attempt: number
       readonly target: RouteTarget
-      readonly rootID: string
     }
   | { readonly type: "resolve.failed"; readonly attempt: number; readonly target: RouteTarget }
   | { readonly type: "dispose" }
@@ -59,7 +56,6 @@ export type RouteTabEffect =
   | { readonly type: "session.resolve"; readonly attempt: number; readonly target: RouteTarget }
   | { readonly type: "attempt.abort"; readonly attempt: number }
   | { readonly type: "tab.add"; readonly server: ServerConnection.Key; readonly sessionID: string }
-  | { readonly type: "tab.route"; readonly tab: SessionTab; readonly sessionID: string; readonly parentID?: string }
   | { readonly type: "tab.remember"; readonly tab: Tab }
 
 export type RouteTabTransition = {
@@ -90,26 +86,16 @@ export function transitionRouteTab(state: RouteTabState, event: RouteTabEvent): 
 
   if (event.type === "resolve.failed") return changed({ ...state, lookup: "failed" })
 
-  // Only a route without a tab opens its root's; a child whose lookup failed never opens one of its own.
   if (state.tab !== "missing" || !state.addsTabs) return changed({ ...state, lookup: "resolved" })
 
   return changed({ ...state, tab: "adding", lookup: "resolved" }, [
-    { type: "tab.add", server: state.target.server, sessionID: event.rootID },
+    { type: "tab.add", server: state.target.server, sessionID: state.target.sessionID },
   ])
 }
 
-/** Walks the cached ancestors to the root. Returns nothing while an ancestor is missing or the chain loops. */
+/** The session to open a tab for when the routed session is cached. */
 export function cachedRootID(sessionID: string, get: (sessionID: string) => RouteSession | undefined) {
-  const seen = new Set<string>()
-  let current = get(sessionID)
-
-  while (current) {
-    if (!current.parentID) return current.id
-
-    if (seen.has(current.id)) return
-    seen.add(current.id)
-    current = get(current.parentID)
-  }
+  return get(sessionID)?.id
 }
 
 function sync(state: Exclude<RouteTabState, { status: "disposed" }>, snapshot: RouteTabSnapshot): RouteTabTransition {
@@ -133,7 +119,7 @@ function sync(state: Exclude<RouteTabState, { status: "disposed" }>, snapshot: R
     status: "session",
     attempt,
     target,
-    tab: tab === "missing" && snapshot.rootID && snapshot.addsTabs ? "adding" : tab,
+    tab: tab === "missing" && snapshot.addsTabs ? "adding" : tab,
     lookup: start ? "resolving" : lookup,
     addsTabs: snapshot.addsTabs,
   }
@@ -141,10 +127,10 @@ function sync(state: Exclude<RouteTabState, { status: "disposed" }>, snapshot: R
   const effects = [
     ...(current ? [] : abort(state)),
     ...(start ? [{ type: "session.resolve" as const, attempt, target }] : []),
-    ...(next.tab === "adding" && current?.tab !== "adding" && snapshot.rootID
-      ? [{ type: "tab.add" as const, server: route.server, sessionID: snapshot.rootID }]
+    ...(next.tab === "adding" && current?.tab !== "adding"
+      ? [{ type: "tab.add" as const, server: route.server, sessionID: route.sessionId }]
       : []),
-    ...(snapshot.tab ? [...routeTab(snapshot, snapshot.tab), ...remember(snapshot)] : []),
+    ...(snapshot.tab ? remember(snapshot) : []),
   ]
 
   if (
@@ -165,22 +151,6 @@ function presence(current: SessionState | undefined, snapshot: RouteTabSnapshot)
   if (current?.tab === "shown" || current?.tab === "closed") return "closed"
 
   return current?.tab === "adding" ? "adding" : "missing"
-}
-
-// Keeps a session tab's href on the child session it shows. A child is recorded only once its parent is known.
-function routeTab(snapshot: RouteTabSnapshot, tab: Tab): RouteTabEffect[] {
-  const route = snapshot.route
-
-  if (route.type !== "session" || tab.type !== "session") return []
-  const root = route.sessionId === tab.sessionId
-
-  if (!root && snapshot.session?.id !== route.sessionId) return []
-  const routeSessionId = root ? undefined : route.sessionId
-  const routeParentId = root ? undefined : snapshot.session?.parentID
-
-  if (tab.routeSessionId === routeSessionId && tab.routeParentId === routeParentId) return []
-
-  return [{ type: "tab.route", tab, sessionID: route.sessionId, parentID: routeParentId }]
 }
 
 // Remembering a pinned tab also ends any preview, so it applies while a preview is open even if the tab is recent.

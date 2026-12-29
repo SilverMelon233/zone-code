@@ -18,7 +18,7 @@ type Content = SessionMessageAssistant["content"][number]
  * How a call shows when it stands on its own:
  * - `line`: one line of activity, a command's included: commands run long, so its row cuts the command to a line.
  * - `file`: a file's name and changes, opening to its whole diff.
- * - `event`: a subagent task or a shell started in the background.
+ * - `event`: a shell started in the background.
  */
 export type ToolLayout = "line" | "file" | "event"
 
@@ -32,7 +32,6 @@ const tools = new Map<string, ToolRule>(
     edit: file,
     write: file,
     patch: file,
-    subagent: { layout: "event" },
   } satisfies Record<string, ToolRule>),
 )
 
@@ -43,7 +42,7 @@ export function toolRule(tool: SessionMessageAssistantTool): ToolRule & { name: 
   const name = toolName(tool.name)
   const rule = tools.get(name) ?? other
 
-  // A shell the agent started in the background reports back like a subagent.
+  // A shell the agent started in the background reports back.
   if (name === "shell" && currentToolInput(tool).background === true) return { ...rule, name, layout: "event" }
 
   return { ...rule, name }
