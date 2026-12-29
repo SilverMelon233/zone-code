@@ -13,17 +13,17 @@ import { InstructionEntry as InstructionEntrySchema } from "@zonecode/schema/ins
 import { SessionHistory } from "./history.js"
 import { SessionMessageTable } from "./message-table.js"
 import { SessionSchema } from "./schema.js"
-import { SessionTable } from "./sql.js"
 
-/** Total tokens consumed by a session, across every step and compaction, from the cumulative columns. */
-export const TOKEN_THRESHOLD = 100_000
+/** A progress update is required after this many settled non-progress tool calls since the last update. */
+export const TOOL_CALL_THRESHOLD = 20
 export const MAX_FORCED_ATTEMPTS = 3
 const PREFIX = "session:"
 
 export const PROGRESS_KEY = "progress"
 
 const Meta = Schema.Struct({
-  tokens: Schema.Number,
+  /** Tool calls already accounted for by the last check, so a blocked state does not re-force immediately. */
+  toolCalls: Schema.Number,
   compactionSeq: Schema.Number,
   attempts: Schema.Number,
 })
@@ -34,7 +34,7 @@ const decodeInput = (value: unknown) => Option.getOrUndefined(Progress.decodeInp
 
 export type Decision =
   | { readonly _tag: "none" }
-  | { readonly _tag: "force"; readonly reason: "tokens" | "compaction" }
+  | { readonly _tag: "force"; readonly reason: "tools" | "compaction" }
   | { readonly _tag: "blocked"; readonly message: string }
 
 const build = (input: Progress.Input, updatedAt: number): Progress.State => ({
@@ -50,7 +50,7 @@ const build = (input: Progress.Input, updatedAt: number): Progress.State => ({
 
 export interface Interface {
   readonly read: (sessionID: SessionSchema.ID) => Effect.Effect<Progress.State | undefined>
-  /** Validates and writes the whole progress document, resets the forced-update baseline. */
+  /** Validates and writes the whole progress document, resets the forced-update counters. */
   readonly put: (sessionID: SessionSchema.ID, input: Progress.Input) => Effect.Effect<Progress.State, InstructionEntrySchema.ValueTooLargeError>
   readonly decide: (input: {
     readonly sessionID: SessionSchema.ID
@@ -76,18 +76,6 @@ const layer = Layer.effect(
       return Option.getOrUndefined(decodeMeta(value))
     })
     const writeMeta = (sessionID: SessionSchema.ID, meta: Meta) => kv.set(PREFIX + sessionID, meta)
-
-    const totals = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
-      const row = yield* db
-        .select({
-          tokens: sql<number>`${SessionTable.tokens_input} + ${SessionTable.tokens_output} + ${SessionTable.tokens_reasoning} + ${SessionTable.tokens_cache_read} + ${SessionTable.tokens_cache_write}`,
-        })
-        .from(SessionTable)
-        .where(eq(SessionTable.id, sessionID))
-        .get()
-        .pipe(Effect.orDie)
-      return row?.tokens ?? 0
-    })
 
     const latestCompaction = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
       const row = yield* db
@@ -124,9 +112,8 @@ const layer = Layer.effect(
       const updatedAt = yield* Clock.currentTimeMillis
       const state = build(input, updatedAt)
       yield* putState(sessionID, state)
-      const tokens = yield* totals(sessionID)
       const compactionSeq = yield* latestCompaction(sessionID)
-      yield* writeMeta(sessionID, { tokens, compactionSeq, attempts: 0 })
+      yield* writeMeta(sessionID, { toolCalls: 0, compactionSeq, attempts: 0 })
       return state
     })
 
@@ -152,10 +139,28 @@ const layer = Layer.effect(
         now,
       )
       yield* putStateOrDie(sessionID, state)
-      const tokens = yield* totals(sessionID)
       const compactionSeq = yield* latestCompaction(sessionID)
-      yield* writeMeta(sessionID, { tokens, compactionSeq, attempts: 0 })
+      const toolCalls = yield* toolCallsSinceProgress(sessionID)
+      yield* writeMeta(sessionID, { toolCalls, compactionSeq, attempts: 0 })
       return state
+    })
+
+    /** Settled non-progress tool calls in the live transcript since the last completed progress call. */
+    const toolCallsSinceProgress = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
+      const messages = yield* SessionHistory.load(db, sessionID, "local").pipe(Effect.orDie)
+      let count = 0
+      for (const message of messages) {
+        if (message.type !== "assistant") continue
+        for (const part of message.content) {
+          if (part.type !== "tool") continue
+          if (part.name === PROGRESS_KEY) {
+            if (part.state.status === "completed") count = 0
+            continue
+          }
+          if (part.state.status === "completed" || part.state.status === "error") count++
+        }
+      }
+      return count
     })
 
     const decide = Effect.fn("SessionProgress.decide")(function* (input: {
@@ -163,19 +168,18 @@ const layer = Layer.effect(
       readonly agent: Agent.ID
     }) {
       if (input.agent !== Agent.ID.make("build")) return { _tag: "none" } as const
-      // No progress before a session has had a turn is recorded yet.
-      const stored = yield* readMeta(input.sessionID)
-      const tokens = yield* totals(input.sessionID)
       const compactionSeq = yield* latestCompaction(input.sessionID)
+      const toolCalls = yield* toolCallsSinceProgress(input.sessionID)
+      const stored = yield* readMeta(input.sessionID)
       // The first check takes the existing history as the baseline; only new work forces an update.
       if (stored === undefined) {
-        yield* writeMeta(input.sessionID, { tokens, compactionSeq, attempts: 0 })
+        yield* writeMeta(input.sessionID, { toolCalls, compactionSeq, attempts: 0 })
         return { _tag: "none" } as const
       }
       const meta = stored
-      const tokenTrigger = tokens - meta.tokens > TOKEN_THRESHOLD
+      const toolTrigger = toolCalls - meta.toolCalls >= TOOL_CALL_THRESHOLD
       const compactionTrigger = compactionSeq > meta.compactionSeq
-      if (!tokenTrigger && !compactionTrigger) return { _tag: "none" } as const
+      if (!toolTrigger && !compactionTrigger) return { _tag: "none" } as const
       if (meta.attempts >= MAX_FORCED_ATTEMPTS) {
         yield* autoBlock(input.sessionID)
         return {
@@ -183,8 +187,9 @@ const layer = Layer.effect(
           message: "The model did not call the progress tool after repeated forced updates.",
         } as const
       }
+      // Keep the baseline so the same backlog keeps forcing until progress is called or the retry limit is hit.
       yield* writeMeta(input.sessionID, { ...meta, attempts: meta.attempts + 1 })
-      return { _tag: "force", reason: tokenTrigger ? "tokens" : "compaction" } as const
+      return { _tag: "force", reason: toolTrigger ? "tools" : "compaction" } as const
     })
 
     const reconcileRevert = Effect.fn("SessionProgress.reconcileRevert")(function* (sessionID: SessionSchema.ID) {
@@ -211,9 +216,8 @@ const layer = Layer.effect(
       }
       if (restored) yield* putStateOrDie(sessionID, restored)
       else yield* entries.remove({ sessionID, key: PROGRESS_KEY })
-      const tokens = yield* totals(sessionID)
       const compactionSeq = yield* latestCompaction(sessionID)
-      yield* writeMeta(sessionID, { tokens, compactionSeq, attempts: 0 })
+      yield* writeMeta(sessionID, { toolCalls: 0, compactionSeq, attempts: 0 })
     })
 
     const clear = Effect.fn("SessionProgress.clear")(function* (sessionID: SessionSchema.ID) {

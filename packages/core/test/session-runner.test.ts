@@ -8762,15 +8762,37 @@ describe("SessionRunnerLLM", () => {
     expect(yield* watched()).toEqual([])
   })
 
-  scenario("forces a progress-only step after 100k tokens and keeps the forced tools to progress", function* (s) {
+  scenario("forces a progress-only step after 20 tool calls and keeps the forced tools to progress", function* (s) {
     yield* s.runPrompt("First")
     const ordinary = s.requests.at(-1)
-    yield* s.db
-      .update(SessionTable)
-      .set({ tokens_input: 100_001 })
-      .where(eq(SessionTable.id, sessionID))
-      .run()
-      .pipe(Effect.orDie)
+    const { db } = yield* Database.Service
+    for (let i = 0; i < 20; i++) {
+      yield* db
+        .insert(SessionMessageTable)
+        .values({
+          id: SessionMessage.ID.make(`msg_progress_runner_${i}`),
+          session_id: sessionID,
+          type: "assistant",
+          seq: i + 10,
+          data: {
+            type: "assistant",
+            agent: Agent.ID.make("build"),
+            model: { id: "fake-model", providerID: "fake" },
+            content: [
+              {
+                type: "tool",
+                id: `call_runner_${i}`,
+                name: "read",
+                state: { status: "completed", input: {}, content: [{ type: "text", text: "ok" }] },
+                time: { created: 1, completed: 1 },
+              },
+            ],
+            time: { created: 1, completed: 1 },
+          },
+        } as never)
+        .run()
+        .pipe(Effect.orDie)
+    }
     s.requests.length = 0
     yield* s.llm.push(TestLLM.toolCall("call-forced-progress", "echo", { text: "should not run" }))
     yield* s.runPrompt("Second")

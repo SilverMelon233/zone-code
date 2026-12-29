@@ -310,7 +310,7 @@ const layer = Layer.effect(
       let retryAttempt: number | undefined
       let compactedSinceStep = false
       // Set when the next step must call `progress`: only that tool is exposed and `toolChoice` forces it.
-      let forceProgress: "tokens" | "compaction" | undefined
+      let forceProgress: "tools" | "compaction" | undefined
       // Decided once per logical step; retries and in-step recovery reuse the decision instead of counting again.
       let forceChecked = false
       while (true) {

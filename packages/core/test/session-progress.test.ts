@@ -4,7 +4,6 @@ import { Progress } from "@zonecode/schema/progress"
 import { Agent } from "@zonecode/schema/agent"
 import { Session } from "@zonecode/core/session"
 import { SessionProgress } from "@zonecode/core/session/progress"
-import { SessionTable } from "@zonecode/core/session/sql"
 import { SessionMessage } from "@zonecode/core/session/message"
 import { SessionMessageTable } from "../src/session/message-table.js"
 import { Database } from "@zonecode/core/database/database"
@@ -148,19 +147,44 @@ describe("SessionProgress service", () => {
     return yield* sessions.create({ zone: "test", title: "Progress", agent: Agent.ID.make("build") })
   })
 
-  const setTokens = (sessionID: Session.ID, tokens: number) =>
+  const addAssistantTool = (sessionID: Session.ID, index: number, name: string, status: "completed" | "error" = "completed") =>
     Effect.gen(function* () {
       const { db } = yield* Database.Service
       yield* db
-        .update(SessionTable)
-        .set({
-          tokens_input: tokens,
-          tokens_output: 0,
-          tokens_reasoning: 0,
-          tokens_cache_read: 0,
-          tokens_cache_write: 0,
-        })
-        .where(eq(SessionTable.id, sessionID))
+        .insert(SessionMessageTable)
+        .values({
+          id: SessionMessage.ID.make(`msg_progress_tool_${index}`),
+          session_id: sessionID,
+          type: "assistant",
+          seq: index + 1,
+          data: {
+            type: "assistant",
+            agent: Agent.ID.make("build"),
+            model: { id: "m", providerID: "p" },
+            content: [
+              {
+                type: "tool",
+                id: `call_${index}`,
+                name,
+                state:
+                  status === "completed"
+                    ? {
+                        status: "completed",
+                        input: {},
+                        content: [{ type: "text", text: "ok" }],
+                        ...(name === "progress" ? { metadata: { progress: { version: 1, ...validInput, updatedAt: 1 } } } : {}),
+                      }
+                    : {
+                        status: "error",
+                        input: {},
+                        error: { type: "tool.execution", message: "failed" },
+                      },
+                time: { created: 1, completed: 1 },
+              },
+            ],
+            time: { created: 1, completed: 1 },
+          },
+        } as never)
         .run()
         .pipe(Effect.orDie)
     })
@@ -203,34 +227,31 @@ describe("SessionProgress service", () => {
     }),
   )
 
-  it.live("forces progress after 100k total tokens, counts cache and reasoning, and resets on progress", () =>
+  it.live("forces progress after 20 non-progress tool calls, counts failures, ignores progress calls, and resets on progress", () =>
     Effect.gen(function* () {
       const session = yield* createSession
       const progress = yield* SessionProgress.Service
       const agent = Agent.ID.make("build")
-      yield* progress.put(session.id, validInput)
 
-      yield* setTokens(session.id, 100_000)
+      // The first check takes the existing history as the baseline.
       expect(yield* progress.decide({ sessionID: session.id, agent })).toEqual({ _tag: "none" })
 
-      // Cache read/write and reasoning count toward the total.
-      const { db } = yield* Database.Service
-      yield* db
-        .update(SessionTable)
-        .set({ tokens_input: 40_000, tokens_output: 20_000, tokens_reasoning: 20_000, tokens_cache_read: 20_000, tokens_cache_write: 1_000 })
-        .where(eq(SessionTable.id, session.id))
-        .run()
-        .pipe(Effect.orDie)
-      expect(yield* progress.decide({ sessionID: session.id, agent })).toEqual({ _tag: "force", reason: "tokens" })
-
-      yield* progress.put(session.id, { ...validInput, goal: "After update" })
+      for (let i = 0; i < 19; i++) yield* addAssistantTool(session.id, i, "read")
       expect(yield* progress.decide({ sessionID: session.id, agent })).toEqual({ _tag: "none" })
+
+      // Failed calls count as calls too.
+      yield* addAssistantTool(session.id, 19, "shell", "error")
+      expect(yield* progress.decide({ sessionID: session.id, agent })).toEqual({ _tag: "force", reason: "tools" })
 
       // Plan never forces progress.
-      yield* setTokens(session.id, 500_000)
       expect(yield* progress.decide({ sessionID: session.id, agent: Agent.ID.make("plan") })).toEqual({
         _tag: "none",
       })
+
+      // A successful progress call resets the count; progress calls themselves never count.
+      yield* addAssistantTool(session.id, 20, "progress")
+      yield* progress.put(session.id, { ...validInput, goal: "After update" })
+      expect(yield* progress.decide({ sessionID: session.id, agent })).toEqual({ _tag: "none" })
     }),
   )
 
@@ -275,10 +296,10 @@ describe("SessionProgress service", () => {
       const progress = yield* SessionProgress.Service
       const agent = Agent.ID.make("build")
       yield* progress.put(session.id, validInput)
-      yield* setTokens(session.id, 200_000)
+      for (let i = 0; i < 20; i++) yield* addAssistantTool(session.id, i, "read")
 
       for (let i = 0; i < 3; i++)
-        expect(yield* progress.decide({ sessionID: session.id, agent })).toEqual({ _tag: "force", reason: "tokens" })
+        expect(yield* progress.decide({ sessionID: session.id, agent })).toEqual({ _tag: "force", reason: "tools" })
       const blocked = yield* progress.decide({ sessionID: session.id, agent })
       expect(blocked._tag).toBe("blocked")
       const stored = yield* progress.read(session.id)
