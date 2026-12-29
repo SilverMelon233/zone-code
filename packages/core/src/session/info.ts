@@ -3,6 +3,7 @@ import { Model } from "@zonecode/schema/model"
 import { Provider } from "@zonecode/schema/provider"
 import { AbsolutePath } from "../schema.js"
 import { SessionCwdStore } from "./cwd-store.js"
+import { SessionLocaleStore } from "./locale-store.js"
 import { SessionSchema } from "./schema.js"
 import type { SessionTable } from "./sql.js"
 import { PersistedRevert } from "@zonecode/schema/session-revert"
@@ -15,7 +16,6 @@ export function fromRow(row: typeof SessionTable.$inferSelect): SessionSchema.In
   return SessionSchema.Info.make({
     id: row.id,
     title: row.title ?? undefined,
-    locale: row.locale ?? undefined,
     parentID: row.parent_id ?? undefined,
     fork:
       row.fork_session_id && row.fork_boundary
@@ -46,7 +46,8 @@ export function fromRow(row: typeof SessionTable.$inferSelect): SessionSchema.In
       directory: AbsolutePath.make(row.directory),
       zone: ZoneDaemon.zoneNameOfWorkspace(row.workspace_id),
     },
-    metadata: SessionCwdStore.readStored(row.metadata).metadata,
+    locale: SessionLocaleStore.read(row.metadata),
+    metadata: SessionCwdStore.readStored(SessionLocaleStore.strip(row.metadata)).metadata,
     permissions: row.permission ?? undefined,
     revert: row.revert ? decodeRevert(row.revert) : undefined,
     outcome: row.idle_outcome ?? undefined,

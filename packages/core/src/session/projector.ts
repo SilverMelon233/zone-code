@@ -10,6 +10,7 @@ import { Bus } from "../bus.js"
 import { makeGlobalNode } from "@zonecode/util/effect/app-node"
 import { Model } from "@zonecode/schema/model"
 import { SessionCwdStore } from "./cwd-store.js"
+import { SessionLocaleStore } from "./locale-store.js"
 import { SessionEvent } from "./event.js"
 import { Workspace } from "../workspace.js"
 import { SessionMessage } from "./message.js"
@@ -210,7 +211,6 @@ const projectFork = Effect.fn("SessionProjector.projectFork")(function* (
       title: forkTitle(parent.title ?? undefined),
       agent: parent.agent,
       model: parent.model,
-      locale: parent.locale,
       metadata:
         event.data.zone.zone && event.data.zone.zone !== ZoneDaemon.zoneNameOfWorkspace(parent.workspace_id)
           ? SessionCwdStore.writeStored(parent.metadata, undefined)
@@ -859,10 +859,9 @@ function projectSession(
             slug: event.data.slug,
             directory: event.data.zone.directory,
             title: event.data.title,
-            locale: event.data.locale ?? null,
             agent: event.data.agent,
             model: event.data.model,
-            metadata: SessionCwdStore.writeStored(event.data.metadata, undefined),
+            metadata: SessionLocaleStore.write(SessionCwdStore.writeStored(event.data.metadata, undefined), event.data.locale),
             permission: event.data.permissions,
             version: event.data.version,
             time_created: event.created,
@@ -896,7 +895,16 @@ function projectSession(
     case SessionEvent.LocaleSelected.type:
       return Effect.gen(function* () {
         yield* run(db, event)
-        yield* setSession(db, event.data.sessionID, { locale: event.data.locale, time_updated: event.created })
+        const row = yield* db
+          .select({ metadata: SessionTable.metadata })
+          .from(SessionTable)
+          .where(eq(SessionTable.id, event.data.sessionID))
+          .get()
+          .pipe(Effect.orDie)
+        yield* setSession(db, event.data.sessionID, {
+          metadata: SessionLocaleStore.write(row?.metadata ?? null, event.data.locale),
+          time_updated: event.created,
+        })
       })
     case SessionEvent.ModelSelected.type:
       return Effect.gen(function* () {
@@ -908,8 +916,18 @@ function projectSession(
     case SessionEvent.MetadataUpdated.type:
       return Effect.gen(function* () {
         const existing = yield* SessionCwdStore.read(db, event.data.sessionID)
+        const locale = SessionLocaleStore.read(
+          (
+            yield* db
+              .select({ metadata: SessionTable.metadata })
+              .from(SessionTable)
+              .where(eq(SessionTable.id, event.data.sessionID))
+              .get()
+              .pipe(Effect.orDie)
+          )?.metadata,
+        )
         yield* setSession(db, event.data.sessionID, {
-          metadata: SessionCwdStore.writeStored(event.data.metadata, existing),
+          metadata: SessionLocaleStore.write(SessionCwdStore.writeStored(event.data.metadata, existing), locale),
           time_updated: event.created,
         })
       })

@@ -358,6 +358,36 @@ describe("SessionProgress service", () => {
 })
 
 describe("Prompt locale", () => {
+  it.live("persists locale on create, switches it, and forks inherit it", () =>
+    Effect.gen(function* () {
+      const sessions = yield* Session.Service
+      const created = yield* sessions.create({
+        zone: "test",
+        title: "Locale",
+        locale: "zh",
+        agent: Agent.ID.make("build"),
+      })
+      expect(created.locale).toBe("zh")
+      yield* sessions.switchLocale({ sessionID: created.id, locale: "en" })
+      expect((yield* sessions.get(created.id)).locale).toBe("en")
+      const { db } = yield* Database.Service
+      yield* db
+        .insert(SessionMessageTable)
+        .values({
+          id: SessionMessage.ID.make("msg_locale_fork_user"),
+          session_id: created.id,
+          type: "user",
+          seq: 1,
+          data: { type: "user", text: "Hello", files: [], agents: [], time: { created: 1 } },
+        } as never)
+        .run()
+        .pipe(Effect.orDie)
+      const forked = yield* sessions.fork({ sessionID: created.id })
+      expect(forked.locale).toBe("en")
+      expect(forked.metadata).toBeUndefined()
+    }),
+  )
+
   it.live("renders progress context guidance in Chinese for zh sessions", () =>
     Effect.gen(function* () {
       const sessions = yield* Session.Service

@@ -280,7 +280,6 @@ const schema: DatabaseSchema.Base = {
           \`slug\` text NOT NULL,
           \`directory\` text NOT NULL,
           \`title\` text,
-          \`locale\` text,
           \`version\` text NOT NULL,
           \`share_url\` text,
           \`summary_additions\` integer,
