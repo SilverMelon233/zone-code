@@ -764,7 +764,7 @@ export function InboxSessionList(props: {
                   data-slot="sidebar-inbox-working"
                   role="group"
                   aria-labelledby={`${id}-working`}
-                  class="relative flex max-h-[40%] min-h-0 shrink-0 flex-col gap-2 pt-[7px]"
+                  class="relative flex max-h-[40dvh] min-h-0 shrink-0 flex-col gap-2 pt-[7px]"
                 >
                   <span
                     aria-hidden="true"
