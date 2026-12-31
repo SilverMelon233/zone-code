@@ -28,7 +28,7 @@ import { SessionTitleRegeneratorProvider } from "@/session/commands/regenerate-t
 import { LanguageProvider, UiI18nBridge, type Locale } from "@/runtime/i18n/language"
 import { ServerConnection, ServersProvider, useServers } from "@/runtime/server/registry"
 import { SettingsProvider } from "@/settings/model"
-import { TabsProvider } from "@/shell/tabs/tabs"
+import { TabsProvider, useTabs } from "@/shell/tabs/tabs"
 import { ErrorPage } from "@/shell/errors/error"
 import { AppRoutes, File, preloadRoute } from "@/shell/routes/routes"
 import { PluginRoot } from "@/runtime/plugin/root"
@@ -105,12 +105,24 @@ export function AppBaseProviders(
 
 type AndroidNotificationShell = {
   setServer?(url: string, password: string): void
+  setOpenSessions?(ids: string): void
 }
 
 // Hands the connected server's address and password to the Android shell so its foreground service can watch
 // /api/event while the WebView is in the background. A no-op in browsers and the desktop app.
 function AndroidNotificationBridge() {
   const servers = useServers()
+  const tabs = useTabs()
+
+  createEffect(() => {
+    if (typeof window === "undefined") return
+    const shell = (window as unknown as { ZoneCodeShell?: AndroidNotificationShell }).ZoneCodeShell
+    if (!shell?.setOpenSessions) return
+    const ids = tabs.store.flatMap((tab) =>
+      tab.type === "session" ? [tab.sessionId] : [],
+    )
+    shell.setOpenSessions(ids.join(","))
+  })
 
   createEffect(() => {
     if (typeof window === "undefined") return
