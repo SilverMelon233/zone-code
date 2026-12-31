@@ -188,15 +188,22 @@ export function timelineSyncError(state: TimelineSyncState, target: TimelineSync
   return state.error
 }
 
-/** Whether the timeline can show. A loaded tail shows at once; enrichment never withholds it. */
+/**
+ * Whether the timeline can show. A loaded tail shows at once; enrichment never withholds it. A cached transcript
+ * (`hasCached`) also shows while its newest page is still syncing, so a tab switch paints the old content and
+ * refreshes it in place.
+ */
 export function isTimelineReady(
   state: TimelineSyncState,
   target: TimelineSyncTarget | undefined,
   hasTail: () => boolean,
+  hasCached?: () => boolean,
 ) {
   if (!target) return true
 
   if ((state.status === "enriching" || state.status === "ready") && sameTarget(state.target, target)) return true
+
+  if (hasCached?.()) return true
 
   return hasTail()
 }

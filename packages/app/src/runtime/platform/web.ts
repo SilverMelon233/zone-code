@@ -4,6 +4,19 @@ import type { Platform } from "./platform"
 
 const SETTINGS_WINDOW_NAME = "zonecode-settings"
 
+type AndroidShell = {
+  setServer?(url: string, password: string): void
+  notificationsActive?(): boolean
+  notify?(title: string, body: string, tag: string, sessionID: string): void
+  dismissNotification?(tag: string): void
+}
+
+function androidShell(): AndroidShell | undefined {
+  if (typeof window === "undefined") return
+  const shell = (window as unknown as { ZoneCodeShell?: AndroidShell }).ZoneCodeShell
+  return shell && typeof shell === "object" ? shell : undefined
+}
+
 export function createWebPlatform(version: string) {
   const platform: Platform = {
     platform: "web",
@@ -26,7 +39,16 @@ export function createWebPlatform(version: string) {
       window.open(url.href, "_blank", "noopener,noreferrer")
     },
     restart: async () => window.location.reload(),
-    async notify(title, description, onClick) {
+    async notify(title, description, onClick, options) {
+      const shell = androidShell()
+      if (shell?.notify) {
+        // The Android foreground service watches the event stream itself; once it is connected it owns
+        // session notifications, so only fall back to a local notification for other callers.
+        if (shell.notificationsActive?.()) return
+        shell.notify(title, description ?? "", options?.tag ?? "", "")
+        return
+      }
+
       if (!("Notification" in window)) return
 
       const permission =
@@ -48,6 +70,10 @@ export function createWebPlatform(version: string) {
         onClick?.()
         notification.close()
       }
+    },
+    dismissNotification(tag) {
+      const shell = androidShell()
+      if (shell?.dismissNotification) shell.dismissNotification(tag)
     },
   }
 

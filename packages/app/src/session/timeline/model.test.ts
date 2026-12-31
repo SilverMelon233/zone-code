@@ -203,6 +203,15 @@ describe("timeline sync", () => {
     expect(isTimelineReady(paging, target, () => false)).toBe(true)
   })
 
+  test("a cached transcript shows while its newest page is still syncing", () => {
+    const loading = syncing()
+
+    expect(isTimelineReady(loading, target, () => false, () => true)).toBe(true)
+    expect(isTimelineReady(loading, target, () => false, () => false)).toBe(false)
+    // Without a cached transcript the first sync still withholds the timeline.
+    expect(isTimelineReady(loading, other, () => false, () => false)).toBe(false)
+  })
+
   test("leaving the session cancels the step in flight, and disposal stops it", () => {
     const loading = syncing()
     expect(transitionTimelineSync(loading, DISPOSED_TIMELINE_SYNC_EVENT).effects).toEqual([{ type: "sync.cancel" }])

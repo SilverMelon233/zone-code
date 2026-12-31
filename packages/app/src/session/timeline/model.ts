@@ -161,6 +161,8 @@ export function createTimelineModel(input: { session: Pick<SessionModel, "identi
 
   // Enrich the partial leading group without withholding the already loaded tail. Undelivered inbox rows
   // load with the inbox, not the transcript, so alone they are no tail; a first prompt shows through its handoff.
+  // A transcript cached from an earlier visit also counts as a tail: the view shows it at once and refreshes in place
+  // while the newest page is on its way, instead of hiding the whole timeline until the sync settles.
   const ready = createMemo(() =>
     isTimelineReady(syncState(), target(), () => {
       const id = target()?.sessionID
@@ -170,6 +172,10 @@ export function createTimelineModel(input: { session: Pick<SessionModel, "identi
         (data.session.message.list(id).some((message) => !data.session.input.has(id, message.id)) ||
           !!server.ctx.handoff.get(id))
       )
+    }, () => {
+      const id = target()?.sessionID
+
+      return !!id && data.session.message.list(id).length > 0
     }),
   )
 

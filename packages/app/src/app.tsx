@@ -11,6 +11,7 @@ import { type BaseRouterProps, Router } from "@solidjs/router"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import {
   type Component,
+  createEffect,
   createRenderEffect,
   ErrorBoundary,
   type JSX,
@@ -25,7 +26,7 @@ import { ProjectIconsProvider } from "@/shell/layout/project-icons"
 import { GlobalProvider } from "@/runtime/server/runtime"
 import { SessionTitleRegeneratorProvider } from "@/session/commands/regenerate-title"
 import { LanguageProvider, UiI18nBridge, type Locale } from "@/runtime/i18n/language"
-import { ServerConnection, ServersProvider } from "@/runtime/server/registry"
+import { ServerConnection, ServersProvider, useServers } from "@/runtime/server/registry"
 import { SettingsProvider } from "@/settings/model"
 import { TabsProvider } from "@/shell/tabs/tabs"
 import { ErrorPage } from "@/shell/errors/error"
@@ -102,6 +103,38 @@ export function AppBaseProviders(
   )
 }
 
+type AndroidNotificationShell = {
+  setServer?(url: string, password: string): void
+}
+
+// Hands the connected server's address and password to the Android shell so its foreground service can watch
+// /api/event while the WebView is in the background. A no-op in browsers and the desktop app.
+function AndroidNotificationBridge() {
+  const servers = useServers()
+
+  createEffect(() => {
+    if (typeof window === "undefined") return
+    const shell = (window as unknown as { ZoneCodeShell?: AndroidNotificationShell }).ZoneCodeShell
+    if (!shell?.setServer) return
+    const http = servers.list
+      .filter((conn) => conn.type === "http")
+      .map((conn) => ServerConnection.http(conn))
+      .filter((conn): conn is NonNullable<typeof conn> => !!conn)
+    if (http.length === 0) return
+    const own = http.find((conn) => {
+      try {
+        return new URL(conn.url).origin === location.origin
+      } catch {
+        return false
+      }
+    })
+    const selected = own ?? http[0]
+    shell.setServer(selected.url, selected.password ?? "")
+  })
+
+  return null
+}
+
 export function AppInterface(props: {
   children?: JSX.Element
   canonicalLocalServer?: ServerConnection.Key
@@ -117,6 +150,7 @@ export function AppInterface(props: {
         <SessionTitleRegeneratorProvider>
           <ProjectIconsProvider>
             <BodyTypography />
+            <AndroidNotificationBridge />
             <CommandProvider>
               <DesktopCommands />
               <VoiceProvider>
